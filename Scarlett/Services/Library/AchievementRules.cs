@@ -54,7 +54,7 @@ namespace Scarlett.Services.Library
         /// n. Progress is only given where the schema says which stat counts towards it and the user's cache has that
         /// stat: nothing is made up.
         /// </summary>
-        public static List<Achievement> FromStats(string app, Dictionary<string, object> stats, Dictionary<string, object>? user)
+        public static List<Achievement> FromStats(string app, Dictionary<string, object> stats, Dictionary<string, object>? user, string language = "english")
         {
             var list = new List<Achievement>();
             foreach (var (statId, statObj) in stats)
@@ -83,10 +83,14 @@ namespace Scarlett.Services.Library
             }
             return list;
 
-            static string? Localized(object? node) => node switch
+            // A language the game wasn't translated into can be missing or empty in the schema.
+            static string? Text(Dictionary<string, object> langs, string code) =>
+                langs.GetValueOrDefault(code) is string { Length: > 0 } s ? s : null;
+
+            string? Localized(object? node) => node switch
             {
                 string s => s,
-                Dictionary<string, object> langs => langs.GetValueOrDefault("english") as string ?? langs.Values.OfType<string>().FirstOrDefault(),
+                Dictionary<string, object> langs => Text(langs, language) ?? Text(langs, "english") ?? langs.Values.OfType<string>().FirstOrDefault(),
                 _ => null,
             };
         }

@@ -1,0 +1,46 @@
+# Builds an installer for trying out a branch. It is signed with a throwaway certificate made for this run only,
+# so it can't update an official install in place. Releases still come from release.yml.
+name: Test build
+
+on:
+  push:
+    branches: [traducao-pt-br]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    # windows-2022 still ships Visual Studio's UWP workload, which the widget (.NET Native) needs.
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Validate translations
+        run: python scripts/check-translations.py
+
+      - name: Run unit tests
+        run: dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release
+
+      - name: Make a temporary signing certificate
+        shell: powershell
+        run: |
+          New-SelfSignedCertificate -Type Custom -Subject 'CN=ScarlettDev' -FriendlyName 'Scarlett test build' `
+            -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(90) `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') | Out-Null
+
+      - name: Build the installer
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScarlettSetup-teste-pt-BR
+          path: dist/ScarlettSetup-*.exe
+          if-no-files-found: error
+          retention-days: 30

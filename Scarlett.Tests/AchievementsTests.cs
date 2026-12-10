@@ -76,6 +76,24 @@ namespace Scarlett.Tests
             Assert.Null(list[3].Target);
         }
 
+        [Theory]
+        [InlineData("brazilian", "Vit\u00f3ria", "Win a match")]
+        [InlineData("english", "Victory", "Win a match")]
+        [InlineData("german", "Victory", "Win a match")]
+        public void ShowsTheLanguageInUseElseEnglish(string language, string name, string description)
+        {
+            var display = Node(
+                ("name", Node(("english", "Victory"), ("brazilian", "Vit\u00f3ria"))),
+                ("desc", Node(("english", "Win a match"), ("brazilian", ""))));
+            var bits = Node(("0", Node(("name", "A"), ("display", display))));
+            var stats = Node(("1", Node(("bits", bits))));
+
+            var a = Assert.Single(SteamAchievementData.FromStats("1", stats, null, language));
+
+            Assert.Equal(name, a.Name);
+            Assert.Equal(description, a.Description);
+        }
+
         [Fact]
         public void NoUserCacheNoProgress()
         {

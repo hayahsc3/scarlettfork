@@ -278,7 +278,7 @@ namespace Scarlett.Services.Library
             string? name = root?.GetValueOrDefault("gamename") as string;
             if (root?.GetValueOrDefault("stats") is not Dictionary<string, object> stats) return (null, name);
             var user = File.Exists(userFile) ? BinaryKv.Parse(File.ReadAllBytes(userFile)).GetValueOrDefault("cache") as Dictionary<string, object> : null;
-            var list = SteamAchievementData.FromStats(app, stats, user);
+            var list = SteamAchievementData.FromStats(app, stats, user, GameDisplayName.StoreCode());
             return (list.Count > 0 ? list : null, name);
         }
 
