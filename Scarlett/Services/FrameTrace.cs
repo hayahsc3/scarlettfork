@@ -64,6 +64,8 @@ namespace Scarlett.Services
         private const uint ClockQpc = 1;
         private const uint EventControlCodeEnableProvider = 1;
         private const uint EventFilterTypeEventId = 0x80000200;
+        /// <summary>DXGI_PRESENT_TEST (dxgi.h): a present that tests the output without presenting to it.</summary>
+        private const uint DxgiPresentTest = 0x1;
         private const ushort EventHeaderFlag32BitHeader = 0x20;
         private const byte LevelInformation = 4;
         private const ulong InvalidProcessTraceHandle = ulong.MaxValue;
@@ -383,7 +385,8 @@ namespace Scarlett.Services
 
         /// <summary>
         /// One present: DXGI and D3D9 by swap chain (the event's first field, a pointer of the presenting process's
-        /// size), the kernel's as one stream per process. Anything else (the session's own header event) is skipped.
+        /// size), the kernel's as one stream per process. Anything else (the session's own header event) is skipped,
+        /// and so is a DXGI TEST present — see below.
         /// </summary>
         private void OnEvent(EVENT_RECORD* record)
         {
@@ -401,6 +404,16 @@ namespace Scarlett.Services
                 bool narrow = (header.Flags & EventHeaderFlag32BitHeader) != 0;
                 if (narrow && record->UserDataLength >= 4) chain = Unsafe.ReadUnaligned<uint>((void*)record->UserData);
                 else if (!narrow && record->UserDataLength >= 8) chain = Unsafe.ReadUnaligned<ulong>((void*)record->UserData);
+                // The present's flags follow the swap chain's pointer. A TEST present (DXGI_PRESENT_TEST) only asks
+                // whether the output would take the frame — what a game calls to check for full screen — and puts
+                // nothing on screen, so it is not a frame: dropped as PresentMon drops it. Without this a game
+                // polling every frame counts twice: once for its test, once for its present.
+                if (source == FrameSource.Dxgi)
+                {
+                    int flagsAt = narrow ? 4 : 8;
+                    if (record->UserDataLength >= flagsAt + sizeof(uint)
+                        && (Unsafe.ReadUnaligned<uint>((byte*)record->UserData + flagsAt) & DxgiPresentTest) != 0) return;
+                }
             }
             int pid = (int)header.ProcessId;
             long at = header.TimeStamp;

@@ -67,7 +67,7 @@ namespace Scarlett.Surfaces
         {
             var settings = _settings.Active;
             var origin = settings?.ActivePage;
-            _host.ShowToast(L10n.Get("CheckingYourEpicAccount"), spinner: true);
+            _host.ShowToast(L10n.Get("CheckingYourEpicAccount"), NoticeKind.Working);
             try
             {
                 if (await Legendary.IsSignedInAsync())
@@ -117,11 +117,11 @@ namespace Scarlett.Surfaces
             _epicSigningIn = true;
             try
             {
-                _host.ShowToast(L10n.Get("ConnectingEpicGames"), spinner: true, ms: 60000);
+                _host.ShowToast(L10n.Get("ConnectingEpicGames"), NoticeKind.Working);
                 _epicSignedIn = await signIn();
                 if (!_epicSignedIn)
                 {
-                    _host.ShowToast(failure, ms: 5000);
+                    _host.ShowToast(failure, NoticeKind.Error);
                     failed?.Invoke();
                     return;
                 }
@@ -139,7 +139,7 @@ namespace Scarlett.Surfaces
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Epic] sign-in failed: {ex.GetType().Name}");
-                _host.ShowToast(L10n.Get("CouldnTConnectEpicGamesTrySigningInAgain"));
+                _host.ShowToast(L10n.Get("CouldnTConnectEpicGamesTrySigningInAgain"), NoticeKind.Error);
                 failed?.Invoke();
             }
             finally { _epicSigningIn = false; }
@@ -174,7 +174,7 @@ namespace Scarlett.Surfaces
                     Invoke = async () =>
                     {
                         if (!await Windows.System.Launcher.LaunchUriAsync(new Uri(Legendary.LoginUrl)))
-                            _host.ShowToast(L10n.Get("EpicSignInPageOpenFailed"));
+                            _host.ShowToast(L10n.Get("EpicSignInPageOpenFailed"), NoticeKind.Error);
                     } },
                 new PadRow { Label = L10n.Get("PasteCodeAndSignIn"), Glyph = "\uE77B", Invoke = () => SignInEpicAsync(pages, settings, after, async () =>
                     {

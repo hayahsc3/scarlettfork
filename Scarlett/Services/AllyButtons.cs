@@ -15,7 +15,13 @@ namespace Scarlett.Services
     /// never RIDEV_NOLEGACY, so typing is unaffected), acts only on keys from the ASUS controller, and drops every other
     /// keyboard's keys unread. What the older Allys' chip types for a hold is not yet known.
     /// On a Legion Go it listens to Lenovo's controller instead (<see cref="LegionButtons"/>) and reports Legion L
-    /// as the Library button and Legion R as the Command Center button, so the rest of Scarlett treats them alike.
+    /// as the Command Center button and Legion R as the Library button, so the rest of Scarlett treats them alike
+    /// (the raw log there: AllyButtonsLegionRawLog). Its back buttons and wheel click are reported by id, down and up
+    /// (<see cref="ExtraButton"/>); every one held is reported up when the controller goes away or stops reporting.
+    /// The controller reports each button down and up, so a hold is timed here (<see cref="DevicePressOrHold"/>): a
+    /// button with a hold set somewhere (<see cref="TimesHold"/>) presses on release or holds past the hold time, the
+    /// others press on the way down. The back buttons with the Secondary function role hold the secondary layer while
+    /// down (<see cref="DeviceLayerHeld"/>), taken for each press as its button goes down.
     /// </summary>
     public static partial class AllyButtons
     {
@@ -29,8 +35,43 @@ namespace Scarlett.Services
         public static event Action<byte>? Pressed;
         /// <summary>A button with a hold shortcut was held (its press code). Arrives on a background thread, like <see cref="Pressed"/>.</summary>
         public static event Action<byte>? Held;
+        /// <summary>
+        /// One of the device's extra buttons (DeviceButtons.ExtrasOn: a Legion Go's back buttons, its wheel's click) went
+        /// down (true) or up (false), by its id, with whether the secondary layer was held as it went down. Every down is
+        /// followed by an up, also when the controller detaches or stops reporting. A button with a hold set somewhere
+        /// is reported down and up together when it is let go before the hold time (<see cref="ExtraHeld"/> otherwise).
+        /// On the listener's thread.
+        /// </summary>
+        public static event Action<string, bool, bool>? ExtraButton;
+        /// <summary>
+        /// A Legion controller reports again: the first report under a device handle (start, a reattach, a mode change)
+        /// or the first after two seconds without any. For settings the controller may have lost. On the listener's thread.
+        /// </summary>
+        public static event Action? LegionControllerSeen;
         /// <summary>Which buttons (by press code) have a hold shortcut right now. Asked on the listener's thread. Null: none.</summary>
         public static Func<byte, bool>? HasHold { get; set; }
+
+        /// <summary>
+        /// Legion L or R pressed (as <see cref="CommandCenterPress"/> or <see cref="LibraryPress"/>), with whether the
+        /// secondary layer was held as the button went down. Their holds are raised as <see cref="Held"/>. On the
+        /// listener's thread.
+        /// </summary>
+        public static event Action<byte, bool>? LegionPressed;
+        /// <summary>An extra button with a hold (DeviceButtonInfo.Hold) stayed down past the hold time, by its id. On the listener's thread.</summary>
+        public static event Action<string>? ExtraHeld;
+        /// <summary>
+        /// Whether a Legion button (by its id in the maps: "commandCenter", "library", an extra's) has its holds timed
+        /// as it goes down: it obeys its map and has a hold set in some map. Asked on the listener's thread. Null: none.
+        /// </summary>
+        public static Func<string, bool>? TimesHold { get; set; }
+        /// <summary>
+        /// Whether an extra button holds the secondary layer as it goes down: it has the Secondary function role and
+        /// obeys its map. Asked on the listener's thread. Null: none.
+        /// </summary>
+        public static Func<string, bool>? IsLayerButton { get; set; }
+        /// <summary>Whether a back button with the Secondary function role is held now. Read from any thread.</summary>
+        public static bool DeviceLayerHeld => _deviceLayerHeld;
+        private static volatile bool _deviceLayerHeld;
 
         private static Thread? _thread;
         private static WndProc? _proc; // keep the delegate alive
@@ -113,9 +154,27 @@ namespace Scarlett.Services
         private const int LegionBufferSize = 4096;
         private static IntPtr _legionBuffer;
         private static LegionButtons.Buttons _legionHeld;
+        private static readonly DevicePressOrHold _legionGestures = new();
+        private static readonly DeviceLayerHold _legionLayer = new();
+        /// <summary>When a Legion controller's button report last arrived (Environment.TickCount64; 0: none yet).</summary>
+        private static long _legionLastReport;
+        private static readonly IntPtr LegionWatchTimer = new(3);
+        /// <summary>The Legion listener's window (zero until it runs), where <see cref="LetGoLegionButtons"/> posts.</summary>
+        private static IntPtr _legionWindow;
+        /// <summary>WM_APP + 1: let go of every held Legion button, on the listener's thread.</summary>
+        private const uint LegionLetGoMessage = 0x8000 + 1;
+        /// <summary>
+        /// Held buttons with no report for this long are let go. The controllers report continuously (about 42 a second
+        /// on a Go 2, nothing pressed), so a silence this long means they are gone (detached, asleep, switched off).
+        /// </summary>
+        private const long LegionSilentMs = 1000;
+        /// <summary>A silence at least this long before a report counts as the controller coming back (<see cref="LegionControllerSeen"/>).</summary>
+        private const long LegionBackAfterMs = 2000;
         // Which Legion controller each HID device is (null: some other device with the same usage). The controller
         // comes back as a new device when it changes mode, so devices are looked up as their reports arrive.
         private static readonly System.Collections.Generic.Dictionary<IntPtr, Power.LegionControllerKind?> _legionDevices = new();
+        // With the raw log on: a Legion controller's other collections on the same usage, logged but never decoded.
+        private static readonly System.Collections.Generic.HashSet<IntPtr> _legionRawOnly = new();
 
         private static void RunLegion()
         {
@@ -125,13 +184,17 @@ namespace Scarlett.Services
             var wc = new WNDCLASSEX { cbSize = (uint)Marshal.SizeOf<WNDCLASSEX>(), lpfnWndProc = _proc, lpszClassName = "ScarlettLegionButtons", hInstance = GetModuleHandle(null) };
             RegisterClassEx(ref wc);
             var hwnd = CreateWindowEx(0, "ScarlettLegionButtons", "", 0, 0, 0, 0, 0, new IntPtr(-3) /* HWND_MESSAGE */, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
-            var rid = new RAWINPUTDEVICE { usUsagePage = LegionButtons.UsagePage, usUsage = LegionButtons.Usage, dwFlags = 0x00000100 /* RIDEV_INPUTSINK */, hwndTarget = hwnd };
+            _legionWindow = hwnd;
+            // Device notices too, so a controller that goes away lets go of its held buttons at once.
+            var rid = new RAWINPUTDEVICE { usUsagePage = LegionButtons.UsagePage, usUsage = LegionButtons.Usage, dwFlags = 0x00000100 /* RIDEV_INPUTSINK */ | 0x00002000 /* RIDEV_DEVNOTIFY */, hwndTarget = hwnd };
             if (!RegisterRawInputDevices(new[] { rid }, 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()))
             {
                 DebugLogger.Log($"[AllyButtons] Legion: RegisterRawInputDevices failed: {Marshal.GetLastWin32Error()}");
                 return;
             }
             DebugLogger.Log($"[AllyButtons] Legion: listening (usage page 0x{LegionButtons.UsagePage:X4}, usage 0x{LegionButtons.Usage:X4})");
+            if (_rawLog) StartLegionRawLog(hwnd);
+            SetTimer(hwnd, LegionWatchTimer, 250, IntPtr.Zero);
             while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
             {
                 TranslateMessage(ref msg);
@@ -146,43 +209,196 @@ namespace Scarlett.Services
                 // The controller reports continuously (sticks, motion), so nothing is allocated per report.
                 uint size = LegionBufferSize;
                 uint header = (uint)Marshal.SizeOf<RAWINPUTHEADER>();
+                // Keyboards are registered only for the raw log: a key is read only from the controller's own keyboard,
+                // decided on its header alone.
+                if (_rawLog)
+                {
+                    uint headerSize = header;
+                    if (GetRawInputData(lParam, 0x10000005 /* RID_HEADER */, _legionBuffer, ref headerSize, header) != uint.MaxValue
+                        && Marshal.ReadInt32(_legionBuffer) == 1 /* RIM_TYPEKEYBOARD */)
+                    {
+                        IntPtr keyboard = Marshal.ReadIntPtr(_legionBuffer, 8);
+                        if (IsLegionControllerKeyboard(keyboard))
+                        {
+                            uint got = GetRawInputData(lParam, 0x10000003 /* RID_INPUT */, _legionBuffer, ref size, header);
+                            if (got != uint.MaxValue) LogRawKey(keyboard, _legionBuffer, (int)header, got);
+                        }
+                        return DefWindowProc(hwnd, msg, wParam, lParam);
+                    }
+                }
                 uint read = GetRawInputData(lParam, 0x10000003 /* RID_INPUT */, _legionBuffer, ref size, header);
                 if (read != uint.MaxValue && read >= header + 8 && Marshal.ReadInt32(_legionBuffer) == 2 /* RIM_TYPEHID */)
                 {
                     IntPtr device = Marshal.ReadIntPtr(_legionBuffer, 8); // RAWINPUTHEADER.hDevice
+                    bool newDevice = false;
                     if (!_legionDevices.TryGetValue(device, out var kind))
                     {
                         string name = DeviceName(device);
                         _legionDevices[device] = kind = LegionButtons.Match(name);
                         DebugLogger.Log($"[AllyButtons] Legion: device {name} -> {kind?.ToString() ?? "ignored"}");
+                        if (_rawLog && kind == null && LegionButtons.IsControllerPath(name)) _legionRawOnly.Add(device);
+                        newDevice = kind != null;
                     }
                     // RAWHID: DWORD dwSizeHid, DWORD dwCount, BYTE bRawData[]
                     int reportSize = Marshal.ReadInt32(_legionBuffer, (int)header), count = Marshal.ReadInt32(_legionBuffer, (int)header + 4);
-                    if (kind is { } controller && reportSize > 0 && header + 8 + (long)reportSize * count <= read)
+                    bool logged = _rawLog && (kind != null || _legionRawOnly.Contains(device));
+                    if ((kind != null || logged) && reportSize > 0 && header + 8 + (long)reportSize * count <= read)
                     {
                         unsafe
                         {
                             for (int i = 0; i < count; i++)
                             {
                                 var report = new ReadOnlySpan<byte>((byte*)_legionBuffer + header + 8 + i * reportSize, reportSize);
-                                if (LegionButtons.Decode(controller, report) is { } held) LegionChanged(held);
+                                if (logged) LogLegionRaw(device, report);
+                                if (kind is { } controller && LegionButtons.Decode(controller, report) is { } held)
+                                {
+                                    LegionReported(newDevice);
+                                    newDevice = false;
+                                    LegionChanged(held);
+                                }
                             }
                         }
                     }
                 }
             }
+            else if (msg == 0x00FE /* WM_INPUT_DEVICE_CHANGE */ && wParam == (IntPtr)2 /* GIDC_REMOVAL */)
+            {
+                // A controller gone (detached, or back under another handle after a mode change): whatever it held is let go,
+                // and the handle is looked up again should it come back.
+                if (_legionDevices.Remove(lParam, out var gone) && gone != null)
+                {
+                    DebugLogger.Log("[AllyButtons] Legion: the controller went away");
+                    LegionLetGo();
+                }
+                _legionRawOnly.Remove(lParam);
+            }
+            else if (msg == LegionLetGoMessage)
+            {
+                if (_legionHeld != LegionButtons.Buttons.None) DebugLogger.Log($"[AllyButtons] Legion: the screen turned off with {_legionHeld} held; letting go");
+                LegionLetGo();
+                return IntPtr.Zero;
+            }
+            else if (msg == 0x0113 /* WM_TIMER */ && wParam == LegionWatchTimer)
+            {
+                if (_legionHeld != LegionButtons.Buttons.None && Environment.TickCount64 - _legionLastReport > LegionSilentMs)
+                {
+                    DebugLogger.Log($"[AllyButtons] Legion: no report for {LegionSilentMs} ms with {_legionHeld} held; letting go");
+                    LegionLetGo();
+                }
+                return IntPtr.Zero;
+            }
+            else if (msg == 0x0113 /* WM_TIMER */ && wParam == RawLogTimer)
+            {
+                FlushStaleRepeats();
+                return IntPtr.Zero;
+            }
             return DefWindowProc(hwnd, msg, wParam, lParam);
         }
 
+        /// <summary>A button report from a Legion controller: note when, and say so when the controller is new or back after a silence.</summary>
+        private static void LegionReported(bool newDevice)
+        {
+            long now = Environment.TickCount64;
+            bool back = newDevice || (_legionLastReport != 0 && now - _legionLastReport >= LegionBackAfterMs);
+            _legionLastReport = now;
+            if (!back) return;
+            DebugLogger.Log($"[AllyButtons] Legion: the controller reports{(newDevice ? "" : " again")}");
+            try { LegionControllerSeen?.Invoke(); }
+            catch (Exception ex) { DebugLogger.Log($"[AllyButtons] Legion: controller seen handler failed: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// The controller went away or silent: a press or hold still being timed goes nowhere, then every held button is
+        /// let go (the back buttons' keys go up, the layer ends).
+        /// </summary>
+        private static void LegionLetGo()
+        {
+            _legionGestures.Cancel();
+            LegionChanged(LegionButtons.Buttons.None);
+        }
+
+        /// <summary>
+        /// The screen turned off (a sleep, download mode's dark screen): every held Legion button is let go and a press or
+        /// hold still being timed goes nowhere, on the listener's thread, as when the controller goes silent. A button
+        /// still down when the controller reports again presses anew. Any thread; nothing on any other device.
+        /// </summary>
+        public static void LetGoLegionButtons()
+        {
+            var window = _legionWindow;
+            if (window != IntPtr.Zero) PostMessage(window, LegionLetGoMessage, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        /// <summary>Legion L and R, the buttons that stand for the Ally's Command Center and Library buttons, by slot id.</summary>
+        private static readonly (LegionButtons.Buttons Bit, string Id)[] LegionFront =
+        {
+            (LegionButtons.Buttons.LegionL, DeviceButtons.CommandCenter), (LegionButtons.Buttons.LegionR, DeviceButtons.Library),
+        };
+
         private static void LegionChanged(LegionButtons.Buttons held)
         {
-            var pressed = held & ~_legionHeld;
+            var before = _legionHeld;
+            var pressed = held & ~before;
             _legionHeld = held;
             if (held != 0) UserActivity.Note(); // Sleep when idle: a device button is input
-            if (pressed == 0) return;
-            DebugLogger.Log($"[AllyButtons] Legion: {pressed}");
-            if (pressed.HasFlag(LegionButtons.Buttons.LegionL)) Pressed?.Invoke(LibraryPress);
-            if (pressed.HasFlag(LegionButtons.Buttons.LegionR)) Pressed?.Invoke(CommandCenterPress);
+            long now = Environment.TickCount64;
+            if (held != before)
+            {
+                // Legion L and R only: the back buttons sit under the fingers and go down many times a minute.
+                if ((pressed & (LegionButtons.Buttons.LegionL | LegionButtons.Buttons.LegionR)) is var named && named != 0)
+                    DebugLogger.Log($"[AllyButtons] Legion: {named}");
+                var extras = LegionButtons.ExtraChanges(before, held);
+                // The layer first, so a role button and another button going down in the same report count as held together.
+                foreach (var (id, down) in extras)
+                {
+                    if (down) _legionLayer.Press(id, IsLayerButton?.Invoke(id) == true);
+                    else _legionLayer.Release(id);
+                }
+                bool layer = _legionLayer.Held;
+                _deviceLayerHeld = layer;
+                // The back buttons and the wheel's click before Legion L and R: down and up each, for keys held with the button.
+                foreach (var (id, down) in extras)
+                    RaiseLegion(down ? _legionGestures.Press(id, now, TimesHold?.Invoke(id) == true, layer) : _legionGestures.Release(id, now));
+                foreach (var (bit, id) in LegionFront)
+                {
+                    if ((before & bit) == (held & bit)) continue;
+                    RaiseLegion((held & bit) != 0 ? _legionGestures.Press(id, now, TimesHold?.Invoke(id) == true, layer) : _legionGestures.Release(id, now));
+                }
+            }
+            // Every report: a timed button still down may have reached the hold time.
+            foreach (var gesture in _legionGestures.Tick(now)) RaiseLegion(gesture);
+        }
+
+        /// <summary>A Legion button's press, hold or release, raised as the Ally's buttons are (Legion L and R) or by id (the extra buttons).</summary>
+        private static void RaiseLegion(DevicePressOrHold.Gesture? gesture)
+        {
+            if (gesture is not { } g) return;
+            if (HoldShortcuts.PressCodeFor(g.Button) is { } code)
+            {
+                if (g.Kind is DevicePressOrHold.Kind.Down or DevicePressOrHold.Kind.Tap) LegionPressed?.Invoke(code, g.Layer);
+                else if (g.Kind == DevicePressOrHold.Kind.Hold)
+                {
+                    DebugLogger.Log($"[AllyButtons] Legion: {g.Button} held");
+                    Held?.Invoke(code);
+                }
+                return;
+            }
+            switch (g.Kind)
+            {
+                case DevicePressOrHold.Kind.Down:
+                    ExtraButton?.Invoke(g.Button, true, g.Layer);
+                    break;
+                case DevicePressOrHold.Kind.Up:
+                    ExtraButton?.Invoke(g.Button, false, false);
+                    break;
+                case DevicePressOrHold.Kind.Tap:
+                    ExtraButton?.Invoke(g.Button, true, g.Layer);
+                    ExtraButton?.Invoke(g.Button, false, false);
+                    break;
+                case DevicePressOrHold.Kind.Hold:
+                    DebugLogger.Log($"[AllyButtons] Legion: {g.Button} held");
+                    ExtraHeld?.Invoke(g.Button);
+                    break;
+            }
         }
 
         private static string DeviceName(IntPtr device)
@@ -399,6 +615,7 @@ namespace Scarlett.Services
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern IntPtr CreateWindowEx(uint exStyle, string cls, string name, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
         [DllImport("user32.dll")] private static extern IntPtr DefWindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
         [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG msg);
         [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG msg);

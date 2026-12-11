@@ -1,4 +1,5 @@
 using Scarlett.HostApi;
+using Scarlett.Layout;
 using Scarlett.Models;
 using Scarlett.Services.Library;
 using System;
@@ -39,8 +40,11 @@ namespace Scarlett.Surfaces
     /// otherwise each store that sells it, cheapest first, and Game Pass) with the copy picked kept across a rebuild, the
     /// main button for that copy, the buttons in their order (the main button, then those registered on <c>gamepage.action</c>
     /// that show for the copy picked; no main button while it downloads), the cursor on
-    /// the page, and the screenshots and trailers with the one picked (which the media viewer shares). The art, the
-    /// chips, the status line and the loading screen are the view's (GamePageSurface) and the shell's.
+    /// the page, and the screenshots and trailers with the one picked (which the media viewer shares). The cursor moves
+    /// between the rows as the page's layout names it (<see cref="GamePageLayout.Focus"/>). The art, the chips, the status
+    /// line and the loading screen are the view's (GamePageSurface) and the shell's. After every action and every call that
+    /// changes it, it announces each feed that changed (<see cref="SurfaceModel.FeedChanged"/>), as Home's model does;
+    /// with nothing listening nothing is noted.
     /// </summary>
     internal sealed class GamePageViewModel : SurfaceModel
     {
@@ -73,6 +77,8 @@ namespace Scarlett.Surfaces
         private readonly Func<bool> _launching;
         private readonly Action _primary;
         private readonly Func<GamePageState, IReadOnlyList<(string Id, Action Press)>> _buttons;
+        /// <summary>The page's rows as its layout names them, and the moves between them.</summary>
+        private readonly FocusGraph _rows;
 
         private List<GameCopy> _copies = new();
         /// <summary>The buttons last worked out, and the state they were for: asked again only when the state changes or the page is built.</summary>
@@ -87,8 +93,12 @@ namespace Scarlett.Surfaces
         /// <param name="buttons">
         /// The registered buttons that show for a state, in order, with what each does (<see cref="Buttons{TElement}"/>).
         /// </param>
+        /// <param name="layout">
+        /// The page's layout, whose regions (the buttons, the media, the description) and named moves say where Up and
+        /// Down go between the rows; the media's row counts only while there is media.
+        /// </param>
         public GamePageViewModel(Func<IEnumerable<LibraryEntry>> entries, Func<Game, bool> suspended, Func<StoreItem, bool> downloading,
-            Func<bool> launching, Action primary, Func<GamePageState, IReadOnlyList<(string Id, Action Press)>> buttons)
+            Func<bool> launching, Action primary, Func<GamePageState, IReadOnlyList<(string Id, Action Press)>> buttons, LayoutPlan layout)
         {
             _entries = entries;
             _suspended = suspended;
@@ -96,6 +106,7 @@ namespace Scarlett.Surfaces
             _launching = launching;
             _primary = primary;
             _buttons = buttons;
+            _rows = GamePageLayout.Focus(layout, () => _media.Count > 0);
 
             AddFeed(TitleFeed, () => Title);
             AddFeed(CopiesFeed, () => Copies);
@@ -108,46 +119,36 @@ namespace Scarlett.Surfaces
             AddFeed(MediaSelectedFeed, () => MediaIndex);
 
             foreach (var button in new[] { Primary, ChooseStore, Options, PauseDownload, CancelDownload })
-                AddAction(button, _ => Press(button));
-            AddAction(Activate, _ => Column < Actions.Count && Press(Actions[Column]));
-            AddAction(Previous, _ => Zone switch
+                Act(button, _ => Press(button));
+            Act(Activate, _ => Column < Actions.Count && Press(Actions[Column]));
+            Act(Previous, _ => Zone switch
             {
                 GamePageZone.Actions when Column > 0 => Set(() => Column--),
                 GamePageZone.Media => StepMedia(-1),
                 _ => false,
             });
-            AddAction(Next, _ => Zone switch
+            Act(Next, _ => Zone switch
             {
                 GamePageZone.Actions when Column < Actions.Count - 1 => Set(() => Column++),
                 GamePageZone.Media => StepMedia(+1),
                 _ => false,
             });
-            AddAction(Up, _ => Zone switch
-            {
-                GamePageZone.Media => Set(() => Zone = GamePageZone.Actions),
-                GamePageZone.About => Set(() => Zone = _media.Count > 0 ? GamePageZone.Media : GamePageZone.Actions),
-                _ => false,
-            });
-            AddAction(Down, _ => Zone switch
-            {
-                GamePageZone.Actions => Set(() => Zone = _media.Count > 0 ? GamePageZone.Media : GamePageZone.About),
-                GamePageZone.Media => Set(() => Zone = GamePageZone.About),
-                _ => false,
-            });
-            AddAction(SelectCopy, arg =>
+            Act(Up, _ => MoveRow(FocusManager.Up));
+            Act(Down, _ => MoveRow(FocusManager.Down));
+            Act(SelectCopy, arg =>
             {
                 if (arg is not int index || index < 0 || index >= _copies.Count) return false;
                 CopyIndex = index;
                 return true;
             });
-            AddAction(SelectMedia, arg =>
+            Act(SelectMedia, arg =>
             {
                 if (arg is not int index || index < 0 || index >= _media.Count) return false;
                 MediaIndex = index;
                 return true;
             });
-            AddAction(PreviousMedia, _ => StepMedia(-1));
-            AddAction(NextMedia, _ => StepMedia(+1));
+            Act(PreviousMedia, _ => StepMedia(-1));
+            Act(NextMedia, _ => StepMedia(+1));
         }
 
         /// <summary>The page is open (closing it forgets its title and store data, not its copies).</summary>
@@ -221,6 +222,7 @@ namespace Scarlett.Surfaces
         /// </summary>
         public void Open(LibraryEntry? entry, StoreGame? product, Game? preferred)
         {
+            var before = Note();
             _copies = new List<GameCopy>();
             _shown = null;
             IsOpen = true;
@@ -229,13 +231,16 @@ namespace Scarlett.Surfaces
             Zone = GamePageZone.Actions;
             Column = 0;
             Rebuild(preferred);
+            Tell(before);
         }
 
         public void Close()
         {
+            var before = Note();
             IsOpen = false;
             Entry = null;
             Product = null;
+            Tell(before);
         }
 
         /// <summary>
@@ -245,6 +250,7 @@ namespace Scarlett.Surfaces
         /// </summary>
         public void Rebuild(Game? preferred)
         {
+            var before = Note();
             var previousCopy = IsOpen ? Current : null;
             var launchGame = LaunchGame;
             _shown = null;
@@ -279,6 +285,7 @@ namespace Scarlett.Surfaces
             if (keep < 0 && previousCopy != null)
                 keep = _copies.FindIndex(c => c.Source == previousCopy.Source && c.State == previousCopy.State);
             CopyIndex = Math.Max(0, keep);
+            Tell(before);
         }
 
         /// <summary>The library changed (an install finished): when the title's entry was replaced, the copies are rebuilt from it.</summary>
@@ -292,12 +299,18 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>The title was renamed: the page goes on with its entry under the new name.</summary>
-        public void Renamed(LibraryEntry entry) => Entry = entry;
+        public void Renamed(LibraryEntry entry)
+        {
+            var before = Note();
+            Entry = entry;
+            Tell(before);
+        }
 
         /// <summary>The screenshots and trailers from the Store's data, trailers first; the one picked stays in range.</summary>
         /// <param name="empty">Show no media: the product's are about to be loaded again (the cursor leaves the media row).</param>
         public void BuildMedia(bool empty = false)
         {
+            var before = Note();
             var media = new List<GamePageMedia>();
             if (Product is StoreGame p && !empty)
             {
@@ -308,10 +321,16 @@ namespace Scarlett.Surfaces
             _media = media;
             MediaIndex = Math.Min(MediaIndex, Math.Max(0, media.Count - 1));
             if (empty && Zone == GamePageZone.Media) Zone = GamePageZone.Actions;
+            Tell(before);
         }
 
         /// <summary>The buttons changed (a download started or ended): the one picked stays in range.</summary>
-        public void KeepColumnInRange() => Column = Math.Clamp(Column, 0, Math.Max(0, Actions.Count - 1));
+        public void KeepColumnInRange()
+        {
+            var before = Note();
+            Column = Math.Clamp(Column, 0, Math.Max(0, Actions.Count - 1));
+            Tell(before);
+        }
 
         /// <summary>
         /// The registered buttons that show for a state, in the registry's order, with what each does: what the model is given
@@ -376,6 +395,75 @@ namespace Scarlett.Surfaces
         {
             change();
             return true;
+        }
+
+        /// <summary>
+        /// Up or Down between the rows, where the layout's named move from the row the cursor is on goes: false when it
+        /// names none that is showing.
+        /// </summary>
+        private bool MoveRow(string move)
+        {
+            if (GamePageLayout.Next(_rows, RegionOf(Zone), move) is not string to || ZoneOf(to) is not GamePageZone zone) return false;
+            Zone = zone;
+            return true;
+        }
+
+        private static string RegionOf(GamePageZone zone) => zone switch
+        {
+            GamePageZone.Media => GamePageLayout.MediaRegion,
+            GamePageZone.About => GamePageLayout.AboutRegion,
+            _ => GamePageLayout.ButtonsRegion,
+        };
+
+        private static GamePageZone? ZoneOf(string region) => region switch
+        {
+            GamePageLayout.ButtonsRegion => GamePageZone.Actions,
+            GamePageLayout.MediaRegion => GamePageZone.Media,
+            GamePageLayout.AboutRegion => GamePageZone.About,
+            _ => null,
+        };
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>An action that announces the feeds it changed once it has run.</summary>
+        private void Act(string id, Func<object?, bool> run) => AddAction(id, arg =>
+        {
+            var before = Note();
+            try { return run(arg); }
+            finally { Tell(before); }
+        });
+
+        /// <summary>The feeds' values before a change, to compare with after it; null when nothing listens, so nothing is noted.</summary>
+        private sealed record Values(string Title, IReadOnlyList<GameCopy> Copies, int Copy, GamePageButton MainButton, IReadOnlyList<string> Actions,
+            GamePageZone Zone, int Column, IReadOnlyList<GamePageMedia> Media, int MediaIndex);
+
+        /// <summary>A change is being noted: a call made inside it (Open's Rebuild, an action's redraw) is part of it, and announces nothing itself.</summary>
+        private bool _noting;
+
+        private Values? Note()
+        {
+            if (!HasFeedListeners || _noting) return null;
+            _noting = true;
+            return new Values(Title, Copies, CopyIndex, MainButton, Actions, Zone, Column, Media, MediaIndex);
+        }
+
+        /// <summary>
+        /// Announces each feed whose value differs from <paramref name="before"/>, once, now that the model is consistent.
+        /// The copies, the buttons and the media are compared by what they list, as a rebuild makes new lists of the same.
+        /// </summary>
+        private void Tell(Values? before)
+        {
+            if (before == null) return;
+            _noting = false;
+            if (before.Title != Title) Announce(TitleFeed);
+            if (!before.Copies.SequenceEqual(Copies)) Announce(CopiesFeed);
+            if (before.Copy != CopyIndex) Announce(CopyFeed);
+            if (before.MainButton != MainButton) Announce(MainButtonFeed);
+            if (!before.Actions.SequenceEqual(Actions)) Announce(ActionsFeed);
+            if (before.Zone != Zone) Announce(ZoneFeed);
+            if (before.Column != Column) Announce(ActionFeed);
+            if (!before.Media.SequenceEqual(Media)) Announce(MediaFeed);
+            if (before.MediaIndex != MediaIndex) Announce(MediaSelectedFeed);
         }
 
         /// <summary>The buttons shown for a state: their IDs left to right, and the registered ones with what each does.</summary>

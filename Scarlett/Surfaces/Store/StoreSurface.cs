@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Scarlett.Controls;
 using Scarlett.Layout;
+using Scarlett.Layout.Rendering;
 using Scarlett.Models;
 using Scarlett.Services;
 using Scarlett.Services.Downloads;
@@ -24,10 +25,15 @@ namespace Scarlett.Surfaces
     /// buying is the only hand-off to a store (checkout). The view for <see cref="StoreViewModel"/>; the games come
     /// from <see cref="StoreFeed"/>.
     /// </summary>
-    internal sealed class StoreSurface : ISurface, ISearchable, IShelfSurface, IOptionsSurface, IFocusSurface
+    internal sealed class StoreSurface : ISurface, ISearchable, IShelfSurface, IOptionsSurface, IFocusSurface, ILayoutSurface
     {
-        /// <summary>Its content and its search box above it, which always shows.</summary>
-        public FocusGraph Focus { get; } = ScreenRegions.Searchable();
+        /// <summary>Its shelves and its search box above them, which always shows, as its layout names them.</summary>
+        public FocusGraph Focus { get; }
+
+        /// <summary>The regions a theme's Store layout draws itself (a list or carousel of the Store's games); null under Scarlett Default.</summary>
+        private readonly DrawnRegions? _drawn;
+
+        public RenderedLayout? Drawn => _drawn?.Layout;
 
         private static readonly SolidColorBrush NoRing = new(Colors.Transparent);
 
@@ -41,9 +47,15 @@ namespace Scarlett.Surfaces
         private readonly TextBox _searchBox;
         private readonly FrontBlock _front = new("store_u");
 
-        /// <param name="view">The tab's page (ShellPage.xaml), with its header, search box and shelves below.</param>
+        /// <param name="view">The tab's page (ShellPage.xaml), arranged from its layout: its header, search box and shelves below.</param>
+        /// <param name="arrange">
+        /// Arranges the view from the Store's layout (the start's theme's own, or Scarlett Default's <c>store.json</c>, or
+        /// its last resort) with the Store's model and, when the layout reads an item's field, its games' fields; returns
+        /// the drawing, whose regions the cursor moves between. Called once the model is made, before anything else uses
+        /// the view's pieces.
+        /// </param>
         public StoreSurface(IShellHost host, StoreFeed feed, Grid view, TextBlock title, TextBlock info, Border searchFrame,
-            TextBox searchBox, ShelfView shelves)
+            TextBox searchBox, ShelfView shelves, Func<SurfaceModel, Func<IItemProjection>, RenderedLayout?> arrange)
         {
             _host = host;
             _feed = feed;
@@ -55,10 +67,15 @@ namespace Scarlett.Surfaces
             _shelves = shelves;
             _model = new StoreViewModel(() => feed.Shelves, () => feed.Loading, feed.Games, UnifiedStore.SearchAsync,
                 host.OpenStoreProduct, OpenViewAll);
+            var drawn = arrange(_model, () => Items);
+            var layout = drawn?.Plan ?? StoreLayout.LastResort();
+            _drawn = DrawnRegions.Of(drawn);
+            Focus = _drawn != null ? DrawnRegions.Focus(layout, _model, () => _drawn) : StoreLayout.Focus(layout);
             _model.ResultsChanged += ShowStore;
             _model.StatusChanged += UpdateInfo;
             feed.Changed += () =>
             {
+                _model.ShelvesChanged();
                 // Loading: the header steps aside and the shelves say so. Loaded: the front and shelves fill in, then their prices.
                 if (!_feed.Loading) PickFront();
                 ShowStore();
@@ -94,6 +111,7 @@ namespace Scarlett.Surfaces
 
         public bool HandleInput(PadButton button)
         {
+            if (_drawn != null && _drawn.Input(_host, this, button)) return true;
             switch (button)
             {
                 case PadButton.Y: _host.BeginSearch(); break;
@@ -117,6 +135,7 @@ namespace Scarlett.Surfaces
             // One cursor: while the search box has it, the shelves' ring steps aside.
             _searchFrame.BorderBrush = _host.SearchHasCursor(this) ? Palette.FocusRingBrush : NoRing;
             _shelves.SetRingVisible(_host.CursorInContent);
+            _drawn?.ShowCursor(_host, this);
         }
 
         private StoreTile Cursor(StoreItem tile) => new(tile.Id, _shelves.HeaderFocused);
@@ -233,6 +252,18 @@ namespace Scarlett.Surfaces
         }
 
         private static StoreItem ViewAllTile(int shelf, int count) => new() { Id = StoreViewModel.ViewAllId(shelf), Title = L10n.Format("ViewAll0", count), OpensList = true };
+
+        private StoreProjection? _items;
+
+        /// <summary>
+        /// The fields of the Store's games (<c>store.front</c>, <c>store.games</c>) for a layout's templates, in the shelves'
+        /// own words: the price as the game's page shows its cheapest copy, the badge as its tile shows it, and whether a
+        /// copy is installed. Made when first asked for; each field is worked out only when a template reads it.
+        /// </summary>
+        public IItemProjection Items => _items ??= new StoreProjection(
+            price: item => item is StoreGame g ? OfferPrice(g.Cheapest) : "",
+            badge: item => item is StoreGame g ? Badge(Tile(g)) : null,
+            installed: item => item is StoreGame g && _host.EntryForTitle(g.Title)?.Installed == true);
 
         /// <summary>Price (lowest across stores) or your status for a game tile.</summary>
         private string? Badge(StoreItem tile)

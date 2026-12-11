@@ -10,15 +10,17 @@ namespace Scarlett.Services
         internal enum Step
         {
             Device, DeviceControl, LivingRoom, Colors, HoldShortcuts, QuickResume, EnhancedSleep, Hibernate, SleepAnimation,
-            Home, Theme, Pages, SettingsLayout, AchievementPopups, Updates, SteamGridDb, Accounts, EmulatedGames, Community,
+            Home, Theme, Pages, SettingsLayout, AchievementPopups, QuickAccess, Updates, SteamGridDb, Accounts, EmulatedGames, Community,
         }
 
         /// <summary>
         /// What decides which pages setup has. A page that depends on an answer not given yet (or a search still
         /// running) is counted as coming, so the page count only ever shrinks as setup goes on.
         /// </summary>
+        /// <param name="QuickAccess">The device has buttons that can open Game Bar, so Quick access can take its place.</param>
         internal readonly record struct Facts(
-            bool LivingRoom, bool DeviceControl, bool HoldShortcuts, bool EnhancedSleep, bool Hibernate, bool SleepAnimation, bool EmulatedGames);
+            bool LivingRoom, bool DeviceControl, bool HoldShortcuts, bool EnhancedSleep, bool Hibernate, bool SleepAnimation, bool EmulatedGames,
+            bool QuickAccess = false);
 
         /// <summary>
         /// Every page in order. <paramref name="keep"/> (the page on screen) stays in even if its condition stopped
@@ -42,11 +44,11 @@ namespace Scarlett.Services
             Add(Step.Hibernate, facts.EnhancedSleep && facts.Hibernate);
             Add(Step.SleepAnimation, facts.EnhancedSleep && facts.SleepAnimation);
             // Settings layout: every device, after the other choices about how Scarlett looks. Achievement pop-ups: every
-            // device, after it.
-            steps.AddRange(new[]
-            {
-                Step.Home, Step.Theme, Step.Pages, Step.SettingsLayout, Step.AchievementPopups, Step.Updates, Step.SteamGridDb, Step.Accounts,
-            });
+            // device, after it. Quick access in place of Game Bar: after that, the other choice about what shows over a
+            // game, on a handheld with buttons that open Game Bar.
+            steps.AddRange(new[] { Step.Home, Step.Theme, Step.Pages, Step.SettingsLayout, Step.AchievementPopups });
+            Add(Step.QuickAccess, !facts.LivingRoom && facts.QuickAccess);
+            steps.AddRange(new[] { Step.Updates, Step.SteamGridDb, Step.Accounts });
             Add(Step.EmulatedGames, facts.EmulatedGames);
             steps.Add(Step.Community);
             return steps;

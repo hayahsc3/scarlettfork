@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Scarlett.Controls;
 using Scarlett.HostApi;
 using Scarlett.Layout;
+using Scarlett.Layout.Rendering;
 using Scarlett.Models;
 using Scarlett.Services;
 using Scarlett.Services.Downloads;
@@ -25,10 +26,15 @@ namespace Scarlett.Surfaces
     /// <see cref="LibraryViewModel"/>; the titles come from <see cref="LibraryFeed"/>. The game page, panels and the
     /// achievements a tile opens are the shell's, reached through <see cref="IShellHost"/>.
     /// </summary>
-    internal sealed class LibrarySurface : ISurface, ISearchable, IArtSurface, IRailSurface, IOptionsSurface, IWarmSurface, IFocusSurface
+    internal sealed class LibrarySurface : ISurface, ISearchable, IArtSurface, IRailSurface, IOptionsSurface, IWarmSurface, IFocusSurface, ILayoutSurface
     {
-        /// <summary>Its grid, the search bar above it (hidden in Downloads) and the rail of sections on its left.</summary>
+        /// <summary>Its grid, the search bar above it (hidden in Downloads) and the rail of sections on its left, as its layout names them.</summary>
         public FocusGraph Focus { get; }
+
+        /// <summary>The regions a theme's Library layout draws itself (a list or carousel of its tiles); null under Scarlett Default.</summary>
+        private readonly DrawnRegions? _drawn;
+
+        public RenderedLayout? Drawn => _drawn?.Layout;
 
         private static readonly SolidColorBrush NoRing = new(Colors.Transparent);
 
@@ -59,14 +65,19 @@ namespace Scarlett.Surfaces
         private enum GridCells { Covers, Squares, Icons }
 
         /// <param name="registry">Where the built-in collections are registered (library.collection) and the rail is read from.</param>
-        /// <param name="view">The tab's page (ShellPage.xaml), with the rail on the left and the grid or Downloads on the right.</param>
+        /// <param name="view">The tab's page (ShellPage.xaml), arranged from its layout: the rail on the left and the grid or Downloads on the right.</param>
         /// <param name="rail">The rail's rows; <paramref name="railIndicator"/> glides to the picked one.</param>
         /// <param name="count">The line above the grid: how many games, and the store they're narrowed to.</param>
         /// <param name="sortHint">X Sort and filter, with <paramref name="sortText"/> saying how the games are sorted.</param>
         /// <param name="downloadsScroll">Downloads' list, shown in the grid's place, with its rows in <paramref name="downloadsList"/>.</param>
+        /// <param name="arrange">
+        /// Arranges the view from the Library's layout (the start's theme's own, or Scarlett Default's <c>library.json</c>,
+        /// or its last resort) with the Library's model; returns the drawing, whose regions the cursor moves between.
+        /// Called once the model is made, before anything else uses the view's pieces.
+        /// </param>
         public LibrarySurface(IShellHost host, LibraryFeed feed, ContributionRegistry registry, Grid view, StackPanel rail, Border railIndicator, TextBlock count,
             CatalogSearchBar search, FrameworkElement sortHint, TextBlock sortText, CoverGrid grid, FrameworkElement downloadsScroll,
-            StackPanel downloadsList)
+            StackPanel downloadsList, Func<SurfaceModel, RenderedLayout?> arrange)
         {
             _host = host;
             _feed = feed;
@@ -75,7 +86,6 @@ namespace Scarlett.Surfaces
             _railIndicator = railIndicator;
             _count = count;
             _search = search;
-            Focus = ScreenRegions.Library(() => _search.Visibility == Visibility.Visible);
             _sortHint = sortHint;
             _sortText = sortText;
             _grid = grid;
@@ -88,6 +98,12 @@ namespace Scarlett.Surfaces
             _model = new LibraryViewModel(registry, ShellContributions.LibraryCollections, () => feed.Entries, () => LibraryService.Hidden,
                 () => SettingsStore.Data.HidePlayStats ? null : AchievementGamesInLibrary(), () => DownloadManager.Jobs.Count,
                 host.OpenEntry, host.OpenGame, host.OpenAchievements, host.OpenRecentUnlocks, host.OpenAddProgram, host.OpenAddEmulated);
+            var drawn = arrange(_model);
+            var layout = drawn?.Plan ?? LibraryLayout.LastResort();
+            _drawn = DrawnRegions.Of(drawn);
+            Focus = _drawn != null
+                ? DrawnRegions.Focus(layout, _model, () => _drawn, id => id != ScreenRegions.Search || _search.Visibility == Visibility.Visible)
+                : LibraryLayout.Focus(layout, () => _search.Visibility == Visibility.Visible);
             feed.OwnedChanged += Build;
             // Time played and achievements, turned on or off in Settings: the tiles and the Achievements section follow.
             HostEvents.Bus.Subscribe<SettingChanged>(e => { if (e.Setting == nameof(ScarlettSettingsData.HidePlayStats)) Build(); });
@@ -135,6 +151,7 @@ namespace Scarlett.Surfaces
 
         public bool HandleInput(PadButton b)
         {
+            if (_drawn != null && _drawn.Input(_host, this, b)) return true;
             switch (b)
             {
                 case PadButton.LT: StepSection(LibraryViewModel.PreviousSection); break;
@@ -175,6 +192,7 @@ namespace Scarlett.Surfaces
             _search.Selected = _host.SearchHasCursor(this);
             _grid.SetRingVisible(_host.CursorInContent);
             if (InDownloads) UpdateDownloadRows();
+            _drawn?.ShowCursor(_host, this);
         }
 
         private static void SetRing(FrameworkElement el, bool on)

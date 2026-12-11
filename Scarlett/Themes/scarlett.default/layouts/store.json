@@ -1,0 +1,20 @@
+{
+  "surface": "store",
+  "variants": {
+    "default": {
+      "type": "grid",
+      "rows": [44, "*"],
+      "rowSpacing": 10,
+      "focus": { "start": "main" },
+      "children": [
+        { "type": "grid", "columns": ["*", 360], "columnSpacing": 18, "children": [
+          { "type": "grid", "columns": ["auto", "*"], "columnSpacing": 12, "alignY": "center", "children": [
+            { "type": "part", "name": "store.title", "alignY": "top" },
+            { "type": "part", "name": "store.status", "column": 1, "alignY": "top" } ] },
+          { "type": "searchBar", "id": "search", "column": 1, "width": 360, "search": "store.search", "typed": "store.search.typed",
+            "down": "main", "back": "main" } ] },
+        { "type": "shelves", "id": "main", "row": 1, "items": "store.sections", "activate": "store.open", "up": "search" }
+      ]
+    }
+  }
+}

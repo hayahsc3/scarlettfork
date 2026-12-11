@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Scarlett.Models;
 
 namespace Scarlett.Services.Devices
@@ -21,6 +22,48 @@ namespace Scarlett.Services.Devices
         string KeyFor(string? id);
         /// <summary>Why the profiles can't be chosen on this device although it has them (a resource key), or null.</summary>
         string? UnsupportedReasonKey { get; }
+        /// <summary>The resource key of the line under the row that says what the choices do on this device.</summary>
+        string DescriptionKey => "FanModeDescription";
+        /// <summary>
+        /// The device's own mode runs the fan for now (a Legion Go's level in one of Lenovo's modes): the choice is kept and
+        /// written once it no longer does. A resource key that says so, or null while the choice is in force.
+        /// </summary>
+        string? HeldReasonKey => null;
+        /// <summary>The resource key of the short value shown in place of the choice while <see cref="HeldReasonKey"/> is set.</summary>
+        string HeldValueKey => "FanModeAutomatic";
+    }
+
+    /// <summary>
+    /// Power levels of the device's own: Silent, Performance and Turbo (the in-game menu's ids "silent", "perf", "turbo")
+    /// stand for watts this device decides, from a preset chosen in Settings (the maker's own modes first) with a value
+    /// per level that can be set apart from it. Where a device has none, the levels are Scarlett's fixed 13 / 17 / 25 W.
+    /// </summary>
+    internal interface IPowerLevels
+    {
+        /// <summary>The presets' ids, the device's own first.</summary>
+        string[] Presets { get; }
+        /// <summary>The preset in use (one of <see cref="Presets"/>).</summary>
+        string Preset { get; }
+        /// <summary>A preset's name, as a resource key.</summary>
+        string PresetKey(string preset);
+        /// <summary>The resource key of the line under the Power levels row, such as it being experimental here.</summary>
+        string DescriptionKey { get; }
+        /// <summary>Choose a preset: every level takes its values. Saved, and the limit in force follows.</summary>
+        void SetPreset(string preset);
+        /// <summary>The watts each level would take from <paramref name="preset"/>, lowest level first, before any is set apart (for a preview).</summary>
+        IReadOnlyList<int> PresetWatts(string preset);
+        /// <summary>The watts a level stands for now, or null for an id that isn't one of the levels.</summary>
+        int? Watts(string level);
+        /// <summary>The lowest and highest watts a level can be set to: the device's range, between its neighbours'.</summary>
+        (int Min, int Max) Range(string level);
+        /// <summary>Set a level's watts, apart from the preset (back at the preset's value it follows the preset again). Saved.</summary>
+        void SetWatts(string level, int watts);
+        /// <summary>A level is set apart from the preset.</summary>
+        bool Changed { get; }
+        /// <summary>Every level back to the preset's values. Saved.</summary>
+        void Reset();
+        /// <summary>The resource key of a quiet line under a level's row: what it runs as on this device now, or null.</summary>
+        string? LevelNoteKey(string level);
     }
 
     /// <summary>A limit the battery stops charging at, kinder to it on a device that is mostly plugged in.</summary>
@@ -32,6 +75,8 @@ namespace Scarlett.Services.Devices
         bool Set(int percent);
         /// <summary>Why the limit can't be set on this device although it has one (a resource key), or null.</summary>
         string? UnsupportedReasonKey { get; }
+        /// <summary>The resource key of the line under the row that says what the limits do on this device.</summary>
+        string DescriptionKey => "60Percent80Percent100PercentLowerIsKinder";
     }
 
     /// <summary>The device's own temperature and fan readings. Each is null while the device doesn't report it.</summary>
@@ -68,6 +113,27 @@ namespace Scarlett.Services.Devices
         bool RestartTasksInstalled { get; }
         /// <summary>Start a restart of only the gamepad. True when it was started.</summary>
         bool StartRestart();
+        /// <summary>The built-in gamepad as Windows sees it, which that restart switches; null where there is none.</summary>
+        IWindowsGamepad? WindowsGamepad { get; }
+        /// <summary>
+        /// A note for the setting that chooses how the controller is switched (a resource key), where that works
+        /// differently on this device; null for none.
+        /// </summary>
+        string? RestartNoteKey => null;
+    }
+
+    /// <summary>
+    /// The built-in gamepad as Windows sees it: the device GamepadRestart switches off and on, the way Device Manager
+    /// does, with tasks set up once (<see cref="IControllerPower.RestartTasksInstalled"/>).
+    /// </summary>
+    internal interface IWindowsGamepad
+    {
+        /// <summary>The device has its controller, so the tasks can be set up (may ask the hardware the first time).</summary>
+        bool ControllerPresent { get; }
+        /// <summary>Windows has the gamepad now: false while it is switched off. Takes a few milliseconds.</summary>
+        bool GamepadPresent();
+        /// <summary>Which device the tasks' setup looks for.</summary>
+        GamepadInterfaceIds Ids { get; }
     }
 
     /// <summary>Which edge of the screen a device's power button is nearest to.</summary>
@@ -89,6 +155,25 @@ namespace Scarlett.Services.Devices
         double HintInset { get; }
         /// <summary>The edge of the screen the power button is on.</summary>
         HintSide HintEdgeSide { get; }
+        /// <summary>
+        /// A round power button, this share of the screen's width across: the sleep screen's hint dips in as a half circle
+        /// that wide. Null for a long button (the ROG Ally's), drawn as a wider flat-bottomed dip.
+        /// </summary>
+        double? HintRoundDiameter => null;
+        /// <summary>A note under Enhanced sleep (a resource key), such as it being experimental here, or null.</summary>
+        string? NoteKey => null;
+        /// <summary>
+        /// The resource key of the line that says, before Enhanced sleep is turned on, that it asks once for
+        /// administrator approval (where PowerButtonAccess.NeedsTrace).
+        /// </summary>
+        string NeedsApprovalKey => "EnhancedSleepNeedsApproval";
+        /// <summary>The resource key of the line under Settings' Set up Enhanced sleep row.</summary>
+        string SetUpDescriptionKey => "SetUpEnhancedSleepDescription";
+        /// <summary>
+        /// Download mode's screen-off through the virtual display (Sleep.PanelOff) was proven on this device: the panel
+        /// truly off while the system stays awake. Only then is its set-up (Sleep.PanelOffSetup) offered.
+        /// </summary>
+        bool PanelOffProven => false;
     }
 
     /// <summary>The lights around the sticks, where Scarlett knows how to set them.</summary>
@@ -100,6 +185,108 @@ namespace Scarlett.Services.Devices
         void SetDark(bool dark);
         /// <summary>Why the lights can't be set on this device although it has them (a resource key), or null.</summary>
         string? UnsupportedReasonKey { get; }
+        /// <summary>A note under the lighting switch (a resource key), such as it being experimental here, or null.</summary>
+        string? NoteKey { get; }
+        /// <summary>How the lights are set on the controller itself (AllyLighting does the rest), or null where Scarlett can't.</summary>
+        IControllerLights? Controller { get; }
+    }
+
+    /// <summary>
+    /// Vibration strength on a controller that takes only that (no dead zones), from the shared vibration settings
+    /// (ControllerFeel's percent steps, a default and per-game values). The Ally's is part of <see cref="IControllerConfig.Feel"/>.
+    /// </summary>
+    internal interface IVibrationStrength
+    {
+        /// <summary>A note for the vibration row (a resource key), such as it being experimental here, or null.</summary>
+        string? NoteKey { get; }
+        /// <summary>The user changed a vibration strength on this device (before it is saved): from now on the stored values are this device's to write.</summary>
+        void UserChanged();
+        /// <summary>
+        /// The strength for the context in front, in percent (null or 100: the device's own). Called on every context
+        /// change and settings save: writes, off the calling thread, only when it differs from what was last written,
+        /// and only values the user picked on this device.
+        /// </summary>
+        void Apply(int? percent);
+    }
+
+    /// <summary>
+    /// The controller's touchpad switched on or off: one setting for the device, not per game. Nothing is written until
+    /// the user switches it on this device; that choice is remembered and sent again whenever the controller may have
+    /// lost it (start, a wake, a reattach).
+    /// </summary>
+    internal interface ITouchpadSwitch
+    {
+        /// <summary>A note for the row (a resource key), such as it being experimental here, or null.</summary>
+        string? NoteKey { get; }
+        /// <summary>Why it can't be switched now (a resource key), or null when it can.</summary>
+        string? UnavailableReasonKey { get; }
+        /// <summary>It can be switched now.</summary>
+        bool Available => UnavailableReasonKey == null;
+        /// <summary>On or off as the controller said at the last read; null while unknown (not read yet, no read command, no answer).</summary>
+        bool? Reported { get; }
+        /// <summary>The user's choice on this device; null while none was made here.</summary>
+        bool? Chosen { get; }
+        /// <summary>What the row shows: the choice, else what the controller said, else on (a touchpad's own state).</summary>
+        bool On => Chosen ?? Reported ?? true;
+        /// <summary>The user switched it (on this device): remembered and saved here, written off the calling thread.</summary>
+        void Set(bool on);
+        /// <summary>Once, at start: read it, and send the choice again each time the controller comes back.</summary>
+        void Start();
+        /// <summary>
+        /// Held off for a while whatever the user chose (a sleep screen is up: a tap on the touchpad there is a click
+        /// that takes the screen from it), and given back afterwards: the user's choice, else as the controller said
+        /// before. Their choice is not changed. A hold left behind by a run that ended is given back at the next start.
+        /// </summary>
+        void HoldOff(bool hold);
+    }
+
+    /// <summary>
+    /// The light of the power button, on or off: one setting for the device. Nothing is written until the user switches
+    /// it on this device; after that the choice is written again whenever the firmware may have dropped it (start, a
+    /// wake), and only where the light reads otherwise.
+    /// </summary>
+    internal interface IPowerLight
+    {
+        /// <summary>A note for the row (a resource key), such as it being experimental here, or null.</summary>
+        string? NoteKey { get; }
+        /// <summary>Why it can't be switched now (a resource key), or null when it can.</summary>
+        string? UnavailableReasonKey { get; }
+        /// <summary>It can be switched now.</summary>
+        bool Available => UnavailableReasonKey == null;
+        /// <summary>The firmware said it has no such light: the row is hidden.</summary>
+        bool Absent { get; }
+        /// <summary>On or off as the light read last; null while unknown (not read yet, no answer).</summary>
+        bool? Reported { get; }
+        /// <summary>The user's choice on this device; null while none was made here.</summary>
+        bool? Chosen { get; }
+        /// <summary>What the row shows: the light as read, else the choice, else on (the light's own state).</summary>
+        bool On => Reported ?? Chosen ?? true;
+        /// <summary>The user switched it (on this device): remembered and saved here, written off the calling thread.</summary>
+        void Set(bool on);
+        /// <summary>Once, at start: read it whenever the firmware can be asked, and write the choice again where it reads otherwise.</summary>
+        void Start();
+        /// <summary>What <see cref="On"/> or <see cref="Absent"/> say may have changed (any thread).</summary>
+        event Action? Changed;
+    }
+
+    /// <summary>
+    /// Back buttons the controller itself sends as gamepad buttons, set with its own remap command: which buttons can
+    /// (DeviceButtonInfo.RemapCode) and what they are set to (a press set to a controller button in the device button
+    /// maps) are decided elsewhere; this writes it. Written only while Scarlett controls the device and no other control
+    /// app has the controller. Only buttons Scarlett mapped are ever written back to disabled, so a mapping made in the
+    /// maker's software stays; handing the device back disables every mapping Scarlett left.
+    /// </summary>
+    internal interface IBackButtonRemap
+    {
+        /// <summary>A note for the back buttons page (a resource key), such as it being experimental here, or null.</summary>
+        string? NoteKey { get; }
+        /// <summary>Once, at start: write again when the controller comes back or Scarlett takes control, and clear on a hand-back.</summary>
+        void Start();
+        /// <summary>
+        /// The state the maps want now (button id → controller button; null: disabled), for every button that can be
+        /// one. Writes, off the calling thread and one write at a time, only what differs from what was written last.
+        /// </summary>
+        void Apply(IReadOnlyDictionary<string, GamepadInputId?> wanted);
     }
 
     /// <summary>What the built-in controller's own chip takes from Scarlett, and which of its inputs are its own.</summary>
@@ -115,6 +302,12 @@ namespace Scarlett.Services.Devices
         bool IsBackButton(GamepadInputId id);
         /// <summary>A gamepad with these USB ids is this device's own controller, not one plugged in.</summary>
         bool IsBuiltInGamepad(ushort vendorId, ushort productId);
+        /// <summary>Vibration strength alone, where the controller takes it without the dead zones of <see cref="Feel"/>; null otherwise.</summary>
+        IVibrationStrength? Vibration { get; }
+        /// <summary>The touchpad's on / off switch, where Scarlett knows the controller's command; null otherwise.</summary>
+        ITouchpadSwitch? Touchpad { get; }
+        /// <summary>Back buttons sent as controller buttons by the controller itself, where Scarlett knows its command; null otherwise.</summary>
+        IBackButtonRemap? BackButtons { get; }
     }
 
     /// <summary>The device's extra front buttons, as far as Scarlett handles them.</summary>

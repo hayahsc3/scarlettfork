@@ -66,10 +66,10 @@ namespace Scarlett.Surfaces
             {
                 if (applying || item.Tag is not ArtChoice choice) return;
                 applying = true;
-                _host.ShowToast(L10n.Format("Applying0", name), spinner: true);
+                _host.ShowToast(L10n.Format("Applying0", name), NoticeKind.Working);
                 var file = await ArtworkService.SetChoiceAsync(g, kind, choice.Url);
                 applying = false;
-                if (file == null) { _host.ShowToast(L10n.Get("CouldnTDownloadThatImage")); return; }
+                if (file == null) { _host.ShowToast(L10n.Get("CouldnTDownloadThatImage"), NoticeKind.Error); return; }
                 if (_host.TopPanel == p) _host.CloseAllPanels();
                 RefreshArtworkViews();
                 _host.ShowToast(L10n.Get("ArtworkUpdated"));
@@ -184,7 +184,7 @@ namespace Scarlett.Surfaces
                 new PadRow { Label = L10n.Get("FixXboxArtwork"), Glyph = "\uE72C", Invoke = async () =>
                     {
                         _host.ClosePanel();
-                        _host.ShowToast(L10n.Get("LookingForXboxArtworkThatFits"), spinner: true, ms: 60000);
+                        _host.ShowToast(L10n.Get("LookingForXboxArtworkThatFits"), NoticeKind.Working);
                         try
                         {
                             int updated = await ArtworkService.RefreshXboxTileArtAsync(xboxGames);
@@ -199,7 +199,7 @@ namespace Scarlett.Surfaces
                         catch (Exception ex)
                         {
                             DebugLogger.Log($"[Art] artwork refresh failed: {ex.Message}");
-                            _host.ShowToast(L10n.Get("CouldnTRefreshXboxArtwork"));
+                            _host.ShowToast(L10n.Get("CouldnTRefreshXboxArtwork"), NoticeKind.Error);
                         }
                     } },
                 new PadRow { Label = L10n.Get("KeepCurrentArtwork"), Glyph = "\uE73E", Invoke = _host.ClosePanel },

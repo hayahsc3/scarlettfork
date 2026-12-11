@@ -188,12 +188,30 @@ namespace Scarlett.Services
             try { sid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value; }
             catch (Exception ex) { DebugLogger.Log("[FPS] couldn't read this account: " + ex.Message); return (-1, null); }
             if (!FpsSetup.IsSid(sid)) { DebugLogger.Log("[FPS] couldn't read this account's identifier"); return (-1, null); }
-            string script = Sleep.PowerButtonAccess.SetupScript(sid!, grant);
-            if (ElevatedCommand.Arguments(script) is not { } arguments)
+            // Enhanced sleep's prompt also sets up download mode's screen-off where it's wanted: one prompt, not two.
+            string part = grant ? Sleep.PanelOffSetup.RideAlongScript() : "";
+            try
             {
-                DebugLogger.Log($"[FPS] the setup script ({script.Length} characters) is too long for Windows to start, even compressed");
-                return (-1, null);
+                string script = Sleep.PowerButtonAccess.SetupScript(sid!, grant, part);
+                string? arguments = ElevatedCommand.Arguments(script);
+                if (arguments == null && part.Length > 0)
+                {
+                    DebugLogger.Log($"[FPS] the setup script with the screen-off set-up ({script.Length} characters) is too long for Windows to start; asking without it");
+                    script = Sleep.PowerButtonAccess.SetupScript(sid!, grant);
+                    arguments = ElevatedCommand.Arguments(script);
+                }
+                if (arguments == null)
+                {
+                    DebugLogger.Log($"[FPS] the setup script ({script.Length} characters) is too long for Windows to start, even compressed");
+                    return (-1, null);
+                }
+                return await RunElevatedAsync(arguments, grant);
             }
+            finally { if (part.Length > 0) Sleep.PanelOffSetup.RodeAlong(); }
+        }
+
+        private static async Task<(int? StartError, int? ExitCode)> RunElevatedAsync(string arguments, bool grant)
+        {
             DebugLogger.Log($"[FPS] asking for admin to let this account read the graphics events and add it to Performance Log Users{(grant ? " and let it follow the power button" : "")}");
             try
             {

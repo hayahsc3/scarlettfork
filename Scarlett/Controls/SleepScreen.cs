@@ -285,13 +285,24 @@ namespace Scarlett.Controls
         // ── Power button hint ───────────────────────────────────────────
 
         /// <summary>
-        /// How far in from the screen's right edge the hint is centred, as a share of the screen's width. Every Ally
+        /// How far in from the power button's edge the hint is centred, as a share of the screen's width. Every Ally
         /// has its power button on the top edge at the right: just past the screen's corner on the Xbox Ally models
         /// (so the hint sits in the corner), a little further in on the ROG Ally and Ally X. The layout below is made for
-        /// the right edge: the device's <see cref="IPowerButton.HintEdgeSide"/> isn't read yet, as no device Enhanced
-        /// sleep runs on has its button on the left.
+        /// the right edge, and mirrored for a button on the left (<see cref="PowerButtonOnLeft"/>).
         /// </summary>
         private static double PowerButtonInset => Handheld.Current.PowerButton?.HintInset ?? 0.058;
+
+        /// <summary>The power button is on the top edge at the left (the Legion Go 2): <see cref="UnderPowerButton"/> mirrors.</summary>
+        private static bool PowerButtonOnLeft => Handheld.Current.PowerButton?.HintEdgeSide == HintSide.Left;
+
+        /// <summary>
+        /// From this far in, the words under the hint are centred under the button: closer to the corner they line up
+        /// with the screen's edge instead, as there is no room to centre them.
+        /// </summary>
+        private const double CentredLabelInset = 0.15;
+
+        /// <summary>A round power button (every Legion), its width as a share of the screen's; null for the Ally's long one.</summary>
+        private static double? RoundButton => Handheld.Current.PowerButton?.HintRoundDiameter;
 
         /// <summary>
         /// The power button is held down (true) or let go: the hint's bulge dips a little further while it is held.
@@ -319,24 +330,39 @@ namespace Scarlett.Controls
         private FrameworkElement BuildPowerButtonHint(Motion motion, int fromMs, int untilMs, out ScaleTransform pop, bool pressedOut = false, int? labelFromMs = null)
         {
             const double BulgeWidth = 136, BulgeDepth = 15;
+            // A round button dips in as a half circle seen edge on, as wide as the button and a quarter of that deep.
+            const double RoundDepth = 0.24;
+            double? round = RoundButton;
 
-            // The edge drops quickly on each side and runs flat along the bottom, the width of the button; every
-            // turn is rounded, so it still reads as cloth being pushed in and not as a box.
-            const double Side = 0.25; // each side's share of the width
-            Windows.Foundation.Point At(double x, double y) => new(BulgeWidth * x, BulgeDepth * y);
-            var dip = new PathFigure { StartPoint = At(0, 0), IsClosed = true };
-            dip.Segments.Add(new BezierSegment { Point1 = At(Side * 0.5, 0), Point2 = At(Side * 0.5, 1), Point3 = At(Side, 1) });
-            dip.Segments.Add(new LineSegment { Point = At(1 - Side, 1) });
-            dip.Segments.Add(new BezierSegment { Point1 = At(1 - Side * 0.5, 1), Point2 = At(1 - Side * 0.5, 0), Point3 = At(1, 0) });
             var shape = new PathGeometry();
-            shape.Figures.Add(dip);
+            if (round == null)
+            {
+                // The edge drops quickly on each side and runs flat along the bottom, the width of the button; every
+                // turn is rounded, so it still reads as cloth being pushed in and not as a box.
+                const double Side = 0.25; // each side's share of the width
+                Windows.Foundation.Point At(double x, double y) => new(BulgeWidth * x, BulgeDepth * y);
+                var dip = new PathFigure { StartPoint = At(0, 0), IsClosed = true };
+                dip.Segments.Add(new BezierSegment { Point1 = At(Side * 0.5, 0), Point2 = At(Side * 0.5, 1), Point3 = At(Side, 1) });
+                dip.Segments.Add(new LineSegment { Point = At(1 - Side, 1) });
+                dip.Segments.Add(new BezierSegment { Point1 = At(1 - Side * 0.5, 1), Point2 = At(1 - Side * 0.5, 0), Point3 = At(1, 0) });
+                shape.Figures.Add(dip);
+            }
+            else
+            {
+                // The lower half of an ellipse in a unit box (two quarter arcs as Béziers), stretched to the button's size.
+                const double K = 0.5523; // a quarter circle's Bézier handle
+                var dip = new PathFigure { StartPoint = new(0, 0), IsClosed = true };
+                dip.Segments.Add(new BezierSegment { Point1 = new(0, K), Point2 = new(0.5 - K * 0.5, 1), Point3 = new(0.5, 1) });
+                dip.Segments.Add(new BezierSegment { Point1 = new(0.5 + K * 0.5, 1), Point2 = new(1, K), Point3 = new(1, 0) });
+                shape.Figures.Add(dip);
+            }
 
             // Two scales from the edge: one for popping out and swelling, one for the button being held.
             pop = new ScaleTransform { ScaleY = 0 };
             _press = new ScaleTransform();
             var bulge = new Path
             {
-                Data = shape, Width = BulgeWidth, Height = BulgeDepth,
+                Data = shape, Width = BulgeWidth, Height = BulgeDepth, Stretch = round == null ? Stretch.None : Stretch.Fill,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
                 RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0), RenderTransform = new TransformGroup { Children = { pop, _press } },
                 // Brightest at the edge it hangs from, softer towards its tip.
@@ -381,9 +407,27 @@ namespace Scarlett.Controls
                     },
                 },
             };
+            if (PowerButtonOnLeft && label.Children[1] is TextBlock words)
+            {
+                // In the mirrored hint (UnderPowerButton) the words still read left to right, and line up on the side
+                // nearest the button.
+                words.FlowDirection = FlowDirection.LeftToRight;
+                words.TextAlignment = TextAlignment.Left;
+            }
 
             var hint = UnderPowerButton();
             hint.VerticalAlignment = VerticalAlignment.Top;
+            if (round is { } across)
+            {
+                // The button's width is a share of the screen's: sized from the hint, which spans the screen.
+                void Fit(double screen)
+                {
+                    bulge.Width = Math.Max(24, screen * across);
+                    bulge.Height = bulge.Width * RoundDepth;
+                }
+                Fit(1280);
+                hint.SizeChanged += (_, e) => { if (e.NewSize.Width > 0) Fit(e.NewSize.Width); };
+            }
             hint.Opacity = 0;
             foreach (var part in new FrameworkElement[] { glow, _pressGlow, bulge })
             {
@@ -393,7 +437,16 @@ namespace Scarlett.Controls
             int labelFrom = labelFromMs ?? fromMs;
             if (labelFrom >= 0)
             {
-                Grid.SetColumnSpan(label, 2);
+                if (PowerButtonInset >= CentredLabelInset)
+                {
+                    // A button well in from the corner (the Legion Go 2's): the words go right under it, centred.
+                    Grid.SetColumn(label, 1);
+                    label.FlowDirection = FlowDirection.LeftToRight;
+                    label.HorizontalAlignment = HorizontalAlignment.Center;
+                    label.Margin = new Thickness(0, 46, 0, 0);
+                    if (label.Children[1] is TextBlock centred) centred.TextAlignment = TextAlignment.Center;
+                }
+                else Grid.SetColumnSpan(label, 2);
                 hint.Children.Add(label);
                 if (labelFrom != fromMs)
                 {
@@ -428,12 +481,14 @@ namespace Scarlett.Controls
 
         /// <summary>
         /// A grid whose second column is centred under the power button: two columns put that centre the right share of
-        /// the width in from the edge, whatever the screen's size.
+        /// the width in from the edge, whatever the screen's size. For a button on the left edge the grid is mirrored
+        /// (right to left), so the same column, and everything laid out in it, sits that far in from the left.
         /// </summary>
         private static Grid UnderPowerButton()
         {
             double inset = PowerButtonInset;
             var grid = new Grid { IsHitTestVisible = false };
+            if (PowerButtonOnLeft) grid.FlowDirection = FlowDirection.RightToLeft;
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - 2 * inset, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2 * inset, GridUnitType.Star) });
             return grid;

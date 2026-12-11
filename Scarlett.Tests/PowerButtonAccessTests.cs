@@ -227,14 +227,14 @@ namespace Scarlett.Tests
             Assert.Equal(expected, FpsSetup.Result(null, exitCode, mayTrace: false));
 
         [Fact]
-        public void OnlyTheAllysWithoutAnXboxButtonNeedIt()
+        public void OnlyTheHandheldsWithoutAKnownHidButtonNeedIt()
         {
-            Assert.True(PowerButtonAccess.NeedsTrace(isAlly: true, modelHasXboxButton: false, traceOverride: false)); // Ally, Ally X
-            Assert.True(PowerButtonAccess.NeedsTrace(isAlly: true, modelHasXboxButton: null, traceOverride: false)); // a newer Ally
-            Assert.False(PowerButtonAccess.NeedsTrace(isAlly: true, modelHasXboxButton: true, traceOverride: false)); // Xbox Allys
-            Assert.False(PowerButtonAccess.NeedsTrace(isAlly: false, modelHasXboxButton: null, traceOverride: false)); // not an Ally
-            Assert.True(PowerButtonAccess.NeedsTrace(isAlly: true, modelHasXboxButton: true, traceOverride: true)); // developer override
-            Assert.True(PowerButtonAccess.NeedsTrace(isAlly: false, modelHasXboxButton: null, traceOverride: true));
+            Assert.True(PowerButtonAccess.NeedsTrace(traceFamily: true, modelHasXboxButton: false, traceOverride: false)); // Ally, Ally X
+            Assert.True(PowerButtonAccess.NeedsTrace(traceFamily: true, modelHasXboxButton: null, traceOverride: false)); // a newer Ally, a Legion Go
+            Assert.False(PowerButtonAccess.NeedsTrace(traceFamily: true, modelHasXboxButton: true, traceOverride: false)); // Xbox Allys
+            Assert.False(PowerButtonAccess.NeedsTrace(traceFamily: false, modelHasXboxButton: null, traceOverride: false)); // any other PC
+            Assert.True(PowerButtonAccess.NeedsTrace(traceFamily: true, modelHasXboxButton: true, traceOverride: true)); // developer override
+            Assert.True(PowerButtonAccess.NeedsTrace(traceFamily: false, modelHasXboxButton: null, traceOverride: true));
         }
 
         [Theory]

@@ -1,4 +1,5 @@
 using Scarlett.Layout;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Xunit;
@@ -70,15 +71,12 @@ namespace Scarlett.Tests
             Assert.Null(root.Children[1].Orientation);
         }
 
-        [Theory]
-        [InlineData("coverGrid")]
-        [InlineData("shelves")]
-        [InlineData("padList")]
-        [InlineData("rail")]
-        public void ANodeTypeNotDrawnYetIsAnError(string type)
+        // Every node type the catalog knows is drawn now that each screen has its layout, so no layout is refused for
+        // using one that isn't.
+        [Fact]
+        public void EveryNodeTypeIsDrawn()
         {
-            var (_, problems) = Resolve($$"""{ "type": "layer", "children": [ { "type": "spacer" }, { "type": "{{type}}" } ] }""");
-            Assert.True(problems.Exists(p => p.IsError && p.Path == "$.variants.default.children[1].type"), string.Join("\n", problems));
+            Assert.Equal(LayoutCatalog.NodeTypes.Keys.OrderBy(t => t, StringComparer.Ordinal), LayoutResolver.Drawn.OrderBy(t => t, StringComparer.Ordinal));
         }
 
         [Fact]
@@ -99,17 +97,117 @@ namespace Scarlett.Tests
             Assert.True(spacer.Not);
         }
 
-        [Fact]
-        public void ATokenWhereANumberGoesIsAnErrorUntilTokenValuesAreApplied()
+        /// <summary>Measure token values, as a theme's chain gives them.</summary>
+        private static TokenValues Measures(params (string Name, double Value)[] values) =>
+            TokenValues.From(new Dictionary<string, IReadOnlyDictionary<string, LayoutValue>>
+            {
+                ["measures"] = values.ToDictionary(v => v.Name, v => LayoutValue.Of(v.Value), StringComparer.Ordinal),
+                ["radii"] = new Dictionary<string, LayoutValue> { ["radiusMedium"] = LayoutValue.Of(10) },
+            });
+
+        private static (LayoutPlan? Plan, List<LayoutProblem> Problems) Resolve(string variant, TokenValues tokens)
         {
+            var parsed = new List<LayoutProblem>();
+            var layout = LayoutParser.ParseLayout(File, $$"""{ "surface": "home", "variants": { "default": {{variant}} } }""", parsed);
+            Assert.Empty(parsed);
+            var problems = new List<LayoutProblem>();
+            return (LayoutResolver.Resolve(layout!, LayoutFile.DefaultVariant, problems, tokens: () => tokens), problems);
+        }
+
+        // Sizes take measure tokens (sections 1 and 8): a place's sizes and margin, a container's spacing and padding and
+        // a grid's lengths are read from the theme's values when the plan is built, so the plan holds pixels.
+        [Fact]
+        public void AMeasureTokenWhereAPlaceGoesIsReadFromTheThemesValues()
+        {
+            var tokens = Measures(("homeRow.rowLeft", 64), ("homeRow.tileGap", 12), ("gameMenu.topBarHeight", 56), ("homeRow.focusHeight", 232));
+            var (plan, problems) = Resolve("""
+                { "type": "grid", "rows": ["gameMenu.topBarHeight", "*"], "rowSpacing": "homeRow.tileGap", "padding": "homeRow.tileGap", "children": [
+                  { "type": "stack", "spacing": "homeRow.tileGap", "margin": ["homeRow.rowLeft", 0, 8, "homeRow.tileGap"],
+                    "height": "homeRow.focusHeight", "minWidth": "homeRow.rowLeft", "maxHeight": "homeRow.focusHeight" },
+                  { "type": "spacer", "row": 1, "width": "homeRow.rowLeft", "margin": "homeRow.tileGap" } ] }
+                """, tokens);
+
+            Assert.Empty(problems);
+            var root = plan!.Root;
+            Assert.Equal(new[] { new PlanLength(PlanLengthKind.Pixels, 56), new PlanLength(PlanLengthKind.Star, 1) }, root.Rows);
+            Assert.Equal(12.0, root.RowSpacing);
+            Assert.Equal(new PlanThickness(12, 12, 12, 12), root.Padding);
+            var stack = root.Children[0];
+            Assert.Equal(12.0, stack.Spacing);
+            Assert.Equal(new PlanPlacement { Margin = new PlanThickness(64, 0, 8, 12), Height = 232, MinWidth = 64, MaxHeight = 232 }, stack.Placement);
+            Assert.Equal(new PlanPlacement { Row = 1, Width = 64, Margin = new PlanThickness(12, 12, 12, 12) }, root.Children[1].Placement);
+        }
+
+        [Fact]
+        public void ATokenOfAnotherKindWhereAPlaceGoesIsAnError()
+        {
+            var tokens = Measures(("homeRow.rowLeft", 64));
+            var (_, problems) = Resolve("""{ "type": "layer", "children": [ { "type": "spacer", "width": "radiusMedium" } ] }""", tokens);
+            AssertOnlyError(problems, "$.variants.default.children[0].width");
+            Assert.Contains("is a radius token", problems[0].Message);
+
+            (_, problems) = Resolve("""{ "type": "layer", "children": [ { "type": "spacer", "margin": [8, "accent"] } ] }""", tokens);
+            AssertOnlyError(problems, "$.variants.default.children[0].margin[1]");
+            Assert.Contains("is a color token", problems[0].Message);
+
+            (_, problems) = Resolve("""{ "type": "stack", "spacing": "noSuchToken" }""", tokens);
+            AssertOnlyError(problems, "$.variants.default.spacing");
+            Assert.Contains("isn't a token", problems[0].Message);
+        }
+
+        [Fact]
+        public void AMeasureTokenWithNoValueIsAnError()
+        {
+            // Without the theme's values (a resolve that isn't given them) a measure token has nothing to give.
             var (_, problems) = Resolve("""{ "type": "layer", "children": [ { "type": "spacer", "width": "homeRow.focusHeight" } ] }""");
             AssertOnlyError(problems, "$.variants.default.children[0].width");
+            Assert.Contains("has no value", problems[0].Message);
+        }
 
-            (_, problems) = Resolve("""{ "type": "layer", "children": [ { "type": "spacer", "margin": [8, "homeRow.rowLeft"] } ] }""");
-            AssertOnlyError(problems, "$.variants.default.children[0].margin[1]");
+        // The values are the theme's over its base's: a package that sets a measure gives its own, and one that doesn't
+        // gets its base's, ending in Scarlett Default's.
+        [Fact]
+        public void AMeasureTokenTakesThePackagesValueOverItsBases()
+        {
+            static string Manifest(string id) =>
+                $$"""{ "schemaVersion": 1, "kind": "theme", "apiVersion": 1, "id": "{{id}}", "name": "{{id}}", "version": "1.0.0", "theme": "theme.json" }""";
+            const string home = """
+                { "surface": "home", "variants": { "default": { "type": "grid", "focus": { "start": "row" }, "children": [
+                  { "type": "part", "name": "home.hero.buttons", "id": "hero", "margin": ["homeRow.rowLeft", "homeRow.tileGap"], "down": "row" },
+                  { "type": "carousel", "id": "row", "items": "home.games", "previous": "home.previous", "next": "home.next",
+                    "activate": "home.open", "y": "home.close", "tile": "home-tile", "up": "hero" } ] } } }
+                """;
+            var defaults = new MemoryPackageFiles(new Dictionary<string, string>
+            {
+                ["manifest.json"] = Manifest(ThemeLoader.DefaultId),
+                ["theme.json"] = """
+                    { "apiVersion": 1, "measures": { "homeRow.rowLeft": 64, "homeRow.tileGap": 12 },
+                      "templates": { "home-tile": "builtIn" }, "layouts": { "home": "layouts/home.json" } }
+                    """,
+                ["layouts/home.json"] = home,
+            });
+            var theme = new MemoryPackageFiles(new Dictionary<string, string>
+            {
+                ["manifest.json"] = Manifest("test.measures"),
+                ["theme.json"] = """{ "apiVersion": 1, "measures": { "homeRow.rowLeft": 40 } }""",
+            });
+            IPackageFiles? Find(string id) => id == ThemeLoader.DefaultId ? defaults : null;
 
-            (_, problems) = Resolve("""{ "type": "stack", "spacing": "homeRow.tileGap" }""");
-            AssertOnlyError(problems, "$.variants.default.spacing");
+            var own = SurfaceLayout.Build(theme, Find, "home");
+            Assert.DoesNotContain(own.Problems, p => p.IsError);
+            Assert.Equal(new PlanThickness(40, 12, 40, 12), own.Plan!.Root.Children[0].Placement.Margin);
+
+            var inherited = SurfaceLayout.Build(defaults, Find, "home");
+            Assert.Equal(new PlanThickness(64, 12, 64, 12), inherited.Plan!.Root.Children[0].Placement.Margin);
+        }
+
+        // Scarlett Default writes every measure out, so a theme built on it always has a value for one.
+        [Fact]
+        public void ScarlettDefaultGivesEveryMeasureAValue()
+        {
+            var loaded = ThemeLoader.LoadAndValidate(new FolderPackageFiles(LayoutCatalogTests.DefaultPackageFolder()), _ => null);
+            foreach (var (name, kind) in LayoutCatalog.Tokens)
+                if (kind == TokenKind.Measure) Assert.True(loaded.Theme!.Values.Numbers.ContainsKey(name), $"Scarlett Default gives {name} no value.");
         }
 
         [Fact]

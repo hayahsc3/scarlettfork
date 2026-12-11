@@ -263,7 +263,7 @@ namespace Scarlett.Surfaces
             DebugLogger.Log($"[Onboarding] tour: {stop}");
         }
 
-        /// <summary>The button that opens Scarlett's menu over a game: the Ally's Command Center, the Legion Go's Legion R.</summary>
+        /// <summary>The button that opens Scarlett's menu over a game: the Ally's Command Center, the Legion Go's Legion L.</summary>
         private static string MenuButton => Services.Devices.Handheld.Current.DeviceButtons?.MenuButtonName ?? "Command Center";
 
         /// <summary>

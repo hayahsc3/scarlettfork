@@ -19,7 +19,8 @@ namespace Scarlett.Controls
     /// Settings → Controller: the device picture in the middle and a label for every button down both sides, each
     /// connected to its button (left: LT, LB, left stick click, D-pad, left back paddle; right: RT, RB, A B X Y, right
     /// stick click, right back paddle), then the device's own buttons on their side (Command Center, Library…), which
-    /// have no line. A label shows the button's primary function (a device button: its press and hold) and, where the
+    /// have no line. The device's own back buttons (a Legion Go's Y1–Y3, M1–M3 and wheel click) are one "Back buttons"
+    /// entry in the foot, between the triggers entry and the gyro aiming entry, which opens a list of them. A label shows the button's primary function (a device button: its press and hold) and, where the
     /// device has the secondary layer, its secondary function under it. A B X Y and the D-pad are one label each. Above:
     /// the map being edited and the state of the secondary layer; below: one entry for the triggers and reset.
     /// The control only shows and navigates; what A, X and Y do is up to the page (the events below). Everything it
@@ -31,9 +32,11 @@ namespace Scarlett.Controls
     {
         /// <summary>
         /// A label: one button, or a group of four edited together (A B X Y, the D-pad), or a device button
-        /// (<paramref name="DeviceButton"/>: its id for <see cref="ControllerMap"/>; it has no gamepad buttons).
+        /// (<paramref name="DeviceButton"/>: its id for <see cref="ControllerMap"/>; it has no gamepad buttons), or the
+        /// device's back buttons together (<paramref name="DeviceGroup"/>: their ids, in order).
         /// </summary>
-        internal sealed record Label(string Name, IReadOnlyList<GamepadInputId> Buttons, bool Left, string? DeviceButton = null)
+        internal sealed record Label(string Name, IReadOnlyList<GamepadInputId> Buttons, bool Left, string? DeviceButton = null,
+            IReadOnlyList<string>? DeviceGroup = null)
         {
             public bool IsGroup => Buttons.Count > 1;
             /// <summary>The (first) gamepad button; not for a device button's label, which has none.</summary>
@@ -45,7 +48,7 @@ namespace Scarlett.Controls
 
         /// <summary>
         /// The labels of each side, top to bottom; the back paddles only where the device has them, then the device's
-        /// own buttons on their side (omitted from the Desktop map).
+        /// own front buttons on their side (omitted from the Desktop map). Its own back buttons are <see cref="BackGroup"/>.
         /// </summary>
         public static (List<Label> Left, List<Label> Right) Labels(bool desktop)
         {
@@ -68,9 +71,20 @@ namespace Scarlett.Controls
             if (!desktop)
             {
                 foreach (var button in ControllerMap.DeviceButtonList())
-                    (button.Left ? left : right).Add(new Label(button.Name, Array.Empty<GamepadInputId>(), button.Left, button.Id));
+                    if (!button.Back) (button.Left ? left : right).Add(new Label(button.Name, Array.Empty<GamepadInputId>(), button.Left, button.Id));
             }
             return (left, right);
+        }
+
+        /// <summary>
+        /// The device's own back buttons as one label, whose menu lists them (the picture shows the front, so they are
+        /// an entry in the foot rather than a label beside it); null where the device has none, and in the Desktop map.
+        /// </summary>
+        public static Label? BackGroup(bool desktop)
+        {
+            if (desktop) return null;
+            var back = ControllerMap.DeviceButtonList().Where(button => button.Back).Select(button => button.Id).ToList();
+            return back.Count == 0 ? null : new Label(L10n.Get("BackButtons"), Array.Empty<GamepadInputId>(), false, DeviceGroup: back);
         }
 
         // The app's row card colours (PadList, SettingsHub).
@@ -136,16 +150,29 @@ namespace Scarlett.Controls
         {
             FontSize = TypeRamp.BodySmall, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        /// <summary>The foot's row: the triggers entry, and beside it the gyro aiming entry where the page adds one.</summary>
+        /// <summary>
+        /// The foot's row: the triggers entry, then the back buttons entry where the device has its own back buttons,
+        /// then the gyro aiming entry where the page adds one.
+        /// </summary>
         private readonly Grid _footRow = new() { ColumnSpacing = 12 };
+        private readonly ColumnDefinition _backColumn = new() { Width = new GridLength(0) };
         private readonly ColumnDefinition _gyroColumn = new() { Width = new GridLength(0) };
+        // ── Back buttons entry (BackGroup) ──
+        private readonly Border _back;
+        private readonly TextBlock _backValue = new()
+        {
+            FontSize = TypeRamp.BodySmall, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        /// <summary>The back buttons' label while the device has them and the map shows them; null otherwise.</summary>
+        private Label? _backLabel;
         // ── Gyro aiming entry (ShowGyro) ──
         private Border? _gyro;
         private TextBlock? _gyroValue;
         private Func<string>? _gyroValueOf;
         private Action? _gyroInvoked;
-        /// <summary>On the foot, the gyro aiming entry (right) has the focus rather than the triggers entry (left).</summary>
-        private bool _onGyro;
+        /// <summary>Which entry of the foot has the focus while <see cref="_onBottom"/>: triggers, back buttons or gyro aiming.</summary>
+        private int _footAt;
+        private const int FootMain = 0, FootBack = 1, FootGyro = 2;
 
         /// <summary>A pressed (or a tap) on a label: open its menu.</summary>
         public event Action<Label>? Invoked;
@@ -168,9 +195,22 @@ namespace Scarlett.Controls
         public Func<string>? BottomTitleOf { get; set; }
 
         public string BottomTitle { get => _bottomTitle.Text; set => _bottomTitle.Text = value; }
-        /// <summary>The focused label (null on the triggers and reset entry).</summary>
-        public Label? Current => _onBottom ? null : Side.Count == 0 ? null : Side[Math.Clamp(_row, 0, Side.Count - 1)];
-        public bool OnBottom => _onBottom;
+        /// <summary>The focused label: one beside the picture, or the back buttons' in the foot (null on the triggers and gyro entries).</summary>
+        public Label? Current => _onBottom ? (_footAt == FootBack ? _backLabel : null)
+            : Side.Count == 0 ? null : Side[Math.Clamp(_row, 0, Side.Count - 1)];
+        /// <summary>The focus is on a foot entry that is a page of its own (triggers, gyro aiming), not a label.</summary>
+        public bool OnBottom => _onBottom && _footAt != FootBack;
+        /// <summary>The foot has more than one entry (the hints then offer ←→ on it).</summary>
+        public bool FootIsRow => FootEntries().Count > 1;
+
+        /// <summary>The foot's entries that are shown, left to right.</summary>
+        private List<int> FootEntries()
+        {
+            var entries = new List<int> { FootMain };
+            if (_backLabel != null) entries.Add(FootBack);
+            if (GyroShown) entries.Add(FootGyro);
+            return entries;
+        }
 
         private List<Label> Side => _side == 0 ? _left : _right;
 
@@ -257,13 +297,48 @@ namespace Scarlett.Controls
                 e.Handled = true;
                 Touched?.Invoke();
                 _onBottom = true;
-                _onGyro = false;
+                _footAt = FootMain;
                 Moved(sound: false);
                 BottomInvoked?.Invoke();
             };
             _footRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _footRow.ColumnDefinitions.Add(_backColumn);
             _footRow.ColumnDefinitions.Add(_gyroColumn);
             _footRow.Children.Add(_bottom);
+
+            // ── Foot: the device's own back buttons (shown by Refresh where there are any) ──
+            var backFoot = new Grid { ColumnSpacing = 14 };
+            backFoot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            backFoot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            backFoot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            backFoot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            backFoot.Children.Add(PaddleIcon());
+            var backName = new TextBlock { Text = L10n.Get("BackButtons"), FontSize = TypeRamp.BodyLarge, FontWeight = TypeRamp.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            SetColumn(backName, 1);
+            backFoot.Children.Add(backName);
+            SetColumn(_backValue, 2);
+            backFoot.Children.Add(_backValue);
+            var backChevron = new TextBlock { Text = "›", FontSize = TypeRamp.Subtitle, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center };
+            SetColumn(backChevron, 3);
+            backFoot.Children.Add(backChevron);
+            _back = new Border
+            {
+                Background = CardBrush, CornerRadius = Theming.Shape.CornerMedium, BorderThickness = new Thickness(2), BorderBrush = Transparent,
+                Padding = new Thickness(16, 9, 16, 9), Child = backFoot, Visibility = Visibility.Collapsed,
+            };
+            _back.Tapped += (_, e) =>
+            {
+                e.Handled = true;
+                Touched?.Invoke();
+                if (_backLabel is not { } label) return;
+                _onBottom = true;
+                _footAt = FootBack;
+                Moved(sound: false);
+                UiSound.Play(ElementSoundKind.Invoke);
+                Invoked?.Invoke(label);
+            };
+            SetColumn(_back, 1);
+            _footRow.Children.Add(_back);
             SetRow(_footRow, 2);
             Children.Add(_footRow);
 
@@ -287,7 +362,7 @@ namespace Scarlett.Controls
 
         /// <summary>
         /// Add the gyro aiming entry beside the triggers entry (the page does, where the device has a gyroscope): its
-        /// title, the line under it (re-read on every refresh) and what A or a tap on it does. ← and → move between the two.
+        /// title, the line under it (re-read on every refresh) and what A or a tap on it does. ← and → move along the foot.
         /// </summary>
         public void ShowGyro(string title, Func<string> value, Action invoked)
         {
@@ -321,11 +396,12 @@ namespace Scarlett.Controls
             {
                 e.Handled = true;
                 Touched?.Invoke();
-                _onBottom = _onGyro = true;
+                _onBottom = true;
+                _footAt = FootGyro;
                 Moved(sound: false);
                 _gyroInvoked?.Invoke();
             };
-            SetColumn(_gyro, 1);
+            SetColumn(_gyro, 2);
             _footRow.Children.Add(_gyro);
             _gyroColumn.Width = new GridLength(1, GridUnitType.Star);
             Refresh();
@@ -340,7 +416,8 @@ namespace Scarlett.Controls
         // ── Input ───────────────────────────────────────────────────────
 
         /// <summary>
-        /// ↑↓ within a side (↓ past the last label: the triggers entry), ←→ to the other side at the same height, A opens,
+        /// ↑↓ within a side (↓ past the last label: the foot, its first entry from the left side and its last from the
+        /// right), ←→ to the other side at the same height or along the foot, A opens,
         /// X resets, Y chooses the map. Returns false for what it leaves to the host: B, and ← at the left edge (back to
         /// the Settings sidebar).
         /// </summary>
@@ -351,8 +428,9 @@ namespace Scarlett.Controls
                 case PadButton.Up:
                     if (_onBottom)
                     {
-                        if (_onGyro) _side = 1;
-                        _onBottom = _onGyro = false;
+                        if (_footAt == FootGyro) _side = 1;
+                        _onBottom = false;
+                        _footAt = FootMain;
                         _row = Side.Count - 1;
                     }
                     else if (_row > 0) _row--;
@@ -365,24 +443,24 @@ namespace Scarlett.Controls
                     else
                     {
                         _onBottom = true;
-                        // From the right-hand labels, down lands on the gyro entry below them.
-                        _onGyro = GyroShown && _side == 1;
+                        // From the right-hand labels, down lands on the foot's last entry, below them.
+                        _footAt = _side == 1 ? FootEntries()[^1] : FootMain;
                     }
                     Moved();
                     return true;
                 case PadButton.Left:
-                    if (_onBottom && _onGyro) { _onGyro = false; Moved(); return true; }
+                    if (_onBottom && FootEntries() is var before && before.IndexOf(_footAt) is > 0 and var at) { _footAt = before[at - 1]; Moved(); return true; }
                     if (_onBottom || _side == 0) return false;
                     Switch(0);
                     return true;
                 case PadButton.Right:
-                    if (_onBottom && GyroShown && !_onGyro) { _onGyro = true; Moved(); return true; }
+                    if (_onBottom && FootEntries() is var after && after.IndexOf(_footAt) is >= 0 and var index && index < after.Count - 1) { _footAt = after[index + 1]; Moved(); return true; }
                     if (!_onBottom && _side == 0) Switch(1);
                     return true;
                 case PadButton.A:
                     UiSound.Play(ElementSoundKind.Invoke);
-                    if (_onBottom && _onGyro) _gyroInvoked?.Invoke();
-                    else if (_onBottom) BottomInvoked?.Invoke();
+                    if (_onBottom && _footAt == FootGyro) _gyroInvoked?.Invoke();
+                    else if (_onBottom && _footAt == FootMain) BottomInvoked?.Invoke();
                     else if (Current is { } label) Invoked?.Invoke(label);
                     return true;
                 case PadButton.X:
@@ -417,6 +495,10 @@ namespace Scarlett.Controls
             if (_labelsForDesktop == desktop) return;
             _labelsForDesktop = desktop;
             (_left, _right) = Labels(desktop);
+            _backLabel = BackGroup(desktop);
+            _back.Visibility = _backLabel != null ? Visibility.Visible : Visibility.Collapsed;
+            _backColumn.Width = _backLabel != null ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            if (_backLabel == null && _footAt == FootBack) _footAt = FootMain;
             _leftLabels.Children.Clear();
             _leftLabels.RowDefinitions.Clear();
             _rightLabels.Children.Clear();
@@ -529,13 +611,13 @@ namespace Scarlett.Controls
         /// <summary>Re-read everything from the mapping: header, labels, picture, triggers entry.</summary>
         public void Refresh()
         {
-            // The gamepad side is read from the map it follows here (a game's own, else In games); the title is the map being edited.
+            // The gamepad side is read from the map it follows here (a game's own, else Global); the title is the map being edited.
             var map = ControllerMap.PadMap;
             bool desktop = ControllerMap.EditingDesktop;
             RefreshLabels(desktop);
             _mapTitle.Text = ControllerMap.EditingTitle;
-            if (!ControllerMap.SecondaryLayerAvailable || desktop) _layer.Visibility = Visibility.Collapsed;
-            else
+            if (!ControllerMap.SecondaryRowsShown || desktop) _layer.Visibility = Visibility.Collapsed;
+            else if (ControllerMap.ChipRemapping)
             {
                 _layer.Visibility = Visibility.Visible;
                 var paddles = ControllerMap.SecondaryPaddles;
@@ -547,6 +629,15 @@ namespace Scarlett.Controls
                 };
                 _layer.Opacity = paddles.Count == 0 ? 0.5 : 0.9;
             }
+            else
+            {
+                // The device's back buttons hold the layer (shown once one has the role): named as the device names them.
+                _layer.Visibility = Visibility.Visible;
+                var names = ControllerMap.DeviceLayerButtons.Select(ControllerMap.DeviceButtonName).ToList();
+                _layerText.Text = names.Count == 1 ? L10n.Format("SecondaryFunctionHold0", names[0])
+                    : L10n.Format("SecondaryFunctionHoldAnyOf0", string.Join(", ", names));
+                _layer.Opacity = 0.9;
+            }
             foreach (var card in _cards)
             {
                 if (desktop) FillDesktopCard(card);
@@ -557,11 +648,12 @@ namespace Scarlett.Controls
             if (_gyro != null)
             {
                 // Only beside the triggers entry while the map being edited is a game map (or the default).
-                if (!GyroShown) _onGyro = false;
+                if (!GyroShown && _footAt == FootGyro) _footAt = FootMain;
                 _gyro.Visibility = GyroShown ? Visibility.Visible : Visibility.Collapsed;
                 _gyroColumn.Width = GyroShown ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             }
             if (_gyroValue != null) _gyroValue.Text = _gyroValueOf?.Invoke() ?? "";
+            if (_backLabel?.DeviceGroup is { } backGroup) _backValue.Text = DeviceGroupSummary(backGroup).Text;
             DrawArt();
             PaintFocus();
         }
@@ -571,7 +663,7 @@ namespace Scarlett.Controls
             var label = card.Label;
             var (primary, primaryChanged) = PrimarySummary(label, map);
             PaintText(card.Primary, primary, primaryChanged ? 1 : 0.5, primaryChanged);
-            bool secondary = ControllerMap.SecondaryLayerAvailable && (label.DeviceButton is { } device
+            bool secondary = ControllerMap.SecondaryRowsShown && label.DeviceGroup == null && (label.DeviceButton is { } device
                 ? ControllerMap.DeviceSlotShown(device, DeviceSlot.Secondary)
                 : !label.Buttons.Any(SecondaryLayerPaddle));
             card.SecondaryLine.Visibility = secondary ? Visibility.Visible : Visibility.Collapsed;
@@ -623,14 +715,16 @@ namespace Scarlett.Controls
 
         /// <summary>
         /// A label's primary line: "Default" (quiet) or the function; a group: "Default", the one change ("A: B"), or
-        /// "2 changed". Changed = the button doesn't do its default in this map. Outside games and in apps the front
-        /// buttons are themselves whatever the In games map says, so they read "Default"; the back paddles do the same
-        /// everywhere and keep showing it. A device button: its press, and its hold where it has one.
+        /// "2 changed". Changed = the button doesn't do its default in this map. In apps the front buttons are themselves
+        /// whatever the Global map says, so they read "Default"; the back paddles do the same everywhere and keep showing
+        /// it. In the In games map they read as the Global map has them. A device button: its press, and its hold where
+        /// it has one.
         /// </summary>
         public static (string Text, bool Changed) PrimarySummary(Label label, Game? map)
         {
             if (label.DeviceButton is { } device) return DevicePrimarySummary(device);
-            if (ControllerMap.PadLockedReasonKey != null && !label.Buttons.All(SecondaryLayerPaddle)) return (L10n.Get("Default"), false);
+            if (label.DeviceGroup is { } group) return DeviceGroupSummary(group);
+            if (ControllerMap.PadIsItself && !label.Buttons.All(SecondaryLayerPaddle)) return (L10n.Get("Default"), false);
             if (!label.IsGroup)
             {
                 var id = label.First;
@@ -662,6 +756,21 @@ namespace Scarlett.Controls
                 changed |= !ControllerMap.GetDeviceSlot(device, DeviceSlot.Hold).IsDefault;
             }
             return (text, changed);
+        }
+
+        /// <summary>
+        /// The back buttons' label: "Nothing" (quiet) while none of their presses differs from the default, the one that
+        /// does ("Y1: Ctrl", "Y3: Secondary function"), or "3 set".
+        /// </summary>
+        private static (string Text, bool Changed) DeviceGroupSummary(IReadOnlyList<string> group)
+        {
+            var set = group.Where(button => ControllerMap.DeviceButtonIsLayer(button) || !ControllerMap.GetDeviceSlot(button, DeviceSlot.Press).IsDefault).ToList();
+            return set.Count switch
+            {
+                0 => (L10n.Get("Nothing"), false),
+                1 => (L10n.Format("Button0Does1", ControllerMap.DeviceButtonName(set[0]), ControllerMap.DeviceSlotText(set[0], DeviceSlot.Press)), true),
+                _ => (L10n.Format("0Set", set.Count), true),
+            };
         }
 
         /// <summary>A label's secondary line: "Nothing" (quiet) or the function; a group: "Nothing", the one ("A: Task View"), or "2 set".</summary>
@@ -697,12 +806,14 @@ namespace Scarlett.Controls
                 card.Box.Background = focused ? FocusedBrush : CardBrush;
                 card.Box.BorderBrush = focused && _active ? White : Transparent;
             }
-            _bottom.Background = _onBottom && !_onGyro ? FocusedBrush : CardBrush;
-            _bottom.BorderBrush = _onBottom && !_onGyro && _active ? White : Transparent;
+            _bottom.Background = _onBottom && _footAt == FootMain ? FocusedBrush : CardBrush;
+            _bottom.BorderBrush = _onBottom && _footAt == FootMain && _active ? White : Transparent;
+            _back.Background = _onBottom && _footAt == FootBack ? FocusedBrush : CardBrush;
+            _back.BorderBrush = _onBottom && _footAt == FootBack && _active ? White : Transparent;
             if (_gyro != null)
             {
-                _gyro.Background = _onBottom && _onGyro ? FocusedBrush : CardBrush;
-                _gyro.BorderBrush = _onBottom && _onGyro && _active ? White : Transparent;
+                _gyro.Background = _onBottom && _footAt == FootGyro ? FocusedBrush : CardBrush;
+                _gyro.BorderBrush = _onBottom && _footAt == FootGyro && _active ? White : Transparent;
             }
             _linesDirty = true;
         }

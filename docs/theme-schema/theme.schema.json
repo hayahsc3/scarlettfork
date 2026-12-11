@@ -1,0 +1,770 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Scarlett theme definition",
+  "description": "theme.json: the theme's tokens and the files of its templates and layouts.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "The schema an editor checks this file with. Scarlett ignores it.",
+      "type": "string"
+    },
+    "apiVersion": {
+      "description": "The theme contract the definition is written for.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1
+    },
+    "base": {
+      "description": "The theme this one builds on, inheriting what it doesn't define. Left out, it is \"scarlett.default\".",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$"
+    },
+    "templates": {
+      "description": "The theme's templates by name: the file each is in, or \"builtIn\" for one Scarlett draws.",
+      "type": "object",
+      "properties": {
+        "home-tile": {
+          "anyOf": [
+            {
+              "description": "Drawn by Scarlett's own control.",
+              "const": "builtIn"
+            },
+            {
+              "description": "The template's file in the package. Relative, with forward slashes.",
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "game-card": {
+          "anyOf": [
+            {
+              "description": "Drawn by Scarlett's own control.",
+              "const": "builtIn"
+            },
+            {
+              "description": "The template's file in the package. Relative, with forward slashes.",
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "pad-row": {
+          "anyOf": [
+            {
+              "description": "Drawn by Scarlett's own control.",
+              "const": "builtIn"
+            },
+            {
+              "description": "The template's file in the package. Relative, with forward slashes.",
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "panel": {
+          "anyOf": [
+            {
+              "description": "Drawn by Scarlett's own control.",
+              "const": "builtIn"
+            },
+            {
+              "description": "The template's file in the package. Relative, with forward slashes.",
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "toast": {
+          "anyOf": [
+            {
+              "description": "Drawn by Scarlett's own control.",
+              "const": "builtIn"
+            },
+            {
+              "description": "The template's file in the package. Relative, with forward slashes.",
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "empty-state": {
+          "anyOf": [
+            {
+              "description": "Drawn by Scarlett's own control.",
+              "const": "builtIn"
+            },
+            {
+              "description": "The template's file in the package. Relative, with forward slashes.",
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      },
+      "additionalProperties": {
+        "allOf": [
+          {
+            "description": "The template's file in the package. Relative, with forward slashes.",
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "not": {
+              "const": "builtIn"
+            }
+          }
+        ]
+      }
+    },
+    "layouts": {
+      "description": "The theme's layouts by the surface each lays out.",
+      "type": "object",
+      "properties": {
+        "shell": {
+          "description": "The file that lays out shell. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "home": {
+          "description": "The file that lays out home. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "library": {
+          "description": "The file that lays out library. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "game-pass": {
+          "description": "The file that lays out game-pass. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "store": {
+          "description": "The file that lays out store. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "friends": {
+          "description": "The file that lays out friends. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "game-page": {
+          "description": "The file that lays out game-page. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "media-viewer": {
+          "description": "The file that lays out media-viewer. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "launch": {
+          "description": "The file that lays out launch. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "settings": {
+          "description": "The file that lays out settings. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "panel": {
+          "description": "The file that lays out panel. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "game-menu": {
+          "description": "The file that lays out game-menu. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quick-access": {
+          "description": "The file that lays out quick-access. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "livingroom": {
+          "description": "The file that lays out livingroom. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "tour": {
+          "description": "The file that lays out tour. Relative, with forward slashes.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "colors": {
+      "description": "The theme's color tokens, by name.",
+      "type": "object",
+      "properties": {
+        "background": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "backgroundPlain": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "surfaceSunken": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "surface": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "surfaceRaised": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "surfaceFocused": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "artPlaceholder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "gameBarChrome": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "divider": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "border": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textStrong": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textBody": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textSecondary": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textTertiary": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textDim": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textOnLight": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textOnAccent": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "overlayLight": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "shade": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "black": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "focusRing": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "focusFill": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "accentMuted": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "accentDim": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "xboxGreen": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "buttonPrimary": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "selection": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "danger": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "dangerText": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "warning": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "callout": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "type": {
+      "description": "The theme's type size tokens, by name.",
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": "number",
+          "minimum": 0
+        },
+        "label": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bodySmall": {
+          "type": "number",
+          "minimum": 0
+        },
+        "body": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bodyLarge": {
+          "type": "number",
+          "minimum": 0
+        },
+        "subtitle": {
+          "type": "number",
+          "minimum": 0
+        },
+        "titleSmall": {
+          "type": "number",
+          "minimum": 0
+        },
+        "title": {
+          "type": "number",
+          "minimum": 0
+        },
+        "titleLarge": {
+          "type": "number",
+          "minimum": 0
+        },
+        "headline": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spotlight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "display": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hero": {
+          "type": "number",
+          "minimum": 0
+        },
+        "heroLarge": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "radii": {
+      "description": "The theme's radius tokens, by name.",
+      "type": "object",
+      "properties": {
+        "radiusSmall": {
+          "type": "number",
+          "minimum": 0
+        },
+        "radiusMedium": {
+          "type": "number",
+          "minimum": 0
+        },
+        "radiusLarge": {
+          "type": "number",
+          "minimum": 0
+        },
+        "radiusXL": {
+          "type": "number",
+          "minimum": 0
+        },
+        "radiusXXL": {
+          "type": "number",
+          "minimum": 0
+        },
+        "focusRingRadius": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "durations": {
+      "description": "The theme's duration tokens, by name.",
+      "type": "object",
+      "properties": {
+        "durationQuick": {
+          "type": "number",
+          "minimum": 0
+        },
+        "durationFast": {
+          "type": "number",
+          "minimum": 0
+        },
+        "durationNormal": {
+          "type": "number",
+          "minimum": 0
+        },
+        "durationSlow": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "measures": {
+      "description": "The theme's measure tokens, by name.",
+      "type": "object",
+      "properties": {
+        "focusRingWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "focusRingWidthLarge": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ringGap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "overlineSpacing": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tileSpeed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ringSpeed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "scrollSpeed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "motionScale": {
+          "type": "number",
+          "minimum": 0
+        },
+        "menuBlur": {
+          "type": "number",
+          "minimum": 0
+        },
+        "menuBlurRecorded": {
+          "type": "number",
+          "minimum": 0
+        },
+        "heroFrost": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cardGlowResting": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cardGlowFocused": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.focusHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.wideTileHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.tileSquare": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.portraitTileHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.tileGap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.rowLeft": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.ringPad": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.cartridgeLift": {
+          "type": "number",
+          "minimum": 0
+        },
+        "homeRow.groupGap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shelf.tileWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shelf.tileHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shelf.coverWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shelf.coverHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shelf.tileGap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shelf.bleed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shelf.glowTop": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shelf.glowBottom": {
+          "type": "number",
+          "minimum": 0
+        },
+        "coverGrid.cardInsets": {
+          "type": "number",
+          "minimum": 0
+        },
+        "coverGrid.sideBleed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "coverGrid.topBleed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "coverGrid.tileMinWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "coverGrid.iconSize": {
+          "type": "number",
+          "minimum": 0
+        },
+        "coverGrid.iconTileHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "list.rowHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "list.headerHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "list.indentWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "settings.railPlainRow": {
+          "type": "number",
+          "minimum": 0
+        },
+        "settings.railSummaryRow": {
+          "type": "number",
+          "minimum": 0
+        },
+        "settings.railMinRow": {
+          "type": "number",
+          "minimum": 0
+        },
+        "settings.railMaxRow": {
+          "type": "number",
+          "minimum": 0
+        },
+        "settings.hubCompactRow": {
+          "type": "number",
+          "minimum": 0
+        },
+        "libraryRail.row": {
+          "type": "number",
+          "minimum": 0
+        },
+        "libraryRail.gap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "libraryRail.header": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.pad": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.railWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.topBarHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.railTopLine": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.footerHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.sidebarMinWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.sidebarMaxWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.sidebarInset": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.resumeHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.actionTileHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.quickTileGap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.boardMinColumn": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.boardMaxColumn": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.boardColumnGap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.boardCardGap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.cardPadX": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.cardPadY": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.settingsDetailHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.settingsTopPad": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.quickAppIconSize": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.quickAppTileWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.quickPowerTileHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.quickSliderKnobSize": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.quickSliderBarHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "achievementPopup.edge": {
+          "type": "number",
+          "minimum": 0
+        },
+        "achievementPopup.side": {
+          "type": "number",
+          "minimum": 0
+        },
+        "keyPicker.keySize": {
+          "type": "number",
+          "minimum": 0
+        },
+        "keyPicker.gap": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "apiVersion"
+  ],
+  "additionalProperties": false
+}

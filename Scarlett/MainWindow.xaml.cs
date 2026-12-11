@@ -56,6 +56,8 @@ namespace Scarlett
         private readonly LivingRoomHotkeys _keyboardShortcuts;
         private readonly ControllerMenuShortcut _menuPress = new();
         private readonly ControllerTapShortcut _xboxTap = new();
+        // The DualSense's PS button, polled like the Xbox button (a tap opens the menu; see PollMenuShortcut).
+        private readonly ControllerTapShortcut _psTap = new();
         // The Xbox Allys' Xbox button while it is free for Scarlett (see UpdateXboxButton).
         private readonly DispatcherQueueTimer _xboxButtonPoll;
         private readonly ControllerPressOrHold _xboxGesture = new();
@@ -119,6 +121,21 @@ namespace Scarlett
             _xboxButtonPoll.Interval = TimeSpan.FromMilliseconds(50);
             _xboxButtonPoll.Tick += (_, _) => PollXboxButton();
             SettingsStore.Changed += OnSettingsChanged;
+            // PlayStation pads (DualSense, DualSense Edge): Windows delivers their input to no app (they are not
+            // XInput pads and Windows.Gaming.Input doesn't list them), so DualSenseInput reads their HID reports
+            // with Raw Input, always on — whatever is in front.
+            DualSenseInput.Start();
+            // A swipe in from the left edge opens Quick access, as it opens Game Bar in Xbox mode, while "Open Quick
+            // access instead of Game Bar" is on (LeftSwipeOn). A handheld's own touch screen only: a living-room PC
+            // keeps Windows' swipes.
+            _touchSwipes = !DeviceProfile.IsLivingRoom && TouchScreenInput.Usable();
+            if (_touchSwipes)
+            {
+                TouchScreenInput.Swiped += kind => DispatcherQueue.TryEnqueue(() => { if (kind == SwipeKind.InFromLeft) OnLeftSwipe(); else OnSwipeBack(); });
+                TouchScreenInput.Start();
+            }
+            // Windows' own swipe from that edge is off meanwhile, and back once Scarlett's is not wanted.
+            ApplyWindowsLeftEdge(LeftSwipeOn);
             // The menu over Home takes nothing from a game: Scarlett is in front then anyway.
             _controllerMapping = new GameControllerMapping(DispatcherQueue, () => ShellPageControl.GameMenuOverGame);
             GameControllerMapping.ActionRequested += OnSecondaryAction;
@@ -147,12 +164,26 @@ namespace Scarlett
             AllyButtons.Pressed += OnAllyButtonPressed;
             AllyButtons.Held += OnAllyButtonHeld;
             AllyButtons.HasHold = HasHoldShortcut;
+            AllyButtons.LegionPressed += OnLegionButtonPressed;
+            AllyButtons.TimesHold = TimesDeviceHold;
+            AllyButtons.IsLayerButton = IsDeviceLayerButton;
+            AllyButtons.ExtraButton += OnExtraDeviceButton;
+            AllyButtons.ExtraHeld += OnExtraDeviceButtonHeld;
+            DeviceButtonKeys.Start();
             CommandCenterBridge.MenuRequested += OnWidgetMenuRequested;
             CommandCenterBridge.QuickMenuRequested += () => DispatcherQueue.TryEnqueue(() => RunQuickMenuAction("bridge action"));
             ShellPageControl.FullMenuRequested += (game, hwnd) => OpenGameMenu(game, hwnd, preferKeyboard: false);
             ShellPageControl.QuickMenuFailed += OnQuickMenuFailed;
+            // Before the listener: the controller's first report is what reads (and, once chosen, sends) the touchpad.
+            Handheld.Current.ControllerConfig?.Touchpad?.Start();
+            // The power button light is read once the firmware can be asked, and set again only where the user switched it.
+            Handheld.Current.PowerLight?.Start();
+            // The back buttons the controller sends as controller buttons follow the same map context as their presses.
+            BackButtonRemapApplier.Start(DispatcherQueue, DeviceButtonContext);
             AllyButtons.Start();
             Services.Sleep.SleepCoordinator.Init(DispatcherQueue);
+            // After the sleep's start-up check, which leaves the built-in controls alone while they are held off for another controller.
+            ExternalControllerSwitch.Start(DispatcherQueue, ShellPageControl.ShowShellToast);
             Services.Sleep.Hibernation.Init();
             Services.Sleep.PowerButtonService.Start(DispatcherQueue);
             Services.Sleep.IdleSleep.Start(DispatcherQueue);
@@ -235,6 +266,8 @@ namespace Scarlett
             if (_shuttingDown) return;
             UpdateMenuShortcut();
             ApplyLivingRoomDisplay();
+            // "Open Quick access instead of Game Bar" may have changed: the left edge swipe goes with it.
+            if (LeftSwipeOn != _leftEdgeTaken) ApplyWindowsLeftEdge(LeftSwipeOn);
         });
 
         /// <summary>A living-room PC's menu shortcuts (the controller's menu button, the keyboard's) are on.</summary>
@@ -250,6 +283,7 @@ namespace Scarlett
             if (enabled == _menuShortcut.IsRunning) return;
             _menuPress.Reset();
             _xboxTap.Reset();
+            _psTap.Reset();
             if (enabled) _menuShortcut.Start();
             else
             {
@@ -279,6 +313,30 @@ namespace Scarlett
             SettingsStore.Save();
         }
 
+        /// <summary>
+        /// The swipe in from the left edge is Scarlett's: it opens Quick access while "Open Quick access instead of
+        /// Game Bar" is on. With that off the swipe is Windows' again and opens Game Bar, as the buttons do.
+        /// </summary>
+        private bool LeftSwipeOn => !_shuttingDown && _touchSwipes && ControllerMap.QuickAccessReplacesGameBar;
+        // Scarlett reads this device's touch screen (TouchScreenInput.Usable at start).
+        private bool _touchSwipes;
+        // What ApplyWindowsLeftEdge was last asked for, so a saved setting only reaches Windows when this changed.
+        private bool _leftEdgeTaken;
+
+        /// <summary>
+        /// Windows opens Game Bar with a swipe in from the left edge in Xbox mode. While Scarlett's own swipe opens
+        /// Quick access, Windows' is off (WindowsLeftEdgeSwipe); what was there is put back when Scarlett closes.
+        /// </summary>
+        private void ApplyWindowsLeftEdge(bool takeOver)
+        {
+            _leftEdgeTaken = takeOver;
+            var data = SettingsStore.Data;
+            int? before = WindowsLeftEdgeSwipe.Apply(takeOver, data.WindowsLeftEdgeBefore);
+            if (before == data.WindowsLeftEdgeBefore) return;
+            data.WindowsLeftEdgeBefore = before;
+            SettingsStore.Save();
+        }
+
         private void PollMenuShortcut()
         {
             bool inGame = !GameSession.IsForeground(_hwnd) || ShellPageControl.GameMenuOpen;
@@ -286,11 +344,24 @@ namespace Scarlett
             BackgroundGamepad.SetShortcutActive(inGame && !xboxButton);
             if (!inGame || xboxButton) _menuPress.Reset();
             if (!inGame || !xboxButton) _xboxTap.Reset();
-            if (!inGame) return;
-            // One menu button at a time: a tap of the Xbox button, or View and Menu pressed together.
-            bool pressed = xboxButton
-                ? _xboxTap.Poll(ControllerInput.IsXboxButtonDown(), Environment.TickCount64)
-                : _menuPress.Poll(ControllerInput.IsMenuChordDown());
+            if (!inGame)
+            {
+                _psTap.Reset();
+                DualSenseInput.TakeGuidePress(); // a PS press over Home is nothing; don't fire it when a game comes up
+                return;
+            }
+            // One menu button at a time: a tap of the Xbox button, or View and Menu pressed together. The DualSense's
+            // PS button stands in for the Xbox button on a PlayStation pad whatever the setting says (Windows takes no
+            // shortcut of its own on it). A wrapped pad (Steam Input &c.) reports its PS button as the Xbox button
+            // through XInput: then the Xbox path below covers the press, and the PS one is dropped so the menu doesn't
+            // open and close again.
+            bool xboxDown = xboxButton && ControllerInput.IsXboxButtonDown();
+            bool psPressed = DualSenseInput.TakeGuidePress(); // always asked, so a dropped press doesn't fire late
+            if (xboxDown) psPressed = false;
+            bool pressed = (xboxButton
+                ? _xboxTap.Poll(xboxDown, Environment.TickCount64)
+                : _menuPress.Poll(ControllerInput.IsMenuChordDown()))
+                || _psTap.Poll(psPressed, Environment.TickCount64);
             if (!pressed) return;
             PointerHider.ControllerUsed(); // the menu opened with the controller shows no mouse pointer
             HandleMenuRequest(quickMenuOutside: false);
@@ -303,6 +374,7 @@ namespace Scarlett
             ShowShell("home");
             ShellPageControl.HandPowerBackForLivingRoom();
             if (OnboardingPageControl.OpenEmulatedGames) ShellPageControl.OpenAddEmulatedGamesAfterTour();
+            if (OnboardingPageControl.GetLaunchBox) ShellPageControl.GetLaunchBoxMetadata();
         }
 
         private void FinishUpdate()
@@ -653,6 +725,12 @@ namespace Scarlett
             AllyButtons.Pressed -= OnAllyButtonPressed;
             AllyButtons.Held -= OnAllyButtonHeld;
             AllyButtons.HasHold = null;
+            AllyButtons.LegionPressed -= OnLegionButtonPressed;
+            AllyButtons.TimesHold = null;
+            AllyButtons.IsLayerButton = null;
+            AllyButtons.ExtraButton -= OnExtraDeviceButton;
+            AllyButtons.ExtraHeld -= OnExtraDeviceButtonHeld;
+            DeviceButtonKeys.ReleaseAll("Scarlett is closing");
             CommandCenterBridge.MenuRequested -= OnWidgetMenuRequested;
             _menuShortcut.Stop();
             UpdateXboxButton(); // stops watching it, and gives it back to Windows just below
@@ -661,6 +739,9 @@ namespace Scarlett
             RemoveWindowSubclass(_hwnd, _frameWatch, UIntPtr.Zero);
             _keyboardShortcuts.Dispose();
             BackgroundGamepad.SetShortcutActive(false);
+            DualSenseInput.Stop(); // its listener window and the pads' descriptions go with it
+            TouchScreenInput.Stop();
+            ApplyWindowsLeftEdge(takeOver: false);
             ApplyWindowsShortcuts(livingRoomMenu: false);
             ShellPageControl.CloseGameMenuWindow();
             ShellPageControl.CloseLoadingSurface();
@@ -669,6 +750,9 @@ namespace Scarlett
             OnboardingPageControl.Hide();
             GameControllerMapping.ActionRequested -= OnSecondaryAction;
             UpdatePageControl.Hide();
+            // The built-in controls back on if they were off for another controller: before the controller mapping's exit
+            // write, which then goes to the controller as it is left.
+            ExternalControllerSwitch.ShutDown();
             _controllerMapping.Dispose();
             _gyroAim.Dispose();
             // After the controller mapping: its exit write already puts the paddles back from desktop controls' stand-in keys.
@@ -754,7 +838,16 @@ namespace Scarlett
         /// does with it. Arrives on the button listener's thread: everything read here is a plain settings value, and
         /// the map is looked up on the UI thread.
         /// </summary>
-        private void OnAllyButtonPressed(byte code)
+        private void OnAllyButtonPressed(byte code) => OnDeviceButtonPressed(code, layer: null);
+
+        /// <summary>
+        /// A press of Legion L or R, with whether the secondary layer was held as the button went down: the press may
+        /// come at the release (the button has a hold somewhere), when the layer may have changed.
+        /// </summary>
+        private void OnLegionButtonPressed(byte code, bool layer) => OnDeviceButtonPressed(code, layer);
+
+        /// <summary>layer: whether the secondary layer was held, as the listener saw it; null: read when the press runs (the Allys).</summary>
+        private void OnDeviceButtonPressed(byte code, bool? layer)
         {
             if (!DeviceButtonApplies(code))
             {
@@ -762,7 +855,7 @@ namespace Scarlett
                 return;
             }
             if (Services.Sleep.SleepCoordinator.Active || !SettingsStore.Data.OnboardingCompleted || _shuttingDown) return;
-            DispatcherQueue.TryEnqueue(() => RunDeviceButton(code, held: false));
+            DispatcherQueue.TryEnqueue(() => RunDeviceButton(code, held: false, layer));
         }
 
         /// <summary>
@@ -797,9 +890,8 @@ namespace Scarlett
         }
 
         /// <summary>
-        /// Whether a button can have a hold now: it obeys its map and has a hold slot on this device (the Legion
-        /// buttons have none, and the Allys without an Xbox button type Ctrl+Alt+Del on a held Command Center
-        /// themselves: DeviceButtons.SlotExists). The Armoury Crate button's hold code (167, older Allys) counts
+        /// Whether a button can have a hold now: it obeys its map and has a hold slot on this device (the Allys
+        /// without an Xbox button type Ctrl+Alt+Del on a held Command Center themselves: DeviceButtons.SlotExists). The Armoury Crate button's hold code (167, older Allys) counts
         /// whenever that holds; the holds the chip's keyboard types (F22 = Library, F21 = Command Center) only while
         /// Scarlett is in charge, as for the press: otherwise Armoury Crate SE runs and acts on those keys itself.
         /// What the hold does, if anything, depends on the map in front and is looked up when it happens
@@ -818,6 +910,27 @@ namespace Scarlett
         private static bool DeviceButtonApplies(byte code) =>
             DeviceButtons.Applies(code, ControllerMap.DeviceFamily, PowerService.ScarlettControl, PowerService.ThirdPartyHasButtons);
 
+        /// <summary>
+        /// Whether a Legion button (by its id in the maps) has its press told from a hold as it goes down: it obeys its
+        /// map now and some map sets a hold for it (DeviceButtons.HoldSetAnywhere). Otherwise its press goes at once.
+        /// Asked on the listener's thread: everything read here is a plain settings value.
+        /// </summary>
+        private static bool TimesDeviceHold(string button)
+        {
+            if (ControllerMap.DeviceFamily is not { } family || !DeviceButtons.IsLegion(family)) return false;
+            bool applies = HoldShortcuts.PressCodeFor(button) is { } code ? DeviceButtonApplies(code)
+                : DeviceButtons.ExtraApplies(button, family, PowerService.ScarlettControl);
+            return applies && DeviceButtons.HoldSetAnywhere(SettingsStore.Data.DeviceButtons, family, button);
+        }
+
+        /// <summary>
+        /// Whether an extra button holds the secondary layer as it goes down: it has the Secondary function role and obeys
+        /// its map now. Asked on the listener's thread.
+        /// </summary>
+        private static bool IsDeviceLayerButton(string button) =>
+            ControllerMap.DeviceFamily is { } family && DeviceButtons.ExtraApplies(button, family, PowerService.ScarlettControl)
+            && DeviceButtons.IsLayerButton(SettingsStore.Data.DeviceButtons, family, button);
+
         private void OnAllyButtonHeld(byte code)
         {
             if (!SettingsStore.Data.OnboardingCompleted || _shuttingDown) return;
@@ -827,23 +940,20 @@ namespace Scarlett
         /// <summary>
         /// The library game or app whose map the device buttons follow now, by its key: the game the in-game menu is
         /// open over, else the game or app in front. Null: nothing from the library is in front (Scarlett's home, the
-        /// desktop, anything else), which is the Outside games map.
+        /// desktop, anything else), where only the Global map applies.
         /// </summary>
-        private string? DeviceButtonContext()
-        {
+        private string? DeviceButtonContext() =>
             // The quick menu's own window is in front, but the game or app beside it is what the player is in: the
             // foreground seam (GameSession.ForegroundProcessId) sees through the sidebar to it, library game or not.
-            if (ShellPageControl.QuickMenuOpen) return PowerService.GameOrAppForForegroundProcess(GameSession.ForegroundProcessId)?.Key;
-            if (ShellPageControl.GameMenuOpen) return ShellPageControl.GameMenuGame?.Key;
-            if (GameSession.IsForeground(_hwnd)) return null;
-            return PowerService.GameOrAppForForegroundProcess(GameSession.ForegroundProcessId)?.Key;
-        }
+            DeviceButtons.ContextOf(ShellPageControl.QuickMenuOpen, ShellPageControl.GameMenuOpen, ShellPageControl.GameMenuGame?.Key,
+                GameSession.IsForeground(_hwnd), () => PowerService.GameOrAppForForegroundProcess(GameSession.ForegroundProcessId)?.Key);
 
         /// <summary>
         /// Run a device button's press or hold as its map says (DeviceButtons decides, by the map in front and whether a
-        /// Secondary-function paddle is held). On the UI thread.
+        /// Secondary-function paddle or back button is held: <paramref name="layer"/> as the listener saw it, or, when
+        /// null, as it is now). On the UI thread.
         /// </summary>
-        private void RunDeviceButton(byte code, bool held)
+        private void RunDeviceButton(byte code, bool held, bool? layer = null)
         {
             if (_shuttingDown || ControllerMap.DeviceFamily is not { } family || HoldShortcuts.SlotFor(code) is not { } button) return;
             // The welcome tour asks for a Command Center press at Scarlett's home and shows the in-game menu for it.
@@ -853,10 +963,74 @@ namespace Scarlett
             string? context = DeviceButtonContext();
             bool quickAccess = ControllerMap.QuickAccessReplacesGameBar;
             var function = held ? DeviceButtons.ForHold(settings, family, button, context, quickAccess)
-                : DeviceButtons.ForPress(settings, family, button, context, GameControllerMapping.SecondaryLayerHeld, quickAccess);
+                : DeviceButtons.ForPress(settings, family, button, context, layer ?? GameControllerMapping.SecondaryLayerHeld, quickAccess);
             if (function is not { } run) return;
             if (held) Controls.SliderMotion.Click(0.6, 70); // felt in the grips the moment the hold counts
             RunDeviceFunction(run);
+        }
+
+        // ── Extra device buttons (a Legion Go's back buttons) ───────────
+
+        /// <summary>
+        /// One of the device's extra buttons went down or up (AllyButtons.ExtraButton, on the listener's thread), with
+        /// whether the secondary layer was held as it went down. Both go through the UI thread's queue, so a let-go is
+        /// always handled after its press.
+        /// </summary>
+        private void OnExtraDeviceButton(string button, bool down, bool layer)
+        {
+            if (!DispatcherQueue.TryEnqueue(() => RunExtraDeviceButton(button, down, layer)) && !down)
+                DeviceButtonKeys.Release(button, "let go");
+        }
+
+        /// <summary>An extra button with a hold was held past the hold time (AllyButtons.ExtraHeld, on the listener's thread).</summary>
+        private void OnExtraDeviceButtonHeld(string button)
+        {
+            if (!SettingsStore.Data.OnboardingCompleted || _shuttingDown) return;
+            DispatcherQueue.TryEnqueue(() => RunExtraDeviceHold(button));
+        }
+
+        /// <summary>
+        /// An extra button's hold runs what its map in front says, under the same condition as its press: an action once,
+        /// a key or combination tapped once (the button is still down, but the hold is one moment). On the UI thread.
+        /// </summary>
+        private void RunExtraDeviceHold(string button)
+        {
+            if (_shuttingDown || Services.Sleep.SleepCoordinator.Active || !SettingsStore.Data.OnboardingCompleted || UpdatePageControl.IsShowing) return;
+            if (ControllerMap.DeviceFamily is not { } family || !DeviceButtons.ExtraApplies(button, family, PowerService.ScarlettControl)) return;
+            string? context = DeviceButtonContext();
+            var function = DeviceButtons.ForHold(SettingsStore.Data.DeviceButtons, family, button, context, ControllerMap.QuickAccessReplacesGameBar);
+            DebugLogger.Log($"[Input] {button} hold (map: {context ?? "global"}): {(function is { } set ? (set.IsKey ? "keys" : set.Action) : "nothing")}");
+            if (function is not { } run) return;
+            Controls.SliderMotion.Click(0.6, 70); // felt in the grips the moment the hold counts
+            RunDeviceFunction(run);
+        }
+
+        /// <summary>
+        /// An extra button's press runs what its map in front says, under the same condition as Legion L and R
+        /// (DeviceButtons.ExtraApplies): an action once, a key or combination held down until the button is let go
+        /// (DeviceButtonKeys). With the secondary layer held as it went down (<paramref name="layer"/>), its secondary
+        /// function instead, where it has one, held the same way. A controller button runs nothing here: the controller
+        /// sends it itself (BackButtonRemapApplier), and still reports the button pressed. Nor does a button with the
+        /// Secondary function role: it only holds the layer. A let-go puts its keys up, whatever else has changed
+        /// meanwhile. On the UI thread.
+        /// </summary>
+        private void RunExtraDeviceButton(string button, bool down, bool layer)
+        {
+            if (!down)
+            {
+                DeviceButtonKeys.Release(button, "let go");
+                return;
+            }
+            if (_shuttingDown || Services.Sleep.SleepCoordinator.Active || !SettingsStore.Data.OnboardingCompleted || UpdatePageControl.IsShowing) return;
+            if (ControllerMap.DeviceFamily is not { } family || !DeviceButtons.ExtraApplies(button, family, PowerService.ScarlettControl)) return;
+            string? context = DeviceButtonContext();
+            var function = DeviceButtons.ForPress(SettingsStore.Data.DeviceButtons, family, button, context, layer,
+                ControllerMap.QuickAccessReplacesGameBar);
+            // A back button with nothing set is pressed all the time by the hand that holds the device: not worth a line.
+            if (function is not { } run) return;
+            DebugLogger.Log($"[Input] {button} press{(layer ? " (layer held)" : "")} (map: {context ?? "global"}): {(run.IsKey ? "keys" : run.Action)}");
+            if (run.IsKey && DeviceButtons.HoldsKeys(button)) DeviceButtonKeys.Press(button, run, context, layer);
+            else RunDeviceFunction(run);
         }
 
         // ── The Xbox Allys' Xbox button ─────────────────────────────────
@@ -914,7 +1088,7 @@ namespace Scarlett
             bool quickAccess = ControllerMap.QuickAccessReplacesGameBar;
             var function = held ? DeviceButtons.ForHold(settings, DeviceButtonFamily.XboxAlly, DeviceButtons.Xbox, context, quickAccess, systemButtonFree: true)
                 : DeviceButtons.ForPress(settings, DeviceButtonFamily.XboxAlly, DeviceButtons.Xbox, context, layerHeld: false, quickAccess, systemButtonFree: true);
-            DebugLogger.Log($"[Input] Xbox button {(held ? "hold" : "press")} (map: {context ?? "outside games"}): {(function is { } set ? (set.IsKey ? "keys" : set.Action) : "nothing")}");
+            DebugLogger.Log($"[Input] Xbox button {(held ? "hold" : "press")} (map: {context ?? "global"}): {(function is { } set ? (set.IsKey ? "keys" : set.Action) : "nothing")}");
             if (function is not { } run) return;
             if (held) Controls.SliderMotion.Click(0.6, 70); // felt in the grips the moment the hold counts
             PointerHider.ControllerUsed(); // the menu opened with the controller shows no mouse pointer
@@ -1021,9 +1195,10 @@ namespace Scarlett
         /// widget): it toggles over a game or app; with Scarlett in front it is the menu over Home; over the full
         /// in-game menu it does nothing (QuickMenu.ForAction).
         /// </summary>
-        private void RunQuickMenuAction(string why)
+        private void RunQuickMenuAction(string why, bool lookedAgain = false)
         {
             if (!SettingsStore.Data.OnboardingCompleted || UpdatePageControl.IsShowing || _shuttingDown) return;
+            if (!lookedAgain) _quickMenuPress++;
             bool quickOpen = ShellPageControl.QuickMenuOpen;
             bool fullOpen = ShellPageControl.GameMenuOverGame && !quickOpen;
             bool scarlettInFront = GameSession.IsForeground(_hwnd);
@@ -1040,33 +1215,166 @@ namespace Scarlett
                     else ShellPageControl.OpenHomeMenu();
                     break;
                 case QuickMenuStep.Sidebar:
-                    OpenQuickMenu(why);
+                    OpenQuickMenu(why, lookedAgain);
                     break;
             }
         }
 
         /// <summary>
+        /// A finger came in from the screen's left edge (TouchScreenInput): Quick access opens, as a button set to it
+        /// opens it. It only opens: a swipe with a menu already up does nothing, where a button would close it.
+        /// </summary>
+        private void OnLeftSwipe()
+        {
+            if (!LeftSwipeOn || Services.Sleep.SleepCoordinator.Active) return; // off: the swipe is Windows' and opens Game Bar
+            if (!SettingsStore.Data.OnboardingCompleted || UpdatePageControl.IsShowing) return;
+            WatchForGameBarAfterSwipe();
+            if (ShellPageControl.QuickMenuOpen || ShellPageControl.HomeMenuOpen || ShellPageControl.GameMenuOverGame)
+            {
+                DebugLogger.Log("[QuickMenu] left swipe: a menu is open already");
+                return;
+            }
+            // Game Bar may take the focus from the sidebar a moment after it opens: it keeps its place meanwhile.
+            ShellPageControl.HoldQuickFocus(SwipeGameBarWatchMs);
+            RunQuickMenuAction("left swipe");
+        }
+
+        /// <summary>A finger swiped back to the left (TouchScreenInput): the open quick menu closes, as B closes it.</summary>
+        private void OnSwipeBack()
+        {
+            if (_shuttingDown || Services.Sleep.SleepCoordinator.Active) return;
+            if (ShellPageControl.QuickMenuOpen) ShellPageControl.CloseQuickMenu("swipe back", giveBack: true);
+            else if (ShellPageControl.HomeMenuOpen) ShellPageControl.ResumeFromMenu();
+        }
+
+        // In Xbox mode Windows opens Game Bar with the same swipe from the left edge, about a fifth of a second after
+        // it, and Game Bar takes the focus from whatever Scarlett opened. Until Windows can be told not to, Scarlett
+        // watches for Game Bar this long after a swipe and closes it.
+        private const int SwipeGameBarWatchMs = 1500;
+        private DispatcherQueueTimer? _swipeWatch;
+        private long _swipeWatchUntil;
+        private bool _swipeOverGameBarFrame;
+
+        private void WatchForGameBarAfterSwipe()
+        {
+            _swipeWatchUntil = Environment.TickCount64 + SwipeGameBarWatchMs;
+            // Game Bar's closed frame can be in front before the swipe (QuickMenu.OverFront): that alone is not Game Bar opening.
+            _swipeOverGameBarFrame = GameBarInFront(LaunchMonitor.Foreground);
+            if (_swipeWatch == null)
+            {
+                _swipeWatch = DispatcherQueue.CreateTimer();
+                _swipeWatch.Interval = TimeSpan.FromMilliseconds(50);
+                _swipeWatch.IsRepeating = true;
+                _swipeWatch.Tick += (_, _) => CheckGameBarAfterSwipe();
+            }
+            _swipeWatch.Start();
+        }
+
+        private void CheckGameBarAfterSwipe()
+        {
+            if (_shuttingDown || Environment.TickCount64 > _swipeWatchUntil)
+            {
+                _swipeWatch?.Stop();
+                return;
+            }
+            if (_widgetPressBusy) return;
+            bool showing = GameBarShowingNow();
+            if (!showing && (_swipeOverGameBarFrame || !GameBarInFront(LaunchMonitor.Foreground))) return;
+            _swipeWatch?.Stop();
+            DebugLogger.Log($"[QuickMenu] left swipe: Windows opened Game Bar too ({(showing ? "its widget reported" : "its frame is in front")}); closing it");
+            CloseGameBarAfterSwipe();
+            // Windows' own swipe is on again (turned on in Settings since Scarlett turned it off): off once more.
+            ApplyWindowsLeftEdge(takeOver: true);
+        }
+
+        private async void CloseGameBarAfterSwipe()
+        {
+            ShellPageControl.HoldQuickFocus(WidgetPress.CloseSettleMs + 400);
+            CloseGameBar();
+            await Task.Delay(WidgetPress.CloseSettleMs + 100);
+            if (_shuttingDown) return;
+            if (ShellPageControl.QuickMenuOpen) ShellPageControl.RetakeQuickFocus();
+            else if (ShellPageControl.HomeMenuOpen && !GameSession.IsForeground(_hwnd))
+                DebugLogger.Log($"[QuickMenu] left swipe: Scarlett in front again after Game Bar={App.TakeForeground(_hwnd, keepOnTop: false)}");
+        }
+
+        // Counts the quick menu presses, so a second look (QuickMenu.LookAgainMs) is dropped once another press has come.
+        private int _quickMenuPress;
+
+        /// <summary>
+        /// A press found no window in front: the same press once more, shortly, unless another has come since. As a
+        /// Windows action whichever button it was: by then Scarlett may be in front (the menu over Home) or a window
+        /// has arrived (the sidebar over it).
+        /// </summary>
+        private async void LookAgainForQuickMenu(string why)
+        {
+            int press = _quickMenuPress;
+            await Task.Delay(QuickMenu.LookAgainMs);
+            if (_shuttingDown || press != _quickMenuPress) return;
+            RunQuickMenuAction(why, lookedAgain: true);
+        }
+
+        /// <summary>Game Bar or one of its widgets owns the window in front (a Store app's frame counts as the app inside it).</summary>
+        private static bool GameBarInFront(IntPtr front) =>
+            front != IntPtr.Zero && WidgetPress.IsGameBar(ProcessName(DesktopControlsService.WindowProcessId(front)));
+
+        /// <summary>
         /// The quick menu over the window in front, or what stands in for it: the full menu over a recognised game in
         /// exclusive full screen (where no window shows over it) while the in-game menu is on; the Command Center widget
         /// when Scarlett's own window is in front of nothing it could open over (a game's loading screen). Not while
-        /// Scarlett is starting up, updating, shutting down or putting the device to sleep.
+        /// Scarlett is starting up, updating, shutting down or putting the device to sleep. What is in front decides
+        /// first (QuickMenu.OverFront): Game Bar is closed rather than opened under, its closed frame gives way to the
+        /// menu over Home, and with no window in front the press looks once more (<paramref name="lookedAgain"/>: this
+        /// is that second look).
         /// </summary>
-        private void OpenQuickMenu(string why)
+        private void OpenQuickMenu(string why, bool lookedAgain = false)
         {
             if (!SettingsStore.Data.OnboardingCompleted || UpdatePageControl.IsShowing || _shuttingDown || Services.Sleep.SleepCoordinator.Active)
             {
                 DebugLogger.Log($"[QuickMenu] {why}: not now (setup, the update page, shutting down or sleep)");
                 return;
             }
-            var front = LaunchMonitor.Foreground;
-            int pid = GameSession.ActualForegroundProcessId;
+            if (!lookedAgain) _quickMenuPress++; // the menu button comes straight here
+            // The window the player is playing: the one in front, or for a moment after Quick access closed with a button
+            // still held, the game it was over (its window keeps the focus until the button is let go:
+            // GameMenuSurface.CloseQuickMenu), so it opens over that game again. The quick menu itself is never open here.
+            var front = GameSession.PlayerForeground;
+            int pid = GameSession.ForegroundProcessId;
             // In desktop mode the desktop stands in for nothing in front (DesktopModeRules.QuickMenuTarget).
             var target = DesktopMode.QuickMenuTarget(front, pid);
-            if (target == IntPtr.Zero)
+            // The desktop stands in for Scarlett's window in desktop mode, so Game Bar's frame is left to the sidebar there.
+            bool gameBarFrame = !DesktopMode.Active && GameBarInFront(front);
+            switch (QuickMenu.OverFront(GameBarShowingNow(), gameBarFrame, target != IntPtr.Zero, lookedAgain, ControllerMap.QuickAccessReplacesGameBar))
             {
-                DebugLogger.Log($"[QuickMenu] {why}: nothing to open over (foreground 0x{front.ToInt64():X}, pid {pid}); the widget instead");
-                OpenWidget();
-                return;
+                case QuickMenuStep.CloseGameBar:
+                    DebugLogger.Log($"[QuickMenu] {why}: Game Bar is on screen (foreground 0x{front.ToInt64():X}, pid {pid}): closing it rather than opening under it");
+                    if (_widgetPressBusy) DebugLogger.Log("[QuickMenu] still settling the last Game Bar press");
+                    else CloseGameBar();
+                    return;
+                case QuickMenuStep.HomeMenu:
+                    // Game Bar is closed and its frame (Explorer's, in Xbox mode) still has the focus.
+                    bool home = App.TakeForeground(_hwnd, keepOnTop: false);
+                    DebugLogger.Log($"[QuickMenu] {why}: Game Bar's closed frame has the focus (0x{front.ToInt64():X}, pid {pid}); Scarlett in front instead={home}");
+                    if (!home)
+                    {
+                        // Windows refused: the widget's own buttons can still bring Scarlett forward.
+                        OpenWidget();
+                        return;
+                    }
+                    if (ShellPageControl.TryOpenTourMenu()) return;
+                    if (!ShellPageControl.HomeMenuOpen) ShellPageControl.OpenHomeMenu();
+                    return;
+                case QuickMenuStep.LookAgain:
+                    DebugLogger.Log($"[QuickMenu] {why}: nothing in front right now (foreground 0x{front.ToInt64():X}, pid {pid}); looking again in {QuickMenu.LookAgainMs} ms");
+                    LookAgainForQuickMenu(why);
+                    return;
+                case QuickMenuStep.Ignore:
+                    DebugLogger.Log($"[QuickMenu] {why}: nothing to open over (foreground 0x{front.ToInt64():X}, pid {pid}); Quick access replaces Game Bar, so nothing opens");
+                    return;
+                case QuickMenuStep.Widget:
+                    DebugLogger.Log($"[QuickMenu] {why}: nothing to open over (foreground 0x{front.ToInt64():X}, pid {pid}); the widget instead");
+                    OpenWidget();
+                    return;
             }
             if (target != front)
             {
@@ -1138,9 +1446,11 @@ namespace Scarlett
             IntPtr target = IntPtr.Zero;
             if (!menuOpen && !starting && inGameMenu)
             {
-                target = LaunchMonitor.Foreground;
+                // What the player is playing: the game, also while Quick access's window keeps the focus for it a moment
+                // after closing (GameMenuSurface.CloseQuickMenu).
+                target = GameSession.PlayerForeground;
                 game = PowerService.GameForForegroundProcess(GameSession.ForegroundProcessId);
-                if (target != LaunchMonitor.Foreground) game = null;
+                if (target != GameSession.PlayerForeground) game = null;
             }
             switch (ScarlettMenu.Decide(menuOpen, starting, inGameMenu, game != null, scarlettInFront, quickMenuOutside))
             {
@@ -1157,6 +1467,14 @@ namespace Scarlett
             $"widget installed: {ArmouryCrateServices.WidgetInstalled switch { true => "yes", false => "no", _ => "unknown" }}, " +
             $"Game Bar slot: {ArmouryCrateServices.WidgetSlot}, Developer Mode: {ArmouryCrateServices.DeveloperMode}";
 
+        /// <summary>Game Bar is on screen, by the widget's reports (WidgetPress.GameBarShowing).</summary>
+        private bool GameBarShowingNow()
+        {
+            var lastReport = CommandCenterBridge.LastWidgetHeartbeat;
+            return WidgetPress.GameBarShowing((DateTime.UtcNow - lastReport).TotalMilliseconds,
+                reportedSinceOwnClose: lastReport > _gameBarClosedAt.AddMilliseconds(WidgetPress.CloseSettleMs));
+        }
+
         private void OpenWidget()
         {
             // Without Scarlett's widget the Game Bar link can only open Game Bar on whatever is in its device slot
@@ -1168,10 +1486,7 @@ namespace Scarlett
                 return;
             }
             string foreground = ProcessName(GameSession.ForegroundProcessId);
-            var lastReport = CommandCenterBridge.LastWidgetHeartbeat;
-            bool showing = WidgetPress.GameBarShowing((DateTime.UtcNow - lastReport).TotalMilliseconds,
-                reportedSinceOwnClose: lastReport > _gameBarClosedAt.AddMilliseconds(WidgetPress.CloseSettleMs));
-            switch (WidgetPress.Decide(_widgetPressBusy, showing))
+            switch (WidgetPress.Decide(_widgetPressBusy, GameBarShowingNow()))
             {
                 case WidgetPressStep.Ignore:
                     DebugLogger.Log("[AllyButtons] Command Center: still settling the last press");

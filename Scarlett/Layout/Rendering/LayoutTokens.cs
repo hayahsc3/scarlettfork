@@ -4,6 +4,7 @@ using Scarlett.Services;
 using Scarlett.Theming;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Windows.UI;
 using Windows.UI.Text;
 
@@ -58,188 +59,301 @@ namespace Scarlett.Layout.Rendering
             _ => null,
         };
 
-        public static Color? ColorToken(string name) => name switch
-        {
-            "background" => Palette.Background,
-            "backgroundPlain" => Palette.BackgroundPlain,
-            "surfaceSunken" => Palette.SurfaceSunken,
-            "surface" => Palette.Surface,
-            "surfaceRaised" => Palette.SurfaceRaised,
-            "surfaceFocused" => Palette.SurfaceFocused,
-            "artPlaceholder" => Palette.ArtPlaceholder,
-            "gameBarChrome" => Palette.GameBarChrome,
-            "divider" => Palette.Divider,
-            "border" => Palette.Border,
-            "text" => Palette.Text,
-            "textStrong" => Palette.TextStrong,
-            "textBody" => Palette.TextBody,
-            "textSecondary" => Palette.TextSecondary,
-            "textTertiary" => Palette.TextTertiary,
-            "textDim" => Palette.TextDim,
-            "textOnLight" => Palette.TextOnLight,
-            "textOnAccent" => Palette.TextOnAccent,
-            "overlayLight" => Palette.OverlayLight,
-            "shade" => Palette.Shade,
-            "black" => Palette.Black,
-            "focusRing" => Palette.FocusRing,
-            "focusFill" => Palette.FocusFill,
-            "accent" => Palette.Accent,
-            "accentMuted" => Palette.AccentMuted,
-            "accentDim" => Palette.AccentDim,
-            "xboxGreen" => Palette.XboxGreen,
-            "buttonPrimary" => Palette.ButtonPrimary,
-            "selection" => Palette.Selection,
-            "danger" => Palette.Danger,
-            "dangerText" => Palette.DangerText,
-            "warning" => Palette.Warning,
-            "callout" => Palette.Callout,
-            _ => null,
-        };
+        /// <summary>A color token's value in use, or null for a name that isn't a color token.</summary>
+        public static Color? ColorToken(string name) => ColorTokens.TryGetValue(name, out var token) ? token.Get() : null;
 
+        /// <summary>
+        /// A number token's value in use: a type size, radius or measure in pixels (a speed per second, the motion scale
+        /// as it is), or a duration in milliseconds as motion plays it (scaled like every other motion); null for a name
+        /// that isn't a number token.
+        /// </summary>
         public static double? NumberToken(string name)
         {
-            if (TypeSize(name) is double size) return size;
-            if (Radius(name) is double radius) return radius;
-            if (Duration(name) is TimeSpan duration) return duration.TotalMilliseconds;
-            return Measure(name);
+            if (!NumberTokens.TryGetValue(name, out var token)) return null;
+            return LayoutCatalog.Tokens.TryGetValue(name, out var kind) && kind == TokenKind.Duration
+                ? Motion.Scaled(token.Get()).TotalMilliseconds
+                : token.Get();
         }
 
-        private static double? TypeSize(string name) => name switch
+        /// <summary>
+        /// Gives a color token a theme's value; false, and nothing written, when it already has it or the name isn't a
+        /// color token. Before the shell is built only (<see cref="PackageTokens.ApplyAtStart"/>).
+        /// </summary>
+        internal static bool SetColor(string name, Color value)
         {
-            "caption" => TypeRamp.Caption,
-            "label" => TypeRamp.Label,
-            "bodySmall" => TypeRamp.BodySmall,
-            "body" => TypeRamp.Body,
-            "bodyLarge" => TypeRamp.BodyLarge,
-            "subtitle" => TypeRamp.Subtitle,
-            "titleSmall" => TypeRamp.TitleSmall,
-            "title" => TypeRamp.Title,
-            "titleLarge" => TypeRamp.TitleLarge,
-            "headline" => TypeRamp.Headline,
-            "spotlight" => TypeRamp.Spotlight,
-            "display" => TypeRamp.Display,
-            "hero" => TypeRamp.Hero,
-            "heroLarge" => TypeRamp.HeroLarge,
-            _ => null,
+            if (!ColorTokens.TryGetValue(name, out var token) || token.Get().Equals(value)) return false;
+            token.Set(value);
+            return true;
+        }
+
+        /// <summary>
+        /// Gives a number token a theme's value (a duration in milliseconds before scaling); false, and nothing written,
+        /// when it already has it or the name isn't a number token. Before the shell is built only.
+        /// </summary>
+        internal static bool SetNumber(string name, double value)
+        {
+            if (!NumberTokens.TryGetValue(name, out var token) || token.Get() == value) return false;
+            token.Set(value);
+            return true;
+        }
+
+        /// <summary>Whether a token's value in use differs from <paramref name="argb"/> (a color) or <paramref name="number"/>.</summary>
+        internal static bool Differs(string name, uint argb) => ColorTokens.TryGetValue(name, out var token) && !token.Get().Equals(Palette.Argb(argb));
+
+        internal static bool Differs(string name, double number) => NumberTokens.TryGetValue(name, out var token) && token.Get() != number;
+
+        // Every token by its name (LayoutCatalog.Tokens), with where its value is kept: the static properties the
+        // launcher's code and XAML read (Palette, TypeRamp, Shape, Motion, Effects, Metrics). A token's value is read
+        // here when a generic node is built, and written here once at start-up from the applied theme, before anything
+        // is drawn. The tests hold this table to the catalog and Scarlett Default's theme.json to the values these
+        // properties start with. Durations are kept in milliseconds and speeds per second, before Motion.Scale.
+        private static readonly Dictionary<string, (Func<Color> Get, Action<Color> Set)> ColorTokens = new(StringComparer.Ordinal)
+        {
+            ["background"] = (() => Palette.Background, v => Palette.Background = v),
+            ["backgroundPlain"] = (() => Palette.BackgroundPlain, v => Palette.BackgroundPlain = v),
+            ["surfaceSunken"] = (() => Palette.SurfaceSunken, v => Palette.SurfaceSunken = v),
+            ["surface"] = (() => Palette.Surface, v => Palette.Surface = v),
+            ["surfaceRaised"] = (() => Palette.SurfaceRaised, v => Palette.SurfaceRaised = v),
+            ["surfaceFocused"] = (() => Palette.SurfaceFocused, v => Palette.SurfaceFocused = v),
+            ["artPlaceholder"] = (() => Palette.ArtPlaceholder, v => Palette.ArtPlaceholder = v),
+            ["gameBarChrome"] = (() => Palette.GameBarChrome, v => Palette.GameBarChrome = v),
+            ["divider"] = (() => Palette.Divider, v => Palette.Divider = v),
+            ["border"] = (() => Palette.Border, v => Palette.Border = v),
+            ["text"] = (() => Palette.Text, v => Palette.Text = v),
+            ["textStrong"] = (() => Palette.TextStrong, v => Palette.TextStrong = v),
+            ["textBody"] = (() => Palette.TextBody, v => Palette.TextBody = v),
+            ["textSecondary"] = (() => Palette.TextSecondary, v => Palette.TextSecondary = v),
+            ["textTertiary"] = (() => Palette.TextTertiary, v => Palette.TextTertiary = v),
+            ["textDim"] = (() => Palette.TextDim, v => Palette.TextDim = v),
+            ["textOnLight"] = (() => Palette.TextOnLight, v => Palette.TextOnLight = v),
+            ["textOnAccent"] = (() => Palette.TextOnAccent, v => Palette.TextOnAccent = v),
+            ["overlayLight"] = (() => Palette.OverlayLight, v => Palette.OverlayLight = v),
+            ["shade"] = (() => Palette.Shade, v => Palette.Shade = v),
+            ["black"] = (() => Palette.Black, v => Palette.Black = v),
+            ["focusRing"] = (() => Palette.FocusRing, v => Palette.FocusRing = v),
+            ["focusFill"] = (() => Palette.FocusFill, v => Palette.FocusFill = v),
+            ["accent"] = (() => Palette.Accent, v => Palette.Accent = v),
+            ["accentMuted"] = (() => Palette.AccentMuted, v => Palette.AccentMuted = v),
+            ["accentDim"] = (() => Palette.AccentDim, v => Palette.AccentDim = v),
+            ["xboxGreen"] = (() => Palette.XboxGreen, v => Palette.XboxGreen = v),
+            ["buttonPrimary"] = (() => Palette.ButtonPrimary, v => Palette.ButtonPrimary = v),
+            ["selection"] = (() => Palette.Selection, v => Palette.Selection = v),
+            ["danger"] = (() => Palette.Danger, v => Palette.Danger = v),
+            ["dangerText"] = (() => Palette.DangerText, v => Palette.DangerText = v),
+            ["warning"] = (() => Palette.Warning, v => Palette.Warning = v),
+            ["callout"] = (() => Palette.Callout, v => Palette.Callout = v),
         };
 
-        private static double? Radius(string name) => name switch
+        private static readonly Dictionary<string, (Func<double> Get, Action<double> Set)> NumberTokens = new(StringComparer.Ordinal)
         {
-            "radiusSmall" => Shape.RadiusSmall,
-            "radiusMedium" => Shape.RadiusMedium,
-            "radiusLarge" => Shape.RadiusLarge,
-            "radiusXL" => Shape.RadiusXL,
-            "radiusXXL" => Shape.RadiusXXL,
-            "focusRingRadius" => Shape.FocusRingRadius,
-            _ => null,
+            ["caption"] = (() => TypeRamp.Caption, v => TypeRamp.Caption = v),
+            ["label"] = (() => TypeRamp.Label, v => TypeRamp.Label = v),
+            ["bodySmall"] = (() => TypeRamp.BodySmall, v => TypeRamp.BodySmall = v),
+            ["body"] = (() => TypeRamp.Body, v => TypeRamp.Body = v),
+            ["bodyLarge"] = (() => TypeRamp.BodyLarge, v => TypeRamp.BodyLarge = v),
+            ["subtitle"] = (() => TypeRamp.Subtitle, v => TypeRamp.Subtitle = v),
+            ["titleSmall"] = (() => TypeRamp.TitleSmall, v => TypeRamp.TitleSmall = v),
+            ["title"] = (() => TypeRamp.Title, v => TypeRamp.Title = v),
+            ["titleLarge"] = (() => TypeRamp.TitleLarge, v => TypeRamp.TitleLarge = v),
+            ["headline"] = (() => TypeRamp.Headline, v => TypeRamp.Headline = v),
+            ["spotlight"] = (() => TypeRamp.Spotlight, v => TypeRamp.Spotlight = v),
+            ["display"] = (() => TypeRamp.Display, v => TypeRamp.Display = v),
+            ["hero"] = (() => TypeRamp.Hero, v => TypeRamp.Hero = v),
+            ["heroLarge"] = (() => TypeRamp.HeroLarge, v => TypeRamp.HeroLarge = v),
+            ["radiusSmall"] = (() => Shape.RadiusSmall, v => Shape.RadiusSmall = v),
+            ["radiusMedium"] = (() => Shape.RadiusMedium, v => Shape.RadiusMedium = v),
+            ["radiusLarge"] = (() => Shape.RadiusLarge, v => Shape.RadiusLarge = v),
+            ["radiusXL"] = (() => Shape.RadiusXL, v => Shape.RadiusXL = v),
+            ["radiusXXL"] = (() => Shape.RadiusXXL, v => Shape.RadiusXXL = v),
+            ["focusRingRadius"] = (() => Shape.FocusRingRadius, v => Shape.FocusRingRadius = v),
+            ["durationQuick"] = (() => Motion.QuickMs, v => Motion.QuickMs = v),
+            ["durationFast"] = (() => Motion.FastMs, v => Motion.FastMs = v),
+            ["durationNormal"] = (() => Motion.NormalMs, v => Motion.NormalMs = v),
+            ["durationSlow"] = (() => Motion.SlowMs, v => Motion.SlowMs = v),
+            ["focusRingWidth"] = (() => Shape.FocusRingWidth, v => Shape.FocusRingWidth = v),
+            ["focusRingWidthLarge"] = (() => Shape.FocusRingWidthLarge, v => Shape.FocusRingWidthLarge = v),
+            ["ringGap"] = (() => Shape.RingGap, v => Shape.RingGap = v),
+            ["overlineSpacing"] = (() => TypeRamp.OverlineSpacing, v => TypeRamp.OverlineSpacing = (int)Math.Round(v)),
+            ["tileSpeed"] = (() => Motion.TileRate, v => Motion.TileRate = v),
+            ["ringSpeed"] = (() => Motion.RingRate, v => Motion.RingRate = v),
+            ["scrollSpeed"] = (() => Motion.ScrollRate, v => Motion.ScrollRate = v),
+            ["motionScale"] = (() => Motion.Scale, v => Motion.Scale = v),
+            ["menuBlur"] = (() => Effects.MenuBlurRadius, v => Effects.MenuBlurRadius = (int)Math.Round(v)),
+            ["menuBlurRecorded"] = (() => Effects.MenuRecordedBlurRadius, v => Effects.MenuRecordedBlurRadius = (int)Math.Round(v)),
+            ["heroFrost"] = (() => Effects.HeroFrost, v => Effects.HeroFrost = v),
+            ["cardGlowResting"] = (() => Effects.CardGlowResting, v => Effects.CardGlowResting = v),
+            ["cardGlowFocused"] = (() => Effects.CardGlowFocused, v => Effects.CardGlowFocused = v),
+            ["homeRow.focusHeight"] = (() => Metrics.HomeRow.FocusHeight, v => Metrics.HomeRow.FocusHeight = v),
+            ["homeRow.wideTileHeight"] = (() => Metrics.HomeRow.WideTileHeight, v => Metrics.HomeRow.WideTileHeight = v),
+            ["homeRow.tileSquare"] = (() => Metrics.HomeRow.TileSquare, v => Metrics.HomeRow.TileSquare = v),
+            ["homeRow.portraitTileHeight"] = (() => Metrics.HomeRow.PortraitTileHeight, v => Metrics.HomeRow.PortraitTileHeight = v),
+            ["homeRow.tileGap"] = (() => Metrics.HomeRow.TileGap, v => Metrics.HomeRow.TileGap = v),
+            ["homeRow.rowLeft"] = (() => Metrics.HomeRow.RowLeft, v => Metrics.HomeRow.RowLeft = v),
+            ["homeRow.ringPad"] = (() => Metrics.HomeRow.RingPad, v => Metrics.HomeRow.RingPad = v),
+            ["homeRow.cartridgeLift"] = (() => Metrics.HomeRow.CartridgeLift, v => Metrics.HomeRow.CartridgeLift = v),
+            ["homeRow.groupGap"] = (() => Metrics.HomeRow.GroupGap, v => Metrics.HomeRow.GroupGap = v),
+            ["shelf.tileWidth"] = (() => Metrics.Shelf.TileWidth, v => Metrics.Shelf.TileWidth = v),
+            ["shelf.tileHeight"] = (() => Metrics.Shelf.TileHeight, v => Metrics.Shelf.TileHeight = v),
+            ["shelf.coverWidth"] = (() => Metrics.Shelf.CoverWidth, v => Metrics.Shelf.CoverWidth = v),
+            ["shelf.coverHeight"] = (() => Metrics.Shelf.CoverHeight, v => Metrics.Shelf.CoverHeight = v),
+            ["shelf.tileGap"] = (() => Metrics.Shelf.TileGap, v => Metrics.Shelf.TileGap = v),
+            ["shelf.bleed"] = (() => Metrics.Shelf.Bleed, v => Metrics.Shelf.Bleed = v),
+            ["shelf.glowTop"] = (() => Metrics.Shelf.GlowTop, v => Metrics.Shelf.GlowTop = v),
+            ["shelf.glowBottom"] = (() => Metrics.Shelf.GlowBottom, v => Metrics.Shelf.GlowBottom = v),
+            ["coverGrid.cardInsets"] = (() => Metrics.CoverGrid.CardInsets, v => Metrics.CoverGrid.CardInsets = v),
+            ["coverGrid.sideBleed"] = (() => Metrics.CoverGrid.SideBleed, v => Metrics.CoverGrid.SideBleed = v),
+            ["coverGrid.topBleed"] = (() => Metrics.CoverGrid.TopBleed, v => Metrics.CoverGrid.TopBleed = v),
+            ["coverGrid.tileMinWidth"] = (() => Metrics.CoverGrid.TileMinWidth, v => Metrics.CoverGrid.TileMinWidth = v),
+            ["coverGrid.iconSize"] = (() => Metrics.CoverGrid.IconSize, v => Metrics.CoverGrid.IconSize = v),
+            ["coverGrid.iconTileHeight"] = (() => Metrics.CoverGrid.IconTileHeight, v => Metrics.CoverGrid.IconTileHeight = v),
+            ["list.rowHeight"] = (() => Metrics.List.RowHeight, v => Metrics.List.RowHeight = v),
+            ["list.headerHeight"] = (() => Metrics.List.HeaderHeight, v => Metrics.List.HeaderHeight = v),
+            ["list.indentWidth"] = (() => Metrics.List.IndentWidth, v => Metrics.List.IndentWidth = v),
+            ["settings.railPlainRow"] = (() => Metrics.Settings.RailPlainRow, v => Metrics.Settings.RailPlainRow = v),
+            ["settings.railSummaryRow"] = (() => Metrics.Settings.RailSummaryRow, v => Metrics.Settings.RailSummaryRow = v),
+            ["settings.railMinRow"] = (() => Metrics.Settings.RailMinRow, v => Metrics.Settings.RailMinRow = v),
+            ["settings.railMaxRow"] = (() => Metrics.Settings.RailMaxRow, v => Metrics.Settings.RailMaxRow = v),
+            ["settings.hubCompactRow"] = (() => Metrics.Settings.HubCompactRow, v => Metrics.Settings.HubCompactRow = v),
+            ["libraryRail.row"] = (() => Metrics.LibraryRail.Row, v => Metrics.LibraryRail.Row = v),
+            ["libraryRail.gap"] = (() => Metrics.LibraryRail.Gap, v => Metrics.LibraryRail.Gap = v),
+            ["libraryRail.header"] = (() => Metrics.LibraryRail.Header, v => Metrics.LibraryRail.Header = v),
+            ["gameMenu.pad"] = (() => Metrics.GameMenu.Pad, v => Metrics.GameMenu.Pad = v),
+            ["gameMenu.railWidth"] = (() => Metrics.GameMenu.RailWidth, v => Metrics.GameMenu.RailWidth = v),
+            ["gameMenu.topBarHeight"] = (() => Metrics.GameMenu.TopBarHeight, v => Metrics.GameMenu.TopBarHeight = v),
+            ["gameMenu.railTopLine"] = (() => Metrics.GameMenu.RailTopLine, v => Metrics.GameMenu.RailTopLine = v),
+            ["gameMenu.footerHeight"] = (() => Metrics.GameMenu.FooterHeight, v => Metrics.GameMenu.FooterHeight = v),
+            ["gameMenu.sidebarMinWidth"] = (() => Metrics.GameMenu.SidebarMinWidth, v => Metrics.GameMenu.SidebarMinWidth = v),
+            ["gameMenu.sidebarMaxWidth"] = (() => Metrics.GameMenu.SidebarMaxWidth, v => Metrics.GameMenu.SidebarMaxWidth = v),
+            ["gameMenu.sidebarInset"] = (() => Metrics.GameMenu.SidebarInset, v => Metrics.GameMenu.SidebarInset = v),
+            ["gameMenu.resumeHeight"] = (() => Metrics.GameMenu.ResumeHeight, v => Metrics.GameMenu.ResumeHeight = v),
+            ["gameMenu.actionTileHeight"] = (() => Metrics.GameMenu.ActionTileHeight, v => Metrics.GameMenu.ActionTileHeight = v),
+            ["gameMenu.quickTileGap"] = (() => Metrics.GameMenu.QuickTileGap, v => Metrics.GameMenu.QuickTileGap = v),
+            ["gameMenu.boardMinColumn"] = (() => Metrics.GameMenu.BoardMinColumn, v => Metrics.GameMenu.BoardMinColumn = v),
+            ["gameMenu.boardMaxColumn"] = (() => Metrics.GameMenu.BoardMaxColumn, v => Metrics.GameMenu.BoardMaxColumn = v),
+            ["gameMenu.boardColumnGap"] = (() => Metrics.GameMenu.BoardColumnGap, v => Metrics.GameMenu.BoardColumnGap = v),
+            ["gameMenu.boardCardGap"] = (() => Metrics.GameMenu.BoardCardGap, v => Metrics.GameMenu.BoardCardGap = v),
+            ["gameMenu.cardPadX"] = (() => Metrics.GameMenu.CardPadX, v => Metrics.GameMenu.CardPadX = v),
+            ["gameMenu.cardPadY"] = (() => Metrics.GameMenu.CardPadY, v => Metrics.GameMenu.CardPadY = v),
+            ["gameMenu.settingsDetailHeight"] = (() => Metrics.GameMenu.SettingsDetailHeight, v => Metrics.GameMenu.SettingsDetailHeight = v),
+            ["gameMenu.settingsTopPad"] = (() => Metrics.GameMenu.SettingsTopPad, v => Metrics.GameMenu.SettingsTopPad = v),
+            ["gameMenu.quickAppIconSize"] = (() => Metrics.GameMenu.QuickAppIconSize, v => Metrics.GameMenu.QuickAppIconSize = v),
+            ["gameMenu.quickAppTileWidth"] = (() => Metrics.GameMenu.QuickAppTileWidth, v => Metrics.GameMenu.QuickAppTileWidth = v),
+            ["gameMenu.quickPowerTileHeight"] = (() => Metrics.GameMenu.QuickPowerTileHeight, v => Metrics.GameMenu.QuickPowerTileHeight = v),
+            ["gameMenu.quickSliderKnobSize"] = (() => Metrics.GameMenu.QuickSliderKnobSize, v => Metrics.GameMenu.QuickSliderKnobSize = v),
+            ["gameMenu.quickSliderBarHeight"] = (() => Metrics.GameMenu.QuickSliderBarHeight, v => Metrics.GameMenu.QuickSliderBarHeight = v),
+            ["achievementPopup.edge"] = (() => Metrics.AchievementPopup.Edge, v => Metrics.AchievementPopup.Edge = v),
+            ["achievementPopup.side"] = (() => Metrics.AchievementPopup.Side, v => Metrics.AchievementPopup.Side = v),
+            ["keyPicker.keySize"] = (() => Metrics.KeyPicker.KeySize, v => Metrics.KeyPicker.KeySize = v),
+            ["keyPicker.gap"] = (() => Metrics.KeyPicker.Gap, v => Metrics.KeyPicker.Gap = v),
         };
 
-        private static TimeSpan? Duration(string name) => name switch
-        {
-            "durationQuick" => Motion.Quick,
-            "durationFast" => Motion.Fast,
-            "durationNormal" => Motion.Normal,
-            "durationSlow" => Motion.Slow,
-            _ => null,
-        };
-
-        private static double? Measure(string name) => name switch
-        {
-            "focusRingWidth" => Shape.FocusRingWidth,
-            "focusRingWidthLarge" => Shape.FocusRingWidthLarge,
-            "ringGap" => Shape.RingGap,
-            "overlineSpacing" => TypeRamp.OverlineSpacing,
-            "tileSpeed" => Motion.TileSpeed,
-            "ringSpeed" => Motion.RingSpeed,
-            "scrollSpeed" => Motion.ScrollSpeed,
-            "motionScale" => Motion.Scale,
-            "menuBlur" => Effects.MenuBlurRadius,
-            "menuBlurRecorded" => Effects.MenuRecordedBlurRadius,
-            "heroFrost" => Effects.HeroFrost,
-            "cardGlowResting" => Effects.CardGlowResting,
-            "cardGlowFocused" => Effects.CardGlowFocused,
-            "homeRow.focusHeight" => Metrics.HomeRow.FocusHeight,
-            "homeRow.wideTileHeight" => Metrics.HomeRow.WideTileHeight,
-            "homeRow.tileSquare" => Metrics.HomeRow.TileSquare,
-            "homeRow.portraitTileHeight" => Metrics.HomeRow.PortraitTileHeight,
-            "homeRow.tileGap" => Metrics.HomeRow.TileGap,
-            "homeRow.rowLeft" => Metrics.HomeRow.RowLeft,
-            "homeRow.ringPad" => Metrics.HomeRow.RingPad,
-            "homeRow.cartridgeLift" => Metrics.HomeRow.CartridgeLift,
-            "homeRow.groupGap" => Metrics.HomeRow.GroupGap,
-            "shelf.tileWidth" => Metrics.Shelf.TileWidth,
-            "shelf.tileHeight" => Metrics.Shelf.TileHeight,
-            "shelf.coverWidth" => Metrics.Shelf.CoverWidth,
-            "shelf.coverHeight" => Metrics.Shelf.CoverHeight,
-            "shelf.tileGap" => Metrics.Shelf.TileGap,
-            "shelf.bleed" => Metrics.Shelf.Bleed,
-            "shelf.glowTop" => Metrics.Shelf.GlowTop,
-            "shelf.glowBottom" => Metrics.Shelf.GlowBottom,
-            "coverGrid.cardInsets" => Metrics.CoverGrid.CardInsets,
-            "coverGrid.sideBleed" => Metrics.CoverGrid.SideBleed,
-            "coverGrid.topBleed" => Metrics.CoverGrid.TopBleed,
-            "list.rowHeight" => Metrics.List.RowHeight,
-            "list.headerHeight" => Metrics.List.HeaderHeight,
-            "list.indentWidth" => Metrics.List.IndentWidth,
-            "settings.railPlainRow" => Metrics.Settings.RailPlainRow,
-            "settings.railSummaryRow" => Metrics.Settings.RailSummaryRow,
-            "settings.railMinRow" => Metrics.Settings.RailMinRow,
-            "settings.railMaxRow" => Metrics.Settings.RailMaxRow,
-            "settings.hubCompactRow" => Metrics.Settings.HubCompactRow,
-            "libraryRail.row" => Metrics.LibraryRail.Row,
-            "libraryRail.gap" => Metrics.LibraryRail.Gap,
-            "libraryRail.header" => Metrics.LibraryRail.Header,
-            "gameMenu.pad" => Metrics.GameMenu.Pad,
-            "gameMenu.railWidth" => Metrics.GameMenu.RailWidth,
-            "gameMenu.topBarHeight" => Metrics.GameMenu.TopBarHeight,
-            "gameMenu.railTopLine" => Metrics.GameMenu.RailTopLine,
-            "gameMenu.footerHeight" => Metrics.GameMenu.FooterHeight,
-            "gameMenu.sidebarMinWidth" => Metrics.GameMenu.SidebarMinWidth,
-            "gameMenu.sidebarMaxWidth" => Metrics.GameMenu.SidebarMaxWidth,
-            "gameMenu.sidebarInset" => Metrics.GameMenu.SidebarInset,
-            "gameMenu.resumeHeight" => Metrics.GameMenu.ResumeHeight,
-            "gameMenu.actionTileHeight" => Metrics.GameMenu.ActionTileHeight,
-            "gameMenu.quickTileGap" => Metrics.GameMenu.QuickTileGap,
-            "gameMenu.boardMinColumn" => Metrics.GameMenu.BoardMinColumn,
-            "gameMenu.boardMaxColumn" => Metrics.GameMenu.BoardMaxColumn,
-            "gameMenu.boardColumnGap" => Metrics.GameMenu.BoardColumnGap,
-            "gameMenu.boardCardGap" => Metrics.GameMenu.BoardCardGap,
-            "gameMenu.cardPadX" => Metrics.GameMenu.CardPadX,
-            "gameMenu.cardPadY" => Metrics.GameMenu.CardPadY,
-            "gameMenu.settingsDetailHeight" => Metrics.GameMenu.SettingsDetailHeight,
-            "gameMenu.settingsTopPad" => Metrics.GameMenu.SettingsTopPad,
-            "achievementPopup.edge" => Metrics.AchievementPopup.Edge,
-            "achievementPopup.side" => Metrics.AchievementPopup.Side,
-            "keyPicker.keySize" => Metrics.KeyPicker.KeySize,
-            "keyPicker.gap" => Metrics.KeyPicker.Gap,
-            _ => null,
-        };
     }
 
     /// <summary>
-    /// Applies a loaded theme's token values (docs/layout-renderer.md, "Token values"). In this step only the tokens that
-    /// already change while Scarlett runs are applied: the accent family and the highlight, through
-    /// <see cref="Appearance"/>, the path the player's own color choices take, so everything drawn with the shared
-    /// brushes changes at once. Every other token a theme sets is valid, and logged once as not applied until the shell
-    /// is drawn from its layout. Applying Scarlett Default (which sets none) or <see cref="RestoreDefault"/> gives the
-    /// player's own choices back. UI thread only.
+    /// Applies a theme's token values (docs/layout-renderer.md, "Token values"), in two ways. While Scarlett runs, only the
+    /// accent family and the highlight change (<see cref="Apply"/>), through <see cref="Appearance"/>, the path the
+    /// player's own color choices take, so everything drawn with the shared brushes changes at once; the other values a
+    /// switch would change are logged as applying on the next start. At start-up, before any window is built, every
+    /// other token gets the theme's value (<see cref="ApplyAtStart"/>), into the same static properties the compiled
+    /// values are in, so the shell, the XAML resources and every screen are built with them. Applying Scarlett Default
+    /// (whose theme.json holds the compiled values and leaves the accent family and the highlight to the player) changes
+    /// nothing. The values the frame counter overlay draws with follow the same statics; the Command Center widget, a
+    /// process of its own, is handed its share (<see cref="WidgetTheme"/>). UI thread only.
     /// </summary>
     internal static class PackageTokens
     {
-        private static readonly HashSet<string> Logged = new(StringComparer.Ordinal);
+        /// <summary>
+        /// At launch, before the XAML resources are installed and any window is built: gives every token the value the
+        /// theme <paramref name="themeId"/> (the dev-theme file's, in a Debug build) sets, except the accent family and the
+        /// highlight, which <see cref="Apply"/> applies when the shell draws the theme. A token that already has the value
+        /// isn't written; a value the theme gives that can't be used was left out when it was loaded, so the token keeps
+        /// the value of the theme it builds on (in the end Scarlett Default's), and the error is logged by the shell with
+        /// the load's other problems. Nothing at all happens for Scarlett Default or no theme, whose values are the
+        /// compiled ones, so its start-up does no more than before; nor for a package that isn't bundled or is rejected
+        /// (<see cref="ThemeLoadResult.Rejected"/>), which is logged. The load is kept (<see cref="LoadedAtStart"/>), so the
+        /// shell arranges its screens from it without reading the package again.
+        /// </summary>
+        public static void ApplyAtStart(string? themeId)
+        {
+            if (string.IsNullOrEmpty(themeId) || themeId == ThemeLoader.DefaultId) return;
+            long started = Stopwatch.GetTimestamp();
+            var package = HomeArrangement.Bundled(themeId);
+            var loaded = package != null ? ThemeLoader.LoadAndValidate(package, HomeArrangement.Bundled) : null;
+            if (loaded?.Theme == null || loaded.Rejected)
+            {
+                DebugLogger.Log($"[Layout] tokens: \"{themeId}\" {(package == null ? "isn't bundled" : "can't be used")}; Scarlett's own values are kept");
+                return;
+            }
+            LoadedAtStart = loaded;
+            var values = TokenValues.From(loaded.Theme.Tokens);
+            int changed = 0;
+            foreach (var (name, argb) in values.ColorValues)
+                if (!TokenValues.IsAppliedLive(name) && LayoutTokens.SetColor(name, Palette.Argb(argb))) changed++;
+            foreach (var (name, number) in values.Numbers)
+                if (LayoutTokens.SetNumber(name, number)) changed++;
+            DebugLogger.Log($"[Layout] tokens: {themeId}'s values applied at start, {changed} changed, in {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0.0} ms");
+            _startId = themeId;
+            _atStart = values;
+            PublishToWidget();
+        }
 
-        /// <summary>Applies <paramref name="theme"/>'s token values, as far as this step applies any.</summary>
+        /// <summary>
+        /// The theme <see cref="ApplyAtStart"/> loaded and applied (for a handheld; the shell sets the device), or null
+        /// when it applied none. The shell arranges every screen from it at start-up.
+        /// </summary>
+        public static ThemeLoadResult? LoadedAtStart { get; private set; }
+
+        /// <summary>
+        /// Applies <paramref name="theme"/>'s accent family and highlight now, and logs once how many of its other values
+        /// differ from the ones in use: those wait for the next start.
+        /// </summary>
         public static void Apply(LoadedTheme theme)
         {
             var values = TokenValues.From(theme.Tokens);
             Appearance.UseThemeColors(ColorOf(values, "accent"), ColorOf(values, "accentMuted"), ColorOf(values, "accentDim"), ColorOf(values, "focusRing"));
-            foreach (var name in values.NotAppliedYet())
-                if (Logged.Add(theme.Id + "/" + name))
-                    DebugLogger.Log($"[Layout] {theme.Id} sets the token \"{name}\", which isn't applied until the shell is drawn from its layout.");
+            _liveId = theme.Id;
+            _live = values;
+            PublishToWidget();
+            LogWaiting(theme.Id, values);
         }
 
-        /// <summary>Takes any theme's values off the accent family and the highlight: the player's own choices show again.</summary>
-        public static void RestoreDefault() => Appearance.UseThemeColors(null, null, null, null);
+        /// <summary>
+        /// Takes any theme's values off the accent family and the highlight: the player's own choices show again. With
+        /// Scarlett Default's <paramref name="scarlettDefault"/>, how many of its values differ from the ones in use (a
+        /// theme's, applied at start) is logged as waiting for the next start.
+        /// </summary>
+        public static void RestoreDefault(LoadedTheme? scarlettDefault = null)
+        {
+            Appearance.UseThemeColors(null, null, null, null);
+            _liveId = null;
+            _live = TokenValues.None;
+            PublishToWidget();
+            if (scarlettDefault != null) LogWaiting(scarlettDefault.Id, TokenValues.From(scarlettDefault.Tokens));
+        }
+
+        // The theme applied at launch and its values, and the theme applied now and its values (its accent family and
+        // highlight are the ones shown): what the Command Center widget is sent.
+        private static string? _startId, _liveId;
+        private static TokenValues _atStart = TokenValues.None, _live = TokenValues.None;
+
+        /// <summary>
+        /// Hands the widget's share of the values in use to the widget's link (docs/layout-renderer.md, "The overlay and
+        /// the widget"), which writes it with the next state it writes anyway. Under Scarlett Default there is nothing
+        /// to hand over, so state.json stays as it was.
+        /// </summary>
+        private static void PublishToWidget() => CommandCenterBridge.Theme = TokenValues.ForWidget(_startId, _atStart, _liveId, _live);
+
+        /// <summary>One log line for a switch whose theme sets token values other than those in use: they apply on the next start.</summary>
+        private static void LogWaiting(string themeId, TokenValues values)
+        {
+            int waiting = 0;
+            foreach (var (name, argb) in values.ColorValues)
+                if (!TokenValues.IsAppliedLive(name) && LayoutTokens.Differs(name, argb)) waiting++;
+            foreach (var (name, number) in values.Numbers)
+                if (LayoutTokens.Differs(name, number)) waiting++;
+            if (waiting > 0)
+                DebugLogger.Log($"[Layout] tokens: {themeId} gives {waiting} other token value{(waiting == 1 ? "" : "s")} than the ones in use; they apply on the next start");
+        }
 
         private static Color? ColorOf(TokenValues values, string name) => values.Color(name) is uint argb ? Palette.Argb(argb) : null;
     }

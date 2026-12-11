@@ -28,8 +28,6 @@ namespace Scarlett.Tests
 
         private sealed record Network(string? Ssid, int Bars, string Security);
 
-        private sealed record Device(string Id, string? Name, bool CanPair);
-
         [Fact]
         public void TheContractIdsNeverChange()
         {
@@ -193,21 +191,5 @@ namespace Scarlett.Tests
             Assert.Empty(LivingRoomViewModel.NetworksToList(new[] { new Network("", 3, "Open") }, n => n.Ssid, n => n.Bars, n => n.Security));
             Assert.Empty(LivingRoomViewModel.NetworksToList(Array.Empty<Network>(), n => n.Ssid, n => n.Bars, n => n.Security));
         }
-
-        [Fact]
-        public void DevicesThatCanPairAreListedByNameEachOnce()
-        {
-            var devices = new[]
-            {
-                new Device("b", "Xbox Wireless Controller", true), new Device("a", "Buds", true), new Device("a", "Buds", true),
-                new Device("c", "Keyboard", false), new Device("d", "", true), new Device("e", null, true),
-            };
-            var listed = LivingRoomViewModel.DevicesToList(devices, d => d.CanPair, d => d.Name, d => d.Id).Select(d => d.Name).ToArray();
-            Assert.Equal(new[] { "Buds", "Xbox Wireless Controller" }, listed);
-        }
-
-        [Fact]
-        public void NoDevicesInPairingModeIsAnEmptyList() =>
-            Assert.Empty(LivingRoomViewModel.DevicesToList(new[] { new Device("c", "Keyboard", false) }, d => d.CanPair, d => d.Name, d => d.Id));
     }
 }

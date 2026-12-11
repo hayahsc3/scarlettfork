@@ -29,9 +29,13 @@ namespace Scarlett.Services.Devices
         IPowerButton? PowerButton { get; }
         /// <summary>The lights around the sticks.</summary>
         IStickLighting? Lighting { get; }
+        /// <summary>The power button's light, on or off.</summary>
+        IPowerLight? PowerLight { get; }
         /// <summary>What the built-in controller's own chip takes from Scarlett.</summary>
         IControllerConfig? ControllerConfig { get; }
         /// <summary>The device's extra front buttons, as far as Scarlett handles them.</summary>
         IDeviceButtons? DeviceButtons { get; }
+        /// <summary>Power levels of the device's own (a Legion Go's); null where they are Scarlett's fixed 13 / 17 / 25 W.</summary>
+        IPowerLevels? PowerLevels { get; }
     }
 }

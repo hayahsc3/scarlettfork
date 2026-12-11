@@ -508,6 +508,104 @@ namespace Scarlett.Tests
             Assert.Equal(LibraryViewModel.Hidden, h.Model.Section);
         }
 
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>Every feed's value now, as a test compares it: lists and counts by value, the tiles by their keys and progress.</summary>
+        private static Dictionary<string, object?> Snapshot(LibraryViewModel model)
+        {
+            var values = new Dictionary<string, object?>();
+            foreach (var id in model.FeedIds) values[id] = model.Read(id);
+            return values;
+        }
+
+        private static bool SameValue(object? a, object? b) => (a, b) switch
+        {
+            (LibraryListing x, LibraryListing y) => x.Shape == y.Shape && x.Count == y.Count
+                && x.Tiles.Select(t => (LibraryViewModel.TileKey(t.Tag), t.Achievements)).SequenceEqual(y.Tiles.Select(t => (LibraryViewModel.TileKey(t.Tag), t.Achievements))),
+            (Dictionary<string, int> x, Dictionary<string, int> y) => x.OrderBy(kv => kv.Key, StringComparer.Ordinal).SequenceEqual(y.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                && x.Keys.SequenceEqual(y.Keys),
+            (IReadOnlyList<string> x, IReadOnlyList<string> y) => x.SequenceEqual(y),
+            (List<GameSource?> x, List<GameSource?> y) => x.SequenceEqual(y),
+            _ => Equals(a, b),
+        };
+
+        [Fact]
+        public void FeedChangedNamesEachChangedFeedOnceAndNothingElse()
+        {
+            var h = Library();
+            var told = new List<string>();
+            h.Model.FeedChanged += told.Add;
+
+            void Check(string what, Action call)
+            {
+                var before = Snapshot(h.Model);
+                told.Clear();
+                call();
+                var after = Snapshot(h.Model);
+                var changed = h.Model.FeedIds.Where(id => !SameValue(before[id], after[id])).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+                Assert.True(told.Count == told.Distinct().Count(), $"{what}: a feed was announced twice: {string.Join(", ", told)}");
+                Assert.True(changed.SequenceEqual(told.OrderBy(id => id, StringComparer.Ordinal)),
+                    $"{what}: changed {string.Join(", ", changed)}; announced {string.Join(", ", told)}");
+            }
+
+            Check("the first lay-out", () => h.Model.LayOut());
+            Check("the same lay-out", () => h.Model.LayOut());
+            Check("next section", () => h.Model.Run(LibraryViewModel.NextSection));
+            Check("previous section", () => h.Model.Run(LibraryViewModel.PreviousSection));
+            Check("previous round the top", () => h.Model.Run(LibraryViewModel.PreviousSection));
+            Check("select Installed", () => h.Model.Run(LibraryViewModel.SelectSection, 0));
+            Check("select it again", () => h.Model.Run(LibraryViewModel.SelectSection, 0));
+            Check("select off the rail", () => h.Model.Run(LibraryViewModel.SelectSection, 99));
+            Check("sort by name", () => h.Model.Run(LibraryViewModel.SortBy, LibrarySort.Alphabetical));
+            Check("sort by name again", () => h.Model.Run(LibraryViewModel.SortBy, LibrarySort.Alphabetical));
+            Check("filter to Epic", () => h.Model.Run(LibraryViewModel.FilterStore, GameSource.Epic));
+            Check("every store", () => h.Model.Run(LibraryViewModel.FilterStore, null));
+            Check("search", () => h.Model.Run(LibraryViewModel.Search, "al"));
+            Check("search for the same", () => h.Model.Run(LibraryViewModel.Search, "al"));
+            Check("clear the search", () => h.Model.Run(LibraryViewModel.Search, ""));
+            Check("open a tile", () => h.Model.Run(LibraryViewModel.Open, h.Model.List().Tiles[0].Tag));
+            // The library changes outside the model first and the lay-out follows, as in the app: the model compares with
+            // what it last told, since the feeds read the library live (and the Achievements tiles read this very list).
+            Check("lay out with a game's unlocks", () =>
+            {
+                h.Achievements!.Add((h.Games[0], Summary(h.Games[0], 1, 4)));
+                h.Model.LayOut();
+            });
+            h.Show(LibraryViewModel.Achievements);
+            Check("Achievements' progress moves on", () =>
+            {
+                h.Achievements![0] = (h.Achievements[0].Game, Summary(h.Achievements[0].Game, 5, 10));
+                h.Model.LayOut();
+            });
+            Check("lay out with downloads", () =>
+            {
+                h.Downloads = 2;
+                h.Model.LayOut();
+            });
+            Check("lay out with a new game", () =>
+            {
+                h.Games.Add(Game("Echo", GameSource.Gog, lastPlayed: 40));
+                h.Model.LayOut();
+            });
+            Check("lay out with nothing hidden", () =>
+            {
+                h.Hidden.Clear();
+                h.Model.LayOut();
+            });
+            h.Model.ShowNext(LibraryViewModel.Apps);
+            Check("lay out on the entry asked for", () => h.Model.LayOut());
+        }
+
+        [Fact]
+        public void NothingIsNotedWithoutAListener()
+        {
+            // No subscriber: the calls behave as before and nothing is announced to anyone.
+            var h = Library();
+            h.Model.LayOut();
+            Assert.True(h.Model.Run(LibraryViewModel.NextSection));
+            Assert.Equal(1, h.Model.Index);
+        }
+
         [Fact]
         public void AnEntryAskedForThatIsNotOnTheRailPicksTheFirst()
         {

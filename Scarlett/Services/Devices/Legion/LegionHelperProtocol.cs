@@ -1,0 +1,262 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+// What Scarlett and its elevated Legion helper (LegionScripts.HelperScript) say to each other, and the values it writes
+// for the fan, the charge limit, the power button light and the readings. Pure: no WMI, no pipe, so the tests can check
+// every line.
+// The helper's design (a service answering one line per request on a named pipe, the firmware's mode-change event, the
+// fan table's layout and the Go S's factory curve) follows GoPilot by Daniel Lavía, MIT:
+// https://github.com/dlavia/GoPilot (src/GoSPanel.Service: PipeServer.cs, CommandRouter.cs, LenovoWmi.cs, FanCurve.cs).
+namespace Scarlett.Services.Devices
+{
+    /// <summary>
+    /// The helper's protocol, version <see cref="Version"/>. One line each way, ASCII words separated by single spaces:
+    /// <code>
+    /// on connecting      helper:  hello scarlett-legion-helper 4
+    /// a request          Scarlett: 17 state
+    /// its answer         helper:  17 ok state mode 255 spl 15 sppt 15 fppt 15 full 0     ("17 error …" when refused)
+    /// a firmware event   helper:  event mode 3   /   event resume
+    /// </code>
+    /// An answer is "ok", the request's verb, then name/value pairs ("-" for a value that couldn't be read). The requests:
+    /// <list type="table">
+    /// <item><term>version</term><description>ok version is 4 (the helper's own version)</description></item>
+    /// <item><term>state</term><description>mode, the three limits, full fan speed</description></item>
+    /// <item><term>caps</term><description>the sustained limit's range in Custom, and its default in Quiet, Balanced and Performance</description></item>
+    /// <item><term>mode [1|2|3]</term><description>read, or set one of Lenovo's own modes (never Custom: that is "watts")</description></item>
+    /// <item><term>watts N</term><description>Custom mode, then the three limits to N (this model's range, narrowed by the firmware's)</description></item>
+    /// <item><term>fanfull 0|1</term><description>full fan speed off or on</description></item>
+    /// <item><term>fanget</term><description>full fan speed and the fan table as read</description></item>
+    /// <item><term>fantable s0,…,s9</term><description>a fan curve, only on a model with a known scale, never below its floor, never falling</description></item>
+    /// <item><term>fanreset</term><description>the factory curve back (Custom mode entered again), same models only</description></item>
+    /// <item><term>charge 0|1</term><description>the 80% charge limit off or on</description></item>
+    /// <item><term>light [0|1]</term><description>read, or switch off or on and read back, the power button light (since 4: <see cref="LegionLight"/>)</description></item>
+    /// <item><term>sensors</term><description>APU temperature and fan speed</description></item>
+    /// <item><term>quit</term><description>the helper ends</description></item>
+    /// </list>
+    /// </summary>
+    internal static class LegionHelperProtocol
+    {
+        /// <summary>
+        /// The current helper. Every version from <see cref="FirstPipeVersion"/> on answers the requests of the ones
+        /// before it in the same words, a newer one only adding to them:
+        /// <list type="bullet">
+        /// <item>2: the first to serve the pipe.</item>
+        /// <item>3: runs at normal task priority and above-normal process priority, and keeps its firmware objects.</item>
+        /// <item>4: "light", the power button light (<see cref="LightVersion"/>).</item>
+        /// </list>
+        /// A device with an older pipe helper keeps using it for what it takes and is offered the handoff again, which
+        /// renews it; a request it lacks waits until then (LegionLink.UnavailableReasonKeyFor).
+        /// </summary>
+        internal const int Version = 4;
+        /// <summary>The first helper that answers "light".</summary>
+        internal const int LightVersion = 4;
+        /// <summary>The first helper that serves the pipe: every version from it on speaks this protocol.</summary>
+        internal const int FirstPipeVersion = 2;
+        internal const string PipeName = "ScarlettLegionHelper";
+        /// <summary>The helper file's first line, followed by its version: how Scarlett tells the pipe helper from 0.2.4's one-shot one.</summary>
+        internal const string Marker = "# Scarlett Legion helper, protocol ";
+        internal const string Greeting = "hello scarlett-legion-helper ";
+        /// <summary>Seconds the helper waits for a client before it ends by itself.</summary>
+        internal const int IdleSeconds = 60;
+        /// <summary>Longest request line the helper reads.</summary>
+        internal const int MaxLine = 200;
+
+        /// <summary>
+        /// The version of the helper whose file starts with <paramref name="firstLine"/>: null for no file, 1 for 0.2.4's
+        /// one-shot helper (no marker), otherwise the number after the marker (0 when it doesn't read as one).
+        /// </summary>
+        internal static int? VersionOf(string? firstLine)
+        {
+            if (firstLine == null) return null;
+            string line = firstLine.TrimStart('﻿').Trim();
+            if (!line.StartsWith(Marker, StringComparison.Ordinal)) return 1;
+            return int.TryParse(line[Marker.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out int v) ? v : 0;
+        }
+
+        /// <summary>The version in the helper's greeting, or null when the line isn't one.</summary>
+        internal static int? GreetingVersion(string? line) =>
+            line != null && line.StartsWith(Greeting, StringComparison.Ordinal)
+            && int.TryParse(line[Greeting.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out int v) ? v : null;
+
+        internal static string Request(int id, string command) => id.ToString(CultureInfo.InvariantCulture) + " " + command;
+
+        /// <summary>An answer line: its request id and the rest ("ok …" / "error …"), or null for anything else.</summary>
+        internal static (int Id, string Answer)? ParseReply(string line)
+        {
+            int space = line.IndexOf(' ');
+            if (space <= 0 || space > 9) return null;
+            if (!int.TryParse(line.AsSpan(0, space), NumberStyles.None, CultureInfo.InvariantCulture, out int id)) return null;
+            return (id, line[(space + 1)..]);
+        }
+
+        /// <summary>An event line ("event mode 3", "event resume"): its kind and value, or null for anything else.</summary>
+        internal static (string Kind, uint? Value)? ParseEvent(string line)
+        {
+            if (!line.StartsWith("event ", StringComparison.Ordinal)) return null;
+            var words = line.Split(' ');
+            if (words.Length == 2 && words[1] == "resume") return ("resume", null);
+            if (words.Length == 3 && words[1] == "mode" && uint.TryParse(words[2], NumberStyles.None, CultureInfo.InvariantCulture, out uint mode))
+                return ("mode", mode);
+            return null;
+        }
+
+        internal static bool IsOk(string? answer) => answer != null && answer.StartsWith("ok ", StringComparison.Ordinal);
+
+        /// <summary>The name/value pairs of an "ok verb name value …" answer; empty for an error or no answer.</summary>
+        internal static Dictionary<string, string> Values(string? answer)
+        {
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (!IsOk(answer)) return values;
+            var words = answer!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 2; i + 1 < words.Length; i += 2) values[words[i]] = words[i + 1];
+            return values;
+        }
+
+        /// <summary>One value of an answer as a number, or null when it is missing or "-".</summary>
+        internal static uint? Number(Dictionary<string, string> values, string name) =>
+            values.TryGetValue(name, out var text) && uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out uint v) ? v : null;
+    }
+
+    /// <summary>
+    /// The fan curve Fan_Set_Table takes: speed in percent at 10, 20 … 100 °C. Only written on a model whose scale is
+    /// known (<see cref="Power.LegionModel.FanCurveFloor"/>), and never below that floor.
+    /// </summary>
+    internal static class LegionFanTable
+    {
+        internal const int Points = 10;
+        internal static readonly int[] Temperatures = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
+
+        /// <summary>Ten speeds of 0–100 that never fall as the temperature rises.</summary>
+        internal static bool Valid(IReadOnlyList<int>? speeds) =>
+            speeds is { Count: Points } && speeds.All(s => s is >= 0 and <= 100) && Enumerable.Range(1, Points - 1).All(i => speeds[i] >= speeds[i - 1]);
+
+        /// <summary>A curve <see cref="Valid"/> and nowhere below <paramref name="floor"/>: what the helper takes.</summary>
+        internal static bool Allowed(IReadOnlyList<int>? speeds, IReadOnlyList<int>? floor) =>
+            floor is { Count: Points } && Valid(speeds) && Enumerable.Range(0, Points).All(i => speeds![i] >= floor[i]);
+
+        /// <summary>
+        /// The bytes Fan_Set_Table takes, as GoPilot builds them (verified on a Go S; LenovoWmi.SetFanTable in
+        /// https://github.com/dlavia/GoPilot): FSTM 0, FSID 0, FSTL 10 (u32), ten speeds (u16), SSID 0, STL 10 (u32), ten
+        /// temperatures (u16), 0. 52 bytes.
+        /// </summary>
+        internal static byte[] Bytes(IReadOnlyList<int> speeds)
+        {
+            if (!Valid(speeds)) throw new ArgumentException("A fan curve is ten rising speeds from 0 to 100.", nameof(speeds));
+            var bytes = new List<byte> { 0, 0, Points, 0, 0, 0 };
+            foreach (int speed in speeds) { bytes.Add((byte)speed); bytes.Add(0); }
+            bytes.AddRange(new byte[] { 0, Points, 0, 0, 0 });
+            foreach (int t in Temperatures) { bytes.Add((byte)t); bytes.Add(0); }
+            bytes.Add(0);
+            return bytes.ToArray();
+        }
+
+        internal static string Format(IReadOnlyList<int> speeds) => string.Join(",", speeds);
+
+        /// <summary>
+        /// The presets on a model with a floor: Quiet is the floor itself (the Go S's factory curve), Balanced and
+        /// Performance add to it through the range a game spends most of its time in, Performance reaching full speed at
+        /// 90 °C. Scarlett's own choice of numbers, not Lenovo's; never below the floor whatever it is.
+        /// </summary>
+        internal static int[] Preset(string choice, IReadOnlyList<int> floor)
+        {
+            int[] add = choice switch
+            {
+                LegionFanChoices.Balanced => new[] { 5, 6, 6, 8, 9, 11, 12, 15, 19, 21 },
+                LegionFanChoices.Performance => new[] { 10, 13, 14, 18, 21, 27, 31, 37, 41, 36 },
+                _ => new int[Points],
+            };
+            var curve = new int[Points];
+            for (int i = 0; i < Points; i++) curve[i] = Math.Clamp(floor[i] + add[i], floor[i], 100);
+            for (int i = 1; i < Points; i++) curve[i] = Math.Max(curve[i], curve[i - 1]);
+            return curve;
+        }
+    }
+
+    /// <summary>
+    /// The fan choices on a Legion Go. Their ids carry "legion-" so a choice saved on an Ally (silent, performance, turbo)
+    /// is never taken for one here, and the other way round; Automatic is the same id as the Ally's.
+    /// </summary>
+    internal static class LegionFanChoices
+    {
+        internal const string Automatic = "auto";
+        internal const string Quiet = "legion-quiet", Balanced = "legion-balanced", Performance = "legion-performance", FullSpeed = "legion-full";
+
+        private static readonly (string Id, string Mode, string Key)[] WithCurves =
+        {
+            (Automatic, "", "FanModeAutomatic"),
+            (Quiet, "Quiet", "FanQuiet"),
+            (Balanced, "Balanced", "FanBalanced"),
+            (Performance, "Performance", "Performance"),
+            (FullSpeed, "Full speed", "FanFullSpeed"),
+        };
+
+        private static readonly (string Id, string Mode, string Key)[] FullSpeedOnly =
+        {
+            (Automatic, "", "FanModeAutomatic"),
+            (FullSpeed, "Full speed", "FanFullSpeed"),
+        };
+
+        /// <summary>The choices on a model with fan curves (<paramref name="curves"/>) or without.</summary>
+        internal static (string Id, string Mode, string Key)[] For(bool curves) => curves ? WithCurves : FullSpeedOnly;
+
+        internal static string Normalize(string? id, bool curves) => For(curves).Any(c => c.Id == id) ? id! : Automatic;
+
+        internal static bool IsCurve(string? id) => id is Quiet or Balanced or Performance;
+    }
+
+    /// <summary>The Legion's charge limit: long-life charging, which stops at 80%, on or off.</summary>
+    internal static class LegionCharge
+    {
+        internal static readonly int[] Percentages = { 80, 100 };
+
+        /// <summary>The value written for a limit, or null for one the firmware doesn't have.</summary>
+        internal static uint? ValueFor(int percent) => percent switch { 80 => 1u, 100 => 0u, _ => null };
+    }
+
+    /// <summary>
+    /// The power button's light, switched as Legion Space switches it (SetPowerButtonLight): LENOVO_LIGHTING_METHOD's
+    /// Set_Lighting_Current_Status with Lighting_ID 3 and state 1 on or 0 off, the brightness written back as read (the
+    /// firmware ignores it for this light). Seen on a Go 2 (2026-12-11): it reads brightness 0, state 1; other ids ignore a
+    /// write, any other state turns the light off. Its colour isn't Scarlett's: the firmware shows Lenovo's mode with it.
+    /// <code>
+    /// light      ok light power 1
+    /// light 0    ok light power 0 was 1      (the state read back after the write, then the one before; "-" for none)
+    /// </code>
+    /// </summary>
+    internal static class LegionLight
+    {
+        internal const string Class = "LENOVO_LIGHTING_METHOD";
+        internal const byte PowerButtonId = 3;
+        internal const uint StateOff = 0, StateOn = 1;
+        /// <summary>The error the helper and LegionDirect answer when the firmware has no lighting interface at all.</summary>
+        internal const string NoInterface = "no lighting interface";
+
+        /// <summary>"light" reads the light; "light 1" / "light 0" switches it on or off, then reads it back.</summary>
+        internal static string Request(bool? on) => on switch { true => "light 1", false => "light 0", null => "light" };
+
+        /// <summary>The answer to "light": the state read.</summary>
+        internal static string ReadAnswer(uint state) => "ok light power " + Text(state);
+
+        /// <summary>The answer to "light 0|1": the state read back (null: not read) and the one before.</summary>
+        internal static string SwitchAnswer(uint? state, uint was) => $"ok light power {Text(state)} was {Text(was)}";
+
+        private static string Text(uint? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "-";
+
+        /// <summary>The light on (state 1) or off (any other state) in an answer to "light", or null when it gave none.</summary>
+        internal static bool? PowerOf(string? answer) =>
+            answer != null && answer.StartsWith("ok light ", StringComparison.Ordinal)
+            && LegionHelperProtocol.Number(LegionHelperProtocol.Values(answer), "power") is uint state ? (bool?)(state == StateOn) : null;
+
+        /// <summary>The firmware said it has no lighting interface: this device has no light Scarlett can switch.</summary>
+        internal static bool Missing(string? answer) => answer == "error " + NoInterface;
+    }
+
+    /// <summary>Readings that make sense; anything else is no reading.</summary>
+    internal static class LegionSensorValues
+    {
+        internal static int? Temperature(uint? raw) => raw is >= 1 and <= 120 ? (int)raw : null;
+        internal static int? FanRpm(uint? raw) => raw is <= 10000 ? (int)raw : null;
+    }
+}

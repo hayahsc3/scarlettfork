@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Scarlett.Controls;
@@ -46,6 +47,28 @@ namespace Scarlett.Surfaces
         // Counts openings and closings, so a check or message from an earlier one does nothing.
         private int _quickGeneration;
         private bool _quickForegroundWatched;
+        // Until then (Environment.TickCount64) the sidebar keeps its place without the focus: see HoldQuickFocus.
+        private long _quickFocusHeldUntil;
+
+        /// <summary>
+        /// For this long the sidebar neither fails its check for the focus nor closes for having lost it: something
+        /// known has taken the focus and is on its way out (Game Bar, opened by Windows with the same swipe from the
+        /// left edge that opened the sidebar, while MainWindow closes it).
+        /// </summary>
+        public void HoldQuickFocus(int ms) => _quickFocusHeldUntil = Math.Max(_quickFocusHeldUntil, Environment.TickCount64 + ms);
+
+        /// <summary>Ask for the focus again for the open sidebar (what took it has gone).</summary>
+        public void RetakeQuickFocus()
+        {
+            if (!QuickOpen || _quickWindow is not { } window) return;
+            LaunchMonitor.BringToFront(window.Handle);
+            bool front = GameSession.IsForeground(window.Handle) || App.TakeForeground(window.Handle, keepOnTop: true);
+            DebugLogger.Log($"[QuickMenu] focus asked for again: in front={front}");
+            if (!front) return;
+            _quickFocused = true;
+            GameMenuOverlay.Focus(FocusState.Programmatic);
+            RefreshPresentation();
+        }
         /// <summary>
         /// The sidebar leaving: a still picture of it in the window, sliding away after the menu has closed
         /// (HideQuickMenuWindow). Null when nothing is leaving; replaced or dropped, a late end of the slide does nothing.
@@ -53,6 +76,22 @@ namespace Scarlett.Surfaces
         private Grid? _quickLeaving;
         /// <summary>Where the Full menu row goes, above the clock and the hints (BuildSidebarFrame).</summary>
         private Grid? _quickFullMenuHost;
+
+        /// <summary>The network, battery and time at the screen's top right while the card is open beside a game or app.</summary>
+        private QuickStatusStrip? _quickStatus;
+        /// <summary>The strip shows for this opening: the card's foot leaves out its own clock and battery (BuildSidebarFrame).</summary>
+        private bool _quickStatusShown;
+
+        // A hand-back of the focus waiting for the controller's buttons to be let go (CloseQuickMenu): the window the menu
+        // was over (zero: none waiting), since when, and the timer that looks.
+        private IntPtr _quickHandBackTo;
+        private long _quickHandBackSince;
+        private DispatcherQueueTimer? _quickHandBackTimer;
+        /// <summary>
+        /// The sidebar has left, and its window, showing nothing, is still up only to keep the focus for a waiting hand-back;
+        /// it hides once that is done.
+        /// </summary>
+        private bool _quickWindowWaits;
 
         /// <summary>How long after taking the focus the sidebar checks that it really is in front.</summary>
         private const int QuickFocusCheckMs = 200;
@@ -103,6 +142,8 @@ namespace Scarlett.Surfaces
                 DebugLogger.Log($"[QuickMenu] its window is unavailable: {ex.Message}");
                 return false;
             }
+            // Opened again while the last one's window still keeps the focus for the game: this one takes it over.
+            DropQuickHandBack("opened again", reopening: true);
 
             _menuGame = game;
             _menuHwnd = target;
@@ -139,13 +180,12 @@ namespace Scarlett.Surfaces
             GameControllerMapping.MenuContextChanged();
             try
             {
+                // Before the card is built: its foot leaves out the clock and battery the strip shows.
+                _quickStatusShown = ShowQuickStatus(target);
                 BuildGameMenu(shown: true);
                 // The full menu's windows may still hold the overlay from the last time over a game.
                 ClearMenuWindows();
                 GameMenuOverlay.Background = Paint(Palette.Clear);
-                Root.Children.Remove(Toast);
-                if (!GameMenuOverlay.Children.Contains(Toast)) GameMenuOverlay.Children.Add(Toast);
-                PlaceToast(overSidebar: true);
                 TakeBackLeavingWindow(window);
                 // The sidebar is built away to the left and transparent, so the window's first frame shows nothing of it.
                 window.Content = GameMenuOverlay;
@@ -189,6 +229,16 @@ namespace Scarlett.Surfaces
         {
             await Task.Delay(QuickFocusCheckMs);
             if (generation != _quickGeneration || !QuickOpen || _quickWindow is not { } window) return;
+            // Held (HoldQuickFocus): look once the hold is over, asking for the focus again first if it went.
+            while (!GameSession.IsForeground(window.Handle) && _quickFocusHeldUntil - Environment.TickCount64 is > 0 and var held)
+            {
+                await Task.Delay((int)Math.Min(held, 5000) + 50);
+                if (generation != _quickGeneration || !QuickOpen || !ReferenceEquals(_quickWindow, window)) return;
+                if (_quickFocusHeldUntil > Environment.TickCount64 || GameSession.IsForeground(window.Handle)) continue;
+                RetakeQuickFocus();
+                await Task.Delay(100);
+                if (generation != _quickGeneration || !QuickOpen || !ReferenceEquals(_quickWindow, window)) return;
+            }
             bool front = GameSession.IsForeground(window.Handle);
             DebugLogger.Log($"[QuickMenu] focus after {QuickFocusCheckMs} ms: in front={front} (at once={frontAtOnce}, "
                 + $"foreground 0x{LaunchMonitor.Foreground.ToInt64():X}, pid {GameSession.ActualForegroundProcessId})");
@@ -228,6 +278,7 @@ namespace Scarlett.Surfaces
         private bool QuickMenuLostFocus(string why)
         {
             if (!QuickOpen || !_quickFocused || _quickWindow is not { } window || _menuResuming) return false;
+            if (Environment.TickCount64 < _quickFocusHeldUntil) return false;
             var front = LaunchMonitor.Foreground;
             if (front == IntPtr.Zero || front == window.Handle) return false;
             DebugLogger.Log($"[QuickMenu] lost the focus ({why}) to 0x{front.ToInt64():X} (pid {GameSession.ActualForegroundProcessId}): closing");
@@ -239,7 +290,10 @@ namespace Scarlett.Surfaces
         /// Close the quick menu (B, the button again, focus lost…). With <paramref name="giveBack"/>, the window it opened
         /// over gets the focus again, if the sidebar had it and that window is still there; otherwise the focus stays
         /// wherever it is. The menu closes at once either way; the sidebar then slides away, or with
-        /// <paramref name="atOnce"/> its window is hidden at once.
+        /// <paramref name="atOnce"/> its window is hidden at once. Closed by a controller button (B, A on Resume, the
+        /// button that opens it, a hold) that is still down, the focus goes back only once every button is let go
+        /// (QuickMenu.FocusBack): the game would otherwise read that button as pressed the moment it is in front, or see
+        /// it let go. The sidebar's window keeps the focus meanwhile (HandBackWhenLetGo).
         /// </summary>
         public void CloseQuickMenu(string why, bool giveBack, bool atOnce = false)
         {
@@ -247,16 +301,124 @@ namespace Scarlett.Surfaces
             var over = _menuHwnd;
             bool hadFocus = _quickWindow != null && GameSession.IsForeground(_quickWindow.Handle);
             bool back = giveBack && hadFocus && over != IntPtr.Zero && LaunchMonitor.IsAlive(over);
-            DebugLogger.Log($"[QuickMenu] closing ({why}); focus back to 0x{over.ToInt64():X}: {back}");
+            var focus = QuickMenu.FocusBack(back, back && QuickButtonsDown(), atOnce);
+            DebugLogger.Log($"[QuickMenu] closing ({why}); focus back to 0x{over.ToInt64():X}: "
+                + focus switch { QuickFocusBack.Now => "now", QuickFocusBack.Wait => "once the controller's buttons are let go", _ => "no" });
+            if (focus == QuickFocusBack.Wait)
+            {
+                // Set before the menu closes: the window and the focus seam are kept for it (ReleaseQuickMenu, LeaveQuickMenuAsync).
+                _quickHandBackTo = over;
+                _quickHandBackSince = Environment.TickCount64;
+                HideGameMenu(atOnce);
+                HandBackWhenLetGo();
+                UiSound.Play(ElementSoundKind.Hide);
+                return;
+            }
+            bool now = focus == QuickFocusBack.Now;
             // While the sidebar still has the focus, Windows lets Scarlett hand it on; once it is hidden it may not.
-            if (back) LaunchMonitor.BringToFront(over);
+            if (now) LaunchMonitor.BringToFront(over);
             HideGameMenu(atOnce);
-            if (back && !GameSession.IsForeground(over))
+            if (now && !GameSession.IsForeground(over))
             {
                 LaunchMonitor.BringToFront(over);
                 DebugLogger.Log($"[QuickMenu] focus back after closing: {GameSession.IsForeground(over)}");
             }
             UiSound.Play(ElementSoundKind.Hide);
+        }
+
+        /// <summary>
+        /// A controller button is down as a game would read it: any pad's through XInput and a PlayStation pad's
+        /// (ControllerInput.IsAnyButtonDown), the Xbox button, and the controller's raw reports where those are read (a
+        /// Legion Go 2 whose XInput reads nothing after a sleep: ControllerInput's stand-in).
+        /// </summary>
+        private static bool QuickButtonsDown() =>
+            ControllerInput.IsAnyButtonDown() || ControllerInput.IsXboxButtonDown() || BackgroundGamepad.Current.Buttons != 0;
+
+        /// <summary>
+        /// Look every few milliseconds (QuickMenu.HandBackPollMs) for the controller's buttons to be let go, then give the
+        /// focus back (QuickMenu.HandBackNow: at most after about a second, whatever is held).
+        /// </summary>
+        private void HandBackWhenLetGo()
+        {
+            if (_quickHandBackTimer == null)
+            {
+                _quickHandBackTimer = DispatcherQueue.CreateTimer();
+                _quickHandBackTimer.Interval = TimeSpan.FromMilliseconds(QuickMenu.HandBackPollMs);
+                _quickHandBackTimer.IsRepeating = true;
+                _quickHandBackTimer.Tick += (_, _) => HandBackTick();
+            }
+            _quickHandBackTimer.Start();
+        }
+
+        private void HandBackTick()
+        {
+            if (_quickHandBackTo == IntPtr.Zero)
+            {
+                _quickHandBackTimer?.Stop();
+                return;
+            }
+            // A menu opened meanwhile that didn't say so (each opening drops it first): it has the focus to decide.
+            if (_menuOpen)
+            {
+                DropQuickHandBack("a menu is open", reopening: QuickOpen);
+                return;
+            }
+            long waited = Environment.TickCount64 - _quickHandBackSince;
+            bool down = QuickButtonsDown();
+            if (!QuickMenu.HandBackNow(down, waited)) return;
+            FinishQuickHandBack(down ? $"with a button still down after {waited} ms" : $"after buttons let go: {waited} ms", hideWindow: true);
+        }
+
+        /// <summary>
+        /// The waiting hand-back goes ahead now: the window the menu was over gets the focus, if the sidebar's window
+        /// still has it (whatever took it meanwhile keeps it), and the focus seam lets go. With <paramref name="hideWindow"/>,
+        /// a window that stayed up only for this hides once the focus has gone.
+        /// </summary>
+        private void FinishQuickHandBack(string how, bool hideWindow)
+        {
+            var over = _quickHandBackTo;
+            if (over == IntPtr.Zero) return;
+            _quickHandBackTo = IntPtr.Zero;
+            _quickHandBackTimer?.Stop();
+            bool kept = _quickWindow != null && GameSession.IsForeground(_quickWindow.Handle);
+            bool alive = LaunchMonitor.IsAlive(over);
+            if (kept && alive) LaunchMonitor.BringToFront(over);
+            if (!QuickOpen) GameSession.SetQuickMenu(IntPtr.Zero, IntPtr.Zero);
+            if (hideWindow && _quickWindowWaits) HideQuickWindowNow();
+            if (kept && alive && !GameSession.IsForeground(over)) LaunchMonitor.BringToFront(over);
+            DebugLogger.Log($"[QuickMenu] focus back {how}: in front={GameSession.IsForeground(over)}"
+                + (kept ? "" : alive ? " (something else had taken the focus: left there)" : " (its window has gone)"));
+        }
+
+        /// <summary>
+        /// A menu opens while a hand-back waits: the hand-back is dropped and the focus stays for the menu. Opened again
+        /// (<paramref name="reopening"/>), the quick menu takes the window and the focus seam over as they are; another
+        /// menu (the full one, the one over Home) puts the focus where it wants it, and the window kept for the game goes
+        /// once that opening is done.
+        /// </summary>
+        private void DropQuickHandBack(string why, bool reopening)
+        {
+            if (_quickHandBackTo == IntPtr.Zero) return;
+            _quickHandBackTo = IntPtr.Zero;
+            _quickHandBackTimer?.Stop();
+            DebugLogger.Log($"[QuickMenu] focus back dropped after {Environment.TickCount64 - _quickHandBackSince} ms: {why}");
+            if (reopening) return;
+            GameSession.SetQuickMenu(IntPtr.Zero, IntPtr.Zero);
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_quickWindowWaits && !QuickOpen) HideQuickWindowNow();
+            });
+        }
+
+        /// <summary>
+        /// The status strip at the screen's top right, over <paramref name="target"/>'s display, in the card's look and
+        /// fading in as the card slides in. False when it isn't shown (the card's foot then keeps its clock).
+        /// </summary>
+        private bool ShowQuickStatus(IntPtr target)
+        {
+            _quickStatus ??= new QuickStatusStrip(DispatcherQueue, Palette.Alpha(Palette.Surface, SidebarQuickAlpha),
+                Palette.LightAt(Theming.Opacity.Subtle), Shape.CornerXXL, QuickCardMargin);
+            return _quickStatus.Show(target, SidebarSlide);
         }
 
         /// <summary>
@@ -272,8 +434,11 @@ namespace Scarlett.Surfaces
                 ForegroundMonitor.Changed -= OnQuickForegroundChanged;
                 _quickForegroundWatched = false;
             }
-            GameSession.SetQuickMenu(IntPtr.Zero, IntPtr.Zero);
+            // Kept while a hand-back waits (CloseQuickMenu): the sidebar's window still has the focus, and the game beside it
+            // is still what the player plays (the overlay, power, a new opening over it: MainWindow.OpenQuickMenu).
+            if (_quickHandBackTo == IntPtr.Zero) GameSession.SetQuickMenu(IntPtr.Zero, IntPtr.Zero);
             _quickFullMenuHost = null;
+            _quickStatusShown = false;
         }
 
         /// <summary>
@@ -289,6 +454,16 @@ namespace Scarlett.Surfaces
             var panel = _menuSidebar;
             if (atOnce || visuals == null || panel == null || !GameMenuOverlay.Children.Contains(visuals))
             {
+                // Nothing to slide away, but a hand-back waits for the controller: the window stays up, empty, keeping the
+                // focus until it is done.
+                if (!atOnce && _quickHandBackTo != IntPtr.Zero)
+                {
+                    _quickStatus?.Leave(SidebarLeave);
+                    window.Leaving = true;
+                    window.Content = null;
+                    _quickWindowWaits = true;
+                    return;
+                }
                 HideQuickWindowNow();
                 return;
             }
@@ -301,14 +476,31 @@ namespace Scarlett.Surfaces
             ForgetMenuPicture();
             SidebarMotion(panel, SidebarLeave, fade: true);
             SidebarAway(panel, panel.Width + panel.Margin.Left, fade: true); // its width and the card's margin: out of sight
+            _quickStatus?.Leave(SidebarLeave);
+            // Closed while Command Center's board was edited: the panel beside the card leaves with it.
+            if (_boardPanel is { } edit)
+            {
+                SidebarMotion(edit, SidebarLeave, fade: true);
+                SidebarAway(edit, edit.Width + edit.Margin.Left, fade: true);
+            }
             _ = LeaveQuickMenuAsync(leaving);
         }
 
-        /// <summary>Once the sidebar has slid away, its window hides, unless Quick access opened again meanwhile.</summary>
+        /// <summary>
+        /// Once the sidebar has slid away, its window hides, unless Quick access opened again meanwhile, or a hand-back
+        /// still waits for the controller (CloseQuickMenu): then it stays up, showing nothing, and keeps the focus until
+        /// that is done (FinishQuickHandBack hides it).
+        /// </summary>
         private async Task LeaveQuickMenuAsync(Grid leaving)
         {
             await Task.Delay(SidebarLeave);
-            if (_quickLeaving == leaving) HideQuickWindowNow();
+            if (_quickLeaving != leaving) return;
+            if (_quickHandBackTo != IntPtr.Zero)
+            {
+                _quickWindowWaits = true;
+                return;
+            }
+            HideQuickWindowNow();
         }
 
         /// <summary>
@@ -317,7 +509,11 @@ namespace Scarlett.Surfaces
         /// </summary>
         private void HideQuickWindowNow()
         {
+            // A hand-back still waiting goes first, while the window still has the focus to hand on.
+            FinishQuickHandBack("as its window went", hideWindow: false);
             _quickLeaving = null;
+            _quickWindowWaits = false;
+            _quickStatus?.Hide();
             OverlayService.SetSidebarInset(0);
             UiPriority.BesideGame(false); // nothing of the card is on screen any more
             if (_quickWindow == null) return;
@@ -333,6 +529,7 @@ namespace Scarlett.Surfaces
         {
             if (_quickLeaving != null) DebugLogger.Log("[QuickMenu] opened again while the last one was leaving");
             _quickLeaving = null;
+            _quickWindowWaits = false;
             window.Leaving = false;
         }
 
@@ -379,7 +576,7 @@ namespace Scarlett.Surfaces
             _menuPauseIcon = null;
             _menuPauseLabel = null;
             _menuHintsNormal = _menuHintsGrab = null;
-            _cardHintsNormal = _cardHintsEdit = null;
+            _cardHintsNormal = _cardHintsBoard = _cardHintsEdit = _cardHintsPanel = null;
             _menuGrabbed = null;
             _menuTabMarks.Clear();
             _menuReadouts.Clear();
@@ -399,6 +596,11 @@ namespace Scarlett.Surfaces
         /// <summary>Scarlett is closing: the quick menu's window goes (CloseGameMenuWindow has closed the menu already, at once).</summary>
         private void DisposeQuickWindow()
         {
+            DropQuickHandBack("Scarlett is closing", reopening: true); // nothing is left to hand on from
+            _quickHandBackTimer?.Stop();
+            _quickWindowWaits = false;
+            _quickStatus?.Dispose();
+            _quickStatus = null;
             _quickLeaving = null;
             if (_quickWindow != null) GameSurfaceWindow.DisplayChanged -= OnQuickDisplayChanged;
             _quickWindow?.Dispose();
@@ -418,10 +620,10 @@ namespace Scarlett.Surfaces
                     _menuSidebarWidth = width;
                     if (_menuSidebar != null) _menuSidebar.Width = width;
                     FitMenuList();
-                    PlaceToast(overSidebar: true);
                 }
                 var bounds = _quickWindow.ShowSidebar(_menuHwnd, QuickWindowWidth);
                 OverlayService.SetSidebarInset(bounds.Width);
+                _quickStatus?.Place();
                 DebugLogger.Log($"[QuickMenu] placed again: {bounds.Width}x{bounds.Height} px at {bounds.X},{bounds.Y}");
             }
             catch (Exception ex) { DebugLogger.Log($"[QuickMenu] could not place it again: {ex.Message}"); }
@@ -534,10 +736,10 @@ namespace Scarlett.Surfaces
         private string UnderCardName() => _host.TopPanel is PadPanel panel ? PanelName(panel) : "";
 
         /// <summary>A controller map from the menu: over Home and the full menu it opens on top; the quick menu goes Home first (it is too narrow).</summary>
-        private void MenuOpenControllerMap(Game? game)
+        private void MenuOpenControllerMap(Game? game, bool inGames = false)
         {
-            if (_menuInQuickWindow) OpenFromMenu(() => OpenControllerMap(game));
-            else OpenControllerMap(game);
+            if (_menuInQuickWindow) OpenFromMenu(() => OpenControllerMap(game, inGames));
+            else OpenControllerMap(game, inGames);
         }
 
         /// <summary>The quick menu's frame: the card, in its own window beside the game or app.</summary>
@@ -552,7 +754,8 @@ namespace Scarlett.Surfaces
 
         /// <summary>
         /// The card's foot part: clock and battery (<paramref name="status"/>, ApplyMenuState fills them
-        /// in) on the left, the button hints on the right.
+        /// in) on the left, the button hints on the right. Beside a game the status strip at the screen's top right shows
+        /// them instead, and the foot leaves them out (BuildSidebarFrame).
         /// </summary>
         private static FrameworkElement QuickSidebarFoot(TextBlock status, FrameworkElement hints)
         {
@@ -567,10 +770,11 @@ namespace Scarlett.Surfaces
             hints.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetColumn(hints, 1);
             foot.Children.Add(hints);
-            // A hairline over it: the tab's rows scroll under the foot's edge, not into the clock and the hints.
+            // A hairline over it: the tab's rows scroll under the foot's edge, not into the clock and the hints. The layout
+            // sets it apart from what is above it (quickaccess.json).
             return new Border
             {
-                Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(0, 12, 0, 0), Child = foot,
+                Padding = new Thickness(0, 12, 0, 0), Child = foot,
                 BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Hairline)), BorderThickness = new Thickness(0, 1, 0, 0),
             };
         }
@@ -580,7 +784,8 @@ namespace Scarlett.Surfaces
         {
             if (_quickFullMenuHost == null) return;
             _quickFullMenuHost.Children.Clear();
-            if (!_model.OffersFullMenu) return;
+            // Not while Command Center's board is edited: Y sizes a tile then, and the edit has its own buttons.
+            if (!_model.OffersFullMenu || (_model.Editing && CardTilesShown)) return;
             var glyph = PadPanel.Glyph("Y");
             glyph.VerticalAlignment = VerticalAlignment.Center;
             var row = QuickActionRow(glyph, L10n.Get("QuickMenuFullMenu"));

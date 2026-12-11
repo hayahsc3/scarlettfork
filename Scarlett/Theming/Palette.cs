@@ -19,9 +19,9 @@ namespace Scarlett.Theming
         public static Color Background { get; internal set; } = Rgb(0x0A0A0A);
         /// <summary>Home backdrop when the game has no hero art. Windows: SolidBackgroundFillColorSecondary.</summary>
         public static Color BackgroundPlain { get; internal set; } = Rgb(0x1C1C1C);
-        /// <summary>Darker than <see cref="Surface"/>: Settings preview pane, Quick Resume dock, game menu toast.</summary>
+        /// <summary>Darker than <see cref="Surface"/>: Settings preview pane, Quick Resume dock.</summary>
         public static Color SurfaceSunken { get; internal set; } = Rgb(0x131313);
-        /// <summary>Side panels, Settings, cards, toasts, the welcome tour card. Windows: SolidBackgroundFillColorSecondary.</summary>
+        /// <summary>Side panels, Settings, cards, notifications, the welcome tour card. Windows: SolidBackgroundFillColorSecondary.</summary>
         public static Color Surface { get; internal set; } = Rgb(0x1C1C1C);
         /// <summary>Dialogs and controls in the in-game menu, Friends detail, the achievement pop-up well.
         /// Windows: SolidBackgroundFillColorTertiary.</summary>
@@ -83,15 +83,15 @@ namespace Scarlett.Theming
         public static Color AccentMuted { get; internal set; } = WindowsAccent(UIColorType.AccentLight1, 0x73BD83);
         /// <summary>Accent on a dim screen (sleep and download progress). Windows: SystemAccentColorDark1.</summary>
         public static Color AccentDim { get; internal set; } = WindowsAccent(UIColorType.AccentDark1, 0x3C9A4A);
-        /// <summary>Xbox's brand green: Game Pass actions. Fixed, like the store colors.</summary>
-        public static Color XboxGreen { get; } = Rgb(0x107C10);
+        /// <summary>Xbox's brand green: Game Pass actions. A theme token (xboxGreen), though Scarlett Default keeps the brand's.</summary>
+        public static Color XboxGreen { get; internal set; } = Rgb(0x107C10);
         /// <summary>Play button fill.</summary>
         public static Color ButtonPrimary { get; internal set; } = Rgb(0xF2F2F2);
         /// <summary>Light fill of a selected tab, menu option, segment or switch knob.</summary>
         public static Color Selection { get; internal set; } = Rgb(0xEDEDED);
-        /// <summary>Fill of destructive actions (close game, force close). Windows: the title bar's close button red.</summary>
+        /// <summary>Fill of destructive actions (close game, force close), an error notification's edge. Windows: the title bar's close button red.</summary>
         public static Color Danger { get; internal set; } = Rgb(0xC42B1C);
-        /// <summary>Failure message text. Windows: SystemFillColorCritical.</summary>
+        /// <summary>Failure message text, an error notification's words. Windows: SystemFillColorCritical.</summary>
         public static Color DangerText { get; internal set; } = Rgb(0xFF99A4);
         /// <summary>Windows: SystemFillColorCaution.</summary>
         public static Color Warning { get; internal set; } = Rgb(0xFCE100);

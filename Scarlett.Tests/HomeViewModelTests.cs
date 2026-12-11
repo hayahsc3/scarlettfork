@@ -1,3 +1,4 @@
+using Scarlett.HostApi;
 using Scarlett.Models;
 using Scarlett.Surfaces;
 using System;
@@ -22,7 +23,9 @@ namespace Scarlett.Tests
 
             public Harness()
             {
-                Model = new HomeViewModel(() => QuickResume, () => Recent, () => RecentCount, () => Placement,
+                var shelves = new ContributionRegistry();
+                HomeShelves.Register(shelves);
+                Model = new HomeViewModel(() => QuickResume, () => Recent, () => RecentCount, () => Placement, shelves,
                     game => Done.Add("play:" + game.Name), game => Done.Add("close:" + game.Name), () => Done.Add("library"));
             }
 

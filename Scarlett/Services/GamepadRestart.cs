@@ -1,3 +1,4 @@
+using Scarlett.Services.Devices;
 using System;
 using System.Diagnostics;
 using System.Threading;
@@ -11,9 +12,11 @@ namespace Scarlett.Services
     /// (<see cref="AllyController.SetEnabled"/>) makes it set itself up again, and the controller dropped once more
     /// about 2 s after every switch-on (Steam's log, 2026-12-08): two connects where this gives one.
     /// Device changes need an administrator, so they are set up once (one admin prompt) as scheduled tasks that run
-    /// elevated, which Scarlett starts without a prompt. The tasks act on the gamepad's USB interface (the parent of its
+    /// elevated, which Scarlett starts without a prompt. The tasks act on the gamepad's USB interface (the one above its
     /// HID collection), found when they are set up. The switch-on task also runs at every sign-in: a gamepad left
     /// switched off in Windows (Scarlett ended while it was off) would otherwise stay off, even after a restart.
+    /// Which gamepad that is comes from the handheld (<see cref="IControllerPower.WindowsGamepad"/>): the Ally's
+    /// controller, or a Legion Go's (where this switch is the only one: see LegionControllerPower).
     /// </summary>
     internal static class GamepadRestart
     {
@@ -22,13 +25,16 @@ namespace Scarlett.Services
         private static Task<bool>? _installed;
         private static volatile bool _available;
 
-        /// <summary>At startup (any thread): whether the tasks exist, checked in the background on an Ally.</summary>
+        /// <summary>This device's built-in gamepad as Windows sees it, or null where there is none to switch.</summary>
+        private static IWindowsGamepad? Pad => Handheld.Current.ControllerPower?.WindowsGamepad;
+
+        /// <summary>At startup (any thread): whether the tasks exist, checked in the background where the handheld has a gamepad to switch.</summary>
         public static void Init()
         {
             if (_installed != null) return;
             _installed = Task.Run(() =>
             {
-                if (!AllyController.Present) return false;
+                if (Pad is not { ControllerPresent: true }) return false;
                 _available = true;
                 bool found = Exists(RestartTask) && Exists(OffTask) && Exists(OnTask);
                 DebugLogger.Log(found ? "[Controller] gamepad tasks found: Scarlett switches only the gamepad"
@@ -39,7 +45,7 @@ namespace Scarlett.Services
 
         private static bool Exists(string task) => Schtasks.Run(out _, TaskLimit, "/query", "/tn", task) == 0;
 
-        /// <summary>This device has the Ally's controller, so the tasks can be set up (false while that is still being checked).</summary>
+        /// <summary>This device has a built-in gamepad to switch, so the tasks can be set up (false while that is still being checked).</summary>
         public static bool Available => _available;
 
         /// <summary>The tasks are set up (false while that is still being checked).</summary>
@@ -52,8 +58,10 @@ namespace Scarlett.Services
         {
             string user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
             DebugLogger.Log($"[Controller] setting up the gamepad tasks for {user}");
+            if (Pad is not { } pad) { DebugLogger.Log("[Controller] no built-in gamepad to switch on this device"); return SetupResult.NoGamepad; }
             string? last = null;
-            bool ok = await Power.ArmouryCrateServices.RunElevatedAsync(SetupScript(user), step =>
+            string script = GamepadRestartScript.Setup(user, pad.Ids, RestartTask, OffTask, OnTask);
+            bool ok = await Power.ArmouryCrateServices.RunElevatedAsync(script, step =>
             {
                 last = step;
                 DebugLogger.Log($"[Controller] gamepad task setup: {step}");
@@ -122,38 +130,10 @@ namespace Scarlett.Services
             var sw = Stopwatch.StartNew();
             while (true)
             {
-                if (AllyController.GamepadPresent() == present) return true;
+                if ((Pad?.GamepadPresent() ?? false) == present) return true;
                 if (sw.Elapsed >= limit) return false;
                 Thread.Sleep(100);
             }
-        }
-
-        /// <summary>
-        /// Finds the gamepad's HID collection (IG_ in its id: the XInput gamepad) on the Ally's controller, takes its
-        /// parent USB interface, and registers three tasks that restart, disable and enable that interface with pnputil,
-        /// elevated, for this user; the enable task also at each sign-in.
-        /// conhost --headless: no console window flashes over the game when they run.
-        /// </summary>
-        private static string SetupScript(string user)
-        {
-            string quotedUser = user.Replace("'", "''");
-            return $$"""
-                $ErrorActionPreference = 'Stop'
-                Step 'find'
-                $pad = Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^HID\\VID_0B05&PID_(1B4C|1ABE)&MI_[0-9A-F]{2}&IG_' } | Select-Object -First 1
-                if (-not $pad) { Step 'no-gamepad'; exit 2 }
-                $parent = (Get-PnpDeviceProperty -InstanceId $pad.InstanceId -KeyName 'DEVPKEY_Device_Parent').Data
-                if (-not $parent -or $parent -notmatch '^USB\\VID_0B05&PID_(1B4C|1ABE)&MI_') { Step 'no-gamepad'; exit 2 }
-                Step "found $parent"
-                $principal = New-ScheduledTaskPrincipal -UserId '{{quotedUser}}' -LogonType Interactive -RunLevel Highest
-                $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 1)
-                function Pnp($verb) { New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless pnputil.exe /$verb `"$parent`"" }
-                Register-ScheduledTask -TaskName '{{RestartTask}}' -Action (Pnp 'restart-device') -Principal $principal -Settings $settings -Force | Out-Null
-                Register-ScheduledTask -TaskName '{{OffTask}}' -Action (Pnp 'disable-device') -Principal $principal -Settings $settings -Force | Out-Null
-                $logon = New-ScheduledTaskTrigger -AtLogOn -User '{{quotedUser}}'
-                Register-ScheduledTask -TaskName '{{OnTask}}' -Action (Pnp 'enable-device') -Trigger $logon -Principal $principal -Settings $settings -Force | Out-Null
-                exit 0
-                """;
         }
     }
 }

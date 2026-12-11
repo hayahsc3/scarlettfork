@@ -17,6 +17,10 @@ namespace Scarlett.Services
         FullMenu,
         /// <summary>The Command Center widget in Game Bar, as before the quick menu.</summary>
         Widget,
+        /// <summary>Game Bar is on screen: the press closes it.</summary>
+        CloseGameBar,
+        /// <summary>No window is in front at this moment: look once more shortly.</summary>
+        LookAgain,
     }
 
     /// <summary>
@@ -45,6 +49,31 @@ namespace Scarlett.Services
             if (quickMenuOpen) return QuickMenuStep.Close;
             if (fullMenuOpen) return QuickMenuStep.Ignore;
             return scarlettInFront ? QuickMenuStep.HomeMenu : QuickMenuStep.Sidebar;
+        }
+
+        /// <summary>How long after a press that found no window in front it looks again (<see cref="OverFront"/>).</summary>
+        public const int LookAgainMs = 350;
+
+        /// <summary>
+        /// What a press for the sidebar does with what is in front, before anything opens.
+        /// Game Bar on screen: the press closes it, as the button that opens it does, rather than opening the sidebar
+        /// under it.
+        /// Game Bar's frame in front with Game Bar closed: in Xbox mode Game Bar hands the focus back to whatever had it
+        /// when it opened, and when that was nothing (or its own frame) the hidden frame keeps it. Windows gives the
+        /// sidebar no focus over that frame, so it would show, fail its check and fall back to Game Bar, at every press
+        /// (seen on an Xbox Ally X with 0.2.4). Scarlett's own window is what shows behind it: the menu over Home.
+        /// No window in front (one is closing or on its way, as while a game comes back from Quick Resume): look once
+        /// more after <see cref="LookAgainMs"/>. Still none then: the Command Center widget as before the quick menu,
+        /// unless Quick access replaces Game Bar (Settings → In game), when nothing opens: Game Bar opened over nothing
+        /// is how its frame comes to keep the focus.
+        /// </summary>
+        public static QuickMenuStep OverFront(bool gameBarOnScreen, bool gameBarFrameInFront, bool somethingToOpenOver, bool lookedAgain, bool replacesGameBar)
+        {
+            if (gameBarOnScreen) return QuickMenuStep.CloseGameBar;
+            if (gameBarFrameInFront) return QuickMenuStep.HomeMenu;
+            if (somethingToOpenOver) return QuickMenuStep.Sidebar;
+            if (!lookedAgain) return QuickMenuStep.LookAgain;
+            return replacesGameBar ? QuickMenuStep.Ignore : QuickMenuStep.Widget;
         }
 
         /// <summary>
@@ -90,5 +119,43 @@ namespace Scarlett.Services
         /// </summary>
         public static int OverlayX(int x, int left, int margin, int sidebar) =>
             sidebar > 0 ? Math.Max(x, left + sidebar + margin) : x;
+
+        /// <summary>How often a waiting hand-back of the focus looks at the controller (<see cref="HandBackNow"/>).</summary>
+        public const int HandBackPollMs = 15;
+
+        /// <summary>
+        /// How long a hand-back waits for the controller's buttons at most: a button held on purpose (or a stuck reading)
+        /// must not keep the game from its focus for long.
+        /// </summary>
+        public const int HandBackGiveUpMs = 1000;
+
+        /// <summary>
+        /// What closing the quick menu does with the focus. Not given back (it went elsewhere, or the sidebar never had
+        /// it): nothing. Given back with a controller button still down (the B, A or menu button that closed it): it
+        /// waits, or the game would read that button as pressed the moment it is in front, or see it let go. Its window
+        /// hidden at once (the full menu, sleep): no window is left to keep the focus meanwhile, so at once.
+        /// </summary>
+        public static QuickFocusBack FocusBack(bool giveBack, bool buttonDown, bool hiddenAtOnce)
+        {
+            if (!giveBack) return QuickFocusBack.None;
+            return buttonDown && !hiddenAtOnce ? QuickFocusBack.Wait : QuickFocusBack.Now;
+        }
+
+        /// <summary>
+        /// A waiting hand-back goes ahead once no button is down, or once it has waited <see cref="HandBackGiveUpMs"/>
+        /// (<paramref name="waitedMs"/>) whatever is held.
+        /// </summary>
+        public static bool HandBackNow(bool buttonDown, long waitedMs) => !buttonDown || waitedMs >= HandBackGiveUpMs;
+    }
+
+    /// <summary>What closing the quick menu does with the focus (<see cref="QuickMenu.FocusBack"/>).</summary>
+    internal enum QuickFocusBack
+    {
+        /// <summary>It stays where it is.</summary>
+        None,
+        /// <summary>Back to what the menu was over, now.</summary>
+        Now,
+        /// <summary>Back to what the menu was over once the controller's buttons are let go; the sidebar's window keeps it meanwhile.</summary>
+        Wait,
     }
 }

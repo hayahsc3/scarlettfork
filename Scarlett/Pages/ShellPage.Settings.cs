@@ -104,6 +104,7 @@ namespace Scarlett.Pages
             _systemSettings = new SystemSettingsRows(context, _livingRoom);
             _systemSettings.Register();
             new StickLightingSettingsRows(context).Register();
+            new ConnectionsSettingsRows(context, _livingRoom).Register();
             new UpdatesSettingsRows(context).Register();
 
             // The controller map editor's categories, whose pages share their rows. Controller has no rows: its page is
@@ -197,12 +198,12 @@ namespace Scarlett.Pages
         private async void RunFpsSetup()
         {
             if (FpsService.SetupRunning) return;
-            ShowToast(L10n.Get("ApproveAdminPromptFrameCounter"), spinner: true, ms: 120000);
+            ShowToast(L10n.Get("ApproveAdminPromptFrameCounter"), NoticeKind.Working);
             FpsSetupResult? result;
             try { result = await FpsService.SetupAsync(); }
             catch (Exception ex) { DebugLogger.Log("[FPS] setup crashed: " + ex.Message); result = FpsSetupResult.Failed; }
-            if (result is not FpsSetupResult r) return;
-            ShowToast(CommandCenterBridge.FpsSetupMessage(r) ?? L10n.Get("FrameCounterSetUpSignOutOrRestart"), ms: 6000);
+            if (result is not FpsSetupResult r) { _notice.Hide(); return; }
+            ShowToast(CommandCenterBridge.FpsSetupMessage(r) ?? L10n.Get("FrameCounterSetUpSignOutOrRestart"), r == FpsSetupResult.Failed ? NoticeKind.Error : NoticeKind.Info);
             ActiveSettings?.Rebuild();
             RefreshGameMenuPerformance();
         }

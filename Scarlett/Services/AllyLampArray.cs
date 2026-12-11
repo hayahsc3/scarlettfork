@@ -11,8 +11,9 @@ using Windows.Foundation.Metadata;
 namespace Scarlett.Services
 {
     /// <summary>
-    /// The stick lights of an Ally whose controller is a Windows Dynamic Lighting device (a HID LampArray, the ROG Xbox
-    /// Ally X): set through <c>Windows.Devices.Lights</c>, as the chip ignores ASUS's Aura reports while Windows drives
+    /// The stick lights of a handheld whose controller is a Windows Dynamic Lighting device (a HID LampArray: the ROG
+    /// Xbox Ally X; the Legion Go 2's controller has one on MI_03 too). Which LampArray is the controller's is the
+    /// device's to say (<see cref="AllyLighting.OwnsLampArray"/>). Set through <c>Windows.Devices.Lights</c>, as the chip ignores ASUS's Aura reports while Windows drives
     /// it. Windows hands the lamps to one app at a time: the app in front, else the background controller the user put
     /// first under Settings → Personalization → Dynamic Lighting → Background light control (Scarlett is offered there
     /// by the <c>com.microsoft.windows.lighting</c> app extension in its manifest). An app can't take them otherwise.
@@ -51,7 +52,7 @@ namespace Scarlett.Services
             StickLightingLamps.Holder(_lamps != null, _available, ScarlettInFront(), _lostInBackground);
 
         /// <summary>
-        /// Looks for a LampArray belonging to the Ally's controller and logs every LampArray found. Doesn't open it.
+        /// Looks for a LampArray belonging to the handheld's controller and logs every LampArray found. Doesn't open it.
         /// </summary>
         public static bool Detect()
         {
@@ -59,15 +60,15 @@ namespace Scarlett.Services
             {
                 var found = DeviceInformation.FindAllAsync(LampArray.GetDeviceSelector()).AsTask().GetAwaiter().GetResult();
                 DebugLogger.Log($"[Lighting] Dynamic Lighting devices: {found.Count}");
-                string? ally = null;
+                string? own = null;
                 foreach (var device in found)
                 {
-                    bool ours = StickLightingLamps.IsAllyLampArray(device.Id);
-                    DebugLogger.Log($"[Lighting]   {device.Name}: {device.Id}{(ours ? " (the Ally's controller)" : "")}");
-                    if (ours) ally ??= device.Id;
+                    bool ours = AllyLighting.OwnsLampArray(device.Id);
+                    DebugLogger.Log($"[Lighting]   {device.Name}: {device.Id}{(ours ? " (the controller's lights)" : "")}");
+                    if (ours) own ??= device.Id;
                 }
-                lock (_gate) _deviceId = ally;
-                return ally != null;
+                lock (_gate) _deviceId = own;
+                return own != null;
             }
             catch (Exception ex)
             {
@@ -158,7 +159,7 @@ namespace Scarlett.Services
             if (_available && !ScarlettInFront()) _lostInBackground = false;
             DebugLogger.Log($"[Lighting] opened the Dynamic Lighting device {lamps.DeviceId}: {lamps.LampCount} lamps, kind {lamps.LampArrayKind}"
                 + $", vendor 0x{lamps.HardwareVendorId:X4} product 0x{lamps.HardwareProductId:X4}"
-                + $"{(lamps.HardwareVendorId == StickLightingLamps.AsusVendorId ? "" : " (not ASUS's vendor id)")}"
+                + $"{(lamps.HardwareVendorId == StickLightingLamps.AsusVendorId || !StickLightingLamps.IsAllyLampArray(lamps.DeviceId) ? "" : " (not ASUS's vendor id)")}"
                 + $", available {_available}, virtual keys {lamps.SupportsVirtualKeys}, min update interval {lamps.MinUpdateInterval.TotalMilliseconds:0} ms"
                 + $"{(watches ? "" : ", no availability events on this Windows")}");
             return lamps;

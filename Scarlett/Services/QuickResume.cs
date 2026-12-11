@@ -203,6 +203,12 @@ namespace Scarlett.Services
         /// </summary>
         private static async Task<bool> ReconnectOnce(SuspendedGame entry)
         {
+            // Held off for another controller (ExternalControllerSwitch): a reconnect would switch the built-in controls on behind it.
+            if (ControllerPowerHold.Active)
+            {
+                DebugLogger.Log($"[QuickResume] the built-in controller is held off for another controller: not reconnecting it for {entry.Name}");
+                return false;
+            }
             var sw = Stopwatch.StartNew();
             var added = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Gamepad.GamepadAdded += GamepadAdded;

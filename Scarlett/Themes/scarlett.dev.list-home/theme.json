@@ -4,13 +4,38 @@
   "colors": {
     "accent": "#FFB547",
     "accentMuted": "#E09A30",
-    "accentDim": "#9A6414"
+    "accentDim": "#9A6414",
+    "background": "#120E1A",
+    "surfaceSunken": "#16111F",
+    "surface": "#1E1828",
+    "surfaceRaised": "#2C2438"
+  },
+  "type": {
+    "body": 15,
+    "title": 26
+  },
+  "radii": {
+    "radiusMedium": 14,
+    "radiusLarge": 18
+  },
+  "durations": {
+    "durationFast": 400
+  },
+  "measures": {
+    "focusRingWidth": 4,
+    "list.rowHeight": 60
   },
   "templates": {
     "game-list-row": "templates/game-list-row.json",
-    "game-details-pane": "templates/game-details-pane.json"
+    "game-details-pane": "templates/game-details-pane.json",
+    "game-carousel-tile": "templates/game-carousel-tile.json",
+    "store-game-tile": "templates/store-game-tile.json"
   },
   "layouts": {
-    "home": "layouts/home.json"
+    "shell": "layouts/shell.json",
+    "home": "layouts/home.json",
+    "library": "layouts/library.json",
+    "store": "layouts/store.json",
+    "panel": "layouts/panel.json"
   }
 }

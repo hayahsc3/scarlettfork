@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Scarlett.Services
 {
     /// <summary>A tab of Scarlett's full-screen menu (GameMenuSurface).</summary>
-    internal enum MenuTab { Game, Performance, Controller, System }
+    internal enum MenuTab { Game, Achievements, Performance, Controller, System }
 
     /// <summary>
     /// How the menu over a game shows its tabs (ScarlettSettingsData.GameMenuLayout): along a bar at the top, or down a
@@ -32,7 +32,7 @@ namespace Scarlett.Services
         InScarlett,
     }
 
-    /// <summary>What a press of the menu button (Command Center, Legion R, View + Menu, the keyboard shortcut) does now.</summary>
+    /// <summary>What a press of the menu button (Command Center, Legion L, View + Menu, the keyboard shortcut) does now.</summary>
     internal enum MenuRequestStep
     {
         /// <summary>Scarlett's menu is open (the full menu, over Home, or the quick menu): the press closes it (over a game, the game resumes).</summary>

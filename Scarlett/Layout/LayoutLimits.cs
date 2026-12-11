@@ -31,8 +31,15 @@ namespace Scarlett.Layout
         /// <summary>How many packages a theme's chain of bases may hold, the theme itself included.</summary>
         public const int MaxBaseChain = 4;
 
-        /// <summary>The theme contract version this Scarlett reads (manifest and theme.json <c>apiVersion</c>).</summary>
+        /// <summary>
+        /// The newest theme contract version this Scarlett reads (manifest and theme.json <c>apiVersion</c>). It reads
+        /// every version from <see cref="MinApiVersion"/> up to this one; a theme written for a newer one needs a newer
+        /// Scarlett.
+        /// </summary>
         public const int ApiVersion = 1;
+
+        /// <summary>The oldest theme contract version this Scarlett still reads.</summary>
+        public const int MinApiVersion = 1;
 
         /// <summary>The manifest format this Scarlett reads (<c>schemaVersion</c>).</summary>
         public const int SchemaVersion = 1;

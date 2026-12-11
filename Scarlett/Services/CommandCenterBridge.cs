@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Scarlett.Models;
 using Scarlett.Services.Devices;
 using Scarlett.Services.Power;
+using Scarlett.Theming;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -36,6 +37,19 @@ namespace Scarlett.Services
         private static int? _brightness;
         private static DateTime _brightnessRead;
         private static int _brightnessSet; // counts the widget's changes, so a slow read doesn't put back the value from before one
+
+        private static volatile WidgetTheme? _theme;
+
+        /// <summary>
+        /// A theme's values for the widget (Theming/WidgetTheme.cs), or null while no theme gives any. Written into
+        /// state.json as its "theme" block by the writes that happen anyway, never causing one; null writes no block, so
+        /// the file is as it was under Scarlett Default. Set on the UI thread when a theme's values are applied.
+        /// </summary>
+        internal static WidgetTheme? Theme
+        {
+            get => _theme;
+            set => _theme = value;
+        }
 
         /// <summary>Raised by the "menu" command: acts like a Command Center button press.</summary>
         public static event Action? MenuRequested;
@@ -178,9 +192,14 @@ namespace Scarlett.Services
                     bool? manual = c["manual"] is JsonValue mv && mv.TryGetValue<bool>(out var mb) ? mb : null;
                     if ((string?)c["scope"] == "game" && PowerService.ForegroundGame is Game g)
                     {
+                        // The game's preset (GamePresets). A limit for a game whose preset is off turns it on; the widget
+                        // turns it off the way it turned Game profile off, -1 for both power sources.
+                        if (w < 0 && !GamePresets.IsOn(g)) break;
+                        if (w >= 0 && !GamePresets.IsOn(g)) GamePresets.SetOn(g, true);
                         if (manual is bool m1) PowerService.SetManual(g, src, m1 && w > 0);
                         if (manual == true) PowerService.RememberManual(g, src, w);
                         PowerService.SetGameWatts(g, src, w);
+                        if (w < 0 && GamePresetRules.OffByWatts(SettingsStore.Data.GamePresets.GetValueOrDefault(g.Key))) GamePresets.SetOn(g, false);
                     }
                     else
                     {
@@ -190,6 +209,9 @@ namespace Scarlett.Services
                     }
                     break;
                 }
+                case "preset": // Game preset on or off for the running game (GamePresets)
+                    if (PowerService.ForegroundGame is Game pg) _lastError = GamePresets.SetOn(pg, (bool?)c["on"] ?? !GamePresets.IsOn(pg));
+                    break;
                 case "scarlettControl":
                     _ = PowerService.SetScarlettControlAsync((bool?)c["on"] ?? true); // refuses to take control on a living-room PC
                     break;
@@ -197,6 +219,8 @@ namespace Scarlett.Services
                     // Living-room PCs change the game's display only through the in-game menu, which reverts unconfirmed modes.
                     if (DeviceProfile.IsLivingRoom) { _lastError = "Change the display from Scarlett's in-game menu"; break; }
                     _lastError = Display.Set((int?)c["w"] ?? 0, (int?)c["h"] ?? 0, (int?)c["hz"] ?? 0);
+                    if (_lastError == null)
+                        Keep(((int?)c["w"] > 0 && (int?)c["h"] > 0 ? PresetPart.Resolution : PresetPart.None) | ((int?)c["hz"] > 0 ? PresetPart.RefreshRate : PresetPart.None), c);
                     break;
                 case "brightness":
                     if (DeviceProfile.IsLivingRoom || _brightness == null) break;
@@ -221,9 +245,11 @@ namespace Scarlett.Services
                 case "boost":
                     // Like the power limits, only Scarlett's while it controls performance.
                     if (PowerService.Supported) _lastError = PowerService.ScarlettControl ? CpuBoost.Set((bool?)c["on"] ?? true) : "CPU boost needs Scarlett to control performance";
+                    if (PowerService.Supported && _lastError == null) Keep(PresetPart.CpuBoost, c);
                     break;
                 case "fanMode":
                     if (PowerService.Supported) _lastError = Handheld.Current.Thermal is { } thermal ? thermal.Set((string?)c["v"]) : "This device doesn't offer fan profiles";
+                    if (PowerService.Supported && _lastError == null) Keep(PresetPart.FanMode, c);
                     break;
                 case "lighting": // the stick lights: any of "on", "brightness" (1-3), "colour", "effect"
                     _lastError = SetLighting(c);
@@ -284,10 +310,24 @@ namespace Scarlett.Services
                             : FrameLimit.Set(on == false ? 0 : (int?)c["fps"] ?? AmdGraphics.Read().FrameLimit.Fps, (string?)c["scope"] == "default"),
                         _ => null,
                     };
+                    if (_lastError == null)
+                        Keep((string?)c["what"] switch
+                        {
+                            "rsr" => (on != null ? PresetPart.Rsr : PresetPart.None) | (sharp != null ? PresetPart.RsrSharpness : PresetPart.None),
+                            "fsr4" => PresetPart.Fsr4,
+                            "framegen" => PresetPart.FrameGen,
+                            _ => PresetPart.None, // the frame rate limit keeps itself (FrameLimit); image sharpening isn't in a preset
+                        }, c);
                     break;
                 }
             }
         }
+
+        /// <summary>
+        /// A setting a game preset holds was changed by a command: kept in the preset in force, if any (GamePresets.Keep).
+        /// "scope": "default" (the menu over Home) keeps it in the normal settings instead.
+        /// </summary>
+        private static void Keep(PresetPart parts, JsonObject c) => GamePresets.Keep(parts, forGame: (string?)c["scope"] != "default");
 
         /// <summary>What the player is told after the frame counter's setup (null when it waits for a sign-out: the caller says that its own way).</summary>
         internal static string? FpsSetupMessage(FpsSetupResult result) => result switch
@@ -502,6 +542,12 @@ namespace Scarlett.Services
         internal static string? PreviewDisplayMode(IntPtr window, int w, int h, int hz, out Func<bool, string?>? finish) =>
             Display.Preview(window, w, h, hz, out finish);
 
+        /// <summary>The built-in screen's display mode as Windows keeps it (a game's own full-screen mode doesn't change it): what a game preset holds.</summary>
+        internal static (int W, int H, int Hz) SavedDisplayMode() => Display.Saved();
+
+        /// <summary>Change the built-in screen's display mode, as the "display" command does (0 keeps a value). Returns an error, or null.</summary>
+        internal static string? SetDisplayMode(int w, int h, int hz) => Display.Set(w, h, hz);
+
         /// <summary>The same state the widget sees (metrics, power, display, system, overlay).</summary>
         public static JsonObject Snapshot(IntPtr displayWindow = default)
         {
@@ -586,7 +632,11 @@ namespace Scarlett.Services
                         ["maxW"] = PowerService.MaxWatts,
                         ["src"] = PowerService.Source == PowerSource.Plugged ? "plugged" : "battery",
                         ["game"] = game == null ? null : new JsonObject { ["key"] = game.Key, ["name"] = game.Name },
+                        // Game preset for the running game (GamePresets): on or off.
+                        ["preset"] = game == null ? null : new JsonObject { ["on"] = GamePresets.IsOn(game) },
                         ["watts"] = watts,
+                        // The watts Silent, Performance and Turbo stand for, on a device with power levels of its own (LevelWatts).
+                        ["levels"] = LevelWatts.State(),
                         ["applied"] = PowerService.AppliedWatts,
                         ["m"] = m,
                         ["disp"] = new JsonObject
@@ -600,6 +650,17 @@ namespace Scarlett.Services
                             ["vol"] = (int)Math.Round((Audio.GetVolume() ?? 0) * 100), ["mute"] = Audio.GetMute() ?? false,
                             ["charge"] = PowerService.Supported ? _chargeLimit : null, ["boost"] = PowerService.Supported ? CpuBoost.Get() : null,
                             ["fanMode"] = PowerService.Supported && Handheld.Current.Thermal is { Available: true } thermal ? thermal.Normalize(SettingsStore.Data.FanMode) : null,
+                            // The device's own choices for the widget, where they aren't the Ally's it knows (a Legion Go's).
+                            ["fanChoices"] = PowerService.Supported && Handheld.Current.Thermal is { Available: true } fans && fans.Choices != FanProfiles.Choices
+                                ? new JsonArray(fans.Choices.Select(x => (JsonNode)new JsonObject { ["id"] = x.Id, ["label"] = L10n.Get(x.Key) }).ToArray()) : null,
+                            // While the device's own mode runs the fan (HeldReasonKey), the note says so in place of what the choices do.
+                            ["fanNote"] = PowerService.Supported && Handheld.Current.Thermal is { Available: true } note
+                                && (note.HeldReasonKey != null || note.DescriptionKey != "FanModeDescription")
+                                ? L10n.Get(note.HeldReasonKey ?? note.DescriptionKey) : null,
+                            ["chargeChoices"] = PowerService.Supported && Handheld.Current.ChargeLimit is { } charge
+                                ? new JsonArray(charge.Choices.Select(x => (JsonNode)JsonValue.Create(x)!).ToArray()) : null,
+                            ["chargeNote"] = PowerService.Supported && Handheld.Current.ChargeLimit is { } chargeNote
+                                && chargeNote.DescriptionKey != "60Percent80Percent100PercentLowerIsKinder" ? L10n.Get(chargeNote.DescriptionKey) : null,
                         },
                         ["ov"] = new JsonObject
                         {
@@ -614,6 +675,9 @@ namespace Scarlett.Services
                         ["desk"] = DesktopState(),
                         ["err"] = _lastError,
                     };
+                    // A theme's values, already resolved against the player's choices. Older widgets don't read it and
+                    // keep following "accent" and "highlight" above.
+                    if (_theme is { } theme) state["theme"] = theme.ToJson();
                     return state;
         }
 
@@ -782,6 +846,15 @@ namespace Scarlett.Services
                 var rates = all.Where(m => m.dmPelsWidth == dm.dmPelsWidth && m.dmPelsHeight == dm.dmPelsHeight)
                                .Select(m => m.dmDisplayFrequency).Distinct().OrderByDescending(r => r).ToList();
                 return (dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency, modes, rates);
+            }
+
+            /// <summary>The mode Windows keeps in the registry for the main display (the current one where that can't be read); zeros when neither can.</summary>
+            public static (int W, int H, int Hz) Saved()
+            {
+                var dm = NewMode();
+                if (EnumDisplaySettings(null, -2 /* ENUM_REGISTRY_SETTINGS */, ref dm) && dm.dmPelsHeight > 0) return (dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency);
+                dm = NewMode();
+                return EnumDisplaySettings(null, -1 /* ENUM_CURRENT_SETTINGS */, ref dm) && dm.dmPelsHeight > 0 ? (dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency) : (0, 0, 0);
             }
 
             /// <summary>Change resolution and/or refresh rate (0 keeps the current value). Returns an error or null.</summary>

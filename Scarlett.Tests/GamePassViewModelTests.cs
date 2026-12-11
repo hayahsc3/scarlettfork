@@ -1,4 +1,5 @@
 using Scarlett.Models;
+using Scarlett.Services.Library;
 using Scarlett.Surfaces;
 using System;
 using System.Collections.Generic;
@@ -67,7 +68,7 @@ namespace Scarlett.Tests
             // A theme's layout binds to these (phase 4): a renamed ID would break every theme that uses it.
             var model = new Harness().Model;
             Assert.Equal(
-                new[] { "gamepass.front", "gamepass.loading", "gamepass.search.results", "gamepass.shelves" },
+                new[] { "gamepass.front", "gamepass.games", "gamepass.loading", "gamepass.search.results", "gamepass.shelves" },
                 model.FeedIds.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal(
                 new[] { "gamepass.all", "gamepass.open", "gamepass.search" },
@@ -234,6 +235,101 @@ namespace Scarlett.Tests
             Assert.Empty(h.OpenedShelves[0].Games);
             Assert.True(h.Model.Run(GamePassViewModel.OpenAll));
             Assert.Empty(h.OpenedShelves[^1].Games);
+        }
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>Every feed's value now, as a test compares it: the front, the shelves and the results by the games they hold.</summary>
+        private static Dictionary<string, object?> Snapshot(GamePassViewModel model)
+        {
+            var values = new Dictionary<string, object?>();
+            foreach (var id in model.FeedIds) values[id] = model.Read(id);
+            return values;
+        }
+
+        private static string Ids(IEnumerable<StoreItem> games) => string.Join(",", games.Select(game => game.Id));
+
+        private static bool SameValue(object? a, object? b) => (a, b) switch
+        {
+            (FrontPicks.GamePass<StoreItem> x, FrontPicks.GamePass<StoreItem> y) =>
+                (x.Feature?.Game.Id, x.Feature?.Shelf, Ids(x.Leaving), Ids(x.Coming)) == (y.Feature?.Game.Id, y.Feature?.Shelf, Ids(y.Leaving), Ids(y.Coming)),
+            (IReadOnlyList<GamePassShelf> x, IReadOnlyList<GamePassShelf> y) =>
+                x.Select(r => (r.Kind, r.Name, r.Ranked, Ids(r.Games))).SequenceEqual(y.Select(r => (r.Kind, r.Name, r.Ranked, Ids(r.Games)))),
+            (List<StoreItem> x, List<StoreItem> y) => Ids(x) == Ids(y),
+            _ => Equals(a, b),
+        };
+
+        [Fact]
+        public void FeedChangedNamesEachChangedFeedOnceAndNothingElse()
+        {
+            var h = GamePass();
+            var told = new List<string>();
+            h.Model.FeedChanged += told.Add;
+
+            void Check(string what, Action call)
+            {
+                var before = Snapshot(h.Model);
+                told.Clear();
+                call();
+                var after = Snapshot(h.Model);
+                var changed = h.Model.FeedIds.Where(id => !SameValue(before[id], after[id])).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+                Assert.True(told.Count == told.Distinct().Count(), $"{what}: a feed was announced twice: {string.Join(", ", told)}");
+                Assert.True(changed.SequenceEqual(told.OrderBy(id => id, StringComparer.Ordinal)),
+                    $"{what}: changed {string.Join(", ", changed)}; announced {string.Join(", ", told)}");
+            }
+
+            Check("the first build", h.Build);
+            Assert.Contains(GamePassViewModel.ShelvesFeed, told);
+            Check("the same build", h.Build);
+            Check("the catalog starts loading", () => { h.Loading = true; h.Ready = false; h.Model.CatalogChanged(); });
+            Check("told again with nothing changed", () => h.Model.CatalogChanged());
+            Check("it finishes with another game", () =>
+            {
+                h.Catalog.Add(Item("s13", "Shooter 13", "Shooter"));
+                h.Loading = false;
+                h.Ready = true;
+                h.Model.CatalogChanged();
+            });
+            Check("the shelves built from it", h.Build);
+            Check("search", () => h.Model.Run(GamePassViewModel.Search, "puzzle"));
+            Check("search for the same", () => h.Model.Run(GamePassViewModel.Search, " puzzle "));
+            Check("the catalog loses a puzzle while searching", () =>
+            {
+                h.Catalog.RemoveAll(item => item.Id == "p01");
+                h.Model.CatalogChanged();
+            });
+            Check("clear the search", () => h.Model.Run(GamePassViewModel.Search, ""));
+            Check("open a tile", () => h.Model.Run(GamePassViewModel.Open, h["s02"]));
+            Check("open every game", () => h.Model.Run(GamePassViewModel.OpenAll));
+            Assert.NotEmpty(h.Opened);
+        }
+
+        [Fact]
+        public void WithNothingNotedYetTheCatalogChangingAnnouncesEveryFeed()
+        {
+            // Something started listening after the last change: what the catalog changed can't be compared, so every feed
+            // is announced once; from then on only what differs.
+            var h = GamePass();
+            h.Build();
+            var told = new List<string>();
+            h.Model.FeedChanged += told.Add;
+            h.Model.CatalogChanged();
+            Assert.Equal(h.Model.FeedIds.OrderBy(id => id, StringComparer.Ordinal), told.OrderBy(id => id, StringComparer.Ordinal));
+            told.Clear();
+            h.Model.CatalogChanged();
+            Assert.Empty(told);
+        }
+
+        [Fact]
+        public void NothingIsNotedWithoutAListener()
+        {
+            // No subscriber: the calls behave as before and nothing is announced to anyone.
+            var h = GamePass();
+            h.Build();
+            h.Model.CatalogChanged();
+            Assert.True(h.Model.Run(GamePassViewModel.Search, "puzzle"));
+            Assert.Equal("puzzle", h.Model.Query);
+            Assert.NotEmpty((List<StoreItem>)h.Model.Read(GamePassViewModel.ResultsFeed)!);
         }
     }
 }

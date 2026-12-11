@@ -17,7 +17,7 @@ namespace Scarlett.Surfaces
             AddCategory(SettingsViewModel.ControllerId, rail: 800, hub: 600,
                 () => new(L10n.Get("Controller"), "\uE7FC", ControllerSummary, _controller.ControllerCategoryPage));
 
-        /// <summary>The map being edited: "In games", "Outside games", "Desktop map", or "{game} · {n} changed" (the picture page's header).</summary>
+        /// <summary>The map being edited: "Global", "In games", "Desktop map", or "{game} · {n} changed" (the picture page's header).</summary>
         private static string ControllerSummary() => ControllerMap.EditingTitle;
     }
 }

@@ -10,6 +10,6 @@
         { "type": "text", "field": "badge", "size": "caption", "weight": "bold", "color": "accent", "when": { "field": "badge" } } ] } ] } ] },
   "states": {
     "selected": { "duration": "durationFast", "set": { "back": { "fill": "surfaceRaised" }, "title": { "color": "text" } } },
-    "focused": { "duration": "durationFast", "set": { "back": { "stroke": "focusRing" }, "title": { "color": "textStrong" }, "state": { "color": "textSecondary" } } }
+    "focused": { "duration": "durationFast", "set": { "title": { "color": "textStrong" }, "state": { "color": "textSecondary" } } }
   }
 }

@@ -22,7 +22,7 @@ namespace Scarlett.Surfaces
     {
         private readonly Action<string> _showToast;
 
-        /// <param name="showToast">Shows a short message (Return to game couldn't find the game's window).</param>
+        /// <param name="showToast">Shows an error notification (Return to game couldn't find the game's window).</param>
         public HomeFeed(Action<string> showToast) => _showToast = showToast;
 
         /// <summary>Game that Scarlett paused with Esc before going Home (Return to game presses Esc again).</summary>

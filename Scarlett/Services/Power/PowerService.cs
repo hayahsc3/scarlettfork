@@ -178,6 +178,8 @@ namespace Scarlett.Services.Power
 
         private static DispatcherQueueTimer? _timer;
         private static int _applied = -1;
+        /// <summary>The power level the limit applied stands for (LevelFor), or null.</summary>
+        private static string? _appliedLevel;
         private static PowerSource _appliedSource;
         private static DateTime _lastApply;
         private static readonly SemaphoreSlim ControlChange = new(1, 1);
@@ -196,7 +198,7 @@ namespace Scarlett.Services.Power
             Windows.System.Power.PowerManager.PowerSupplyStatus == Windows.System.Power.PowerSupplyStatus.NotPresent
                 ? PowerSource.Battery : PowerSource.Plugged;
 
-        public static string SourceName(PowerSource s) => s == PowerSource.Battery ? "on battery" : "plugged in";
+        public static string SourceName(PowerSource s) => s == PowerSource.Battery ? L10n.Get("OnBatteryLower") : L10n.Get("PluggedInLower");
 
         public static void Start(DispatcherQueue dispatcher)
         {
@@ -208,6 +210,8 @@ namespace Scarlett.Services.Power
             // Whether the firmware offers fan profiles: checked (and logged) once, here, rather than by the first menu that asks.
             if (Backend is AllyPower) _ = AllyPower.FanProfilesAvailable;
             MigrateOldSettings();
+            GamePresets.Start(dispatcher); // earlier versions' per-game limits become presets before anything reads them
+            MigrateLevels();
             if (!_watchingControlStatus)
             {
                 _watchingControlStatus = true;
@@ -255,6 +259,33 @@ namespace Scarlett.Services.Power
             d.GameWatts.Clear();
             d.DefaultWatts = 0;
             SettingsStore.Save();
+        }
+
+        /// <summary>
+        /// The first start on a device with power levels of its own (LevelWatts.Device, a Legion Go's): the profiles set to
+        /// one of Scarlett's fixed levels before (13 / 17 / 25 W, not Manual) keep that level, so they follow its watts on
+        /// this device. Once; after that every limit chosen records its level (RecordLevel).
+        /// </summary>
+        private static void MigrateLevels()
+        {
+            var d = SettingsStore.Data;
+            if (d.PowerLevelOf != null || LevelWatts.Device == null) return;
+            var levels = new Dictionary<string, string>();
+            void Take(string? gameKey, PowerSource source, int watts)
+            {
+                string key = ProfileKey(gameKey, source);
+                if (!d.ManualPower.Contains(key) && LevelWatts.FixedLevelAt(watts) is { } level) levels[key] = level;
+            }
+            Take(null, PowerSource.Battery, d.DefaultWattsBattery);
+            Take(null, PowerSource.Plugged, d.DefaultWattsPlugged);
+            foreach (var (key, preset) in d.GamePresets)
+            {
+                Take(key, PowerSource.Battery, preset.WattsBattery);
+                Take(key, PowerSource.Plugged, preset.WattsPlugged);
+            }
+            d.PowerLevelOf = levels;
+            SettingsStore.Save();
+            DebugLogger.Log($"[Power] this device has power levels of its own: {levels.Count} profile(s) keep the level chosen before");
         }
 
         /// <summary>True when Scarlett owns power (custom watts); false when it only switches Armoury Crate's modes.</summary>
@@ -319,9 +350,11 @@ namespace Scarlett.Services.Power
             if (scarlett && DeviceProfile.IsLivingRoom) return (null, false, null);
             var apps = await ControlApps.RefreshAsync();
             var owner = ControlSoftware.Owner(apps, SettingsStore.Data.DeviceControlApp, Kept);
-            // Already there: nothing to do, unless it was chosen again to turn off what runs beside it.
+            // Already there: nothing to do, unless it was chosen again to turn off what runs beside it, or to renew the
+            // helper the handoff installs (HelperNeedsRenewal).
             bool othersToTurnOff = again && !scarlett && apps.Any(app => app.Id != target && app.Running && app.Scripted && !ControlSoftware.IsKept(app, Kept));
-            if (!force && scarlett == ScarlettControl && (scarlett || owner.Id == target) && !othersToTurnOff) return (null, true, null);
+            bool renew = scarlett && HelperNeedsRenewal;
+            if (!force && scarlett == ScarlettControl && (scarlett || owner.Id == target) && !othersToTurnOff && !renew) return (null, true, null);
             // Taking over would switch the other software off with nothing in its place. Handing back is always allowed.
             if (scarlett && !Supported) return (null, false, $"[Power] not taking control: {UnavailableReason}");
             ControlAppState into = default;
@@ -451,6 +484,12 @@ namespace Scarlett.Services.Power
                 ?? (ControlSoftware.RunningThirdParty(apps, Kept) is { } app ? $"{app.Name} is running" : null);
         }
 
+        /// <summary>
+        /// Scarlett controls the device but the helper its handoff installed is an older one or gone (a Legion Go updated
+        /// from Scarlett 0.2.4): choosing Scarlett again under Performance control runs the handoff again to renew it.
+        /// </summary>
+        internal static bool HelperNeedsRenewal => Supported && ScarlettControl && Backend?.HelperOutdated == true;
+
         /// <summary>Retaking control only makes sense while Scarlett has it, on a device it can control.</summary>
         private static bool CanRetake => Supported && ScarlettControl;
 
@@ -538,7 +577,62 @@ namespace Scarlett.Services.Power
             finally { ControlChange.Release(); }
         }
 
-        private static string ManualKey(Game? g, PowerSource s) => (g?.Key ?? "default") + "|" + (s == PowerSource.Plugged ? "plugged" : "battery");
+        private static string ManualKey(Game? g, PowerSource s) => ProfileKey(g?.Key, s);
+
+        /// <summary>A profile: a game's (by key) or the default (null), on one power source ("default|battery", "&lt;game key&gt;|plugged").</summary>
+        private static string ProfileKey(string? gameKey, PowerSource s) => (gameKey ?? "default") + "|" + (s == PowerSource.Plugged ? "plugged" : "battery");
+
+        // ── Power levels ────────────────────────────────────────────────
+        // On a device with power levels of its own (LevelWatts.Device), a profile set to Silent, Performance or Turbo keeps
+        // that level (ScarlettSettingsData.PowerLevelOf), and its limit is the level's watts as they are now: changing the
+        // levels' preset or one level's watts in Settings moves every profile set to it. Elsewhere nothing here applies:
+        // the limits are the watts saved, as always.
+
+        /// <summary>A profile's saved limit (<paramref name="watts"/>) as it applies: its level's watts now, while it has one and isn't Manual.</summary>
+        private static int Resolved(string? gameKey, PowerSource s, int watts)
+        {
+            if (watts <= 0 || LevelWatts.Device == null) return watts;
+            string key = ProfileKey(gameKey, s);
+            var levels = SettingsStore.Data.PowerLevelOf;
+            if (levels == null || SettingsStore.Data.ManualPower.Contains(key) || !levels.TryGetValue(key, out var level)) return watts;
+            return LevelWatts.Of(level) is int now and > 0 ? now : watts;
+        }
+
+        /// <summary>
+        /// A profile's limit was just chosen: remember the level it stands for (none for Manual, Windows, or watts that are
+        /// no level's). Saved by the caller.
+        /// </summary>
+        private static void RecordLevel(string? gameKey, PowerSource s, int watts)
+        {
+            if (LevelWatts.Device == null) return;
+            string key = ProfileKey(gameKey, s);
+            var levels = SettingsStore.Data.PowerLevelOf ??= new();
+            string? level = watts > 0 && !SettingsStore.Data.ManualPower.Contains(key) ? LevelWatts.LevelAt(watts) : null;
+            if (level != null) levels[key] = level;
+            else levels.Remove(key);
+        }
+
+        /// <summary>A new Game preset starts from the normal limits: the game's profiles take the level the normal one has. Saved by the caller.</summary>
+        internal static void CopyLevel(Game g, PowerSource s)
+        {
+            if (SettingsStore.Data.PowerLevelOf is not { } levels) return;
+            if (levels.TryGetValue(ProfileKey(null, s), out var level)) levels[ProfileKey(g.Key, s)] = level;
+            else levels.Remove(ProfileKey(g.Key, s));
+        }
+
+        /// <summary>
+        /// The power level the limit in force stands for: the one its profile was set to, else the one at its watts. Null
+        /// for Manual, Windows (0), or a device without levels of its own (the backend then just writes the watts).
+        /// </summary>
+        private static string? LevelFor(Game? g, PowerSource s, int watts)
+        {
+            if (watts <= 0 || LevelWatts.Device == null) return null;
+            string key = ProfileKey(g != null && GameWatts(g, s) >= 0 ? g.Key : null, s);
+            if (SettingsStore.Data.ManualPower.Contains(key)) return null;
+            var levels = SettingsStore.Data.PowerLevelOf;
+            if (levels != null && levels.TryGetValue(key, out var level) && LevelWatts.Of(level) == watts) return level;
+            return LevelWatts.LevelAt(watts);
+        }
 
         /// <summary>The profile is in Manual mode (watts chosen by hand, even if they match a preset).</summary>
         public static bool IsManual(Game? g, PowerSource s) => SettingsStore.Data.ManualPower.Contains(ManualKey(g, s));
@@ -563,12 +657,16 @@ namespace Scarlett.Services.Power
             SettingsStore.Save();
         }
 
+        private static string PresetName(string name) => name switch { "Silent" => L10n.Get("Silent"), "Performance" => L10n.Get("Performance"), "Turbo" => L10n.Get("Turbo"), _ => name };
+
         /// <summary>"Armoury Crate", "Silent · 13 W", "21 W"… (in Armoury Crate mode: just the mode name).</summary>
         public static string Describe(int watts)
         {
-            if (watts <= 0) return ScarlettControl ? "Not set" : "Don't change";
+            if (watts <= 0) return ScarlettControl ? L10n.Get("NotSet") : "Don't change";
             if (!ScarlettControl) return ModeFor(watts);
-            foreach (var (name, w) in Presets) if (w == watts) return $"{name} · {w} W";
+            // A device with power levels of its own names them by Scarlett's levels: its maker's modes aren't what they are.
+            if (LevelWatts.Device != null) return LevelWatts.LevelAt(watts) is { } level ? $"{L10n.Get(LevelWatts.NameKey(level))} · {watts} W" : $"{watts} W";
+            foreach (var (name, w) in Presets) if (w == watts) return $"{PresetName(name)} · {w} W";
             return $"{watts} W";
         }
 
@@ -590,29 +688,35 @@ namespace Scarlett.Services.Power
         public static int StepGame(int watts, int dir) =>
             watts < 0 ? (dir > 0 ? 0 : -1) : watts == 0 ? (dir > 0 ? Step(0, 1) : -1) : Step(watts, dir);
 
-        private static Dictionary<string, int> GameMap(PowerSource s) =>
-            s == PowerSource.Battery ? SettingsStore.Data.GameWattsBattery : SettingsStore.Data.GameWattsPlugged;
-
-        /// <summary>The game's own limit for a power source, or -1 to use the default.</summary>
-        public static int GameWatts(Game g, PowerSource s) => GameMap(s).TryGetValue(g.Key, out var w) ? w : -1;
+        /// <summary>The game's own limit for a power source (its Game preset's, while that is on), or -1 to use the default.</summary>
+        public static int GameWatts(Game g, PowerSource s) => Resolved(g.Key, s, GamePresets.Watts(g, s));
 
         public static int DefaultWatts(PowerSource s) =>
-            s == PowerSource.Battery ? SettingsStore.Data.DefaultWattsBattery : SettingsStore.Data.DefaultWattsPlugged;
+            Resolved(null, s, s == PowerSource.Battery ? SettingsStore.Data.DefaultWattsBattery : SettingsStore.Data.DefaultWattsPlugged);
 
         /// <summary>What actually applies for this game on this power source.</summary>
         public static int EffectiveWatts(Game? g, PowerSource s) =>
             g != null && GameWatts(g, s) is int w && w >= 0 ? w : DefaultWatts(s);
 
-        /// <summary>Game profile is on for this game: it has a limit of its own for either power source.</summary>
-        public static bool HasProfile(Game g) => GameWatts(g, PowerSource.Battery) >= 0 || GameWatts(g, PowerSource.Plugged) >= 0;
+        /// <summary>Game preset is on for this game: its own settings apply while it runs (GamePresets).</summary>
+        public static bool HasProfile(Game g) => GamePresets.IsOn(g);
 
+        /// <summary>
+        /// The game's own limit for a power source, kept in its Game preset (-1: the default there). A limit for a game whose
+        /// preset is off turns it on. The frame rate limit that applies now may be another after that.
+        /// </summary>
         public static void SetGameWatts(Game g, PowerSource s, int watts)
         {
-            if (watts < 0) GameMap(s).Remove(g.Key);
-            else GameMap(s)[g.Key] = watts;
-            // The frame rate limit is part of the game's profile: it goes with it, and the one that applies now may be another.
-            if (!HasProfile(g)) FrameLimit.Forget(g);
-            SettingsStore.Save();
+            // The level the limit stands for: before it is saved for a preset that is on, after for one this turns on (its
+            // new profiles take the normal levels first, GamePresets.TurnOn). A preset that stays off is left as it is.
+            bool wasOn = GamePresets.IsOn(g);
+            if (wasOn) RecordLevel(g.Key, s, watts);
+            GamePresets.SetWatts(g, s, watts);
+            if (!wasOn && GamePresets.IsOn(g))
+            {
+                RecordLevel(g.Key, s, watts);
+                SettingsStore.Save();
+            }
             Reapply();
             FrameLimit.Apply();
         }
@@ -621,6 +725,7 @@ namespace Scarlett.Services.Power
         {
             if (s == PowerSource.Battery) SettingsStore.Data.DefaultWattsBattery = watts;
             else SettingsStore.Data.DefaultWattsPlugged = watts;
+            RecordLevel(null, s, watts);
             SettingsStore.Save();
             Reapply();
         }
@@ -630,9 +735,9 @@ namespace Scarlett.Services.Power
         {
             if (!ScarlettControl) return OemSoftware;
             int b = GameWatts(g, PowerSource.Battery), p = GameWatts(g, PowerSource.Plugged);
-            if (b < 0 && p < 0) return "Default";
-            string B(int w) => w < 0 ? "default" : Describe(w);
-            return b == p ? Describe(b) : $"{B(b)} on battery · {B(p)} plugged in";
+            if (b < 0 && p < 0) return L10n.Get("Default");
+            string B(int w) => w < 0 ? L10n.Get("Default").ToLowerInvariant() : Describe(w);
+            return b == p ? Describe(b) : $"{B(b)} {L10n.Get("OnBatteryLower")} · {B(p)} {L10n.Get("PluggedInLower")}";
         }
 
         /// <summary>Whole-device power draw from the battery sensor (only while on battery).</summary>
@@ -741,17 +846,24 @@ namespace Scarlett.Services.Power
                 return;
             }
             int target = EffectiveWatts(ForegroundGame, source);
+            // The level it stands for, if any: a device with levels of its own may run one differently (in its maker's mode).
+            string? level = LevelFor(ForegroundGame, source, target);
             // A suspended game no longer owns its per-game limit. Keep the handheld at idle power while
-            // Scarlett is in front, and go back to the normal profile when another app takes the screen.
-            if (ForegroundGame == null && GameSession.IsForeground(App.MainHwnd) && QuickResume.HasSuspendedGames)
+            // Scarlett is in front, and go back to the normal profile when another app takes the screen. Not on a device
+            // with power levels of its own: there the level chosen over Home is what the player sees (the Legion's power
+            // button takes its colour from it), so it applies over Home too.
+            if (ForegroundGame == null && GameSession.IsForeground(App.MainHwnd) && QuickResume.HasSuspendedGames && LevelWatts.Device == null)
+            {
                 target = MinWatts;
+                level = null;
+            }
             // Only the override may go below MinWatts (SetOverrideWatts allows that only where the backend can).
             int floor = MinWatts;
-            if (_overrideWatts is int forced) { target = forced; floor = Math.Min(forced, MinWatts); }
-            bool changed = target != _applied || source != _appliedSource;
+            if (_overrideWatts is int forced) { target = forced; floor = Math.Min(forced, MinWatts); level = null; }
+            bool changed = target != _applied || source != _appliedSource || level != _appliedLevel;
             if (!changed && (target <= 0 || DateTime.UtcNow - _lastApply < backend.Enforce)) return;
 
-            if (target > 0) backend.Apply(target, source, changed, floor);
+            if (target > 0) backend.Apply(target, source, changed, floor, level);
             else if (_applied > 0)
             {
                 DebugLogger.Log($"[Power] back to {backend.OemSoftware}");
@@ -759,6 +871,7 @@ namespace Scarlett.Services.Power
             }
             _applied = target;
             _appliedSource = source;
+            _appliedLevel = level;
             _lastApply = DateTime.UtcNow;
             if (changed)
             {

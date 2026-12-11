@@ -3,27 +3,37 @@ using Scarlett.Services.Power;
 namespace Scarlett.Services.Devices
 {
     /// <summary>
-    /// A Lenovo Legion Go (<see cref="LegionModel"/>), supported as experimental. Only its extra buttons are handled
-    /// so far; power limits are PowerService's (LegionPower). Lighting, fan profiles, the charge limit, sensors and
-    /// the controller's own settings aren't there yet: those capabilities are null, so their rows stay hidden.
+    /// A Lenovo Legion Go (<see cref="LegionModel"/>), supported as experimental: its extra buttons, the stick lights,
+    /// the controller's vibration strength, the fan (full speed, and curve presets on the Go S), the charge limit, the
+    /// power button light and the APU's temperature, and Enhanced sleep: the power button (<see cref="LegionPowerButton"/>) and the gamepad
+    /// switched off around sleep (<see cref="LegionControllerPower"/>); power limits are PowerService's (LegionPower), with
+    /// power levels of its own (<see cref="LegionPowerLevels"/>: Lenovo's modes by default).
     /// </summary>
     internal sealed class LegionHandheld : IHandheld
     {
         private readonly LegionModel _model;
 
-        internal LegionHandheld(LegionModel model) => _model = model;
+        internal LegionHandheld(LegionModel model)
+        {
+            _model = model;
+            Thermal = new LegionThermal(model);
+            Sensors = new LegionSensors(model);
+            PowerLevels = new LegionPowerLevels(model);
+        }
 
         public string Name => _model.Name;
         public HandheldFamily Family => Handheld.FamilyFor(null, _model);
         public bool Experimental => true;
         public string? OemSoftware => "Legion Space";
-        public IThermalControl? Thermal => null;
-        public IChargeLimit? ChargeLimit => null;
-        public ISensorReadings? Sensors => null;
-        public IControllerPower? ControllerPower => null;
-        public IPowerButton? PowerButton => null;
-        public IStickLighting? Lighting => null;
-        public IControllerConfig? ControllerConfig => null;
+        public IThermalControl? Thermal { get; }
+        public IChargeLimit? ChargeLimit { get; } = new LegionChargeLimit();
+        public ISensorReadings? Sensors { get; }
+        public IControllerPower? ControllerPower => LegionControllerPower.For(_model);
+        public IPowerButton? PowerButton => LegionPowerButton.For(_model);
+        public IStickLighting? Lighting { get; } = new LegionStickLighting();
+        public IPowerLight? PowerLight { get; } = new LegionPowerLight();
+        public IControllerConfig? ControllerConfig { get; } = new LegionControllerConfig();
         public IDeviceButtons? DeviceButtons { get; } = new LegionDeviceButtons();
+        public IPowerLevels? PowerLevels { get; }
     }
 }

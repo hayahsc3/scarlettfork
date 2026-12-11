@@ -182,23 +182,28 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void ACarouselIsOnlyHomesOwnRowForNow()
+        public void ACarouselOnHomesGamesIsHomesOwnRow()
         {
             // Home's row, as the default layout writes it, is fine.
             Assert.Empty(Home(Grid(Hero, Row)));
 
-            // Another feed, action or template, or a property not available yet, is an error at that property.
-            AssertOnly(Home(Grid(Hero, Row.Replace("\"home.games\"", "\"home.quick-resume\""))), "$.variants.default.children[1].items");
+            // Another action or template, or a property not available on the row yet, is an error at that property.
             AssertOnly(Home(Grid(Hero, Row.Replace("\"y\": \"home.close\"", "\"y\": \"home.quick-resume.close\""))), "$.variants.default.children[1].y");
             AssertOnly(Home(Grid(Hero, Row.Replace("\"tile\"", "\"focusScale\": 1.1, \"tile\""))), "$.variants.default.children[1].focusScale");
+            AssertOnly(Home(Grid(Hero, Row.Replace("\"tile\"", "\"spacing\": 8, \"tile\""))), "$.variants.default.children[1].spacing");
             AssertOnly(Home(Grid(Hero, Row.Replace("\"tile\": \"home-tile\"", "\"tile\": \"game-card\""))), "$.variants.default.children[1].tile");
 
-            // On any other surface it isn't available yet.
+            // On another feed of items it is drawn from a template, so Home's built-in tile can't be its tile
+            // (LayoutCarouselTests holds the rest). It follows that feed's pick, so its previous and next run.
+            AssertOnly(Home(Grid(Hero, Row.Replace("\"home.games\"", "\"home.quick-resume\", \"selected\": \"home.quick-resume.selected\""))),
+                "$.variants.default.children[1].tile");
+
+            // A surface with no feed of items has nothing a carousel can draw, and says so.
             var problems = Validate("""
-                { "surface": "library", "variants": { "default": { "type": "carousel", "items": "library.tiles" } } }
+                { "surface": "settings", "variants": { "default": { "type": "carousel", "items": "settings.categories" } } }
                 """);
-            Assert.True(Has(problems, "$.variants.default.type"), string.Join("\n", problems));
-            Assert.Contains("isn't available on library yet", problems.Single(p => p.Path == "$.variants.default.type").Message);
+            Assert.True(Has(problems, "$.variants.default.items"), string.Join("\n", problems));
+            Assert.Contains("settings has no feed of items", problems.Single(p => p.Path == "$.variants.default.items").Message);
         }
 
         [Fact]
@@ -315,7 +320,7 @@ namespace Scarlett.Tests
         [Fact]
         public void ATemplateStateChangesItsOwnNodesWithKnownValues()
         {
-            var problems = Template("""{ "type": "text", "id": "title", "field": "name" }""",
+            var problems = Template("""{ "type": "text", "id": "title", "field": "nickname" }""",
                 """{ "focused": { "set": { "subtitle": { "color": "accent" }, "title": { "color": "glow" } } }, "hovered": {} }""");
             Assert.True(Has(problems, "$.root.field", file: "templates/row.json"), string.Join("\n", problems));
             Assert.True(Has(problems, "$.states.focused.set.subtitle.color", file: "templates/row.json"), string.Join("\n", problems));

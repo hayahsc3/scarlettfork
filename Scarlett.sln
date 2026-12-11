@@ -5,6 +5,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Scarlett", "Scarlett\Scarlett.csproj", "{8048E3A9-B911-4DD5-B5CE-BD5F6C4E225B}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "theme-check", "tools\theme-check\theme-check.csproj", "{BC0B6D9B-EE06-4DD2-8026-1C783938478E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM64 = Debug|ARM64
@@ -25,6 +27,14 @@ Global
 		{8048E3A9-B911-4DD5-B5CE-BD5F6C4E225B}.Release|x64.ActiveCfg = Release|x64
 		{8048E3A9-B911-4DD5-B5CE-BD5F6C4E225B}.Release|x64.Build.0 = Release|x64
 		{8048E3A9-B911-4DD5-B5CE-BD5F6C4E225B}.Release|x64.Deploy.0 = Release|x64
+		{BC0B6D9B-EE06-4DD2-8026-1C783938478E}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{BC0B6D9B-EE06-4DD2-8026-1C783938478E}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{BC0B6D9B-EE06-4DD2-8026-1C783938478E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{BC0B6D9B-EE06-4DD2-8026-1C783938478E}.Debug|x64.Build.0 = Debug|Any CPU
+		{BC0B6D9B-EE06-4DD2-8026-1C783938478E}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{BC0B6D9B-EE06-4DD2-8026-1C783938478E}.Release|ARM64.Build.0 = Release|Any CPU
+		{BC0B6D9B-EE06-4DD2-8026-1C783938478E}.Release|x64.ActiveCfg = Release|Any CPU
+		{BC0B6D9B-EE06-4DD2-8026-1C783938478E}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -10,6 +10,50 @@ galleries on [rog.asus.com](https://rog.asus.com). They are not included in Scar
 time one is needed, Scarlett downloads it from ASUS's image server (dlcdnwebimgs.asus.com) and keeps a cropped copy in
 its local cache. The images belong to ASUSTeK.
 
+## Bundled with the app
+
+The PlayStation button faces — the ✕ ○ □ △ marks and the Create and Options symbols the prompts
+draw while a PlayStation pad is connected — come from **PS5 Button Icons and Controls** by
+**Zacksly** (<https://zacksly.itch.io>), licensed **CC BY 3.0**
+(<https://creativecommons.org/licenses/by/3.0/>). The marks are cropped out of the pack's solid
+button discs, because Scarlett draws its own ring around each prompt; the black marks are the
+pack's own. Nothing else is altered.
+
+Download mode switches the built-in screen off with the **Virtual Display Driver**
+(<https://github.com/VirtualDrivers/Virtual-Display-Driver>), licensed **MIT**. The driver files
+(`Assets/VirtualDisplay`: `MttVDD.inf`, `MttVDD.dll`, `MttVDD.cat`) are the project's signed release
+26.12.3, signed by SignPath Foundation, unmodified. Scarlett installs the driver only when you approve
+its screen-off set-up (one administrator prompt, from the update screen or **Settings**), keeps the
+virtual display switched off except while download mode has the screen dark, and removes it again with
+**Remove the screen-off set-up** in Settings.
+
+## Code adapted from other projects
+
+Scarlett's Legion Go helper (`Scarlett/Services/Power/LegionScripts.cs`) and the code around it
+(`Scarlett/Services/Devices/Legion/`, `Scarlett/Services/Power/LegionPower.cs`) adapt the design of
+**GoPilot** by **Daniel Lavía** (<https://github.com/dlavia/GoPilot>): an elevated helper answering on a named pipe,
+the order in which power limits are written, the fan table's layout, the Legion Go S's factory fan curve, the
+charge-limit feature, and following the firmware's mode-change event. Each adapted place says so in a comment.
+GoPilot is licensed **MIT**:
+
+> MIT License
+>
+> Copyright (c) 2026 Daniel Lavía
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+> documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+> the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+> to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+> the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+> THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+> CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+> IN THE SOFTWARE.
+
 ## NuGet packages (fetched at build time)
 
 | Package | License |
@@ -40,5 +84,6 @@ Scarlett reads public data from these services to build your library and store p
 ## Trademarks
 
 Xbox, Windows and Game Bar are trademarks of Microsoft. ROG and Armoury Crate are trademarks of ASUSTeK.
-Steam is a trademark of Valve. Epic Games Store is a trademark of Epic Games. Scarlett is an independent
+Steam is a trademark of Valve. Epic Games Store is a trademark of Epic Games. PlayStation, DualSense and the
+PlayStation button shapes are trademarks of Sony Interactive Entertainment. Scarlett is an independent
 project and is not affiliated with, endorsed by, or sponsored by any of these companies.

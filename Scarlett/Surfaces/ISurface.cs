@@ -145,9 +145,14 @@ namespace Scarlett.Surfaces
         /// <summary>Asks before doing something that can't be undone; <paramref name="action"/> runs on yes.</summary>
         void Confirm(PanelSide side, string question, string yes, Action action);
 
-        void ShowToast(string text, int ms = 3000, bool spinner = false);
+        /// <summary>
+        /// A notification at the top of the screen, over a game or Scarlett (<see cref="ShellNotice"/>). How long it stays
+        /// follows its kind (<see cref="NoticeRules"/>): <see cref="NoticeKind.Working"/> stays until the next notification
+        /// or <see cref="HideToast"/>, so every caller that shows one ends it with the result or a hide.
+        /// </summary>
+        void ShowToast(string text, NoticeKind kind = NoticeKind.Info);
 
-        /// <summary>The toast goes at once (a check that showed one is over and a page follows).</summary>
+        /// <summary>The notification goes at once (a check that showed one is over and a page follows).</summary>
         void HideToast();
 
         /// <summary>Settings → Storage, biggest games first, to make room for a download.</summary>
@@ -270,8 +275,11 @@ namespace Scarlett.Surfaces
 
         void OpenSettings();
 
-        /// <summary>The controller map for a game (null: the default game map), as a panel.</summary>
-        void OpenControllerMap(Game? game);
+        /// <summary>
+        /// The controller map for a game or app, as a panel; game null: the In games map (<paramref name="inGames"/>)
+        /// or the Global map.
+        /// </summary>
+        void OpenControllerMap(Game? game, bool inGames = false);
 
         /// <summary>Scarlett's menu is open, over a game or over Home.</summary>
         bool GameMenuOpen { get; }
@@ -368,6 +376,16 @@ namespace Scarlett.Surfaces
     {
         /// <summary>The screen's regions and their moves, for the shell's one cursor.</summary>
         Scarlett.Layout.FocusGraph Focus { get; }
+    }
+
+    /// <summary>
+    /// A screen drawn from a theme's layout, which hands the shell its drawing so the regions the layout draws itself (a
+    /// button, a list, a carousel from its tile) run what they bind to A, X, Y and ≡ (<see cref="Scarlett.Layout.Rendering.RenderedLayout.Press"/>).
+    /// Null while the screen is drawn from Scarlett Default's layout, which has no such region, so a press costs what it did.
+    /// </summary>
+    internal interface ILayoutSurface
+    {
+        Scarlett.Layout.Rendering.RenderedLayout? Drawn { get; }
     }
 
     /// <summary>A screen whose picked game ≡ Options is for (Home's hero, the tile under the cursor on the Library, Game Pass and the Store).</summary>

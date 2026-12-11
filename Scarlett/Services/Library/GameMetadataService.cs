@@ -12,8 +12,11 @@ using Windows.Storage;
 
 namespace Scarlett.Services.Library
 {
-    /// <summary>One game in the "Look up details" search, from Steam, Xbox or GOG.</summary>
-    internal sealed record MetadataSearchResult(string Source, string Id, string Title, string? ImageUrl);
+    /// <summary>
+    /// One game in the "Look up details" search, from Steam, Xbox, GOG or LaunchBox. <paramref name="ExactTitle"/>: named
+    /// exactly like the query, where the title shown isn't the bare name (LaunchBox's carries its platform).
+    /// </summary>
+    internal sealed record MetadataSearchResult(string Source, string Id, string Title, string? ImageUrl, bool ExactTitle = false);
 
     /// <summary>
     /// Where a game page's description and media come from when Steam's record doesn't cover the game: the player's
@@ -30,16 +33,33 @@ namespace Scarlett.Services.Library
         public static MetadataCache Cache { get; } =
             new(Path.Combine(ApplicationData.Current.LocalCacheFolder.Path, "metadata"));
 
+        /// <summary>
+        /// The local LaunchBox index (LaunchBoxMetadataIndex), built from LaunchBox's public games database when the player
+        /// downloads it from Settings → Library; the archive is kept only while the index is built.
+        /// </summary>
+        public static string LaunchBoxFolder { get; } = Path.Combine(ApplicationData.Current.LocalFolder.Path, "LaunchBox");
+        private static string LaunchBoxArchivePath { get; } =
+            Path.Combine(ApplicationData.Current.LocalCacheFolder.Path, "LaunchBox", "Metadata.zip");
+
+        /// <summary>
+        /// LaunchBox was turned on or its database updated (raised on the UI thread): pages that found no details may find
+        /// some now.
+        /// </summary>
+        public static event Action? LaunchBoxChanged;
+
+        public static void NotifyLaunchBoxChanged() => LaunchBoxChanged?.Invoke();
+
         static GameMetadataService() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("Scarlett-Launcher/1.0 (personal handheld game launcher)");
 
         private static string Language => CultureInfo.CurrentUICulture.Name.ToLowerInvariant() is { Length: > 0 } l ? l : "en-us";
 
-        /// <summary>A store's name for people, from a pick's source ("steam", "xbox", "gog").</summary>
+        /// <summary>A source's name for people, from a pick's source ("steam", "xbox", "gog", "launchbox").</summary>
         public static string StoreName(string source) => source switch
         {
             GameMetadata.SteamSource => UnifiedStore.StoreName(GameSource.Steam),
             GameMetadata.XboxSource => UnifiedStore.StoreName(GameSource.Xbox),
             GameMetadata.GogSource => UnifiedStore.StoreName(GameSource.Gog),
+            GameMetadata.LaunchBoxSource => "LaunchBox",
             _ => source,
         };
 
@@ -49,11 +69,12 @@ namespace Scarlett.Services.Library
 
         // ── Fetching ────────────────────────────────────────────────────
 
-        /// <summary>One store's record for a game; null when it can't be had (logged).</summary>
+        /// <summary>One source's record for a game; null when it can't be had (logged), or LaunchBox's while it is off.</summary>
         public static async Task<GameDetails?> FetchAsync(string source, string id)
         {
             try
             {
+                if (source == GameMetadata.LaunchBoxSource && !SettingsStore.Data.LaunchBoxMetadataEnabled) return null;
                 var escaped = Uri.EscapeDataString(id);
                 switch (source)
                 {
@@ -66,6 +87,8 @@ namespace Scarlett.Services.Library
                     case GameMetadata.GogSource:
                         return GameMetadata.ParseGog(await Http.GetStringAsync(
                             $"https://api.gog.com/products/{escaped}?expand=description,screenshots,videos"));
+                    case GameMetadata.LaunchBoxSource:
+                        return await Task.Run(() => LaunchBoxMetadataIndex.Fetch(LaunchBoxFolder, id));
                     default:
                         return null;
                 }
@@ -78,8 +101,8 @@ namespace Scarlett.Services.Library
         }
 
         /// <summary>
-        /// Steam, Xbox and GOG searched at once, each in its own order; results named exactly like the query come first.
-        /// A store that fails counts as no results.
+        /// Steam, Xbox, GOG and (when it is on) the local LaunchBox index searched at once, each in its own order; results
+        /// named exactly like the query come first. A source that fails counts as no results.
         /// </summary>
         public static async Task<List<MetadataSearchResult>> SearchAsync(string query)
         {
@@ -94,9 +117,14 @@ namespace Scarlett.Services.Library
                 return (GameMetadata.ParseGogSearch(json) ?? new List<GogSearchResult>())
                     .Select(r => new MetadataSearchResult(GameMetadata.GogSource, r.Id, r.Title, r.ImageUrl)).ToList();
             });
-            var all = (await steam).Concat(await xbox).Concat(await gog).ToList();
+            var launchBox = Safe("LaunchBox", () => Task.FromResult(!SettingsStore.Data.LaunchBoxMetadataEnabled
+                ? new List<MetadataSearchResult>()
+                : LaunchBoxMetadataIndex.Search(LaunchBoxFolder, query)
+                    .Select(r => new MetadataSearchResult(GameMetadata.LaunchBoxSource, r.Id, $"{r.Title} ({r.Platform})", r.ImageUrl,
+                        UnifiedStore.Key(r.Title) == UnifiedStore.Key(query))).ToList()));
+            var all = (await steam).Concat(await xbox).Concat(await gog).Concat(await launchBox).ToList();
             var wanted = UnifiedStore.Key(query);
-            return all.OrderBy(r => UnifiedStore.Key(r.Title) == wanted ? 0 : 1).ToList(); // stable: each store keeps its order
+            return all.OrderBy(r => r.ExactTitle || UnifiedStore.Key(r.Title) == wanted ? 0 : 1).ToList(); // stable: each source keeps its order
 
             static async Task<List<MetadataSearchResult>> Safe(string store, Func<Task<List<MetadataSearchResult>>> search)
             {
@@ -109,11 +137,37 @@ namespace Scarlett.Services.Library
             }
         }
 
+        /// <summary>Downloads LaunchBox's games database and builds the local index from it; the number of games.</summary>
+        public static Task<long> UpdateLaunchBoxIndexAsync() =>
+            Task.Run(() => LaunchBoxMetadataIndex.DownloadAndBuildAsync(LaunchBoxFolder, LaunchBoxArchivePath));
+
+        /// <summary>
+        /// Downloads the database and builds the index (a few minutes), saying so through <paramref name="show"/> while it
+        /// runs and when it ends; open pages without details try again once it is done. Settings' update and setup's
+        /// LaunchBox switch both go through here. Never throws.
+        /// </summary>
+        public static async Task UpdateLaunchBoxWithNoticesAsync(Action<string, NoticeKind> show)
+        {
+            show(L10n.Get("UpdatingLaunchBoxMetadata"), NoticeKind.Working);
+            try
+            {
+                long games = await UpdateLaunchBoxIndexAsync();
+                show(L10n.Format("LaunchBoxMetadataUpdated0", games), NoticeKind.Info);
+                NotifyLaunchBoxChanged();
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Metadata] LaunchBox database update failed: {ex.Message}");
+                show(L10n.Get("LaunchBoxMetadataUpdateFailed"), NoticeKind.Error);
+            }
+        }
+
         // ── Deciding a page's source ────────────────────────────────────
 
         /// <summary>
         /// Before the store enrich: the player's pick if there is one, else an exact Steam match (which the enrich then
-        /// fills), else the Xbox or GOG copy's own record. Never throws.
+        /// fills), else the Xbox or GOG copy's own record. With LaunchBox on, an emulated game takes LaunchBox's exact
+        /// match first, and any other game without a Steam match takes it before the Xbox or GOG record. Never throws.
         /// </summary>
         public static async Task ResolveAsync(StoreGame product, LibraryEntry? entry)
         {
@@ -144,6 +198,9 @@ namespace Scarlett.Services.Library
                     return;
                 }
 
+                if (entry?.Primary is Game { Source: GameSource.Emulated } emulated && await LaunchBoxMatchAsync(product, emulated))
+                    return;
+
                 if (product.SteamAppId == null && await SteamMatchAsync(product, entry) is string steam)
                 {
                     product.SteamAppId = steam;
@@ -152,12 +209,71 @@ namespace Scarlett.Services.Library
                 }
                 if (product.SteamAppId != null) return;
 
+                if (entry?.Primary is Game { IsApp: false } game && await LaunchBoxMatchAsync(product, game)) return;
+
                 // Not set OwnDetails here: if a Steam id turns up later (CheapShark), Steam's fuller record may replace it.
                 if (StoreRecord(product, entry) is { } copy && await FetchAsync(copy.Source, copy.Id) is { HasContent: true } found)
                     Apply(product, found);
             }
             catch (Exception ex) { DebugLogger.Log($"[Metadata] resolving {product.Title} failed: {ex.Message}"); }
         }
+
+        /// <summary>
+        /// LaunchBox's game named exactly like this one (on the emulated game's own system, else preferring the PC version),
+        /// applied as the page's own details; false when LaunchBox is off, has no such game, or it has no details.
+        /// </summary>
+        private static async Task<bool> LaunchBoxMatchAsync(StoreGame product, Game game)
+        {
+            if (!SettingsStore.Data.LaunchBoxMetadataEnabled) return false;
+            var match = await Task.Run(() => LaunchBoxMetadataIndex.FindExact(LaunchBoxFolder, game.MatchName, LaunchBoxPlatform(game.Platform)));
+            if (match == null || await FetchAsync(GameMetadata.LaunchBoxSource, match.Id) is not { HasContent: true } details) return false;
+            Apply(product, details);
+            product.OwnDetails = true;
+            DebugLogger.Log($"[Metadata] {product.Title} matched LaunchBox's {match.Title} ({match.Platform}) by its exact title");
+            return true;
+        }
+
+        /// <summary>LaunchBox's name for an emulated system (EmuPlatforms' id), or null (no preference beyond the PC).</summary>
+        private static string? LaunchBoxPlatform(string? platform) => platform switch
+        {
+            "nes" => "Nintendo Entertainment System",
+            "snes" => "Super Nintendo Entertainment System",
+            "n64" => "Nintendo 64",
+            "gb" => "Nintendo Game Boy",
+            "gbc" => "Nintendo Game Boy Color",
+            "gba" => "Nintendo Game Boy Advance",
+            "nds" => "Nintendo DS",
+            "n3ds" => "Nintendo 3DS",
+            "gc" => "Nintendo GameCube",
+            "wii" => "Nintendo Wii",
+            "wiiu" => "Nintendo Wii U",
+            "switch" => "Nintendo Switch",
+            "virtualboy" => "Nintendo Virtual Boy",
+            "psx" => "Sony Playstation",
+            "ps2" => "Sony Playstation 2",
+            "ps3" => "Sony Playstation 3",
+            "psp" => "Sony PSP",
+            "genesis" => "Sega Genesis",
+            "mastersystem" => "Sega Master System",
+            "gamegear" => "Sega Game Gear",
+            "sega32x" => "Sega 32X",
+            "segacd" => "Sega CD",
+            "saturn" => "Sega Saturn",
+            "dreamcast" => "Sega Dreamcast",
+            "xbox" => "Microsoft Xbox",
+            "xbox360" => "Microsoft Xbox 360",
+            "arcade" => "Arcade",
+            "neogeo" => "SNK Neo Geo AES",
+            "ngp" => "SNK Neo Geo Pocket Color",
+            "pcengine" => "NEC TurboGrafx-16",
+            "pcenginecd" => "NEC TurboGrafx-CD",
+            "atari2600" => "Atari 2600",
+            "atari7800" => "Atari 7800",
+            "atarilynx" => "Atari Lynx",
+            "wonderswan" => "WonderSwan",
+            "3do" => "3DO Interactive Multiplayer",
+            _ => null,
+        };
 
         /// <summary>
         /// The same exact-title matcher artwork uses. Apps have no store page, and ROM names match the wrong PC game too

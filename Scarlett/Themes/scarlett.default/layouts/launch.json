@@ -1,0 +1,16 @@
+{
+  "surface": "launch",
+  "variants": {
+    "default": {
+      "type": "stack",
+      "spacing": 12,
+      "focus": { "start": "prompt" },
+      "children": [
+        { "type": "part", "name": "launch.stage" },
+        { "type": "part", "name": "launch.progress" },
+        { "type": "part", "name": "launch.prompt", "id": "prompt", "margin": [0, 8, 0, 0] },
+        { "type": "part", "name": "launch.hint" }
+      ]
+    }
+  }
+}

@@ -9,7 +9,7 @@
   xmlns:virtualization="http://schemas.microsoft.com/appx/manifest/virtualization/windows10"
   IgnorableNamespaces="uap uap3 uap4 desktop rescap virtualization">
 
-  <Identity Name="Scarlett" Publisher="CN=ScarlettDev" Version="0.2.3.0" />
+  <Identity Name="Scarlett" Publisher="CN=ScarlettDev" Version="0.2.5.0" />
 
   <Properties>
     <DisplayName>Scarlett</DisplayName>
@@ -98,7 +98,10 @@
     <rescap:Capability Name="unvirtualizedResources" />
     <!-- Allowed to be the Xbox mode home app. -->
     <uap4:CustomCapability Name="Microsoft.appCategory.gamingHome_8wekyb3d8bbwe" />
+    <!-- Wi-Fi networks and Bluetooth devices: Settings → Connections and the living room's Quick settings. -->
     <DeviceCapability Name="wiFiControl" />
     <DeviceCapability Name="bluetooth" />
+    <!-- Turns Wi-Fi, Bluetooth and airplane mode on and off (Windows.Devices.Radios), as Windows' quick settings do. -->
+    <DeviceCapability Name="radios" />
   </Capabilities>
 </Package>

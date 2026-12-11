@@ -77,7 +77,7 @@ namespace Scarlett.Surfaces
         private void SuspendAfterDesktop(Game game)
         {
             var error = QuickResume.Suspend(game, paused: false);
-            if (error != null) ShowToast(L10n.Format("CantSuspend0", error), ms: 4500);
+            if (error != null) ShowToast(L10n.Format("CantSuspend0", error), NoticeKind.Error);
             else ShowSuspendedOnHome(game);
         }
     }

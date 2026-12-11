@@ -1,3 +1,4 @@
+using Scarlett.Theming;
 using System;
 using System.Collections.Generic;
 
@@ -7,16 +8,15 @@ namespace Scarlett.Layout
     /// The token values a loaded theme gives (theme.json's <c>colors</c>, <c>type</c>, <c>radii</c>, <c>durations</c> and
     /// <c>measures</c>), read into numbers: colors as ARGB, everything else in pixels or milliseconds. Only values the
     /// validator accepts are kept, so a bad one is never applied. Free of XAML; the app applies them
-    /// (Layout/Rendering/PackageTokens.cs).
+    /// (PackageTokens, in Layout/Rendering/LayoutTokens.cs).
     /// </summary>
     internal sealed class TokenValues
     {
         /// <summary>
-        /// The tokens applied when a theme is applied, in this step: the ones Scarlett already changes while it runs (the
-        /// accent family and the highlight, through the same path as the player's own color choices). Every other token a
-        /// package sets is valid but not applied until the shell is drawn from its layout.
+        /// The tokens a theme changes while Scarlett runs (the accent family and the highlight, through the same path as
+        /// the player's own color choices). Every other token is applied once, at start-up, before the shell is built.
         /// </summary>
-        public static readonly IReadOnlyList<string> AppliedNow = new[] { "accent", "accentMuted", "accentDim", "focusRing" };
+        public static readonly IReadOnlyList<string> AppliedLive = new[] { "accent", "accentMuted", "accentDim", "focusRing" };
 
         public static readonly TokenValues None = new(new Dictionary<string, uint>(), new Dictionary<string, double>());
 
@@ -42,37 +42,66 @@ namespace Scarlett.Layout
                 if (!LayoutCatalog.TokenSections.TryGetValue(section, out var kind)) continue;
                 foreach (var (name, value) in tokens)
                 {
-                    if (!LayoutCatalog.Tokens.TryGetValue(name, out var tokenKind) || tokenKind != kind) continue;
+                    if (!Fits(section, name, value)) continue;
                     if (kind == TokenKind.Color)
                     {
-                        if (value.IsString && LayoutValues.TryParseColor(value.Text, out uint argb)) colors[name] = argb;
+                        if (LayoutValues.TryParseColor(value.Text, out uint argb)) colors[name] = argb;
                     }
-                    else if (value.IsNumber && value.Number >= 0 && double.IsFinite(value.Number))
-                    {
-                        numbers[name] = value.Number;
-                    }
+                    else numbers[name] = value.Number;
                 }
             }
             return colors.Count == 0 && numbers.Count == 0 ? None : new TokenValues(colors, numbers);
         }
 
+        /// <summary>
+        /// Whether <paramref name="value"/> can be <paramref name="name"/>'s in theme.json's <paramref name="section"/>: the
+        /// section is one Scarlett reads, the name is a token of its kind, and the value is a color for a color token or a
+        /// number of zero or more for any other. The loader keeps only such values, so a bad one leaves the base's value.
+        /// </summary>
+        public static bool Fits(string section, string name, LayoutValue value)
+        {
+            if (!LayoutCatalog.TokenSections.TryGetValue(section, out var kind)) return false;
+            if (!LayoutCatalog.Tokens.TryGetValue(name, out var tokenKind) || tokenKind != kind) return false;
+            return kind == TokenKind.Color
+                ? value.IsString && LayoutValues.TryParseColor(value.Text, out _)
+                : value.IsNumber && value.Number >= 0 && double.IsFinite(value.Number);
+        }
+
         /// <summary>The color a token is given, when it is.</summary>
         public uint? Color(string name) => ColorValues.TryGetValue(name, out var argb) ? argb : null;
 
-        /// <summary>The tokens this theme sets that aren't applied yet, by name, in a stable order.</summary>
-        public List<string> NotAppliedYet()
+        /// <summary>The tokens this theme sets that apply only at start-up (all but <see cref="AppliedLive"/>), by name, in a stable order.</summary>
+        public List<string> AppliedAtStart()
         {
             var names = new List<string>();
             foreach (var name in ColorValues.Keys)
-                if (!IsAppliedNow(name)) names.Add(name);
+                if (!IsAppliedLive(name)) names.Add(name);
             names.AddRange(Numbers.Keys);
             names.Sort(StringComparer.Ordinal);
             return names;
         }
 
-        public static bool IsAppliedNow(string name)
+        /// <summary>
+        /// What the Command Center widget is sent of the themes' values in use (<see cref="WidgetTheme"/>): of
+        /// <paramref name="atStart"/>, the theme applied at launch, the values applied then (all but the accent family and
+        /// the highlight); of <paramref name="live"/>, the theme applied now, the accent family and highlight it gives,
+        /// which are shown over the player's choices. Null when neither gives a value the widget takes, as under Scarlett
+        /// Default: the widget then keeps its own values and the player's choices, as before.
+        /// </summary>
+        public static WidgetTheme? ForWidget(string? startId, TokenValues atStart, string? liveId, TokenValues live)
         {
-            foreach (var applied in AppliedNow)
+            var colors = new List<KeyValuePair<string, uint>>();
+            foreach (var (name, argb) in atStart.ColorValues)
+                if (!IsAppliedLive(name)) colors.Add(new(name, argb));
+            bool fromLive = false;
+            foreach (var name in AppliedLive)
+                if (live.Color(name) is uint argb) { colors.Add(new(name, argb)); fromLive = true; }
+            return WidgetTheme.From((fromLive ? liveId : startId) ?? "", colors, atStart.Numbers);
+        }
+
+        public static bool IsAppliedLive(string name)
+        {
+            foreach (var applied in AppliedLive)
                 if (applied == name) return true;
             return false;
         }

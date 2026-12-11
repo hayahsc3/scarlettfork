@@ -101,6 +101,14 @@ namespace Scarlett.Services
             return new ChipFeel(zones, strength, ControllerFeel.SetsTriggerMotors(AllyModel.Current?.BoardPrefix));
         }
 
+        /// <summary>The vibration strength for a map by <see cref="FeelFor"/>'s rule (null: never set, the device's own).</summary>
+        private static int? VibrationFor(Game? map)
+        {
+            var settings = SettingsStore.Data;
+            return ControllerFeel.VibrationFor(map != null && settings.GameVibration.TryGetValue(map.Key, out var v) ? v : (int?)null,
+                settings.DefaultVibration, settings.GameVibration.Count > 0);
+        }
+
         private static int _feelPreview;
 
         /// <summary>
@@ -191,6 +199,10 @@ namespace Scarlett.Services
                 : (TriggersOf(inGame ? game : null) ?? new TriggerRange()).Copy();
             // Dead zones and vibration: like the triggers, or the map being edited while its settings are on screen.
             var feel = FeelFor(_feelPreview > 0 ? ControllerMap.PadMap : inGame ? game : null);
+            // A controller that takes vibration strength alone (the Legion Go's): the same values and context, through the
+            // device's own capability, which writes only values picked on that device, and only when they change.
+            if (Devices.Handheld.Current.ControllerConfig?.Vibration is { } vibration)
+                vibration.Apply(VibrationFor(_feelPreview > 0 ? ControllerMap.PadMap : inGame ? game : null));
             // A third-party app in control (G-Helper, Handheld Companion) writes its own button mapping: only the trigger
             // ranges are Scarlett's then (PowerService.ThirdPartyHasButtons). Rewritten when that ends.
             if (!HardwareRemappingAvailable || PowerService.ThirdPartyHasButtons)
@@ -395,7 +407,7 @@ namespace Scarlett.Services
             BackgroundGamepad.SetMappingActive(_bindings.Count > 0 || _chords.Count > 0);
             LogOnce(ref _contextLog, $"[Keys] {(game != null ? "game " + game.Name : pid == Environment.ProcessId ? "Scarlett" : "outside games")}: "
                 + $"{_bindings.Count} button keys, {_sentinels.Count} paddle keys, {_chords.Count} secondary functions"
-                + (SecondaryLayerActive ? "" : " (no paddle set to Secondary function)")
+                + (SecondaryLayerActive ? "" : " (no paddle or back button set to Secondary function)")
                 + string.Concat(_chords.Select(c => $"; {c.Button} → {(c.Action ?? KeysText(c.Keys))}")));
             if (_bindings.Count == 0 && _sentinels.Count == 0 && _chords.Count == 0) _timer.Stop();
             else if (!_timer.IsRunning) _timer.Start();
@@ -431,17 +443,37 @@ namespace Scarlett.Services
         internal static bool IsSecondaryPaddle(GamepadInputId id) =>
             HardwareRemappingAvailable && SecondaryLayer.IsPaddle(id) && SettingsStore.Data.SecondaryPaddles.Contains(id);
 
-        /// <summary>Whether the secondary layer is on: this hardware has it and at least one paddle is set to Secondary function.</summary>
+        /// <summary>
+        /// Whether the secondary layer is on: this hardware has it and at least one paddle is set to Secondary function,
+        /// or, on a device whose own back buttons hold the layer (<see cref="DeviceLayerAvailable"/>), at least one of
+        /// those has the role.
+        /// </summary>
         internal static bool SecondaryLayerActive =>
-            HardwareRemappingAvailable && SecondaryLayer.HasPaddle(SettingsStore.Data.SecondaryPaddles);
+            (HardwareRemappingAvailable && SecondaryLayer.HasPaddle(SettingsStore.Data.SecondaryPaddles)) || DeviceLayerActive;
 
         /// <summary>
         /// Whether a Secondary-function paddle is held right now, asked at the moment a device button's press arrives
         /// (the press is handled in software, so nothing polls for it). The chip types the paddle's stand-in key
-        /// everywhere, in and outside games.
+        /// everywhere, in and outside games. Where the device's back buttons hold the layer, whether one with the role
+        /// is down (AllyButtons reads them).
         /// </summary>
         internal static bool SecondaryLayerHeld =>
-            SecondaryLayerActive && BackButtons.Any(back => IsSecondaryPaddle(back) && BackDown(back));
+            HardwareRemappingAvailable ? SecondaryLayerActive && BackButtons.Any(back => IsSecondaryPaddle(back) && BackDown(back))
+            : DeviceLayerActive && AllyButtons.DeviceLayerHeld;
+
+        /// <summary>
+        /// The secondary layer is held by the device's own back buttons rather than the chip's paddles: a Legion Go or
+        /// Go 2 (DeviceButtons.HasLayerButtons), where Scarlett handles device buttons. Never where the chip has paddles.
+        /// The buttons with a secondary function then run it in software beside their own press, which still reaches the
+        /// game: nothing sits between the controller and the game.
+        /// </summary>
+        internal static bool DeviceLayerAvailable =>
+            !HardwareRemappingAvailable && ControllerMap.DeviceFamily is { } family && DeviceButtons.HasLayerButtons(family);
+
+        /// <summary>The device's back buttons hold the layer and at least one has the Secondary function role.</summary>
+        internal static bool DeviceLayerActive =>
+            DeviceLayerAvailable && ControllerMap.DeviceFamily is { } family
+            && DeviceButtons.LayerButtonsOn(SettingsStore.Data.DeviceButtons, family).Count > 0;
 
         /// <summary>The key the chip types for a back button: its own key, or the stand-in for one Scarlett sends.</summary>
         private static int ChipKey(Game? map, GamepadInputId id) => UsesSentinel(map, id) ? SentinelOf(id) : KeyOf(map, id);
@@ -454,8 +486,9 @@ namespace Scarlett.Services
             if (_sentinels.Count > 0 || _chords.Count > 0)
                 foreach (var back in BackButtons)
                     if (BackDown(back)) _backsDown.Add(back);
-            // Either Secondary-function paddle (or both) holds the one shared layer.
-            bool layerHeld = _chords.Count > 0 && _backsDown.Any(IsSecondaryPaddle);
+            // Either Secondary-function paddle (or both) holds the one shared layer; on a device whose back buttons hold
+            // it, any of those with the role (read by AllyButtons as the controller reports them).
+            bool layerHeld = _chords.Count > 0 && (HardwareRemappingAvailable ? _backsDown.Any(IsSecondaryPaddle) : AllyButtons.DeviceLayerHeld);
             uint xinput = 0, raw = 0;
             // XInput where Windows delivers it (on the Ally it gave nothing, even with Scarlett in front), OR-ed with the
             // controller's raw reports, which arrive whatever is in front. A trigger counts past half travel.

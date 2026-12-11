@@ -96,8 +96,10 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>
-        /// On an Ally: how Scarlett switches the controller around sleep (and reconnects it for a resumed Steam game).
-        /// Switching the whole controller needs nothing; switching only the gamepad needs one admin approval (<see cref="GamepadRestart"/>).
+        /// Where the handheld has a gamepad to switch (IControllerPower): how Scarlett switches the controller around sleep
+        /// (and reconnects it for a resumed Steam game). Switching the whole controller needs nothing; switching only the
+        /// gamepad needs one admin approval (<see cref="GamepadRestart"/>). A device where that works differently says so
+        /// under the row (IControllerPower.RestartNoteKey: a Legion Go has only the gamepad's switch).
         /// </summary>
         private PadRow[] ControllerReconnectRows()
         {
@@ -106,6 +108,7 @@ namespace Scarlett.Surfaces
             [
                 new() { Label = L10n.Get("ControllerReconnect"), Glyph = "\uE7FC",
                     Detail = L10n.Get("ControllerReconnectDescription"),
+                    Note = () => Services.Devices.Handheld.Current.ControllerPower?.RestartNoteKey is string note ? L10n.Get(note) : null,
                     Options = new[] { L10n.Get("WholeController"), L10n.Get("GamepadOnly") },
                     Selected = () => Services.Devices.Handheld.Current.ControllerPower?.RestartTasksInstalled == true ? 1 : 0,
                     Choose = i => { if ((i == 1) != (Services.Devices.Handheld.Current.ControllerPower?.RestartTasksInstalled == true)) _ = ChangeGamepadRestartAsync(i == 1); } },
@@ -123,11 +126,11 @@ namespace Scarlett.Surfaces
                     switch (await GamepadRestart.SetUpAsync())
                     {
                         case GamepadRestart.SetupResult.Done: Host.ShowToast(L10n.Get("ScarlettNowSwitchesOnlyTheGamepad")); break;
-                        case GamepadRestart.SetupResult.NoGamepad: Host.ShowToast(L10n.Get("ScarlettCouldntFindTheBuiltInGamepad")); break;
-                        case GamepadRestart.SetupResult.Failed: Host.ShowToast(L10n.Get("CouldntSetUpTheGamepadRestart")); break;
+                        case GamepadRestart.SetupResult.NoGamepad: Host.ShowToast(L10n.Get("ScarlettCouldntFindTheBuiltInGamepad"), NoticeKind.Error); break;
+                        case GamepadRestart.SetupResult.Failed: Host.ShowToast(L10n.Get("CouldntSetUpTheGamepadRestart"), NoticeKind.Error); break;
                     }
                 }
-                else if (!await GamepadRestart.RemoveAsync()) Host.ShowToast(L10n.Get("CouldntRemoveTheGamepadRestart"));
+                else if (!await GamepadRestart.RemoveAsync()) Host.ShowToast(L10n.Get("CouldntRemoveTheGamepadRestart"), NoticeKind.Error);
             }
             finally { _settingUpGamepadRestart = false; }
             Host.Rebuild();

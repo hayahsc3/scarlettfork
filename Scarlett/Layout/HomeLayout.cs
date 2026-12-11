@@ -30,7 +30,7 @@ namespace Scarlett.Layout
         public const string HeroStack = "hero";
 
         /// <summary>
-        /// Loads Scarlett Default, validates it and resolves Home's default variant. The plan is null when anything is
+        /// Loads Scarlett Default, validates it and resolves Home's variant for the load's device. The plan is null when anything is
         /// an error; warnings alone don't stop it. <paramref name="timings"/>, when given, gets each stage's time.
         /// </summary>
         public static HomeLayoutResult Build(IPackageFiles scarlettDefault, LayoutTimings? timings = null) =>
@@ -39,11 +39,11 @@ namespace Scarlett.Layout
         /// <summary>As <see cref="Build"/>, from Scarlett Default already loaded and validated (the shell loads it once at start-up).</summary>
         public static HomeLayoutResult Resolve(ThemeLoadResult scarlettDefault, LayoutTimings? timings = null)
         {
-            var built = SurfaceLayout.Resolve(scarlettDefault, Surface, LayoutFile.DefaultVariant, timings);
+            var built = SurfaceLayout.Resolve(scarlettDefault, Surface, timings);
             var problems = new List<LayoutProblem>(built.Problems);
             if (built.Plan == null) return new HomeLayoutResult(null, problems);
             Check(built.Plan, problems);
-            return new HomeLayoutResult(problems.Any(p => p.IsError) ? null : built.Plan, problems);
+            return new HomeLayoutResult(SurfaceLayout.HasError(problems, built.Problems.Count) ? null : built.Plan, problems);
         }
 
         /// <summary>What Home's code needs beyond what the validator checks: the hero's stack and exactly one row.</summary>
@@ -53,7 +53,7 @@ namespace Scarlett.Layout
             if (hero == null || hero.Type != "stack")
                 problems.Add(LayoutProblem.Error(plan.File, $"$.variants.{plan.Variant}",
                     $"Home's layout needs a \"stack\" with the id \"{HeroStack}\" for the hero's lines: Home fits it to the screen."));
-            var rows = plan.Root.DescendantsAndSelf().FindAll(n => n.Type == "carousel");
+            var rows = plan.Root.DescendantsAndSelf().FindAll(IsRow);
             if (rows.Count != 1)
                 problems.Add(LayoutProblem.Error(plan.File, rows.Count == 0 ? $"$.variants.{plan.Variant}" : rows[1].Path,
                     "Home's layout places its row, the \"carousel\", exactly once."));
@@ -61,27 +61,36 @@ namespace Scarlett.Layout
 
         /// <summary>
         /// Loads any theme package (with its bases from <paramref name="findPackage"/>), validates it and resolves Home's
-        /// default variant, with Home's own checks: <see cref="Check"/> when the layout is Scarlett Default's (the theme's
+        /// variant for the load's device, with Home's own checks: <see cref="Check"/> when the layout is Scarlett Default's (the theme's
         /// own or inherited), <see cref="CheckOther"/> otherwise. The plan is null when anything is an error.
         /// </summary>
-        public static SurfaceLayoutResult BuildTheme(IPackageFiles package, Func<string, IPackageFiles?> findPackage, LayoutTimings? timings = null)
+        public static SurfaceLayoutResult BuildTheme(IPackageFiles package, Func<string, IPackageFiles?> findPackage, LayoutTimings? timings = null) =>
+            ResolveTheme(ThemeLoader.LoadAndValidate(package, findPackage, timings), timings);
+
+        /// <summary>As <see cref="BuildTheme"/>, from a theme already loaded and validated (a development switch loads it once for the frame and Home).</summary>
+        public static SurfaceLayoutResult ResolveTheme(ThemeLoadResult loaded, LayoutTimings? timings = null)
         {
-            var built = SurfaceLayout.Build(package, findPackage, Surface, LayoutFile.DefaultVariant, timings);
+            var built = SurfaceLayout.Resolve(loaded, Surface, timings);
             if (built.Plan == null) return built;
             var problems = new List<LayoutProblem>(built.Problems);
             if (IsScarlettDefaults(built.Plan, built.Theme!)) Check(built.Plan, problems);
             else CheckOther(built.Plan, problems);
-            var result = built with { Problems = problems };
-            return result.HasErrors ? result with { Plan = null } : result;
+            return built with { Plan = SurfaceLayout.HasError(problems, built.Problems.Count) ? null : built.Plan, Problems = problems };
         }
 
         /// <summary>Whether a theme's Home layout is Scarlett Default's: the theme is Scarlett Default, or it inherits Home's layout from it.</summary>
         public static bool IsScarlettDefaults(LayoutPlan plan, LoadedTheme theme) =>
             theme.Id == ThemeLoader.DefaultId || plan.File.StartsWith(ThemeLoader.DefaultId + "/", StringComparison.Ordinal);
 
-        /// <summary>Whether a node is the place Home shows its games in: the carousel (Home's row), or a list on <c>home.games</c>.</summary>
+        /// <summary>Whether a node is the place Home shows its games in: the carousel that is Home's row, or a list on <c>home.games</c>.</summary>
         public static bool IsGames(PlanNode node) =>
-            node.Type == "carousel" || node.Type == "list" && node.Binds.TryGetValue("items", out var items) && items == GamesFeed;
+            IsRow(node) || node.Type == "list" && node.Binds.TryGetValue("items", out var items) && items == GamesFeed;
+
+        /// <summary>
+        /// Whether a node is Home's own row: a carousel on <c>home.games</c> (or on nothing, as the last resort writes it).
+        /// A carousel on another feed of games is drawn from its template, not by Home's row code.
+        /// </summary>
+        public static bool IsRow(PlanNode node) => node.Type == "carousel" && LayoutCatalog.IsHomeRow(Surface, node.Binds.GetValueOrDefault("items"));
 
         public const string GamesFeed = "home.games";
 
@@ -106,7 +115,7 @@ namespace Scarlett.Layout
             var counts = Parts.Append("carousel").ToDictionary(p => p, _ => 0, StringComparer.Ordinal);
             foreach (var node in plan.Root.DescendantsAndSelf())
             {
-                string? key = node.Type == "carousel" ? "carousel" : node.Type == "part" ? node.Name : null;
+                string? key = IsRow(node) ? "carousel" : node.Type == "part" ? node.Name : null;
                 if (key != null) counts[key] = counts.GetValueOrDefault(key) + 1;
             }
             return counts;

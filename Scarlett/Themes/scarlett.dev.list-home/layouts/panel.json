@@ -1,0 +1,16 @@
+{
+  "surface": "panel",
+  "variants": {
+    "default": {
+      "type": "grid",
+      "rows": ["auto", "auto", "auto", "*"],
+      "focus": { "start": "list" },
+      "children": [
+        { "type": "part", "name": "panel.title", "margin": [16, 0, 0, 20] },
+        { "type": "part", "name": "panel.extra", "row": 1 },
+        { "type": "part", "name": "panel.hints", "row": 2, "margin": [16, 0, 0, 12] },
+        { "type": "padList", "id": "list", "row": 3 }
+      ]
+    }
+  }
+}

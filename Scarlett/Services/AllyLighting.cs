@@ -1,3 +1,4 @@
+using Scarlett.Services.Devices;
 using Scarlett.Services.Power;
 using System;
 using System.Threading;
@@ -6,9 +7,11 @@ using System.Threading.Tasks;
 namespace Scarlett.Services
 {
     /// <summary>
-    /// Writes the stick lighting chosen in Settings (<see cref="StickLighting"/>) to the Ally's controller chip, the
-    /// reports <see cref="StickLightingReports"/> builds. Armoury Crate sets the lights when it has the device; with
-    /// Scarlett in control nothing did until this. Rules:
+    /// Writes the stick lighting chosen in Settings (<see cref="StickLighting"/>) to the handheld's controller: on an
+    /// Ally the Aura reports <see cref="StickLightingReports"/> builds, on a Legion Go the controller's MCU commands.
+    /// What is sent on the controller is the device's own (<see cref="IControllerLights"/>, from its
+    /// <see cref="IStickLighting.Controller"/>); everything else here is shared. Armoury Crate or Legion Space sets the
+    /// lights when it has the device; with Scarlett in control nothing did until this. Rules:
     /// <list type="bullet">
     /// <item>Nothing is written until the user changed a lighting row once (the setting is null until then), so
     /// installing Scarlett leaves everyone's lights, and Windows' Dynamic Lighting settings, as they were.</item>
@@ -18,8 +21,10 @@ namespace Scarlett.Services
     /// the device wakes, in case something changed them meanwhile; dark while download mode has the screen off.</item>
     /// </list>
     /// <para>The device is looked at once shortly after start (<see cref="Path"/>). Where the controller is a Windows
-    /// Dynamic Lighting device (the ROG Xbox Ally X), Windows drives it and its chip ignores Aura while it does. Two ways
-    /// there (<see cref="Mode"/>):</para>
+    /// Dynamic Lighting device (the ROG Xbox Ally X, and the Legion Go 2, whose controller has a LampArray on MI_03),
+    /// Windows drives it and the ROG Xbox Ally X's chip ignores Aura while it does (whether the Legion's MCU ignores its
+    /// own commands then is not known yet). Two ways there (<see cref="Mode"/>; until the user picks one, the device's
+    /// <see cref="IControllerLights.DefaultMode"/>). "Aura" below stands for the controller's own commands:</para>
     /// <list type="bullet">
     /// <item>On the controller (the default): Scarlett turns Dynamic Lighting off for the controller
     /// (<see cref="DynamicLightingSwitch"/>, the original remembered), lets go of any lamps it holds and sends the Aura
@@ -37,10 +42,6 @@ namespace Scarlett.Services
         private static readonly object _gate = new();
         /// <summary>Held for every read-decide-write of Windows' Dynamic Lighting switch.</summary>
         private static readonly object _switchGate = new();
-        /// <summary>The effect last kept with "apply" in this run; null: none yet (so the first write applies).</summary>
-        private static byte? _applied;
-        private static StickLightingReports.Look? _lastLook;
-        private static long _lastAt;
         private static volatile bool _dark, _mayWrite, _started;
         /// <summary>Whether this run saw, with Scarlett in front, what Windows did after the switch.</summary>
         private static volatile bool _verified;
@@ -50,11 +51,19 @@ namespace Scarlett.Services
         private static volatile DynamicLightingValues? _switchSeen;
         private static Task? _detect;
 
-        /// <summary>
-        /// The models whose lighting protocol is documented: the ROG Ally, Ally X, ROG Xbox Ally, Xbox Ally X and the X20.
-        /// An Ally Scarlett doesn't know yet gets no lighting rows.
-        /// </summary>
-        public static bool Supported => AllyModel.Current?.BoardPrefix is "RC71L" or "RC72L" or "RC73Y" or "RC73X" or AllyModel.XboxAllyX20Board;
+        /// <summary>This device's way to set the lights on its controller, or null where Scarlett can't set them.</summary>
+        private static IControllerLights? Writer => Handheld.Current.Lighting?.Controller;
+
+        /// <summary>Whether Scarlett can set this model's lights (an Ally or Legion it doesn't know gets no lighting rows).</summary>
+        public static bool Supported => Writer?.Supported == true;
+
+        /// <summary>Whether a Windows Dynamic Lighting device is this controller's lights (AllyLampArray looks for it).</summary>
+        public static bool OwnsLampArray(string deviceId) => Writer?.IsOwnLampArray(deviceId) == true;
+
+        /// <summary>Whether the brightness row dims this effect the way the lights are written now.</summary>
+        public static bool BrightnessDims(string? effect) =>
+            WritePath == StickLightingPath.LampArray ? StickLightingLamps.BrightnessDims(StickLightingPath.LampArray, effect)
+            : Writer?.BrightnessDims(effect) ?? StickLightingLamps.BrightnessDims(StickLightingPath.Aura, effect);
 
         /// <summary>
         /// Who has the lights instead of Scarlett, or null when Scarlett may set them. InControl: that app has the device
@@ -70,7 +79,8 @@ namespace Scarlett.Services
         public static StickLightingPath Path => _path;
 
         /// <summary>How the user wants a Dynamic Lighting controller's lights set (the default: on the controller).</summary>
-        public static StickLightingMode Mode => StickLightingLamps.ModeOf(SettingsStore.Data.StickLightingWay);
+        public static StickLightingMode Mode => SettingsStore.Data.StickLightingWay is { } way
+            ? StickLightingLamps.ModeOf(way) : Writer?.DefaultMode ?? StickLightingMode.Controller;
 
         /// <summary>Whether Scarlett has Windows Dynamic Lighting values of the user's to put back.</summary>
         private static bool SwitchedOff => SettingsStore.Data.DynamicLightingRemembered is { } remembered && !remembered.IsEmpty();
@@ -115,7 +125,7 @@ namespace Scarlett.Services
         public static void ModeChanged() => _ = Task.Run(() =>
         {
             DebugLogger.Log($"[Lighting] the lights are now set {(Mode == StickLightingMode.Windows ? "through Windows Dynamic Lighting" : "on the controller")}");
-            lock (_gate) _applied = null;
+            lock (_gate) Writer?.Forget();
             _verified = false;
             WriteNow("the way to the lights changed in Settings", user: true);
         });
@@ -170,7 +180,7 @@ namespace Scarlett.Services
                 return;
             }
             // The app that had the lights may have changed them, effect included: apply Scarlett's again.
-            lock (_gate) _applied = null;
+            lock (_gate) Writer?.Forget();
             _verified = false;
             Reapply("Scarlett has the lights again");
         }
@@ -237,45 +247,12 @@ namespace Scarlett.Services
                         // Not Scarlett's now: Aura too, which the chip takes when Dynamic Lighting leaves it alone.
                         DebugLogger.Log($"[Lighting] {why}: sending the Aura reports as well, for a controller Dynamic Lighting leaves alone");
                     }
-                    SendLocked(lighting, why, user);
+                    if (Writer is { } writer) writer.Send(lighting, _dark, why, user);
                 }
                 // The first reports may have landed while Windows still held the controller: look, and send them again.
                 if (direct && verify && (switched || !_verified)) StartVerify(why);
             }
             catch (Exception ex) { DebugLogger.Log($"[Lighting] writing failed ({why}): {ex.Message}"); }
-        }
-
-        private static void SendLocked(StickLighting lighting, string why, bool user)
-        {
-            var look = StickLightingReports.LookFor(lighting, _dark);
-            bool apply = _applied != look.Effect;
-            if (!user && !apply && _lastLook == look && Environment.TickCount64 - _lastAt < 3000) return;
-            var reports = StickLightingReports.Reports(look, apply);
-            if (AllyController.Send(reports, "lighting") is not { } taken)
-            {
-                DebugLogger.Log($"[Lighting] not written ({why}): the controller wasn't found");
-                return;
-            }
-            // The summary (the chosen brightness, then what was sent for it), then each report and whether the
-            // chip took it, so a test on the device shows exactly what reached it.
-            DebugLogger.Log($"[Lighting] {why}: effect {look.Effect}, brightness {StickLightingReports.Level(lighting)}{(_dark || !lighting.On ? " (off)" : "")}"
-                + $" sent as colour {look.R},{look.G},{look.B} and chip level {look.Level}{(apply ? ", applying" : "")}");
-            // The rings show what the 0x5A reports say; the 0x5D ones are the level's second way in.
-            bool shown = true, applied = false;
-            for (int i = 0; i < reports.Count; i++)
-            {
-                DebugLogger.Log($"[Lighting]   {StickLightingReports.Describe(reports[i])}: {(taken[i] ? "ok" : "refused")}");
-                if (reports[i][0] == StickLightingReports.ReportId && !taken[i]) shown = false;
-                if (StickLightingReports.IsApply(reports[i]) && taken[i]) applied = true;
-            }
-            if (applied) _applied = look.Effect;
-            if (!shown)
-            {
-                DebugLogger.Log($"[Lighting] not all written ({why}): the chip refused a report");
-                return;
-            }
-            _lastLook = look;
-            _lastAt = Environment.TickCount64;
         }
 
         // ── Windows' Dynamic Lighting switch ────────────────────────────
@@ -351,7 +328,7 @@ namespace Scarlett.Services
                     if (WantsSwitchOff())
                     {
                         // The first apply may have reached a chip Windows still drove: keep the effect again too.
-                        lock (_gate) _applied = null;
+                        lock (_gate) Writer?.Forget();
                         WriteNow($"{why}, sent again after the Dynamic Lighting switch", user: true);
                     }
                 }

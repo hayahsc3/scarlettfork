@@ -29,7 +29,9 @@ namespace Scarlett.Surfaces
     /// The Settings root's model: its categories in each layout's order (the sidebar, "rail", and the tiles, "hub"), as the
     /// registry has them (settings.category), the ones shown, and the category open, which a rebuild, a layout switch and
     /// LB / RB keep or move by ID, and a category's rows as the registry has them (settings.rows), group by group. The pages
-    /// opened from the rows and how the cursor moves on screen are the view's (SettingsView).
+    /// opened from the rows and how the cursor moves on screen are the view's (SettingsView). After every action,
+    /// <see cref="Open"/>, <see cref="Rebuilt"/> and <see cref="Show"/> it announces each feed that changed
+    /// (<see cref="SurfaceModel.FeedChanged"/>), as Home's and the Library's models do; with nothing listening nothing is noted.
     /// </summary>
     internal sealed class SettingsViewModel : SurfaceModel
     {
@@ -49,7 +51,8 @@ namespace Scarlett.Surfaces
         // The categories' IDs: stable (not localized), shared by both layouts. A rebuild finds the open category by them.
         public const string HomeId = "home", PerformanceId = "performance", InGameId = "inGame", OverlayId = "overlay",
             QuickResumeId = "quickResume", SleepId = "sleep", LibraryId = "library", StorageId = "storage", AccountsId = "accounts",
-            ControllerId = "controller", DesktopControlsId = "desktopControlsSettings", SystemId = "system", UpdatesId = "updates";
+            ControllerId = "controller", DesktopControlsId = "desktopControlsSettings", SystemId = "system", ConnectionsId = "connections",
+            UpdatesId = "updates";
 
         public SettingsViewModel()
         {
@@ -120,10 +123,12 @@ namespace Scarlett.Surfaces
         /// <param name="holds">The category at a place has a row of that label (not a section header).</param>
         public int Open(bool hub, IReadOnlyList<string> shown, string? startId, string? startRow, Func<int, string, bool> holds)
         {
+            var before = Note();
             Hub = hub;
             Categories = shown;
             int first = StartIndex(shown, startId, startRow, holds);
             Selected = first < shown.Count ? shown[first] : null;
+            Tell(before);
             return first;
         }
 
@@ -146,19 +151,24 @@ namespace Scarlett.Surfaces
         /// </summary>
         public (int Index, bool Kept) Rebuilt(IReadOnlyList<string> shown)
         {
+            var before = Note();
             int old = Math.Max(0, SelectedIndex);
             int index = Selected == null ? -1 : IndexOf(shown, Selected);
             bool kept = index >= 0;
             if (!kept) index = Math.Min(old, shown.Count - 1);
             Categories = shown;
             Selected = index >= 0 ? shown[index] : null;
+            Tell(before);
             return (index, kept);
         }
 
         /// <summary>The view shows the category at this place.</summary>
         public void Show(int index)
         {
-            if (index >= 0 && index < Categories.Count) Selected = Categories[index];
+            if (index < 0 || index >= Categories.Count) return;
+            var before = Note();
+            Selected = Categories[index];
+            Tell(before);
         }
 
         /// <summary>The place LB (-1) or RB (+1) goes to: the category before or after the open one, round from the ends.</summary>
@@ -171,9 +181,27 @@ namespace Scarlett.Surfaces
         private bool Move(int index)
         {
             if (index < 0 || index >= Categories.Count) return false;
+            var before = Note();
             Selected = Categories[index];
             Moved?.Invoke(index);
+            Tell(before);
             return true;
+        }
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>The feeds' values before a change, to compare with after it; null when nothing listens, so nothing is noted.</summary>
+        private sealed record Values(bool Hub, IReadOnlyList<string> Categories, string? Selected);
+
+        private Values? Note() => HasFeedListeners ? new Values(Hub, Categories, Selected) : null;
+
+        /// <summary>Announces each feed whose value differs from <paramref name="before"/>, once, now that the model is consistent.</summary>
+        private void Tell(Values? before)
+        {
+            if (before == null) return;
+            if (before.Hub != Hub) Announce(LayoutFeed);
+            if (!before.Categories.SequenceEqual(Categories)) Announce(CategoriesFeed);
+            if (before.Selected != Selected) Announce(CategoryFeed);
         }
 
         private static int IndexOf(IReadOnlyList<string> ids, string id)

@@ -73,7 +73,7 @@ namespace Scarlett.Surfaces
     /// shell keeps the cursor: on Home it can also be on the hero's buttons or the Quick Resume cards. The game page, the
     /// resume screen, ≡ Options and the panels are the shell's, reached through <see cref="IShellHost"/>.
     /// </summary>
-    internal sealed class HomeSurface : ISurface, IOptionsSurface, IFocusSurface
+    internal sealed class HomeSurface : ISurface, IOptionsSurface, IFocusSurface, ILayoutSurface
     {
         private static SolidColorBrush RingBrush => Palette.FocusRingBrush;
         private static readonly SolidColorBrush NoRing = new(Colors.Transparent);
@@ -179,19 +179,22 @@ namespace Scarlett.Surfaces
         private bool _rowAway;
         private bool _dockSizeHooked;
 
-        public HomeSurface(IShellHost host, HomeFeed feed, FriendsFeed friends, HomeParts ui)
+        public HomeSurface(IShellHost host, HomeFeed feed, FriendsFeed friends, ContributionRegistry registry, HomeParts ui)
         {
             _host = host;
             _feed = feed;
             _friends = friends;
             _ui = ui;
+            // Home's own shelves (home.shelf); the model and the strip ask the registry which of them show.
+            HomeShelves.Register(registry);
             _model = new HomeViewModel(HomeFeed.QuickResumeGames, () => LibraryService.Recent, () => SettingsStore.Data.RecentCount,
-                () => HomeFeed.Placement, g => _ = PlayByStateAsync(g), CloseGameWithWarning, host.OpenLibrary);
+                () => HomeFeed.Placement, registry, g => _ = PlayByStateAsync(g), CloseGameWithWarning, host.OpenLibrary);
 
             // Set here rather than with x:Bind in XAML: x:Bind applies at Loading and would undo the running game's
             // green that UpdatePlayButton may already have set by then.
             PlayButton.Background = PrimaryBrush();
             HeroLogo.OpacityTransition = new ScalarTransition { Duration = Motion.Normal };
+            HeroTitle.OpacityTransition = new ScalarTransition { Duration = Motion.Fast };
             HeroA.OpacityTransition = new ScalarTransition { Duration = Motion.Slow };
             HeroB.OpacityTransition = new ScalarTransition { Duration = Motion.Slow };
 
@@ -239,6 +242,9 @@ namespace Scarlett.Surfaces
                 // The hero's line shows the default power limit.
                 case nameof(ScarlettSettingsData.DefaultWattsBattery):
                 case nameof(ScarlettSettingsData.DefaultWattsPlugged):
+                // A device's own power levels: a default set to one of them follows its watts.
+                case nameof(ScarlettSettingsData.PowerLevelPreset):
+                case nameof(ScarlettSettingsData.PowerLevelWatts):
                     UpdateHeroMeta();
                     break;
                 case nameof(ScarlettSettingsData.HomeQuickResume):
@@ -309,6 +315,9 @@ namespace Scarlett.Surfaces
         /// <summary>Home's regions for the shell's one cursor, from the layout drawn now.</summary>
         public FocusGraph Focus { get; private set; } = null!;
 
+        /// <summary>The layout drawn now when it isn't Scarlett Default's: its buttons and lists run what they bind to A, X, Y and ≡ through the shell.</summary>
+        public RenderedLayout? Drawn => _layout;
+
         /// <summary>The region is Quick Resume's strip or panel (the shell tells Home when the cursor goes there).</summary>
         public bool IsQuickResume(string? region) => _regions.IsQuickResume(region);
 
@@ -331,7 +340,8 @@ namespace Scarlett.Surfaces
         /// <summary>
         /// Takes its regions from the layout drawn now: which are the games, the buttons and the cards, and the graph the
         /// shell's cursor moves on. A region shows while its element and everything around it does; a move's <c>when</c>
-        /// reads Home's feeds; the buttons have two places while Options shows.
+        /// reads Home's feeds; the buttons have two places while Options shows; a region's place on screen is its
+        /// element's, asked only when a layout that says "spatial" makes a move a region doesn't name.
         /// </summary>
         internal void UseRegions(RenderedLayout? drawn)
         {
@@ -341,7 +351,8 @@ namespace Scarlett.Surfaces
             Focus = FocusGraph.FromPlan(plan, start: _regions.Main,
                 showing: id => _drawn?.Region(id) is not { } region || region.IsShowing,
                 holds: when => when.Feed != null && LayoutValues.Shows(when.Is, when.Not, _model.Read(when.Feed)),
-                places: id => id == _regions.Buttons && OptionsButton.Visibility == Visibility.Visible ? 2 : 1);
+                places: id => id == _regions.Buttons && OptionsButton.Visibility == Visibility.Visible ? 2 : 1,
+                bounds: id => _drawn?.Region(id) is { } region ? LayoutBounds.Of(region.Element) : null);
         }
 
         public void AddHints(List<(string Glyph, string Label)> hints)
@@ -359,8 +370,13 @@ namespace Scarlett.Surfaces
 
             RefreshStripRing();
             UpdateRowRing();
-            // Under another layout its main region shows the cursor itself (a list's pick in its focused state).
-            _layout?.ShowCursor(_host.HasFocus(this) ? _main : null);
+            // Under another layout a region it draws itself shows the cursor itself: the main list's pick in its focused
+            // state, a carousel or list of Quick Resume's games in the strip's place, a button's ring.
+            if (_layout != null)
+            {
+                string? at = _host.Cursor(this).Region;
+                _layout.ShowCursor(_host.HasFocus(this) ? _main : at != null && _layout.Region(at) is { Plan.Generic: true } drawn ? drawn : null);
+            }
         }
 
         // ── Asked for by the shell ──────────────────────────────────────
@@ -376,6 +392,12 @@ namespace Scarlett.Surfaces
         // ── Layout "row": Quick Resume games first in the row ──
         public static bool RowLayout => HomeFeed.Placement == QuickResumePlacement.Row;
         public static bool DockLayout => HomeFeed.Placement == QuickResumePlacement.Dock;
+
+        /// <summary>Home came on screen and brought its row, hero and Quick Resume up to date (the on-screen check of a theme waits for it).</summary>
+        internal event Action? Presented;
+
+        /// <summary>Whether Home is on screen with nothing over it.</summary>
+        internal bool Presenting => _homePresenting;
 
         /// <summary>
         /// Home is on screen with nothing over it, or no longer: the row and the hero are brought up to date, or their
@@ -395,6 +417,7 @@ namespace Scarlett.Surfaces
                 UpdateHero();
                 RefreshStripRing();
                 LayoutHomeRow();
+                Presented?.Invoke();
             }
             else
             {
@@ -513,21 +536,21 @@ namespace Scarlett.Surfaces
                     continue;
                 }
 
-                // The compositor draws the tile's art (HomeTileArt). Under it, until the art is in: the name on the placeholder.
+                // The compositor draws the tile's art (HomeTileArt). Under it, until the art is in: the name on the placeholder,
+                // shown only if the art is slow (see RevealTileNameAsync).
                 var placeholder = Palette.ArtPlaceholder;
+                var name = new TextBlock { Text = game.Name, FontSize = TypeRamp.BodySmall, FontWeight = TypeRamp.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10), VerticalAlignment = VerticalAlignment.Bottom, Opacity = 0 };
                 var plain = new Grid
                 {
                     CornerRadius = new CornerRadius(Shape.RadiusMedium),
                     Background = new SolidColorBrush(placeholder),
-                    Children =
-                    {
-                        new TextBlock { Text = game.Name, FontSize = TypeRamp.BodySmall, FontWeight = TypeRamp.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10), VerticalAlignment = VerticalAlignment.Bottom },
-                    }
+                    Children = { name },
                 };
                 var artHost = new Canvas();
                 var root = new Canvas { Children = { plain, artHost } };
                 var tile = AddTile(root, game);
                 tile.Plain = plain;
+                _ = RevealTileNameAsync(tile, name);
                 var picture = tile.Art = new HomeTileArt(artHost, Shape.RadiusMedium);
                 bool restingCovers = _homeTheme.RestingArt != ArtKind.Landscape;
                 if (_homeTheme.RestingArt == ArtKind.Square)
@@ -612,6 +635,20 @@ namespace Scarlett.Surfaces
             tile.Art?.Close();
         }
 
+        /// <summary>How long a tile waits for its art before the game's name shows on the placeholder.</summary>
+        private const int TileNameWaitMs = 300;
+
+        /// <summary>
+        /// The game's name on a tile's placeholder, once the art has had time to come in. Art already on disk is drawn
+        /// well within that, so the name doesn't flash up before it each time Home is built (Discord report by Callum);
+        /// art still to be downloaded, or none, leaves the name showing.
+        /// </summary>
+        private static async Task RevealTileNameAsync(HomeTile tile, TextBlock name)
+        {
+            await Task.Delay(TileNameWaitMs);
+            if (!tile.Closed && tile.Plain != null) name.Opacity = 1;
+        }
+
         /// <summary>The tile's art is in and hides the name on the placeholder: the placeholder's colour stays behind the art.</summary>
         private static void Covered(HomeTile tile, Windows.UI.Color placeholder)
         {
@@ -665,18 +702,34 @@ namespace Scarlett.Surfaces
                 if (background == null || tile.Art is not HomeTileArt picture) return;
                 var placeholder = Palette.ArtPlaceholder;
                 bool whole = fit && g.Source != GameSource.Xbox;
+                // The background and its logo are decoded apart: the group stays hidden until both are in, so the art
+                // doesn't show without its logo first. A logo that can't be read doesn't hold the background back for long.
+                bool withLogo = square == null && logo != null, backgroundIn = false, shown = false;
+                int waiting = withLogo ? 2 : 1;
+                // Queued, as the layers are (AddLayer), so it's done on the UI thread before either is added.
+                if (withLogo) DispatcherQueue.TryEnqueue(() => group.Opacity = 0);
+                void Show()
+                {
+                    if (shown || tile.Closed) return;
+                    shown = true;
+                    group.Opacity = 1;
+                    Covered(tile, placeholder);
+                }
+                void In() { if (--waiting <= 0) Show(); }
                 AddLayer(tile, g, background, square == null ? 640 : fit ? 480 : 320, art => picture.AddArt(group, art, cover: !whole, centred: true), () =>
                 {
                     if (fitBackground is Windows.UI.Color behind) picture.AddColor(group, behind, behind: true);
-                    Covered(tile, placeholder);
+                    backgroundIn = true;
+                    In();
                 });
-                if (square != null || logo == null) return;
+                if (!withLogo) return;
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     // Darken the background a little so the logo reads on bright art.
                     if (!tile.Closed) picture.AddShade(group, Palette.ShadeAt(0x30), Palette.ShadeAt(0x80));
                 });
-                AddLayer(tile, g, logo, 320, art => picture.AddArt(group, art, cover: false, centred: true, inset: 14), null);
+                AddLayer(tile, g, logo!, 320, art => picture.AddArt(group, art, cover: false, centred: true, inset: 14), In);
+                _ = Task.Delay(1500).ContinueWith(_ => DispatcherQueue.TryEnqueue(() => { if (backgroundIn) Show(); }), TaskScheduler.Default);
             }
             catch (Exception ex) { DebugLogger.Log($"[Shell] square art failed for {g.Key}: {ex.Message}"); }
         }
@@ -759,6 +812,7 @@ namespace Scarlett.Surfaces
                 HeroSource.Text = L10n.Get("Library");
                 HeroTitle.Text = L10n.Get("AllYourGames");
                 HeroTitle.Visibility = Visibility.Visible;
+                HeroTitle.Opacity = 1;
                 HeroLogo.Opacity = 0;
                 int stores = LibraryService.Games.Select(g => g.Source).Distinct().Count();
                 HeroMeta.Text = L10n.Format("Text0Games1Apps2Sources", LibraryService.Games.Count, LibraryService.Apps.Count, stores);
@@ -780,7 +834,61 @@ namespace Scarlett.Surfaces
             HeroTitle.Text = g.Name;
             HeroTitle.Visibility = Visibility.Visible;
             HeroLogo.Opacity = 0;
-            _ = SetHeroForAsync(g, ++_heroRequest);
+            int request = ++_heroRequest;
+            // A layout that doesn't place the hero's title shows no logo: nothing is decoded for it.
+            bool logo = !SettingsStore.Data.HideHomeGameLogos && !(_layout != null && HeroLogoBox.Parent == null);
+            // With a logo to come, the name stays hidden until the logo is known to be missing: shown first, it
+            // flashed up as plain text before the logo replaced it (Discord report by Callum).
+            HeroTitle.Opacity = logo ? 0 : 1;
+            _ = SetHeroForAsync(g, request);
+            if (logo) _ = SetHeroLogoAsync(g, request);
+        }
+
+        /// <summary>How long the hero waits for a logo before showing the name instead (a logo still to be downloaded).</summary>
+        private const int HeroLogoWaitMs = 250;
+
+        /// <summary>
+        /// The selected game's logo in place of its name. Looked up straight away, beside the background rather than
+        /// after it, and shown once decoded; the name is shown instead when there is no logo, it fails to load, or it
+        /// isn't on disk yet (then the logo replaces the name when its download is done).
+        /// </summary>
+        private async Task SetHeroLogoAsync(Game g, int request)
+        {
+            var lookup = Task.Run(() => ArtworkService.GetAsync(g, ArtKind.Logo));
+            if (await Task.WhenAny(lookup, Task.Delay(HeroLogoWaitMs)) != lookup)
+            {
+                if (request != _heroRequest) return;
+                HeroTitle.Opacity = 1;
+            }
+            string? logo;
+            try { logo = await lookup; }
+            catch (Exception ex) { DebugLogger.Log($"[Shell] logo lookup failed: {ex.Message}"); logo = null; }
+            if (request != _heroRequest) return;
+            if (logo == null) { HeroTitle.Opacity = 1; return; }
+            try
+            {
+                long t = FrameProbe.Stamp();
+                var image = new BitmapImage { DecodePixelHeight = 240 };
+                image.ImageOpened += (_, _) =>
+                {
+                    if (request != _heroRequest) return;
+                    HeroLogo.Opacity = 1;
+                    HeroTitle.Visibility = Visibility.Collapsed;
+                };
+                image.ImageFailed += (_, e) =>
+                {
+                    DebugLogger.Log($"[Shell] logo load failed: {e.ErrorMessage}");
+                    if (request == _heroRequest) HeroTitle.Opacity = 1;
+                };
+                image.UriSource = new Uri(logo);
+                HeroLogo.Source = image;
+                FrameProbe.AddWorkSince("logo", t);
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Shell] logo load failed: {ex.Message}");
+                HeroTitle.Opacity = 1;
+            }
         }
 
         public void UpdateHeroMeta()
@@ -940,21 +1048,6 @@ namespace Scarlett.Surfaces
             long t = FrameProbe.Stamp();
             SetHero(path);
             FrameProbe.AddWorkSince("art", t);
-
-            if (data.HideHomeGameLogos) return;
-            // A layout that doesn't place the hero's title shows no logo: nothing is decoded for it.
-            if (_layout != null && HeroLogoBox.Parent == null) return;
-            var logo = await Task.Run(() => ArtworkService.GetAsync(g, ArtKind.Logo));
-            if (request != _heroRequest || logo == null) return;
-            try
-            {
-                t = FrameProbe.Stamp();
-                HeroLogo.Source = new BitmapImage { UriSource = new Uri(logo), DecodePixelHeight = 240 };
-                HeroLogo.Opacity = 1;
-                HeroTitle.Visibility = Visibility.Collapsed;
-                FrameProbe.AddWorkSince("logo", t);
-            }
-            catch (Exception ex) { DebugLogger.Log($"[Shell] logo load failed: {ex.Message}"); }
         }
 
         private void SetHero(string? path)
@@ -1412,8 +1505,10 @@ namespace Scarlett.Surfaces
             _qrClipPlayer?.Stop();
             _qrClips.Clear();
             _qrStates.Clear();
-            bool dock = DockLayout;
-            if (games.Count == 0)
+            // The panel or the strip, whichever of Quick Resume's shelves shows for these games where they go now.
+            bool dock = _model.ShelfShows(HomeShelves.QuickResumeDock, games.Count);
+            bool strip = _model.ShelfShows(HomeShelves.QuickResumeStrip, games.Count);
+            if (!dock && !strip)
             {
                 QrStrip.Visibility = Visibility.Collapsed;
                 QrStripRow.Visibility = Visibility.Collapsed;
@@ -1425,7 +1520,7 @@ namespace Scarlett.Surfaces
                 if (StripHasCursor) _host.MoveCursor(_regions.Main);
                 return;
             }
-            QrStrip.Visibility = dock ? Visibility.Collapsed : Visibility.Visible;
+            QrStrip.Visibility = strip ? Visibility.Visible : Visibility.Collapsed;
             QrStripRow.Visibility = QrStrip.Visibility;
             QrDock.Visibility = dock ? Visibility.Visible : Visibility.Collapsed;
             DockScrim.Opacity = dock ? 1 : 0;
@@ -1518,9 +1613,7 @@ namespace Scarlett.Surfaces
         {
             double width = Root.ActualWidth, height = Root.ActualHeight;
             if (width <= 0 || height <= 0) return;
-            // The artwork follows the width, but on a very wide screen that is taller than the screen itself: keep
-            // its faded lower edge behind the row instead of below the screen.
-            HeroHost.Height = Math.Round(Math.Min(width * 0.36, height * 0.86));
+            HeroHost.Height = BannerFit.Height(width, height);
 
             double top = _heroCompact ? 84 : 124, spacing = _heroCompact ? 8 : 12, logo = _heroCompact ? 92 : 120;
             double fontSize = _heroCompact ? TypeRamp.Spotlight : TypeRamp.Hero, lineHeight = _heroCompact ? 44 : 52;
@@ -1691,7 +1784,7 @@ namespace Scarlett.Surfaces
             {
                 if (QuickResume.Games.FirstOrDefault(x => x.Key == g.Key) is { } entry)
                 {
-                    if (!await QuickResume.ForceCloseSuspendedAsync(entry)) { _host.ShowToast(L10n.Format("WindowsDidntLetScarlettClose0", g.Name), ms: 4500); return; }
+                    if (!await QuickResume.ForceCloseSuspendedAsync(entry)) { _host.ShowToast(L10n.Format("WindowsDidntLetScarlettClose0", g.Name), NoticeKind.Error); return; }
                 }
                 else GameSession.ForceClose(g);
                 _host.ShowToast(L10n.Format("0Closed", g.Name));
@@ -1873,10 +1966,14 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>
-        /// A press while Home is drawn from a layout other than Scarlett Default's. The main region (the list of games)
-        /// runs the presses along its axis through its bound actions; the buttons and Quick Resume keep Home's own
-        /// handling inside them. A press a region can't use goes where the layout's named moves say (through the
-        /// shell's cursor), and on from the frame's content when the layout names none: Up to the header.
+        /// A press while Home is drawn from a layout other than Scarlett Default's. Its games (the row, or a list of them)
+        /// run the presses along their axis through their bound <c>previous</c> and <c>next</c>; any other region the layout
+        /// draws itself (a carousel or list of Quick Resume's games, any other list, carousel or button) steps and leaves as
+        /// a tab's does (<see cref="DrawnRegions.Press"/>). A, X, Y and ≡ on such a region were run by the shell when it
+        /// binds them (<see cref="RenderedLayout.Press"/>), so here they do nothing. The hero's buttons and Quick
+        /// Resume's own strip and panel keep Home's own handling inside them. A press a region can't use
+        /// goes where the layout's named moves say (through the shell's cursor), and on from the frame's content when the
+        /// layout names none: Up to the header.
         /// </summary>
         private bool LayoutInput(PadButton b)
         {
@@ -1890,33 +1987,43 @@ namespace Scarlett.Surfaces
                 if (b == PadButton.Right && hero == 0 && OptionsButton.Visibility == Visibility.Visible) { _host.MoveCursor(from, 1); return true; }
                 if (!move) return HeroInput(b, hero);
             }
-            else if (_regions.IsQuickResume(from))
+            else if (from != _regions.Main && _layout!.Region(from) is { Plan.Generic: true } generic)
             {
-                // Along the cards as today; A, Y and X as today.
-                string? step = _regions.Inside(from, b);
-                if (step == null && !move) return StripInput(b);
-                if (step != null && _model.Run(step == "next" ? HomeViewModel.QuickResumeNext : HomeViewModel.QuickResumePrevious))
-                {
-                    _host.MoveCursor(from);
-                    return true;
-                }
+                // Any other region the layout draws itself steps and leaves as it does on a tab. What it leaves to the
+                // screen does nothing on Home, except B, which goes on as the back move.
+                if (!DrawnRegions.Press(_host, from, generic, b) && move) _host.Leave(b);
+                return true;
             }
-            else if (from == _regions.Main && _main != null)
+            else if (from == _regions.Main && _layout!.Region(from) is { } drawn)
             {
                 string? step = _regions.Inside(from, b);
-                if (step != null && _main.Run(step))
+                if (step != null && drawn.Run(step))
                 {
                     OnHomeFocusChanged();
                     return true;
                 }
                 if (step == null && !move)
                 {
-                    switch (b)
-                    {
-                        case PadButton.A: _main.Run("activate"); break;
-                        case PadButton.Y: _main.Run("y"); break;
-                        case PadButton.X: _main.Run("x"); break;
-                    }
+                    // Home's own row placed by another layout isn't one the layout draws, so the shell left its A, X
+                    // and Y to Home: they run its bound actions here, as before.
+                    if (!drawn.Plan.Generic)
+                        switch (b)
+                        {
+                            case PadButton.A: drawn.Run("activate"); break;
+                            case PadButton.Y: drawn.Run("y"); break;
+                            case PadButton.X: drawn.Run("x"); break;
+                        }
+                    return true;
+                }
+            }
+            else if (_regions.IsQuickResume(from))
+            {
+                // Quick Resume's own strip or panel: along the cards as today; A, Y and X as today.
+                string? step = _regions.Inside(from, b);
+                if (step == null && !move) return StripInput(b);
+                if (step != null && _model.Run(step == "next" ? HomeViewModel.QuickResumeNext : HomeViewModel.QuickResumePrevious))
+                {
+                    _host.MoveCursor(from);
                     return true;
                 }
             }

@@ -140,6 +140,7 @@ namespace Scarlett.Pages
         public void Hide()
         {
             _requestedDeviceControl = null;
+            EndXboxSignIn();
             _input?.Stop();
             StopPreviewSwap();
             // Leaving setup unfinished (Scarlett's setup screen taking over) leaves the saved colors, not ones only previewed.
@@ -257,7 +258,9 @@ namespace Scarlett.Pages
             var details = Heading(_detected.LocalizedName,
                 _detected.IsExperimental ? L10n.Get("ExperimentalDeviceSupport") : _detected.LocalizedDetail,
                 L10n.Get("RecognizedYourHandheld"));
-            details.Children.Add(Text(LegionModel.Current != null ? L10n.Get("ExperimentalLegionDescription")
+            // The Go 2's control has been brought up to the Ally's; the other Legions' is still untried.
+            details.Children.Add(Text(LegionModel.Current?.Id == "legion-go-2" ? L10n.Get("ExperimentalLegionGo2Description")
+                : LegionModel.Current != null ? L10n.Get("ExperimentalLegionDescription")
                 : _detected.IsExperimental ? L10n.Get("ExperimentalDeviceDescription")
                 : L10n.Get("ScarlettUsesModelShowRightControls"), TypeRamp.Subtitle, Muted));
             var buttons = new StackPanel { Spacing = 9, Margin = new Thickness(0, 14, 0, 0) };
@@ -305,7 +308,7 @@ namespace Scarlett.Pages
             var details = Heading(L10n.Get("DeviceControl"),
                 L10n.Format("ChooseWhatManagesPowerOnYour", _detected?.Name));
             details.Children.Add(Benefit(L10n.Get("InGameMenu"), LegionModel.Current != null
-                ? L10n.Get("PressLegionRToResumeSuspendAdjust")
+                ? L10n.Get("PressLegionLToResumeSuspendAdjust")
                 : L10n.Get("PressCommandCenterToResumeSuspend")));
             details.Children.Add(Benefit(L10n.Get("PerGameTDP"), L10n.Get("SetSeparateWattLimitsBatteryPluggedIn")));
             details.Children.Add(Benefit(L10n.Get("SavePowerWhenYouSuspend"), L10n.Get("LowerPowerLimitWhenGamesSuspended")));
@@ -525,7 +528,7 @@ namespace Scarlett.Pages
             return page;
         }
 
-        private static ToggleSwitch Switch(string name, bool enabled, Action<bool> update)
+        internal static ToggleSwitch Switch(string name, bool enabled, Action<bool> update)
         {
             var toggle = new ToggleSwitch
             {
@@ -656,6 +659,9 @@ namespace Scarlett.Pages
         /// <summary>After setup: open "Add emulated games" on Home once the welcome tour is over.</summary>
         internal bool OpenEmulatedGames => _features.OpenEmulatedGames;
 
+        /// <summary>After setup: turn LaunchBox metadata on and download its database (asked on the emulated games page).</summary>
+        internal bool GetLaunchBox => _features.GetLaunchBox;
+
         private void Next()
         {
             _error = null;
@@ -695,7 +701,8 @@ namespace Scarlett.Pages
             EnhancedSleep: _features.SleepCanRun(livingRoom),
             Hibernate: _features.HibernateCanRun(livingRoom) && _features.WantsHibernate,
             SleepAnimation: _features.WantsSleepAnimation,
-            EmulatedGames: _features.WantsEmulatedGames);
+            EmulatedGames: _features.WantsEmulatedGames,
+            QuickAccess: _features.QuickAccessCanRun(livingRoom));
 
         /// <summary>The pages that are FeatureSteps', by their id there.</summary>
         private static string? FeatureId(Step step) => step switch
@@ -708,6 +715,7 @@ namespace Scarlett.Pages
             Step.EmulatedGames => FeatureSteps.EmulatedGamesId,
             Step.SettingsLayout => FeatureSteps.SettingsLayoutId,
             Step.AchievementPopups => FeatureSteps.AchievementPopupsId,
+            Step.QuickAccess => FeatureSteps.QuickAccessId,
             Step.Community => FeatureSteps.DiscordId,
             _ => null,
         };
@@ -722,7 +730,7 @@ namespace Scarlett.Pages
                 ShowAccount(AccountPage.Epic);
                 return;
             }
-            if (IsShowingAccount(AccountPage.Steam) || IsShowingAccount(AccountPage.Epic))
+            if (IsShowingAccount(AccountPage.Steam) || IsShowingAccount(AccountPage.Epic) || IsShowingAccount(AccountPage.Xbox))
             {
                 ShowAccount(AccountPage.List);
                 return;
@@ -745,21 +753,24 @@ namespace Scarlett.Pages
             return button;
         }
 
+        /// <summary>A choice's name, with <paramref name="badge"/> ("Recommended") beside it. Shared with UpdatePage.</summary>
+        internal static FrameworkElement ChoiceTitle(string label, string? badge)
+        {
+            if (badge == null) return Text(label, TypeRamp.Subtitle, strong: true);
+            var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            title.Children.Add(Text(label, TypeRamp.Subtitle, strong: true));
+            title.Children.Add(new Border
+            {
+                Background = White, CornerRadius = Shape.CornerSmall, Padding = new Thickness(8, 2, 8, 3), VerticalAlignment = VerticalAlignment.Center,
+                Child = Text(badge, TypeRamp.Label, new SolidColorBrush(Palette.TextOnLight), strong: true),
+            });
+            return title;
+        }
+
         private Button Choice(string label, string? description, bool selected, Action action, FrameworkElement? preview = null, string? badge = null)
         {
             var column = new StackPanel { Spacing = 4 };
-            if (badge == null) column.Children.Add(Text(label, TypeRamp.Subtitle, strong: true));
-            else
-            {
-                var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-                title.Children.Add(Text(label, TypeRamp.Subtitle, strong: true));
-                title.Children.Add(new Border
-                {
-                    Background = White, CornerRadius = Shape.CornerSmall, Padding = new Thickness(8, 2, 8, 3), VerticalAlignment = VerticalAlignment.Center,
-                    Child = Text(badge, TypeRamp.Label, new SolidColorBrush(Palette.TextOnLight), strong: true),
-                });
-                column.Children.Add(title);
-            }
+            column.Children.Add(ChoiceTitle(label, badge));
             if (description != null) column.Children.Add(Text(description, TypeRamp.Body, Muted));
             if (preview != null)
             {
@@ -892,7 +903,8 @@ namespace Scarlett.Pages
         Button IFeatureStepHost.AddAction(string label, Action action, bool primary) => AddAction(label, action, primary);
         void IFeatureStepHost.AddBack() => AddBack();
         Button IFeatureStepHost.MakeButton(object content, Action action, bool primary) => MakeButton(content, action, primary);
-        Button IFeatureStepHost.Choice(string label, string? description, bool selected, Action action) => Choice(label, description, selected, action);
+        Button IFeatureStepHost.Choice(string label, string? description, bool selected, Action action, string? badge) =>
+            Choice(label, description, selected, action, badge: badge);
         void IFeatureStepHost.SetHint(string text) => Hint.Text = text;
         void IFeatureStepHost.Next() => Next();
         void IFeatureStepHost.AddCycle(Button button, Action<int> cycle) => _cycles[button] = cycle;

@@ -13,6 +13,12 @@ namespace Scarlett.Layout
     /// </summary>
     internal static class LayoutParser
     {
+        /// <summary>
+        /// The field an author adds at the top of a file to point an editor at its schema (docs/theme-schema). Scarlett
+        /// reads nothing from it, so it is skipped without a word in every kind of file.
+        /// </summary>
+        public const string SchemaKey = "$schema";
+
         public static LayoutFile? ParseLayout(string file, string json, List<LayoutProblem> problems) =>
             ParseLayout(file, Encoding.UTF8.GetBytes(json), problems);
 
@@ -30,6 +36,8 @@ namespace Scarlett.Layout
                     {
                         case "surface":
                             surface = String(p.Value, file, path, problems);
+                            break;
+                        case SchemaKey:
                             break;
                         case "variants":
                             sawVariants = true;
@@ -71,6 +79,8 @@ namespace Scarlett.Layout
                         case "root":
                             tree = ParseNode(p.Value, file, path, problems);
                             break;
+                        case SchemaKey:
+                            break;
                         case "states":
                             if (!IsObject(p.Value, file, path, "\"states\"", problems)) break;
                             foreach (var s in Properties(p.Value, file, path, problems))
@@ -97,7 +107,7 @@ namespace Scarlett.Layout
             {
                 if (!IsObject(root, file, "$", "theme.json", problems)) return null;
                 int? api = null;
-                string? baseId = null;
+                string? baseId = null, listCursor = null;
                 var tokens = new Dictionary<string, IReadOnlyDictionary<string, LayoutValue>>(StringComparer.Ordinal);
                 var templates = new Dictionary<string, string>(StringComparer.Ordinal);
                 var layouts = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -112,11 +122,16 @@ namespace Scarlett.Layout
                         case "base":
                             baseId = String(p.Value, file, path, problems);
                             break;
+                        case "listCursor":
+                            listCursor = String(p.Value, file, path, problems);
+                            break;
                         case "templates":
                             StringMap(p.Value, file, path, templates, problems);
                             break;
                         case "layouts":
                             StringMap(p.Value, file, path, layouts, problems);
+                            break;
+                        case SchemaKey:
                             break;
                         default:
                             // Every other object is a token section; the validator says which sections and names it knows.
@@ -134,7 +149,7 @@ namespace Scarlett.Layout
                             break;
                     }
                 }
-                return new ThemeDefinition(file) { ApiVersion = api, Base = baseId, Tokens = tokens, Templates = templates, Layouts = layouts };
+                return new ThemeDefinition(file) { ApiVersion = api, Base = baseId, ListCursor = listCursor, Tokens = tokens, Templates = templates, Layouts = layouts };
             });
 
         public static PackageManifest? ParseManifest(string file, string json, List<LayoutProblem> problems) =>
@@ -157,6 +172,7 @@ namespace Scarlett.Layout
                         "name" => manifest with { Name = String(p.Value, file, path, problems) },
                         "version" => manifest with { Version = String(p.Value, file, path, problems) },
                         "theme" => manifest with { Theme = String(p.Value, file, path, problems) },
+                        SchemaKey => manifest,
                         _ => Ignored(manifest, file, path, p.Name, problems),
                     };
                 }
@@ -177,6 +193,7 @@ namespace Scarlett.Layout
             if (!IsObject(e, file, path, "A node", problems)) return null;
             string? type = null, id = null, name = null, focusStart = null;
             IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> focusEnter = LayoutNode.NoMoves;
+            bool focusSpatial = false;
             LayoutWhen? when = null;
             var placement = new NodePlacement();
             var moves = new Dictionary<string, IReadOnlyList<MoveTarget>>(StringComparer.Ordinal);
@@ -211,7 +228,7 @@ namespace Scarlett.Layout
                         if (ParseMove(p.Value, file, at, problems) is { } targets) moves[p.Name] = targets;
                         break;
                     case LayoutNode.FocusKey:
-                        (focusStart, focusEnter) = ParseFocus(p.Value, file, at, problems);
+                        (focusStart, focusEnter, focusSpatial) = ParseFocus(p.Value, file, at, problems);
                         break;
                     case LayoutNode.TrailingKey:
                         trailing = ParseNode(p.Value, file, at, problems);
@@ -250,6 +267,7 @@ namespace Scarlett.Layout
                 Moves = moves,
                 FocusStart = focusStart,
                 FocusEnter = focusEnter,
+                FocusSpatial = focusSpatial,
                 Properties = properties,
                 Children = children,
                 Trailing = trailing,
@@ -351,13 +369,17 @@ namespace Scarlett.Layout
             return null;
         }
 
-        /// <summary>A variant's <c>focus</c>: the node the cursor starts on, and where it lands coming in from the frame, by move.</summary>
-        private static (string? Start, IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> Enter) ParseFocus(JsonElement e, string file, string path,
-            List<LayoutProblem> problems)
+        /// <summary>
+        /// A variant's <c>focus</c>: the node the cursor starts on, where it lands coming in from the frame, by move, and
+        /// whether a move a region doesn't name goes to the nearest region on screen in that direction.
+        /// </summary>
+        private static (string? Start, IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> Enter, bool Spatial) ParseFocus(JsonElement e, string file,
+            string path, List<LayoutProblem> problems)
         {
-            if (!IsObject(e, file, path, "\"focus\"", problems)) return (null, LayoutNode.NoMoves);
+            if (!IsObject(e, file, path, "\"focus\"", problems)) return (null, LayoutNode.NoMoves, false);
             string? start = null;
             Dictionary<string, IReadOnlyList<MoveTarget>>? enter = null;
+            bool spatial = false;
             foreach (var p in Properties(e, file, path, problems))
             {
                 string at = path + "." + p.Name;
@@ -372,13 +394,17 @@ namespace Scarlett.Layout
                         foreach (var m in Properties(p.Value, file, at, problems))
                             if (ParseMove(m.Value, file, at + "." + m.Name, problems) is { } targets) enter[m.Name] = targets;
                         break;
+                    case "spatial":
+                        if (p.Value.ValueKind is JsonValueKind.True or JsonValueKind.False) spatial = p.Value.GetBoolean();
+                        else problems.Add(LayoutProblem.Error(file, at, $"\"spatial\" is true or false, not {Kind(p.Value)}."));
+                        break;
                     default:
                         problems.Add(LayoutProblem.Warning(file, at,
-                            $"\"{p.Name}\" isn't part of \"focus\", so it is ignored. \"focus\" has \"start\", the node the cursor starts on, and \"enter\", where it lands coming in from the frame."));
+                            $"\"{p.Name}\" isn't part of \"focus\", so it is ignored. \"focus\" has \"start\", the node the cursor starts on, \"enter\", where it lands coming in from the frame, and \"spatial\", whether a move a region doesn't name goes to the nearest region in that direction."));
                         break;
                 }
             }
-            return (start, enter ?? LayoutNode.NoMoves);
+            return (start, enter ?? LayoutNode.NoMoves, spatial);
         }
 
         private static TemplateState? ParseState(string name, JsonElement e, string file, string path, List<LayoutProblem> problems)

@@ -120,7 +120,9 @@ Start with the first three. The rest are optional, and each is useful on its own
 
 Legion Go, Legion Go 2 and Legion Go S support was written without a device, from what
 [Handheld Companion](https://github.com/Valkirie/HandheldCompanion) and
-[Handheld Daemon](https://github.com/hhd-dev/hhd) do on them. The README lists
+[Handheld Daemon](https://github.com/hhd-dev/hhd) do on them; the helper, the fan curves and the charge limit
+follow [GoPilot](https://github.com/dlavia/GoPilot), which runs on the Legion Go S. The Legion Go 2's firmware
+has been read (not written) by Scarlett's developers. The README lists
 [what is there and what is missing](README.md#experimental-support). Before any of it can lose the
 "experimental" label, someone with the device has to try it. You don't need to write code: an issue with the
 answers below and your log is enough.
@@ -157,29 +159,72 @@ Run it once on battery and once plugged in, and attach both files. Add `-NoCaptu
 **3. Power limits**
 
 - The log says how Scarlett reaches the firmware. `[Lenovo] firmware interface reachable …` means directly;
-  `[Lenovo] firmware interface not reachable from Scarlett (…)` means through its helper task. Which one do
-  you get, and what follows it?
+  `[Lenovo] firmware reached through: Scarlett's helper (protocol 2)` means through its helper, and
+  `[Lenovo] helper connected` follows once it runs. Which one do you get, and what follows it?
+- If you switched to Scarlett control with an older version, does choosing Scarlett again under
+  **Performance control** (one administrator prompt) update the helper? The log then says `protocol 2`.
 - Set a low limit (10 W), a middle one (20 W) and the maximum, in a game that loads the device. Does the power
   draw follow each one? Scarlett's overlay shows the draw; a second tool's reading is even better.
 - Does a limit still hold after a few minutes, after sleep and wake, and after plugging in or unplugging?
-- The log line `[Lenovo] <n> W written, sustained limit reads <n>` should show the value you set.
+- The log line `[Lenovo] <n> W: mode was <m>, reads <n>/<n>/<n> W` should show the value you set.
+- Press Legion L + Y to change Lenovo's mode while a game runs: the log should say
+  `the firmware switched to mode <n> by itself: back to Custom`, and the draw should return to your limit.
 - The firmware's own range, which decides each model's ceiling (the Legion Go S is capped at 30 W until this
   is known). In an administrator PowerShell:
   `Get-CimInstance -Namespace root\WMI -ClassName LENOVO_CAPABILITY_DATA_01 | Where-Object IDs -in 16973568,16908032,17039104,17235712 | Format-Table IDs,MinValue,MaxValue,Step,DefaultValue`
   Run it on battery and again plugged in.
 
-**4. Legion L and Legion R**
+**4. Fan, charge limit and readings**
 
-- With Scarlett in control, does Legion L open the Library and Legion R the in-game menu, from the launcher
+- Full speed: does the fan go to full speed at once, and back to normal on Automatic?
+- Legion Go S only: do Quiet, Balanced and Performance change how loud the fan gets under load? Does Automatic
+  bring back the fan you had before?
+- After sleep and wake, and after Legion L + Y, is the fan setting still in force?
+- Charge limit 80%: does charging stop at 80% when plugged in? Does 100% charge fully again?
+- Do the overlay and Command Center show a temperature and, on a Go S or Go 2, a fan speed that make sense?
+- Switching back to Legion Space: does Legion Space's own fan setting work again?
+
+**5. Legion L and Legion R**
+
+- With Scarlett in control, does Legion L open the in-game menu and Legion R the Library, from the launcher
   and from inside a game?
 - The log lists the controller devices it found (`[AllyButtons] Legion HID: …`) and every press it decoded
   (`[AllyButtons] Legion: LegionL`). If a button does nothing, those lines say why. The Legion Go S is the
   least certain here.
 - Legion Go and Legion Go 2: what happens with one or both controllers detached, and in FPS mode?
+- The back buttons (Y1 to Y3, M1 to M3) and the wheel's click don't do anything yet, but each press should show
+  in the log as `[AllyButtons] Legion: Y1` and so on. Which line does each button give?
+- For anything that shows no line, switch on the developer button log: create an empty file named
+  `dev-button-log` (no extension) in
+  `%LOCALAPPDATA%\Packages\Scarlett_yzt3y8c8yzts0\LocalState\`, then close Scarlett fully and start it again.
+  Every change in the controller's button bytes is then logged as `[AllyButtons] raw legion …`, with what
+  Scarlett made of it. Press each button once, slowly, and send the log. Delete the file to switch it off.
+
+**5. Stick lighting and vibration**
+
+- Settings → Controller → Stick lighting: do the colour, brightness and effect change the lights, through
+  Windows (the default on the Legion Go 2) and with **Set the lights → On the controller**?
+- Adjust vibration (below the controller picture): do Off, Low, Medium and High feel different? Does going
+  back to 100% give the strength you had before?
+- The log lines start with `[Lighting]` and `[Legion]`: each command sent, and whether the controller took it.
 - With Legion Space in control, do both buttons still open Legion Space as usual, with Scarlett staying out
   of the way?
 
-**5. Anything else**
+**6. Enhanced sleep** (Settings → Quick Resume → Enhanced sleep, or Settings → Sleep)
+
+- Turn it on and approve the one-time setup (none is asked if Scarlett control already gave it). Then press the
+  power button: does Scarlett's sleep screen show, does the device sleep, and does it wake with the power button?
+  The first press still sleeps the Windows way: Scarlett listens to that one before it takes the button. Is the
+  hint on the sleep screen under your power button?
+- Set **Controller reconnect after sleep** to **Gamepad only** (Settings → Quick Resume), start a Unity game such
+  as Hollow Knight: Silksong, and sleep from inside it. After waking, does the game come back with the controller
+  working, without crashing? The log lines start with `[Legion] switching the gamepad off` and `[Legion] gamepad on`.
+- While the gamepad is off around sleep, do Legion L, Legion R, the back buttons and the touchpad still work?
+- Download mode, Sleep when idle and Hibernate: do they behave as on the Ally?
+- The diagnostics script lists the Kernel-Power events around a power button press (Sleep and power button), and
+  the XInput gamepad's collection with the interface Scarlett switches (Controllers).
+
+**7. Anything else**
 
 - Anything that felt wrong, slow or risky, even if you can't explain it. Screenshots of setup on the device
   are welcome.

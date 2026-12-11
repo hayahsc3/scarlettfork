@@ -32,6 +32,18 @@ namespace Scarlett.Layout.Rendering
                 _ => null,
             });
 
+        /// <summary>
+        /// The Library's tiles (<c>library.tiles</c>) as games: a game's fields as <see cref="Create"/> gives them, and the
+        /// extra tiles' titles as the grid names them.
+        /// </summary>
+        public static LibraryTileProjection ForLibrary(Func<string?> pausedKey) => new(Create(pausedKey), tag => tag switch
+        {
+            LibraryViewModel.RecentUnlocksTag => L10n.Get("RecentUnlocks"),
+            LibraryViewModel.AddAppTag => L10n.Get("AddAnApp"),
+            LibraryViewModel.AddEmulatedTag => L10n.Get("AddEmulatedGames"),
+            _ => L10n.Get("AddAGame"),
+        });
+
         private static string LastPlayed(Game g) =>
             g.LastPlayed > 0 ? L10n.Get("LastPlayed2") + RelativeTime.Ago(g.LastPlayed) : L10n.Get("NotPlayedYet");
     }

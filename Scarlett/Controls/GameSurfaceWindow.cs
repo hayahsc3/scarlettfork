@@ -97,7 +97,7 @@ namespace Scarlett.Controls
         /// </summary>
         public static event Action? DisplayChanged;
 
-        /// <summary>Where <see cref="ShowOver"/> (or <see cref="ShowSidebar"/>) last put the window, in physical pixels.</summary>
+        /// <summary>Where <see cref="ShowOver"/> (or <see cref="ShowSidebar"/>, <see cref="ShowPopup"/>) last put the window, in physical pixels.</summary>
         public RectInt32 Bounds { get; private set; }
 
         /// <summary>
@@ -111,6 +111,36 @@ namespace Scarlett.Controls
         public UIElement? Content { get => _frame.Child; set => _frame.Child = value; }
         public IntPtr Handle => _hwnd;
         public bool IsOnScreen => !LaunchMonitor.IsCloaked(_hwnd) && LaunchMonitor.IsAlive(_hwnd);
+
+        /// <summary>
+        /// Where the window, the island inside it and its content really are, for the log: a sleep screen that leaves part
+        /// of the display uncovered (seen on a Legion Go 2) shows here which of them is short.
+        /// </summary>
+        public string Describe()
+        {
+            try
+            {
+                GetWindowRect(_hwnd, out var window);
+                GetClientRect(_hwnd, out var client);
+                var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+                GetMonitorInfo(MonitorFromWindow(_hwnd, 2 /* MONITOR_DEFAULTTONEAREST */), ref info);
+                var text = new System.Text.StringBuilder();
+                text.Append($"window {window.Right - window.Left}x{window.Bottom - window.Top} at {window.Left},{window.Top}, client {client.Right}x{client.Bottom}, dpi {GetDpiForWindow(_hwnd)}, ");
+                text.Append($"monitor {info.Monitor.Right - info.Monitor.Left}x{info.Monitor.Bottom - info.Monitor.Top} at {info.Monitor.Left},{info.Monitor.Top}");
+                EnumChildWindows(_hwnd, (child, _) =>
+                {
+                    GetWindowRect(child, out var rect);
+                    text.Append($", child {rect.Right - rect.Left}x{rect.Bottom - rect.Top} at {rect.Left},{rect.Top} dpi {GetDpiForWindow(child)}");
+                    return true;
+                }, IntPtr.Zero);
+                var root = _host.XamlRoot;
+                text.Append(root == null ? ", no XAML root" : $", XAML root {root.Size.Width:0.##}x{root.Size.Height:0.##} at scale {root.RasterizationScale:0.###}");
+                text.Append($", host {_host.ActualWidth:0.##}x{_host.ActualHeight:0.##}");
+                if (_frame.Child is FrameworkElement content) text.Append($", content {content.ActualWidth:0.##}x{content.ActualHeight:0.##}");
+                return text.ToString();
+            }
+            catch (Exception ex) { return "not readable: " + ex.Message; }
+        }
 
         public void ShowOver(IntPtr targetWindow)
         {
@@ -141,6 +171,7 @@ namespace Scarlett.Controls
             int w = Math.Min(bounds.Width, (int)Math.Round(width * pixels)), h = Math.Min(bounds.Height, (int)Math.Round(height * pixels));
             var (x, y) = Services.Library.AchievementPopupLook.Place(position, bounds.X, bounds.Y, bounds.Width, bounds.Height, w, h,
                 (int)Math.Round(edge * pixels), (int)Math.Round(side * pixels));
+            Bounds = new RectInt32(x, y, w, h);
             SetWindowPos(_hwnd, TopmostWindow, x, y, w, h, NoActivateFlag);
             _source.SiteBridge.MoveAndResize(new RectInt32(0, 0, w, h));
             _source.SiteBridge.Show();
@@ -261,5 +292,17 @@ namespace Scarlett.Controls
         [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
         [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
         [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
+        [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out NativeRect rect);
+        [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+        [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumChildProcedure procedure, IntPtr lParam);
+        private delegate bool EnumChildProcedure(IntPtr hwnd, IntPtr lParam);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public uint Flags; }
     }
 }

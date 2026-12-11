@@ -114,6 +114,14 @@ namespace Scarlett.Layout.Rendering
     /// trailing node after them. The items are drawn again when the items feed changes; a new pick only moves the
     /// <c>selected</c> and <c>focused</c> states. At most <see cref="LayoutLimits.MaxListItems"/> items are drawn: no
     /// virtualisation yet, as Home's row has at most 30 games.
+    /// <para>
+    /// How the cursor shows (docs/layout-renderer.md, choice 8): with <c>snap</c> only the picked item's <c>focused</c>
+    /// state does (and the trailing node's own ring); with <c>glide</c> the list also draws one ring in the highlight's
+    /// color over the picked item, which slides to the next pick as the settings lists' highlight does (a translation
+    /// transition over <see cref="Motion.Fast"/>, run by the compositor). The ring is moved only when the pick or the
+    /// items change, so it costs nothing while the cursor rests; it shows and hides at once, so between regions the
+    /// cursor snaps.
+    /// </para>
     /// </summary>
     internal sealed class LayoutList : IDisposable
     {
@@ -122,20 +130,43 @@ namespace Scarlett.Layout.Rendering
         private readonly List<TemplateInstance> _items = new();
         private readonly FrameworkElement? _trailing;
         private readonly Border? _trailingRing;
+        private readonly Border? _glideRing;
         private readonly IReadOnlyList<TemplateHost> _trailingHosts;
         private readonly string _where;
         private int _total, _selected = -1;
-        private bool _cursor, _warned;
+        private bool _cursor, _warned, _ringPlaced;
 
-        public LayoutList(PlanOrientation? orientation, double? spacing, Func<object?, TemplateInstance?> build, FrameworkElement? trailing,
+        public LayoutList(PlanOrientation? orientation, double? spacing, bool glide, Func<object?, TemplateInstance?> build, FrameworkElement? trailing,
             IReadOnlyList<TemplateHost> trailingHosts, string where)
         {
             bool across = orientation == PlanOrientation.Horizontal;
             _panel = new StackPanel { Orientation = across ? Orientation.Horizontal : Orientation.Vertical };
             if (spacing is double gap) _panel.Spacing = gap;
+            UIElement content = _panel;
+            if (glide)
+            {
+                // The ring lies over the items, on the picked one's bounds, so the scroll never cuts it off.
+                _glideRing = new Border
+                {
+                    IsHitTestVisible = false,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    BorderThickness = Shape.FocusRingThickness,
+                    CornerRadius = new CornerRadius(Shape.RadiusMedium),
+                    BorderBrush = Palette.FocusRingBrush,
+                    Opacity = 0,
+                    TranslationTransition = new Vector3Transition { Duration = Motion.Fast },
+                };
+                var layer = new Grid();
+                layer.Children.Add(_panel);
+                layer.Children.Add(_glideRing);
+                // Placed again once the items are laid out (and whenever their sizes change), without the slide.
+                _panel.SizeChanged += (_, _) => PlaceRing(animate: false);
+                content = layer;
+            }
             Element = new ScrollViewer
             {
-                Content = _panel,
+                Content = content,
                 IsTabStop = false,
                 HorizontalScrollMode = across ? ScrollMode.Enabled : ScrollMode.Disabled,
                 HorizontalScrollBarVisibility = across ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled,
@@ -148,11 +179,15 @@ namespace Scarlett.Layout.Rendering
             _where = where;
             if (trailing != null)
             {
-                // The trailing node shows the highlight's ring when it is picked and the list has the cursor.
-                _trailingRing = LayoutStates.Ring(Shape.RadiusMedium);
+                // The trailing node shows the highlight's ring when it is picked and the list has the cursor: its own
+                // when the list snaps, the list's sliding one when it glides.
                 var host = new Grid();
                 host.Children.Add(trailing);
-                host.Children.Add(_trailingRing);
+                if (!glide)
+                {
+                    _trailingRing = LayoutStates.Ring(Shape.RadiusMedium);
+                    host.Children.Add(_trailingRing);
+                }
                 _trailing = host;
             }
         }
@@ -160,8 +195,12 @@ namespace Scarlett.Layout.Rendering
         public ScrollViewer Element { get; }
 
         /// <summary>Draws the items again from the items feed's value.</summary>
-        public void ShowItems(object? value)
+        public void ShowItems(object? value) => ShowItems(value, _selected);
+
+        /// <summary>Draws the items again from the items feed's value, with the item at <paramref name="selected"/> picked (a list that keeps its own pick).</summary>
+        public void ShowItems(object? value, int selected)
         {
+            _selected = selected;
             foreach (var item in _items) item.Dispose();
             _items.Clear();
             _panel.Children.Clear();
@@ -183,24 +222,29 @@ namespace Scarlett.Layout.Rendering
             if (_trailing != null) _panel.Children.Add(_trailing);
             Mark(_selected, true);
             BringIntoView(animate: false);
+            PlaceRing(animate: false);
         }
 
         /// <summary>Moves the pick to the selected feed's value (a place in the list, the item count for the trailing node).</summary>
-        public void Select(object? value)
+        public void Select(object? value) => SelectAt(value is int i ? i : -1);
+
+        /// <summary>Moves the pick to the item at <paramref name="index"/>: its states follow, it scrolls into view and the gliding ring slides to it.</summary>
+        public void SelectAt(int index)
         {
-            int index = value is int i ? i : -1;
             if (index == _selected) return;
             Mark(_selected, false);
             _selected = index;
             Mark(_selected, true);
             BringIntoView(animate: true);
+            PlaceRing(animate: true);
         }
 
-        /// <summary>The list has the cursor, or no longer: the picked item's <c>focused</c> state follows.</summary>
+        /// <summary>The list has the cursor, or no longer: the picked item's <c>focused</c> state follows, and the gliding ring shows or hides at once.</summary>
         public void ShowCursor(bool on)
         {
             _cursor = on;
             Mark(_selected, true);
+            PlaceRing(animate: false);
         }
 
         private void Mark(int index, bool picked)
@@ -212,7 +256,7 @@ namespace Scarlett.Layout.Rendering
             }
             else if (index == _total && _trailing != null)
             {
-                _trailingRing!.BorderBrush = picked && _cursor ? Palette.FocusRingBrush : LayoutStates.NoRing;
+                if (_trailingRing != null) _trailingRing.BorderBrush = picked && _cursor ? Palette.FocusRingBrush : LayoutStates.NoRing;
                 foreach (var host in _trailingHosts)
                 {
                     host.Set(LayoutCatalog.Selected, picked);
@@ -221,11 +265,47 @@ namespace Scarlett.Layout.Rendering
             }
         }
 
+        private FrameworkElement? Picked => _selected >= 0 && _selected < _items.Count ? _items[_selected].Root : _selected == _total ? _trailing : null;
+
         private void BringIntoView(bool animate)
         {
-            FrameworkElement? picked = _selected >= 0 && _selected < _items.Count ? _items[_selected].Root : _selected == _total ? _trailing : null;
+            var picked = Picked;
             if (picked == null || picked.XamlRoot == null) return;
             picked.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = animate });
+        }
+
+        /// <summary>
+        /// Puts the gliding ring on the picked item: sliding there from where it was with <paramref name="animate"/> once
+        /// it has been placed, otherwise at once. It shows only while the list has the cursor. Nothing happens for a list
+        /// that snaps, or before the items are laid out (the panel's size change places it then).
+        /// </summary>
+        private void PlaceRing(bool animate)
+        {
+            if (_glideRing == null) return;
+            var picked = Picked;
+            bool laidOut = picked != null && picked.ActualHeight > 0;
+            _glideRing.Opacity = _cursor && laidOut ? 1 : 0;
+            if (!laidOut) return;
+            Windows.Foundation.Point at;
+            try { at = picked!.TransformToVisual(_panel).TransformPoint(default); }
+            catch { return; } // not in the panel's tree yet
+            _glideRing.Width = picked.ActualWidth;
+            _glideRing.Height = picked.ActualHeight;
+            var to = new System.Numerics.Vector3((float)at.X, (float)at.Y, 0);
+            if (_glideRing.Translation == to) return;
+            if (animate && _ringPlaced)
+            {
+                _glideRing.Translation = to;
+            }
+            else
+            {
+                // Without its transition for this one change, so the ring is there at once.
+                var slide = _glideRing.TranslationTransition;
+                _glideRing.TranslationTransition = null;
+                _glideRing.Translation = to;
+                _glideRing.TranslationTransition = slide;
+            }
+            _ringPlaced = true;
         }
 
         public void Dispose()
@@ -237,17 +317,17 @@ namespace Scarlett.Layout.Rendering
     }
 
     /// <summary>
-    /// An <c>image</c> node's picture: an item's art, found through ArtworkService off the UI thread and decoded at the
-    /// size the node is drawn at, over the placeholder color until it is in. Released (and anything still on its way
-    /// dropped) when the node leaves the tree.
+    /// An <c>image</c> node's picture: an item's art, found through ArtworkService off the UI thread (a library game's by
+    /// shape, a store's or a service's by its address, into the same cache) and decoded at the size the node is drawn
+    /// at, over the placeholder color until it is in. Released (and anything still on its way dropped) when the node
+    /// leaves the tree.
     /// </summary>
     internal sealed class ArtSlot : IDisposable
     {
         private readonly Border _frame, _picture;
         private readonly Stretch _stretch;
         private readonly double? _width, _height;
-        private object? _item;
-        private ItemArt? _art;
+        private ArtSource? _art;
         private int _request;
         private bool _closed, _waiting;
 
@@ -260,15 +340,14 @@ namespace Scarlett.Layout.Rendering
             _height = height;
         }
 
-        /// <summary>Shows <paramref name="art"/> of <paramref name="item"/>, or only the placeholder when there is none to show.</summary>
-        public void Show(object? item, ItemArt? art)
+        /// <summary>Shows the art <paramref name="art"/> names, or only the placeholder when there is none to show.</summary>
+        public void Show(ArtSource? art)
         {
             if (_closed) return;
             _request++;
             Clear();
-            _item = item;
-            _art = art;
-            if (item is not Game || art == null) return;
+            _art = art is { Game: not null } or { Url: not null } ? art : null;
+            if (_art == null) return;
             if (DecodeSize() == null)
             {
                 // Not laid out yet and no size written: load once the node has its size.
@@ -287,7 +366,7 @@ namespace Scarlett.Layout.Rendering
             if (e.NewSize.Width <= 0 && e.NewSize.Height <= 0) return;
             _frame.SizeChanged -= OnSized;
             _waiting = false;
-            if (!_closed && _item is Game && _art != null) Load();
+            if (!_closed && _art != null) Load();
         }
 
         /// <summary>The node's size in screen pixels: as written, otherwise as laid out; null before either is known.</summary>
@@ -299,30 +378,38 @@ namespace Scarlett.Layout.Rendering
             return ((int)Math.Ceiling(Math.Max(0, width) * scale), (int)Math.Ceiling(Math.Max(0, height) * scale));
         }
 
-        private void Load()
-        {
-            var game = (Game)_item!;
-            var kind = _art switch
-            {
-                ItemArt.Cover => ArtKind.Cover,
-                ItemArt.Wide => ArtKind.Landscape,
-                ItemArt.Square => ArtKind.Square,
-                _ => ArtKind.Logo,
-            };
-            _ = LoadAsync(game, kind, _request, DecodeSize()!.Value);
-        }
+        private void Load() => _ = LoadAsync(_art!, _request, DecodeSize()!.Value);
 
-        private async Task LoadAsync(Game game, ArtKind kind, int request, (int Width, int Height) size)
+        private static ArtKind KindOf(ItemArt art) => art switch
         {
+            ItemArt.Cover => ArtKind.Cover,
+            ItemArt.Wide => ArtKind.Landscape,
+            ItemArt.Square => ArtKind.Square,
+            ItemArt.Icon => ArtKind.Icon,
+            _ => ArtKind.Logo,
+        };
+
+        /// <summary>Finds the file: a library game's art by shape, a friend's picture by its address, a store's art by its address or its name.</summary>
+        private static Task<string?> Find(ArtSource art) => art switch
+        {
+            { Game: Game game } => ArtworkService.GetAsync(game, KindOf(art.Kind)),
+            { Kind: ItemArt.Avatar, Url: string url } => ArtworkService.GetUrlAsync(url, art.CacheKey ?? url),
+            { Url: string url } => ArtworkService.StoreArtAsync(url, art.Title ?? "", KindOf(art.Kind), art.CacheKey ?? url),
+            _ => Task.FromResult<string?>(null),
+        };
+
+        private async Task LoadAsync(ArtSource art, int request, (int Width, int Height) size)
+        {
+            string what = art.Game?.Key ?? art.CacheKey ?? "an item";
             string? path;
             try
             {
                 // Finding art can read the disk and the network: never on the UI thread.
-                path = await Task.Run(() => ArtworkService.GetAsync(game, kind));
+                path = await Task.Run(() => Find(art));
             }
             catch (Exception ex)
             {
-                DebugLogger.Log($"[Layout] art for {game.Key} couldn't be found: {ex.Message}");
+                DebugLogger.Log($"[Layout] art for {what} couldn't be found: {ex.Message}");
                 return;
             }
             if (path == null) return;
@@ -340,7 +427,7 @@ namespace Scarlett.Layout.Rendering
                 }
                 catch (Exception ex)
                 {
-                    DebugLogger.Log($"[Layout] art for {game.Key} couldn't be shown: {ex.Message}");
+                    DebugLogger.Log($"[Layout] art for {what} couldn't be shown: {ex.Message}");
                 }
             });
         }

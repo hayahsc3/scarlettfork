@@ -4,9 +4,11 @@ using System.Text.Json.Serialization;
 namespace Scarlett.Models
 {
     /// <summary>
-    /// What one slot of a device button does (see <see cref="Scarlett.Services.DeviceButtons"/>). Exactly one of the two
-    /// is set: a keyboard key or combination (a KeyCombo value), or an action id ("none", "menu", "widget", "library",
-    /// or a HoldShortcuts action such as "taskview"). A value this version doesn't know counts as not set.
+    /// What one slot of a device button does (see <see cref="Scarlett.Services.DeviceButtons"/>). Exactly one of the three
+    /// is set: a keyboard key or combination (a KeyCombo value), a controller button (a back button the controller
+    /// itself sends as a gamepad button), or an action id ("none", "menu", "widget", "library", or a HoldShortcuts
+    /// action such as "taskview"). A value this version doesn't know, or a controller button on a button that can't
+    /// send one, counts as not set.
     /// </summary>
     public sealed class DeviceButtonFunction
     {
@@ -16,9 +18,12 @@ namespace Scarlett.Models
         /// <summary>Action id, null = none ("none" = the slot does nothing).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Action { get; set; }
+        /// <summary>A gamepad button by its GamepadInputId name ("A", "LB", "DPadUp", "View"), null = none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Pad { get; set; }
     }
 
-    /// <summary>One device button's press and hold in one map. Null: not set in this map (the base map, or the default, applies).</summary>
+    /// <summary>One device button's press and hold in one map. Null: not set in this map (the level before it, or the default, applies).</summary>
     public sealed class DeviceButtonSlots
     {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -30,15 +35,32 @@ namespace Scarlett.Models
     /// <summary>
     /// The device buttons' maps (the Ally's Command Center / Armoury Crate / Library buttons, the Legion Go's Legion L
     /// and R), keyed by button ("library", "commandCenter": the HoldShortcuts slot ids; "xbox": the Xbox Allys' Xbox
-    /// button). Two base maps, In games (a game or app from the library is in front) and Outside games; a game's or
-    /// app's own map (by its key) overrides either per button and per slot; one global secondary per button, performed
-    /// while a back paddle set to Secondary function is held. Only what differs from the defaults is kept. Replaced as a whole, never changed in place.
+    /// button). Three levels, each overriding the one before per button and per slot: Global (used everywhere), In games
+    /// (a game or app from the library is in front) and a game's or app's own map (by its key). One global secondary
+    /// per button, performed while a back paddle (or, on a Legion Go, a back button in <see cref="LayerButtons"/>) set to
+    /// Secondary function is held. Global keeps only what differs from
+    /// the defaults; In games and a game's map keep every value set in them, since "not set" there means "use the level
+    /// before". Replaced as a whole, never changed in place.
     /// </summary>
     public sealed class DeviceButtonSettings
     {
+        /// <summary>
+        /// How these maps are to be read (DeviceButtons.CurrentVersion). 0, or absent: saved by a build with an Outside
+        /// games map instead of Global, which DeviceButtons.Upgrade turns into this one on load.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int Version { get; set; }
         public Dictionary<string, DeviceButtonSlots> InGames { get; set; } = new();
-        public Dictionary<string, DeviceButtonSlots> OutsideGames { get; set; } = new();
+        /// <summary>The Global map, saved under the name the Outside games map had, which it replaces.</summary>
+        [JsonPropertyName("OutsideGames")]
+        public Dictionary<string, DeviceButtonSlots> Global { get; set; } = new();
         public Dictionary<string, Dictionary<string, DeviceButtonSlots>> Games { get; set; } = new();
         public Dictionary<string, DeviceButtonFunction> Secondary { get; set; } = new();
+        /// <summary>
+        /// The back buttons (by id: "y1", "m3"…) that hold the secondary layer, the Secondary function role of a Legion
+        /// Go's back buttons. One list for every map; such a button does nothing else while it has the role, and its
+        /// own presses in the maps are kept for when the role is removed.
+        /// </summary>
+        public List<string> LayerButtons { get; set; } = new();
     }
 }

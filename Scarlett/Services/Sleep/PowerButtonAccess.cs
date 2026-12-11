@@ -36,8 +36,8 @@ namespace Scarlett.Services.Sleep
     }
 
     /// <summary>
-    /// The pure part of letting Enhanced sleep follow the power button on the ROG Allys without an Xbox button, where
-    /// the button never reaches raw input and the daemon reads Windows' power events instead (Microsoft-Windows-Kernel-Power,
+    /// The pure part of letting Enhanced sleep follow the power button on the ROG Allys without an Xbox button and the
+    /// Legion Go line-up, where the button never reaches raw input and the daemon reads Windows' power events instead (Microsoft-Windows-Kernel-Power,
     /// <c>PowerButtonTrace</c>). Windows lets only SYSTEM and Administrators turn those events on. Its rule for
     /// them is a binary security descriptor in the registry (<see cref="SecurityKey"/>, value <see cref="ProviderValue"/>);
     /// one more entry in it, allowing "Performance Log Users" the right to turn the provider on (<see cref="EnableRight"/>),
@@ -177,12 +177,15 @@ namespace Scarlett.Services.Sleep
         /// (all done), <see cref="FpsSetup.NotMemberExit"/> (the group failed), <see cref="FpsSetup.GrantFailedExit"/>
         /// (only the permission failed) or <see cref="FpsSetup.NeitherExit"/>. The trace rules don't change the exit
         /// code: the app probes the trace afterwards, which is the frame counter's answer.
+        /// <paramref name="part"/> runs after all of that and before the exit: another set-up riding along in the same
+        /// prompt (download mode's screen-off, PanelOffSetupScript.RideAlongScript), which never exits and never throws.
+        /// Empty, the script is exactly what it was without it.
         /// </summary>
-        internal static string SetupScript(string playerSid, bool grant) => $$"""
+        internal static string SetupScript(string playerSid, bool grant, string part = "") => $$"""
             $ErrorActionPreference = 'Stop'
             {{FpsSetup.MemberFragment(playerSid)}}
             {{FpsSetup.TraceFragment(playerSid)}}
-            {{(grant ? GrantFragment() : "$grantOk = $true")}}
+            {{(grant ? GrantFragment() : "$grantOk = $true")}}{{(part.Length > 0 ? "\n" + part : "")}}
             if ($memberOk -and $grantOk) { exit {{FpsSetup.MemberExit}} }
             if ($memberOk) { exit {{FpsSetup.GrantFailedExit}} }
             if ($grantOk) { exit {{FpsSetup.NotMemberExit}} }
@@ -269,11 +272,13 @@ namespace Scarlett.Services.Sleep
         }
 
         /// <summary>
-        /// Whether the daemon has to read Windows' power events on this device: an Ally whose button raw input is not
-        /// known to hear (<see cref="PowerButtonOwnership.IsTrusted"/>), or the developer override.
+        /// Whether the daemon has to read Windows' power events on this device: one of the handhelds whose button may only
+        /// be seen that way (<paramref name="traceFamily"/>: IPowerButton.NeedsTraceFamily, the Allys and the Legion Go
+        /// line-up) and whose button raw input is not known to hear (<see cref="PowerButtonOwnership.IsTrusted"/>), or the
+        /// developer override.
         /// </summary>
-        internal static bool NeedsTrace(bool isAlly, bool? modelHasXboxButton, bool traceOverride) =>
-            traceOverride || (isAlly && !PowerButtonOwnership.IsTrusted(modelHasXboxButton, traceOverride));
+        internal static bool NeedsTrace(bool traceFamily, bool? modelHasXboxButton, bool traceOverride) =>
+            traceOverride || (traceFamily && !PowerButtonOwnership.IsTrusted(modelHasXboxButton, traceOverride));
 
         /// <summary>
         /// Where Enhanced sleep stands. <paramref name="needsTrace"/>: <see cref="NeedsTrace"/>. <paramref name="daemon"/>:

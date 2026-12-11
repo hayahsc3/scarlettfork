@@ -62,46 +62,132 @@ namespace Scarlett.Pages
         {
             InitializeComponent();
             // The frame goes where Scarlett Default's layout puts it, first, before anything reads where its pieces are.
-            var frameParts = new Dictionary<string, FrameworkElement>
+            _shellParts = new Dictionary<string, FrameworkElement>
             {
                 [ShellLayout.Backdrop] = ShellBackdrop, [ShellLayout.Content] = ShellContent, [ShellLayout.Profile] = HeaderProfile,
                 [ShellLayout.Downloads] = DownloadIndicator, [ShellLayout.Settings] = HeaderSettings, [ShellLayout.Power] = HeaderPower,
             };
-            var shell = ShellArrangement.Arrange(ShellFrame, frameParts,
-                new Dictionary<string, FrameworkElement>
-                {
-                    [ShellLayout.Tabs] = HeaderTabs, [ShellLayout.Status] = BatteryPanel, [ShellLayout.Clock] = ClockText, [ShellLayout.Hints] = FooterHints,
-                });
-            MakeFocus(shell.Layout?.Plan, frameParts);
+            _shellSmart = new Dictionary<string, FrameworkElement>
+            {
+                [ShellLayout.Tabs] = HeaderTabs, [ShellLayout.Status] = BatteryPanel, [ShellLayout.Clock] = ClockText, [ShellLayout.Hints] = FooterHints,
+            };
+            // Every screen gets its layouts' tv variant on a living-room PC; the profile is read once, here.
+            var shell = _shellArranged = ShellArrangement.Arrange(ShellFrame, _shellParts, _shellSmart,
+                DeviceProfile.IsLivingRoom ? LayoutDevice.LivingRoom : LayoutDevice.Handheld);
+            MakeFocus(shell.Layout?.Plan);
+            // Every other screen is arranged once, below, from the theme the frame and Home are drawn from at start (a
+            // development theme in a Debug build) where it has a usable layout of its own, otherwise from Scarlett Default's.
+            var layouts = _layouts = new LayoutSources(shell.ScarlettDefault, StartTheme(shell.ScarlettDefault));
             _panels = new PanelStack(PanelHost, Scrim, _surfaces, FocusTopScreen);
-            _settings = new SettingsSurface(this, _panels, _contributions);
+            // Panels and Settings are drawn from their layouts each time one opens; the layouts are resolved once, here.
+            PanelArrangement.Resolve(layouts);
+            _settings = new SettingsSurface(this, _panels, _contributions, SettingsArrangement.Resolve(layouts));
             _textEntry = new TextEntry(this, _settings);
-            _controlSwitch = new ControlSwitchSurface(_surfaces, Root, Toast, () => Focus(FocusState.Programmatic));
+            _controlSwitch = new ControlSwitchSurface(_surfaces, Root, () => Focus(FocusState.Programmatic));
+            _notice = new ShellNotice(DispatcherQueue);
+            IdleSleepNotice.CoverChanged += _notice.SetCovered;
             _input = new ControllerInput(DispatcherQueue);
             _input.Pressed += OnPad;
+            // The screens show a PlayStation pad's own buttons while one is connected (Services\PadFace.cs).
+            PadFace.Changed += OnPadFaceChanged;
+            Unloaded += (_, _) => PadFace.Changed -= OnPadFaceChanged;
+            ApplyButtonFaces();
             // Before the screens are made, so a changed setting is applied before they follow it.
             ApplyChangedSettings();
             _friendsFeed = new FriendsFeed(LoadSteamSessionAsync);
-            _homeFeed = new HomeFeed(text => ShowToast(text));
+            _homeFeed = new HomeFeed(text => ShowToast(text, NoticeKind.Error));
             _gamePassFeed = new GamePassFeed();
             _storeFeed = new StoreFeed(_gamePassFeed.CatalogAsync, GamePassFeed.InstalledIds);
+            // Each tab's parts and controls go where its layout puts them as soon as its model is made, before its code
+            // uses any of them; a theme's own layout can bind the model's feeds and actions and its items' fields, which
+            // are made only when the layout reads one.
             _gamePassSurface = new GamePassSurface(this, _gamePassFeed, _storeFeed, GamePassView, GpCountText, GpAllGames, GamePassSearch,
-                GpShelves, GpSearchResults, GpLoading, GpLoadingSpinner);
-            _storeSurface = new StoreSurface(this, _storeFeed, StoreView, StoreHeaderTitle, StoreInfoText, StoreSearchFrame, StoreSearchBox, StoreShelves);
+                GpShelves, GpSearchResults, GpLoading, GpLoadingSpinner, (model, items) =>
+                    SurfaceArrangement.Arrange(GamePassLayout.Surface, layouts, GamePassLayout.Resolve, GamePassLayout.LastResort, GamePassView,
+                        new SurfaceBinding
+                        {
+                            Model = model,
+                            ItemsFrom = items,
+                            Parts = new Dictionary<string, FrameworkElement>
+                            {
+                                [GamePassLayout.Title] = GpTitleText, [GamePassLayout.Count] = GpCountText, [GamePassLayout.AllGames] = GpAllGames,
+                                [GamePassLayout.Results] = GpSearchResults, [GamePassLayout.Loading] = GpLoading,
+                            },
+                            Smart = new Dictionary<string, FrameworkElement> { [GamePassLayout.Search] = GamePassSearch, [GamePassLayout.Shelves] = GpShelves },
+                            Dispatcher = DispatcherQueue,
+                        }));
+            _storeSurface = new StoreSurface(this, _storeFeed, StoreView, StoreHeaderTitle, StoreInfoText, StoreSearchFrame, StoreSearchBox, StoreShelves,
+                (model, items) => SurfaceArrangement.Arrange(StoreLayout.Surface, layouts, StoreLayout.Resolve, StoreLayout.LastResort, StoreView,
+                    new SurfaceBinding
+                    {
+                        Model = model,
+                        ItemsFrom = items,
+                        Parts = new Dictionary<string, FrameworkElement> { [StoreLayout.Title] = StoreHeaderTitle, [StoreLayout.Status] = StoreInfoText },
+                        Smart = new Dictionary<string, FrameworkElement> { [StoreLayout.Search] = StoreSearchFrame, [StoreLayout.Shelves] = StoreShelves },
+                        Dispatcher = DispatcherQueue,
+                    }));
             _libraryFeed = new LibraryFeed();
             _librarySurface = new LibrarySurface(this, _libraryFeed, _contributions, LibraryView, LibRail, LibRailIndicator, LibCountText, LibrarySearch,
-                SortHint, SortText, LibGrid, DownloadsScroll, DownloadsList);
+                SortHint, SortText, LibGrid, DownloadsScroll, DownloadsList, model =>
+                    SurfaceArrangement.Arrange(LibraryLayout.Surface, layouts, LibraryLayout.Resolve, LibraryLayout.LastResort, LibraryView,
+                        new SurfaceBinding
+                        {
+                            Model = model,
+                            // The tiles' games in Home's own words, with the game Scarlett paused before going Home.
+                            ItemsFrom = () => GameFields.ForLibrary(() => _homeFeed.PausedKey),
+                            Parts = new Dictionary<string, FrameworkElement>
+                            {
+                                [LibraryLayout.Count] = LibCountText, [LibraryLayout.Sort] = SortHint, [LibraryLayout.Downloads] = DownloadsScroll,
+                            },
+                            Smart = new Dictionary<string, FrameworkElement>
+                            {
+                                [LibraryLayout.Rail] = LibRailPanel, [LibraryLayout.Search] = LibrarySearch, [LibraryLayout.Grid] = LibGrid,
+                            },
+                            Dispatcher = DispatcherQueue,
+                        }));
+            // The game page's parts go where its layout puts them, before its code uses any of them.
+            var gamePage = SurfaceArrangement.Arrange(GamePageLayout.Surface, layouts, GamePageLayout.Resolve, GamePageLayout.LastResort,
+                GamePageOverlay, new SurfaceBinding
+                {
+                    Parts = new Dictionary<string, FrameworkElement>
+                    {
+                        [GamePageLayout.Art] = GpArtLayer, [GamePageLayout.Back] = GpBack, [GamePageLayout.Title] = GpTitleBlock,
+                        [GamePageLayout.Buttons] = GpActions, [GamePageLayout.Download] = GpDownload, [GamePageLayout.Launch] = GpLaunch,
+                        [GamePageLayout.Description] = GpAbout, [GamePageLayout.Media] = GpMediaBlock,
+                    },
+                    Smart = new Dictionary<string, FrameworkElement> { [GamePageLayout.Hints] = GpHints },
+                    Dispatcher = DispatcherQueue,
+                });
+            // And the media viewer's, which the game page makes.
+            SurfaceArrangement.Arrange(MediaViewerLayout.Surface, layouts, MediaViewerLayout.Resolve, MediaViewerLayout.LastResort,
+                MediaViewer, new SurfaceBinding
+                {
+                    Parts = new Dictionary<string, FrameworkElement> { [MediaViewerLayout.Stage] = MediaStage },
+                    Smart = new Dictionary<string, FrameworkElement> { [MediaViewerLayout.Hints] = MediaHints },
+                    Dispatcher = DispatcherQueue,
+                });
             _gamePage = new GamePageSurface(this, _contributions, _libraryFeed, _storeFeed, new GamePageParts
             {
-                GamePageOverlay = GamePageOverlay, GpArt = GpArt, GpLogo = GpLogo, GpBack = GpBack, GpBackText = GpBackText,
+                GamePageOverlay = GamePageOverlay, GpArtHost = GpArtHost, GpArt = GpArt, GpLogo = GpLogo, GpBack = GpBack, GpBackText = GpBackText,
                 GpTitle = GpTitle, GpStatus = GpStatus, GpChips = GpChips, GpActions = GpActions, GpPrimary = GpPrimary,
                 GpPrimaryGlyph = GpPrimaryGlyph, GpPrimaryGlyphText = GpPrimaryGlyphText, GpPrimaryText = GpPrimaryText,
                 GpStore = GpStore, GpStoreIcon = GpStoreIcon, GpStoreText = GpStoreText, GpMore = GpMore, GpDownload = GpDownload,
                 GpDlTitle = GpDlTitle, GpDlDetail = GpDlDetail, GpDlBar = GpDlBar, GpDlPause = GpDlPause, GpDlPauseText = GpDlPauseText,
-                GpDlCancel = GpDlCancel, GpLaunch = GpLaunch, GpDetails = GpDetails, GpDescFrame = GpDescFrame,
+                GpDlCancel = GpDlCancel, GpLaunch = GpLaunch, GpAbout = GpAbout, GpMediaBlock = GpMediaBlock, GpDescFrame = GpDescFrame,
                 GpDescScroll = GpDescScroll, GpDesc = GpDesc, GpMediaLabel = GpMediaLabel, GpMedia = GpMedia, GpHints = GpHints,
                 MediaViewer = MediaViewer, MediaImage = MediaImage, MediaVideoHost = MediaVideoHost,
-            });
+            }, gamePage?.Plan ?? GamePageLayout.LastResort());
+            // The loading screen's parts go where its layout puts them, inside the game page's place for it.
+            SurfaceArrangement.Arrange(LaunchLayout.Surface, layouts, LaunchLayout.Resolve, LaunchLayout.LastResort, GpLaunch,
+                new SurfaceBinding
+                {
+                    Parts = new Dictionary<string, FrameworkElement>
+                    {
+                        [LaunchLayout.Stage] = GpStageText, [LaunchLayout.Progress] = GpStageBar, [LaunchLayout.Prompt] = GpPromptCard,
+                        [LaunchLayout.Hint] = GpHint,
+                    },
+                    Dispatcher = DispatcherQueue,
+                });
             _launch = new LaunchSurface(this, _gamePage, _homeFeed, new LaunchParts
             {
                 Root = Root, GamePageOverlay = GamePageOverlay, GpStageText = GpStageText, GpStageBar = GpStageBar,
@@ -120,7 +206,7 @@ namespace Scarlett.Pages
             };
             _homeArranged = HomeArrangement.Arrange(HomeView, _homeParts, RowHost, shell.ScarlettDefault);
             var heroPanel = _homeArranged.Hero;
-            _homeSurface = new HomeSurface(this, _homeFeed, _friendsFeed, new HomeParts
+            _homeSurface = new HomeSurface(this, _homeFeed, _friendsFeed, _contributions, new HomeParts
             {
                 Root = Root, HomeView = HomeView, HeroHost = HeroHost, HeroA = HeroA, HeroB = HeroB, DockScrim = DockScrim,
                 HeroPanel = heroPanel, HeroSourcePill = HeroSourcePill, HeroSource = HeroSource, HeroLogoBox = HeroLogoBox,
@@ -132,7 +218,10 @@ namespace Scarlett.Pages
             });
             _gameMenu = new GameMenuSurface(this, _homeFeed, _homeSurface, _livingRoom, new GameMenuParts
             {
-                Root = Root, Toast = Toast, ToastText = ToastText, WelcomeTour = WelcomeTour,
+                Root = Root, WelcomeTour = WelcomeTour,
+                // The menu builds its view each time it opens: its layout is resolved once here and drawn then.
+                MenuLayout = MenuArrangement.Resolve(GameMenuLayout.Surface, layouts, GameMenuLayout.Resolve, GameMenuLayout.LastResort, DispatcherQueue),
+                CardLayout = MenuArrangement.Resolve(QuickAccessLayout.Surface, layouts, QuickAccessLayout.Resolve, QuickAccessLayout.LastResort, DispatcherQueue),
             });
             // Its pages open in Settings or on the menu; its categories are registered below.
             _controllerPages = new ControllerPages(this, _settings);
@@ -175,10 +264,9 @@ namespace Scarlett.Pages
             // transitions: an element with one doesn't give its visual out.
             _viewFades = _views.Select((view, i) => new LayerFade(view, shown: i == 0, aside: TabAside(right: true), away: () => TabFadedOut(i))).ToArray();
             _homeBackdropFade = new LayerFade(HomeBackdrop, shown: true);
-            foreach (var el in new UIElement[] { PlainBackdrop, Scrim, Toast })
+            foreach (var el in new UIElement[] { PlainBackdrop, Scrim })
                 el.OpacityTransition = new ScalarTransition { Duration = fade };
             InitAmbient();
-            StoreRailIndicator.TranslationTransition = new Vector3Transition { Duration = Motion.Normal };
 
             // Icons, as the in-game menu's tabs: the current one at full strength, the others dimmed.
             foreach (var tab in _tabs)
@@ -238,9 +326,9 @@ namespace Scarlett.Pages
             Services.Downloads.DownloadManager.Changed += OnDownloadsChanged;
             Services.Downloads.DownloadManager.Finished += job =>
             {
-                if (job.State == Services.Downloads.DownloadState.Done) ShowToast(L10n.Format("0IsReadyToPlay", job.Title), ms: 4000);
-                else if (job.Failure == Services.Downloads.DownloadFailure.DiskSpace) ShowToast(L10n.Format("DownloadFailedDiskSpace", job.Title), ms: 6000);
-                else ShowToast(L10n.Format("0CouldnTBeInstalled", job.Title), ms: 4000);
+                if (job.State == Services.Downloads.DownloadState.Done) ShowToast(L10n.Format("0IsReadyToPlay", job.Title));
+                else if (job.Failure == Services.Downloads.DownloadFailure.DiskSpace) ShowToast(L10n.Format("DownloadFailedDiskSpace", job.Title), NoticeKind.Error);
+                else ShowToast(L10n.Format("0CouldnTBeInstalled", job.Title), NoticeKind.Error);
             };
             ApplySettings();
             LibraryService.Changed += () => DispatcherQueue.TryEnqueue(Rebuild);
@@ -309,7 +397,7 @@ namespace Scarlett.Pages
             if (SettingsStore.Data.AutoUpdate && GoodMomentToUpdate())
             {
                 DebugLogger.Log($"[Update] installing {release.Version} automatically");
-                ShowToast(L10n.Format("UpdatingScarlettTo0", release.Version), spinner: true, ms: 8000);
+                ShowToast(L10n.Format("UpdatingScarlettTo0", release.Version), NoticeKind.Working);
                 InstallUpdate(release);
                 return;
             }
@@ -317,7 +405,7 @@ namespace Scarlett.Pages
             _updateAnnounced = release.Version;
             ShowToast(SettingsStore.Data.AutoUpdate
                 ? L10n.Format("UpdateAvailableInstallsOnHome", release.Version)
-                : L10n.Format("UpdateAvailableInSettings", release.Version), ms: 6000);
+                : L10n.Format("UpdateAvailableInSettings", release.Version));
         }
 
         /// <summary>Automatic updates close Scarlett: only on Home, with nothing open and no game running.</summary>
@@ -332,7 +420,7 @@ namespace Scarlett.Pages
             if (UpdateCheck.AvailableRelease is not { } release)
             {
                 _updating = true;
-                ShowToast(L10n.Get("CheckingForUpdates"), spinner: true, ms: 15000);
+                ShowToast(L10n.Get("CheckingForUpdates"), NoticeKind.Working);
                 var result = await UpdateCheck.CheckAsync(force: true);
                 _updating = false;
                 settings?.Refresh();
@@ -343,7 +431,7 @@ namespace Scarlett.Pages
                         UpdateCheck.State.UpToDate => L10n.Get("ScarlettIsUpToDate"),
                         UpdateCheck.State.MissingInstaller => L10n.Get("NoVerifiedInstallerForThisDevice"),
                         _ => L10n.Get("CouldntCheckGitHubForUpdates"),
-                    });
+                    }, result is UpdateCheck.State.UpToDate or UpdateCheck.State.MissingInstaller ? NoticeKind.Info : NoticeKind.Error);
                     return;
                 }
                 release = found;
@@ -359,16 +447,16 @@ namespace Scarlett.Pages
         {
             if (_updating) return;
             _updating = true;
-            ShowToast(L10n.Format("DownloadingScarlett0", release.Version), spinner: true, ms: 900000);
+            ShowToast(L10n.Format("DownloadingScarlett0", release.Version), NoticeKind.Working);
             try
             {
                 await UpdateCheck.InstallAsync(release);
-                ShowToast(L10n.Get("ScarlettSetupIsOpenFinishTheUpdateThere"), ms: 6000);
+                ShowToast(L10n.Get("ScarlettSetupIsOpenFinishTheUpdateThere"));
             }
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Update] setup failed: {ex}");
-                ShowToast(L10n.Get("CouldnStartUpdateSelectUpdatesTry"), ms: 6000);
+                ShowToast(L10n.Get("CouldnStartUpdateSelectUpdatesTry"), NoticeKind.Error);
             }
             finally { _updating = false; }
         }
@@ -382,11 +470,11 @@ namespace Scarlett.Pages
                 UpdateCheck.Release? release = null;
                 try
                 {
-                    ShowToast(L10n.Get("CheckingForARepairInstaller"), spinner: true, ms: 15000);
+                    ShowToast(L10n.Get("CheckingForARepairInstaller"), NoticeKind.Working);
                     release = await UpdateCheck.RepairReleaseAsync();
                     if (release == null) ShowToast(L10n.Get("NoVerifiedRepairInstaller"));
                 }
-                catch (Exception ex) { DebugLogger.Log($"[Update] repair check failed: {ex.Message}"); ShowToast(L10n.Get("CouldnTCheckForARepairInstaller")); }
+                catch (Exception ex) { DebugLogger.Log($"[Update] repair check failed: {ex.Message}"); ShowToast(L10n.Get("CouldnTCheckForARepairInstaller"), NoticeKind.Error); }
                 finally { _updating = false; }
                 if (release != null) InstallUpdate(release);
             });
@@ -469,6 +557,7 @@ namespace Scarlett.Pages
             // over it but panels).
             if (_surfaces.Covered) { _surfaces.Route(b); return; }
             if (CatalogSearchInput(b)) return;
+            if (LayoutRegionInput(b)) return;
             switch (b)
             {
                 case PadButton.LB: SwitchTab(-1); return;
@@ -491,7 +580,7 @@ namespace Scarlett.Pages
             }
             if (DevPreview.Active && e.Key is VirtualKey.F1 or VirtualKey.F2 or VirtualKey.F3 or VirtualKey.F4)
             {
-                // Device preview: F1 is Legion L (the Library button), F2 is Legion R (the menu button); F3 holds the
+                // Device preview: F1 is Legion R (the Library button), F2 is Legion L (the menu button); F3 holds the
                 // Library / Armoury Crate button, F4 the Command Center button.
                 if (e.Key == VirtualKey.F3) AllyButtons.Simulate(AllyButtons.LegacyAcPress, held: true);
                 else if (e.Key == VirtualKey.F4) AllyButtons.Simulate(AllyButtons.CommandCenterPress, held: true);
@@ -678,6 +767,45 @@ namespace Scarlett.Pages
             _footerSlots.RemoveAt(index);
         }
 
+        // ── PlayStation faces ───────────────────────────────────────────
+
+        /// <summary>The keycaps XAML draws itself (the footer's and the panels' come from
+        /// PadPanel.Glyph, which follows the pad as it builds): swap their letters for the
+        /// PlayStation pad's faces while one is connected, and back when it is not.</summary>
+        private void ApplyButtonFaces()
+        {
+            bool ps = PadFace.PlayStation;
+            PlayGlyphHost.Child = ps ? PlayStationGlyphs.Face("A", 16, dark: true)! : PlayGlyph;
+            OptionsGlyphHost.Child = ps ? PlayStationGlyphs.Symbol("≡")! : OptionsGlyph;
+            GpBackGlyphHost.Child = ps ? PlayStationGlyphs.Face("B")! : GpBackGlyph;
+            GpCloseGlyphHost.Child = ps ? PlayStationGlyphs.Face("B")! : GpCloseGlyph;
+            TourSkipGlyphHost.Child = ps ? PlayStationGlyphs.Face("B")! : TourSkipGlyph;
+            RailLt.Text = PadFace.RemapText("LT");
+            RailRt.Text = PadFace.RemapText("RT");
+            TabLb.Text = PadFace.RemapText("LB");
+            TabRb.Text = PadFace.RemapText("RB");
+            SortGlyphHost.Child = ps ? PlayStationGlyphs.Face("X")! : SortGlyph;
+            GpAllGlyphHost.Child = ps ? PlayStationGlyphs.Face("X")! : GpAllGlyph;
+            StoreSearchGlyph.Child = ps ? PlayStationGlyphs.Face("Y")! : StoreSearchGlyphText;
+            GpDlPauseGlyphHost.Child = ps ? PlayStationGlyphs.Face("A")! : GpDlPauseGlyph;
+            GpDlCancelGlyphHost.Child = ps ? PlayStationGlyphs.Face("X")! : GpDlCancelGlyph;
+        }
+
+        private void OnPadFaceChanged()
+        {
+            // The listener thread notices the pad; the screens are drawn on the UI thread's.
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                ApplyButtonFaces();
+                // The footer caches its hint glyphs by key, and a PlayStation "A" and an Xbox "A"
+                // spell the same: rebuild it rather than compare again.
+                FooterHints.Children.Clear();
+                _footerSlots.Clear();
+                _footerKey = null;
+                UpdateFooter();
+            });
+        }
+
         private void PrevTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchTab(-1);
         private void NextTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchTab(+1);
         private void OptionsButton_Tapped(object sender, TappedRoutedEventArgs e) => _gameOptions.OpenOptions();
@@ -718,18 +846,10 @@ namespace Scarlett.Pages
 
         // ── Shared ──────────────────────────────────────────────────────
 
-        private int _toastToken;
+        private ShellNotice _notice = null!;
 
-        private async void ShowToast(string text, bool spinner = false, int ms = 3000)
-        {
-            int token = ++_toastToken;
-            ToastText.Text = text;
-            ToastSpinner.Visibility = spinner ? Visibility.Visible : Visibility.Collapsed;
-            ToastSpinner.IsActive = spinner;
-            Toast.Opacity = 1;
-            await Task.Delay(ms);
-            if (token == _toastToken) { Toast.Opacity = 0; ToastSpinner.IsActive = false; }
-        }
+        /// <summary>A notification at the top of the screen (<see cref="ShellNotice"/>); how long it stays follows its kind.</summary>
+        private void ShowToast(string text, NoticeKind kind = NoticeKind.Info) => _notice.Show(text, kind);
 
         private static async Task OpenUriAsync(string uri)
         {
@@ -762,9 +882,9 @@ namespace Scarlett.Pages
                 BatteryText.Text = p + "%";
                 // Segoe Fluent battery glyphs: 0xEBA0..0xEBAA (discharging), 0xEBAB..0xEBB5 (charging)
                 BatteryIcon.Glyph = ((char)((charging ? 0xEBAB : 0xEBA0) + Math.Clamp(p / 10, 0, 10))).ToString();
-                BatteryPanel.Visibility = Visibility.Visible;
+                BatteryReading.Visibility = Visibility.Visible;
             }
-            else BatteryPanel.Visibility = Visibility.Collapsed;
+            else BatteryReading.Visibility = Visibility.Collapsed;
         }
     }
 }

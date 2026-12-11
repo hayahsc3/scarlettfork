@@ -107,7 +107,7 @@ namespace Scarlett.Surfaces
                 // An app Scarlett can't switch off itself (Handheld Companion) has to be closed first.
                 if (await PowerService.SwitchBlockedByAsync(target) is { } blocking)
                 {
-                    _host.ShowToast(L10n.Format("CloseAppToSwitchDeviceControl", blocking), ms: 5000);
+                    _host.ShowToast(L10n.Format("CloseAppToSwitchDeviceControl", blocking));
                     return;
                 }
                 string name = target == null ? "Scarlett" : ControlAppName(target);
@@ -393,7 +393,7 @@ namespace Scarlett.Surfaces
             {
                 if (await PowerService.SwitchBlockedByAsync(null) is { } blocking)
                 {
-                    _host.ShowToast(L10n.Format("CloseAppToSwitchDeviceControl", blocking), ms: 5000);
+                    _host.ShowToast(L10n.Format("CloseAppToSwitchDeviceControl", blocking));
                     return;
                 }
                 // Named before the switch: afterwards nothing else runs.
@@ -513,7 +513,7 @@ namespace Scarlett.Surfaces
             _switchingControl = true;
             try
             {
-                _host.ShowToast(PowerService.Oem(L10n.Get("ApproveAdminPromptTurnArmouryBackOn")), spinner: true, ms: 60000);
+                _host.ShowToast(PowerService.Oem(L10n.Get("ApproveAdminPromptTurnArmouryBackOn")), NoticeKind.Working);
                 bool ok = await PowerService.TurnOemSoftwareBackOnAsync();
                 _host.ShowToast(ok ? PowerService.Oem(L10n.Get("ArmouryCrateControlsPerformanceAgain")) : L10n.Get("NotChangedAdminPromptDeclined"));
             }

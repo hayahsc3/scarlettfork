@@ -1,0 +1,1587 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Scarlett theme template",
+  "description": "A component template: a tree of basic primitives drawn for one item, and its visual states.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "The schema an editor checks this file with. Scarlett ignores it.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The name theme.json and layouts give the template, such as \"game-card\".",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "root": {
+      "$ref": "#/definitions/node"
+    },
+    "states": {
+      "description": "Changes the template makes to its own nodes in a visual state, applied in the order selected, focused, pressed, disabled.",
+      "type": "object",
+      "properties": {
+        "selected": {
+          "$ref": "#/definitions/state"
+        },
+        "focused": {
+          "$ref": "#/definitions/state"
+        },
+        "pressed": {
+          "$ref": "#/definitions/state"
+        },
+        "disabled": {
+          "$ref": "#/definitions/state"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "name",
+    "root"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "node": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The node's type.",
+          "enum": [
+            "grid",
+            "stack",
+            "layer",
+            "scroll",
+            "text",
+            "image",
+            "shape",
+            "spacer",
+            "button",
+            "template"
+          ]
+        },
+        "id": {
+          "description": "The node's ID, unique in its variant or template.",
+          "type": "string"
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rowSpan": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "columnSpan": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "align": {
+          "description": "Where the node sits on both axes.",
+          "enum": [
+            "topLeft",
+            "top",
+            "topRight",
+            "left",
+            "center",
+            "right",
+            "bottomLeft",
+            "bottom",
+            "bottomRight",
+            "stretch"
+          ]
+        },
+        "alignX": {
+          "description": "Where the node sits across.",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "stretch"
+          ]
+        },
+        "alignY": {
+          "description": "Where the node sits down.",
+          "enum": [
+            "top",
+            "center",
+            "bottom",
+            "stretch"
+          ]
+        },
+        "margin": {
+          "$ref": "#/definitions/thickness"
+        },
+        "width": {
+          "$ref": "#/definitions/number"
+        },
+        "height": {
+          "$ref": "#/definitions/number"
+        },
+        "minWidth": {
+          "$ref": "#/definitions/number"
+        },
+        "maxWidth": {
+          "$ref": "#/definitions/number"
+        },
+        "minHeight": {
+          "$ref": "#/definitions/number"
+        },
+        "maxHeight": {
+          "$ref": "#/definitions/number"
+        },
+        "when": {
+          "$ref": "#/definitions/when"
+        },
+        "up": {
+          "$ref": "#/definitions/move"
+        },
+        "down": {
+          "$ref": "#/definitions/move"
+        },
+        "left": {
+          "$ref": "#/definitions/move"
+        },
+        "right": {
+          "$ref": "#/definitions/move"
+        },
+        "back": {
+          "$ref": "#/definitions/move"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/node"
+          }
+        },
+        "trailing": {
+          "$ref": "#/definitions/node"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "grid"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "rows": {
+                "$ref": "#/definitions/lengths"
+              },
+              "columns": {
+                "$ref": "#/definitions/lengths"
+              },
+              "rowSpacing": {
+                "$ref": "#/definitions/number"
+              },
+              "columnSpacing": {
+                "$ref": "#/definitions/number"
+              },
+              "padding": {
+                "$ref": "#/definitions/thickness"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "children",
+                "rows",
+                "columns",
+                "rowSpacing",
+                "columnSpacing",
+                "padding"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "stack"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "orientation": {
+                "enum": [
+                  "vertical",
+                  "horizontal"
+                ]
+              },
+              "spacing": {
+                "$ref": "#/definitions/number"
+              },
+              "padding": {
+                "$ref": "#/definitions/thickness"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "children",
+                "orientation",
+                "spacing",
+                "padding"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "layer"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "padding": {
+                "$ref": "#/definitions/thickness"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "children",
+                "padding"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "scroll"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "orientation": {
+                "enum": [
+                  "vertical",
+                  "horizontal"
+                ]
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "children",
+                "orientation"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "feed": {
+                "$ref": "#/definitions/feed"
+              },
+              "field": {
+                "$ref": "#/definitions/field"
+              },
+              "size": {
+                "$ref": "#/definitions/typeSize"
+              },
+              "weight": {
+                "enum": [
+                  "regular",
+                  "medium",
+                  "semiBold",
+                  "bold",
+                  "display"
+                ]
+              },
+              "color": {
+                "$ref": "#/definitions/color"
+              },
+              "opacity": {
+                "$ref": "#/definitions/number"
+              },
+              "textAlign": {
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              "wrap": {
+                "enum": [
+                  "none",
+                  "wrap"
+                ]
+              },
+              "maxLines": {
+                "$ref": "#/definitions/number"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "text",
+                "feed",
+                "field",
+                "size",
+                "weight",
+                "color",
+                "opacity",
+                "textAlign",
+                "wrap",
+                "maxLines"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "image"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "feed": {
+                "$ref": "#/definitions/feed"
+              },
+              "field": {
+                "$ref": "#/definitions/field"
+              },
+              "stretch": {
+                "enum": [
+                  "none",
+                  "fill",
+                  "uniform",
+                  "uniformToFill"
+                ]
+              },
+              "radius": {
+                "$ref": "#/definitions/radius"
+              },
+              "opacity": {
+                "$ref": "#/definitions/number"
+              },
+              "placeholder": {
+                "$ref": "#/definitions/color"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "source",
+                "feed",
+                "field",
+                "stretch",
+                "radius",
+                "opacity",
+                "placeholder"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shape"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fill": {
+                "$ref": "#/definitions/color"
+              },
+              "stroke": {
+                "$ref": "#/definitions/color"
+              },
+              "strokeWidth": {
+                "$ref": "#/definitions/number"
+              },
+              "radius": {
+                "$ref": "#/definitions/radius"
+              },
+              "opacity": {
+                "$ref": "#/definitions/number"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "fill",
+                "stroke",
+                "strokeWidth",
+                "radius",
+                "opacity"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "spacer"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "button"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "activate": {
+                "$ref": "#/definitions/action"
+              },
+              "x": {
+                "$ref": "#/definitions/action"
+              },
+              "y": {
+                "$ref": "#/definitions/action"
+              },
+              "menu": {
+                "$ref": "#/definitions/action"
+              },
+              "text": {
+                "type": "string"
+              },
+              "radius": {
+                "$ref": "#/definitions/radius"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "children",
+                "activate",
+                "x",
+                "y",
+                "menu",
+                "text",
+                "radius"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "template"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "name": {
+                "$ref": "#/definitions/template"
+              },
+              "data": {
+                "$ref": "#/definitions/feed"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "type",
+                "id",
+                "row",
+                "column",
+                "rowSpan",
+                "columnSpan",
+                "align",
+                "alignX",
+                "alignY",
+                "margin",
+                "width",
+                "height",
+                "minWidth",
+                "maxWidth",
+                "minHeight",
+                "maxHeight",
+                "when",
+                "up",
+                "down",
+                "left",
+                "right",
+                "back",
+                "name",
+                "data"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "when": {
+      "description": "Shows the node only while a feed (or, in a template, a field of the item) has a value, or the one given in \"is\".",
+      "type": "object",
+      "properties": {
+        "feed": {
+          "$ref": "#/definitions/feed"
+        },
+        "field": {
+          "$ref": "#/definitions/field"
+        },
+        "is": {
+          "description": "The value compared with; left out, any value that isn't empty, false or zero.",
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "not": {
+          "description": "Shows the node while the comparison is false instead.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "feed"
+          ]
+        },
+        {
+          "required": [
+            "field"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "feed": {
+                "const": "home.quick-resume.placement"
+              }
+            },
+            "required": [
+              "feed"
+            ]
+          },
+          "then": {
+            "properties": {
+              "is": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "row",
+                      "strip",
+                      "dock"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "target": {
+      "anyOf": [
+        {
+          "description": "A node by its \"id\".",
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/definitions/when"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "move": {
+      "description": "Where the move goes: a node by its \"id\", one with a \"when\", or a list of them tried in order.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/target"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/target"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "feed": {
+      "description": "A feed of the surface.",
+      "enum": [
+        "home.games",
+        "home.selected",
+        "home.on-game",
+        "home.hero",
+        "home.quick-resume.in-row",
+        "home.quick-resume.placement",
+        "home.quick-resume",
+        "home.quick-resume.selected",
+        "library.sections",
+        "library.section",
+        "library.counts",
+        "library.tiles",
+        "library.sort",
+        "library.store",
+        "library.stores",
+        "gamepass.loading",
+        "gamepass.front",
+        "gamepass.shelves",
+        "gamepass.games",
+        "gamepass.search.results",
+        "store.loading",
+        "store.front",
+        "store.sections",
+        "store.games",
+        "store.search.status",
+        "friends.people",
+        "friends.playing",
+        "friends.online",
+        "friends.offline",
+        "friends.filters",
+        "friends.filter",
+        "friends.selected",
+        "friends.selected.place",
+        "gamepage.title",
+        "gamepage.copies",
+        "gamepage.copy",
+        "gamepage.main-button",
+        "gamepage.actions",
+        "gamepage.zone",
+        "gamepage.action",
+        "gamepage.media",
+        "gamepage.media.selected",
+        "launch.stage",
+        "launch.progress",
+        "launch.prompt",
+        "launch.prompt.button",
+        "launch.window",
+        "settings.layout",
+        "settings.categories",
+        "settings.category",
+        "gamemenu.context",
+        "gamemenu.tabs",
+        "gamemenu.tab",
+        "gamemenu.cursor",
+        "gamemenu.actions",
+        "gamemenu.tiles",
+        "gamemenu.switch-to",
+        "gamemenu.power-mode",
+        "gamemenu.game.sections",
+        "gamemenu.open-now",
+        "gamemenu.recent",
+        "gamemenu.apps",
+        "livingroom.quick-settings",
+        "livingroom.running-games",
+        "livingroom.running-game.actions",
+        "livingroom.display",
+        "tour.stops",
+        "tour.stop",
+        "tour.progress",
+        "tour.target",
+        "tour.button"
+      ],
+      "enumDescriptions": [
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On game-pass.",
+        "On game-pass.",
+        "On game-pass.",
+        "On game-pass.",
+        "On game-pass.",
+        "On store.",
+        "On store.",
+        "On store.",
+        "On store.",
+        "On store.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On launch.",
+        "On launch.",
+        "On launch.",
+        "On launch.",
+        "On launch.",
+        "On settings.",
+        "On settings.",
+        "On settings.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On tour.",
+        "On tour.",
+        "On tour.",
+        "On tour.",
+        "On tour."
+      ]
+    },
+    "action": {
+      "description": "An action of the surface.",
+      "enum": [
+        "home.previous",
+        "home.next",
+        "home.select",
+        "home.open",
+        "home.close",
+        "home.library",
+        "home.quick-resume.previous",
+        "home.quick-resume.next",
+        "home.quick-resume.select",
+        "home.quick-resume.open",
+        "home.quick-resume.close",
+        "library.section.previous",
+        "library.section.next",
+        "library.section.select",
+        "library.open",
+        "library.sort.set",
+        "library.store.set",
+        "library.search",
+        "gamepass.open",
+        "gamepass.all",
+        "gamepass.search",
+        "store.open",
+        "store.search",
+        "store.search.typed",
+        "friends.select.previous",
+        "friends.select.next",
+        "friends.select",
+        "friends.play",
+        "friends.profile",
+        "friends.filter.previous",
+        "friends.filter.next",
+        "friends.filter.set",
+        "gamepage.primary",
+        "gamepage.options",
+        "gamepage.store",
+        "gamepage.download.pause",
+        "gamepage.download.cancel",
+        "gamepage.activate",
+        "gamepage.previous",
+        "gamepage.next",
+        "gamepage.up",
+        "gamepage.down",
+        "gamepage.copy.select",
+        "gamepage.media.select",
+        "gamepage.media.previous",
+        "gamepage.media.next",
+        "launch.cancel",
+        "launch.prompt.previous",
+        "launch.prompt.next",
+        "launch.prompt.answer",
+        "launch.window.show",
+        "launch.window.back",
+        "settings.category.previous",
+        "settings.category.next",
+        "settings.category.select",
+        "gamemenu.resume",
+        "gamemenu.home",
+        "gamemenu.suspend",
+        "gamemenu.close-game",
+        "gamemenu.close",
+        "gamemenu.tab.previous",
+        "gamemenu.tab.next",
+        "gamemenu.tab.select",
+        "gamemenu.select",
+        "gamemenu.switch-to.select",
+        "gamemenu.power.previous",
+        "gamemenu.power.next",
+        "gamemenu.back-to-scarlett",
+        "gamemenu.open-now.running.select",
+        "gamemenu.recent.start",
+        "gamemenu.full-menu",
+        "livingroom.quick-settings.open",
+        "livingroom.running-games.open",
+        "livingroom.running-game.open",
+        "livingroom.audio-output",
+        "livingroom.launcher-display",
+        "livingroom.wifi",
+        "livingroom.bluetooth",
+        "livingroom.controllers",
+        "livingroom.game.return",
+        "livingroom.game.ask-close",
+        "livingroom.game.force-close",
+        "livingroom.display.select",
+        "livingroom.checkout.open",
+        "tour.next",
+        "tour.open-menu",
+        "tour.skip"
+      ],
+      "enumDescriptions": [
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On library.",
+        "On game-pass.",
+        "On game-pass.",
+        "On game-pass.",
+        "On store.",
+        "On store.",
+        "On store.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On friends.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On launch.",
+        "On launch.",
+        "On launch.",
+        "On launch.",
+        "On launch.",
+        "On launch.",
+        "On settings.",
+        "On settings.",
+        "On settings.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On game-menu, quick-access.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On livingroom.",
+        "On tour.",
+        "On tour.",
+        "On tour."
+      ]
+    },
+    "template": {
+      "description": "A template's name: one of the theme's own or a built-in one.",
+      "anyOf": [
+        {
+          "enum": [
+            "home-tile",
+            "game-card",
+            "pad-row",
+            "panel",
+            "toast",
+            "empty-state"
+          ]
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "field": {
+      "description": "A field of the item a template is drawn for.",
+      "enum": [
+        "title",
+        "subtitle",
+        "art.cover",
+        "art.wide",
+        "art.square",
+        "art.logo",
+        "art.icon",
+        "badge",
+        "installed",
+        "store",
+        "playTime",
+        "lastPlayed",
+        "price",
+        "name",
+        "status",
+        "game",
+        "service",
+        "online",
+        "art.avatar"
+      ]
+    },
+    "number": {
+      "description": "A number of pixels, or a measure token.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "enum": [
+            "focusRingWidth",
+            "focusRingWidthLarge",
+            "ringGap",
+            "overlineSpacing",
+            "tileSpeed",
+            "ringSpeed",
+            "scrollSpeed",
+            "motionScale",
+            "menuBlur",
+            "menuBlurRecorded",
+            "heroFrost",
+            "cardGlowResting",
+            "cardGlowFocused",
+            "homeRow.focusHeight",
+            "homeRow.wideTileHeight",
+            "homeRow.tileSquare",
+            "homeRow.portraitTileHeight",
+            "homeRow.tileGap",
+            "homeRow.rowLeft",
+            "homeRow.ringPad",
+            "homeRow.cartridgeLift",
+            "homeRow.groupGap",
+            "shelf.tileWidth",
+            "shelf.tileHeight",
+            "shelf.coverWidth",
+            "shelf.coverHeight",
+            "shelf.tileGap",
+            "shelf.bleed",
+            "shelf.glowTop",
+            "shelf.glowBottom",
+            "coverGrid.cardInsets",
+            "coverGrid.sideBleed",
+            "coverGrid.topBleed",
+            "coverGrid.tileMinWidth",
+            "coverGrid.iconSize",
+            "coverGrid.iconTileHeight",
+            "list.rowHeight",
+            "list.headerHeight",
+            "list.indentWidth",
+            "settings.railPlainRow",
+            "settings.railSummaryRow",
+            "settings.railMinRow",
+            "settings.railMaxRow",
+            "settings.hubCompactRow",
+            "libraryRail.row",
+            "libraryRail.gap",
+            "libraryRail.header",
+            "gameMenu.pad",
+            "gameMenu.railWidth",
+            "gameMenu.topBarHeight",
+            "gameMenu.railTopLine",
+            "gameMenu.footerHeight",
+            "gameMenu.sidebarMinWidth",
+            "gameMenu.sidebarMaxWidth",
+            "gameMenu.sidebarInset",
+            "gameMenu.resumeHeight",
+            "gameMenu.actionTileHeight",
+            "gameMenu.quickTileGap",
+            "gameMenu.boardMinColumn",
+            "gameMenu.boardMaxColumn",
+            "gameMenu.boardColumnGap",
+            "gameMenu.boardCardGap",
+            "gameMenu.cardPadX",
+            "gameMenu.cardPadY",
+            "gameMenu.settingsDetailHeight",
+            "gameMenu.settingsTopPad",
+            "gameMenu.quickAppIconSize",
+            "gameMenu.quickAppTileWidth",
+            "gameMenu.quickPowerTileHeight",
+            "gameMenu.quickSliderKnobSize",
+            "gameMenu.quickSliderBarHeight",
+            "achievementPopup.edge",
+            "achievementPopup.side",
+            "keyPicker.keySize",
+            "keyPicker.gap"
+          ]
+        }
+      ]
+    },
+    "typeSize": {
+      "description": "A font size in pixels, or a type token.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "enum": [
+            "caption",
+            "label",
+            "bodySmall",
+            "body",
+            "bodyLarge",
+            "subtitle",
+            "titleSmall",
+            "title",
+            "titleLarge",
+            "headline",
+            "spotlight",
+            "display",
+            "hero",
+            "heroLarge"
+          ]
+        }
+      ]
+    },
+    "radius": {
+      "description": "A corner radius in pixels, or a radius token.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "enum": [
+            "radiusSmall",
+            "radiusMedium",
+            "radiusLarge",
+            "radiusXL",
+            "radiusXXL",
+            "focusRingRadius"
+          ]
+        }
+      ]
+    },
+    "duration": {
+      "description": "A duration in milliseconds, or a duration token.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "enum": [
+            "durationQuick",
+            "durationFast",
+            "durationNormal",
+            "durationSlow"
+          ]
+        }
+      ]
+    },
+    "color": {
+      "description": "A color: \"#RRGGBB\", \"#AARRGGBB\" or a color token.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        {
+          "enum": [
+            "background",
+            "backgroundPlain",
+            "surfaceSunken",
+            "surface",
+            "surfaceRaised",
+            "surfaceFocused",
+            "artPlaceholder",
+            "gameBarChrome",
+            "divider",
+            "border",
+            "text",
+            "textStrong",
+            "textBody",
+            "textSecondary",
+            "textTertiary",
+            "textDim",
+            "textOnLight",
+            "textOnAccent",
+            "overlayLight",
+            "shade",
+            "black",
+            "focusRing",
+            "focusFill",
+            "accent",
+            "accentMuted",
+            "accentDim",
+            "xboxGreen",
+            "buttonPrimary",
+            "selection",
+            "danger",
+            "dangerText",
+            "warning",
+            "callout"
+          ]
+        }
+      ]
+    },
+    "length": {
+      "description": "A grid length: \"auto\", a share such as \"*\" or \"2*\", a number of pixels, or a measure token.",
+      "anyOf": [
+        {
+          "const": "auto"
+        },
+        {
+          "type": "string",
+          "pattern": "^([0-9]+(\\.[0-9]+)?)?\\*$"
+        },
+        {
+          "$ref": "#/definitions/number"
+        }
+      ]
+    },
+    "lengths": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/length"
+      }
+    },
+    "thickness": {
+      "description": "A margin: one value for every side, or a list of two (sides, then top and bottom) or four (left, top, right, bottom).",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/number"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      ]
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "duration": {
+          "$ref": "#/definitions/duration"
+        },
+        "set": {
+          "description": "The template's nodes by their \"id\", each with the properties the state changes.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "color": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "fill": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "opacity": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "radius": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "stroke": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "strokeWidth": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "weight": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

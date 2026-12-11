@@ -32,13 +32,14 @@ namespace Scarlett.Controls
         {
             try
             {
+                bool? real360 = null;
                 foreach (var controller in RawGameController.RawGameControllers)
                 {
                     var vid = controller.HardwareVendorId;
                     var pid = controller.HardwareProductId;
-                    bool builtIn = Handheld.IsBuiltInGamepad(vid, pid);
-                    bool virtualPad = vid == 0x28DE || (vid == 0x045E && pid == 0x028E);
-                    if (!builtIn && !virtualPad && Gamepad.FromGameController(controller) != null) return true;
+                    if (vid == 0x045E && pid == 0x028E) real360 ??= Xbox360Pads.RealPresent();
+                    if (ExternalControllerRules.IsOtherController(vid, pid, Handheld.IsBuiltInGamepad(vid, pid), real360 == true)
+                        && Gamepad.FromGameController(controller) != null) return true;
                 }
             }
             catch (Exception ex) { DebugLogger.Log($"[Controller] enumeration failed: {ex.Message}"); }

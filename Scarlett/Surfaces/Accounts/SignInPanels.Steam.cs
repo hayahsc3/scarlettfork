@@ -24,7 +24,7 @@ namespace Scarlett.Surfaces
                 panel.Back?.Invoke();
                 if (steamId == null)
                 {
-                    _host.ShowToast(L10n.Get("SteamAccountWasntLinkedTrySigningInAgain"));
+                    _host.ShowToast(L10n.Get("SteamAccountWasntLinkedTrySigningInAgain"), NoticeKind.Error);
                     return;
                 }
 

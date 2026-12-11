@@ -22,7 +22,7 @@ namespace Scarlett.Tests
     /// </summary>
     public sealed class LayoutCatalogTests
     {
-        private static string RepoRoot()
+        internal static string RepoRoot()
         {
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Scarlett.sln"))) dir = dir.Parent;
@@ -45,11 +45,11 @@ namespace Scarlett.Tests
             Assert.Equal(ThemeLoader.DefaultId, theme.Id);
             Assert.Equal("Scarlett Default", theme.Packages[0].Manifest.Name);
             Assert.Single(theme.Packages);
-            Assert.Equal(new[] { "home", "shell" }, Sorted(theme.Layouts.Keys));
+            Assert.Equal(new[] { "friends", "game-menu", "game-page", "game-pass", "home", "launch", "library", "media-viewer", "panel", "quick-access", "settings", "shell", "store" }, Sorted(theme.Layouts.Keys));
             Assert.Equal(LayoutCatalog.BuiltInTemplates.OrderBy(n => n), theme.BuiltInTemplates.OrderBy(n => n));
             Assert.Empty(theme.Templates);
-            // No token values yet: the compiled tokens stay until the package's are applied.
-            Assert.Empty(theme.Tokens);
+            // Every token section, holding the compiled values (ThemeTokenValuesTests).
+            Assert.Equal(Sorted(LayoutCatalog.TokenSections.Keys), Sorted(theme.Tokens.Keys));
         }
 
         // ── The catalog against the view models ──────────────────────────────
@@ -64,7 +64,7 @@ namespace Scarlett.Tests
         }
 
         private static HomeViewModel HomeModel() =>
-            new(() => new List<Game>(), () => new List<Game>(), () => 10, () => QuickResumePlacement.Row, _ => { }, _ => { }, () => { });
+            new(() => new List<Game>(), () => new List<Game>(), () => 10, () => QuickResumePlacement.Row, new ContributionRegistry(), _ => { }, _ => { }, () => { });
 
         private static LibraryViewModel LibraryModel()
         {
@@ -86,7 +86,7 @@ namespace Scarlett.Tests
             GamePageViewModel.AddBuiltInButtons(registry, point, Button(GamePageViewModel.ChooseStore), Button(GamePageViewModel.Options),
                 Button(GamePageViewModel.PauseDownload), Button(GamePageViewModel.CancelDownload));
             return new GamePageViewModel(() => new List<LibraryEntry>(), _ => false, _ => false, () => false, () => { },
-                GamePageViewModel.Buttons(registry, point));
+                GamePageViewModel.Buttons(registry, point), GamePageLayout.LastResort());
         }
 
         private static LaunchViewModel LaunchModel() => new(() => null, () => false, () => false, _ => true);
@@ -102,19 +102,24 @@ namespace Scarlett.Tests
             AssertSurface("store", new StoreViewModel(() => new List<(string Title, List<StoreGame> Games)>(), () => false,
                 new Dictionary<string, StoreGame>(), _ => Task.FromResult(new List<StoreGame>()), _ => { }, _ => { }));
             AssertSurface("friends", new FriendsViewModel(() => new List<Person>(), _ => { }, _ => { }));
-            // The game page shows its loading screen behind it, so its layout has both models' IDs.
-            AssertSurface("game-page", GamePageModel(), LaunchModel());
+            AssertSurface("game-page", GamePageModel());
+            // The loading screen is drawn inside the game page, from a layout of its own.
+            AssertSurface("launch", LaunchModel());
             // The media viewer is drawn from the game page's model.
             AssertSurface("media-viewer", GamePageModel());
             AssertSurface("settings", new SettingsViewModel());
             AssertSurface("game-menu", new GameMenuViewModel(() => new List<SuspendedGame>(), () => (JsonObject?)null, () => true, (_, _) => { }));
+            // Quick access's card is drawn from the in-game menu's model.
+            AssertSurface("quick-access", new GameMenuViewModel(() => new List<SuspendedGame>(), () => (JsonObject?)null, () => true, (_, _) => { }));
             AssertSurface("livingroom", new LivingRoomViewModel(() => Array.Empty<Game>(), () => 0UL, _ => { }, (_, _) => { }));
             AssertSurface("tour", new WelcomeTourViewModel(() => true, _ => true));
 
-            // The shell has no view model yet: no feeds or actions, only parts.
+            // The shell has no view model yet: no feeds or actions, only parts. Nor have the side panels.
             Assert.Empty(LayoutCatalog.Surfaces["shell"].Feeds);
             Assert.Empty(LayoutCatalog.Surfaces["shell"].Actions);
-            Assert.Equal(new[] { "friends", "game-menu", "game-page", "game-pass", "home", "library", "livingroom", "media-viewer", "settings", "shell", "store", "tour" },
+            Assert.Empty(LayoutCatalog.Surfaces["panel"].Feeds);
+            Assert.Empty(LayoutCatalog.Surfaces["panel"].Actions);
+            Assert.Equal(new[] { "friends", "game-menu", "game-page", "game-pass", "home", "launch", "library", "livingroom", "media-viewer", "panel", "quick-access", "settings", "shell", "store", "tour" },
                 Sorted(LayoutCatalog.Surfaces.Keys));
         }
 
@@ -135,8 +140,9 @@ namespace Scarlett.Tests
             }
             Assert.NotEmpty(required);
 
-            // The media viewer is the game page's model with only stepping required, so it is left out here.
-            var actions = LayoutCatalog.Surfaces.Values.Where(s => s.Id != "media-viewer").SelectMany(s => s.Actions).ToList();
+            // The media viewer is the game page's model with only stepping required, so it is left out here, and Quick
+            // access's card has the in-game menu's actions, so it is left out too.
+            var actions = LayoutCatalog.Surfaces.Values.Where(s => s.Id is not ("media-viewer" or "quick-access")).SelectMany(s => s.Actions).ToList();
             Assert.Equal(Sorted(required), Sorted(actions.Where(a => a.Required).Select(a => a.Id)));
             foreach (var id in optional)
                 Assert.Contains(actions, a => a.Id == id && !a.Required);
@@ -196,8 +202,9 @@ namespace Scarlett.Tests
             var home = LayoutCatalog.Surfaces["home"];
             Assert.All(availability["home"], kv => Assert.True(kv.Value is { } only && (home.HasFeed(only) || home.HasAction(only) || LayoutCatalog.BuiltInTemplates.Contains(only)),
                 $"{kv.Key}: {kv.Value}"));
-            // The other node types are available everywhere, except the shell's own (below).
-            Assert.All(LayoutCatalog.NodeTypes.Values.Where(t => t.Type is not ("carousel" or "tabStrip" or "statusArea" or "clock" or "hints")),
+            // The other node types are available everywhere, except the shell's own, the Library's own and the panels' (below).
+            Assert.All(LayoutCatalog.NodeTypes.Values.Where(t => t.Type is not ("carousel" or "tabStrip" or "statusArea" or "clock" or "hints"
+                    or "rail" or "searchBar" or "coverGrid" or "shelves" or "padList")),
                 t => Assert.Null(t.Availability));
         }
 
@@ -214,15 +221,78 @@ namespace Scarlett.Tests
                 Assert.False(LayoutCatalog.NodeTypes[type].TakesCursor);
             }
             var hints = LayoutCatalog.NodeTypes["hints"].Availability!;
-            Assert.Equal(new[] { "shell" }, hints.Keys);
+            Assert.Equal(new[] { "game-page", "media-viewer", "shell" }, Sorted(hints.Keys));
             Assert.Equal(new[] { "padding" }, hints["shell"].Keys);
             Assert.Null(hints["shell"]["padding"]);
-            // The renderer places each as the element the surface supplies, as it places Home's row.
-            Assert.Equal(new[] { "carousel", "clock", "hints", "statusArea", "tabStrip" }, Sorted(LayoutResolver.Supplied));
+            // The game page's and the media viewer's own hint bars are "hints" too, only placed there.
+            Assert.Empty(hints["game-page"]);
+            Assert.Empty(hints["media-viewer"]);
+            // The renderer places each as the element the surface supplies, as it places Home's row and the Library's controls.
+            Assert.Equal(new[] { "carousel", "clock", "coverGrid", "hints", "padList", "rail", "searchBar", "shelves", "statusArea", "tabStrip" }, Sorted(LayoutResolver.Supplied));
             Assert.All(LayoutResolver.Supplied, type => Assert.Contains(type, LayoutResolver.Drawn));
             // Padding: the containers' and the hints'.
             Assert.Equal(new[] { "grid", "hints", "layer", "stack" },
                 Sorted(LayoutCatalog.NodeTypes.Values.Where(t => t.Properties.ContainsKey("padding")).Select(t => t.Type)));
+        }
+
+        [Fact]
+        public void TheRailSearchBarAndCoverGridAreOnlyTheLibrarysOwnForNow()
+        {
+            // Each is the Library's own control, drawn by its code, with its own feeds and actions as the only values. The
+            // search bar is also the Store's and Game Pass's own (StoreLayoutTests, GamePassLayoutTests).
+            var library = LayoutCatalog.Surfaces["library"];
+            var expected = new Dictionary<string, string[]>
+            {
+                ["rail"] = new[] { "items=library.sections", "next=library.section.next", "previous=library.section.previous", "selected=library.section" },
+                ["searchBar"] = new[] { "typed=library.search" },
+                ["coverGrid"] = new[] { "activate=library.open", "items=library.tiles", "x=library.sort.set" },
+            };
+            foreach (var (type, values) in expected)
+            {
+                var spec = LayoutCatalog.NodeTypes[type];
+                Assert.True(spec.TakesCursor);
+                Assert.Equal(type == "searchBar" ? new[] { "game-pass", "library", "store" } : new[] { "library" }, Sorted(spec.Availability!.Keys));
+                Assert.Equal(values, Sorted(spec.Availability["library"].Select(kv => $"{kv.Key}={kv.Value}")));
+                Assert.All(spec.Availability["library"].Values, only => Assert.True(library.HasFeed(only!) || library.HasAction(only!), only));
+                Assert.Contains(type, LayoutResolver.Supplied);
+                Assert.Equal(1, LibraryLayout.Smart.Count(t => t == type));
+            }
+        }
+
+        [Fact]
+        public void TheLibrarysPartsAreTheOnesItsLayoutPlaces()
+        {
+            var library = LayoutCatalog.Surfaces["library"];
+            Assert.Equal(new[] { "library.count", "library.downloads", "library.sort" }, Sorted(library.Parts.Keys));
+            Assert.Equal(Sorted(LibraryLayout.Parts), Sorted(library.Parts.Keys));
+            // None takes the cursor or carries an action: the grid's region is the cursor's while Downloads shows, and X
+            // (Sort and filter) is the grid's.
+            Assert.All(library.Parts.Values, p => Assert.False(p.TakesCursor || p.Later));
+            Assert.All(library.Parts.Values, p => Assert.Empty(p.Carries));
+        }
+
+        [Fact]
+        public void SettingsAndThePanelsPartsAreTheOnesTheirLayoutsPlace()
+        {
+            // Settings: the rail, the page and the hub's tiles, each a region carrying the category actions its buttons run.
+            var settings = LayoutCatalog.Surfaces["settings"];
+            Assert.Equal(Sorted(SettingsLayout.Parts), Sorted(settings.Parts.Keys));
+            Assert.All(settings.Parts.Values, p => Assert.True(p.TakesCursor && !p.Later));
+            Assert.Equal(new[] { "settings.category.next", "settings.category.previous", "settings.category.select" }, Sorted(settings.Parts["settings.rail"].Carries));
+            Assert.Equal(new[] { "settings.category.next", "settings.category.previous" }, Sorted(settings.Parts["settings.page"].Carries));
+            Assert.Equal(new[] { "settings.category.select" }, settings.Parts["settings.hub"].Carries);
+
+            // The panels: the title, the extra content and the hints are only shown; the list, their own, is the one region.
+            var panel = LayoutCatalog.Surfaces["panel"];
+            Assert.Equal(new[] { "panel.extra", "panel.hints", "panel.title" }, Sorted(panel.Parts.Keys));
+            Assert.Equal(Sorted(PanelLayout.Parts), Sorted(panel.Parts.Keys));
+            Assert.All(panel.Parts.Values, p => Assert.False(p.TakesCursor || p.Later || p.Carries.Count > 0));
+            var padList = LayoutCatalog.NodeTypes["padList"];
+            Assert.True(padList.TakesCursor);
+            Assert.Equal(new[] { "panel" }, padList.Availability!.Keys);
+            Assert.Empty(padList.Availability["panel"]);
+            Assert.Contains("padList", LayoutResolver.Supplied);
+            Assert.Equal(new[] { "padList" }, PanelLayout.Smart);
         }
 
         [Fact]

@@ -95,7 +95,8 @@ namespace Scarlett.Services.Power
                 if (PreviewBoard is { } preview) (maker, boardMaker, product, board) = ("ASUSTeK COMPUTER INC.", "ASUSTeK COMPUTER INC.", "", preview);
                 var model = Match(maker, boardMaker, product, board);
                 var unrecognized = MatchUnrecognized(maker, boardMaker, product, board);
-                if (model == null)
+                // Not an Ally: worth a line, unless it is a Legion Go, which LegionModel recognizes (and the device log names).
+                if (model == null && LegionModel.Match(maker, boardMaker, product, bios?.GetValue("BIOSVersion") as string ?? "") == null)
                     DebugLogger.Log($"[Power] unrecognized hardware: manufacturer '{maker}', board manufacturer '{boardMaker}', product '{product}', board '{board}'"
                         + (unrecognized != null ? $"; treating it as a newer ROG Ally ({unrecognized.BoardPrefix}) with safe limits up to {UnrecognizedMaxWatts} W" : ""));
                 return (model, unrecognized);

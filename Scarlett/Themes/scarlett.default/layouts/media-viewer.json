@@ -1,0 +1,13 @@
+{
+  "surface": "media-viewer",
+  "variants": {
+    "default": {
+      "type": "layer",
+      "focus": { "start": "stage" },
+      "children": [
+        { "type": "part", "name": "mediaviewer.stage", "id": "stage" },
+        { "type": "hints", "align": "bottomRight", "margin": [40, 0, 40, 24] }
+      ]
+    }
+  }
+}

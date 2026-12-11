@@ -37,6 +37,13 @@ namespace Scarlett.Services.Power
         /// </summary>
         void Apply(int watts, PowerSource source, bool changed, int floor);
 
+        /// <summary>
+        /// <see cref="Apply(int, PowerSource, bool, int)"/> for a limit that stands for a power level (<paramref name="level"/>:
+        /// "silent", "perf" or "turbo"; null for Manual, a limit of its own, the idle limit or download mode's). Only a
+        /// device with power levels of its own (Devices.IPowerLevels) runs a level differently; the others write the watts.
+        /// </summary>
+        void Apply(int watts, PowerSource source, bool changed, int floor, string? level) => Apply(watts, source, changed, floor);
+
         /// <summary>Give the limits back to the firmware or the maker's software.</summary>
         void Restore();
 
@@ -59,5 +66,11 @@ namespace Scarlett.Services.Power
         /// Scarlett's handoff leaves it, whatever the setting says. False when unsure. Needs no admin rights, never throws.
         /// </summary>
         bool OemSoftwareSwitchedOff();
+
+        /// <summary>
+        /// Scarlett controls the device, but the elevated helper the handoff installs is an older version (or gone):
+        /// choosing Scarlett again runs the handoff again, which renews it. Only the Legion Go has such a helper.
+        /// </summary>
+        bool HelperOutdated => false;
     }
 }

@@ -1,3 +1,4 @@
+using Scarlett.HostApi;
 using Scarlett.Models;
 using System;
 using System.Collections.Generic;
@@ -45,6 +46,7 @@ namespace Scarlett.Surfaces
         private readonly Func<IEnumerable<Game>> _recent;
         private readonly Func<int> _recentCount;
         private readonly Func<QuickResumePlacement> _placement;
+        private readonly ContributionRegistry _shelves;
         private readonly Action<Game> _play, _close;
         private readonly Action _openLibrary;
 
@@ -56,16 +58,21 @@ namespace Scarlett.Surfaces
         /// <param name="recent">The games played last, the latest first.</param>
         /// <param name="recentCount">How many of them the row shows (Settings → Home), kept between 3 and 30.</param>
         /// <param name="placement">Where the games in Quick Resume go.</param>
+        /// <param name="shelves">
+        /// Where Home's shelves are registered (<c>home.shelf</c>, <see cref="HomeShelves.Register"/> for the built-ins): the
+        /// model asks it whether Quick Resume leads the row and whether the games played last show.
+        /// </param>
         /// <param name="play">Returns to a game, resumes it or starts it, by its state.</param>
         /// <param name="close">Closes a running or suspended game, after a warning.</param>
         /// <param name="openLibrary">Shows the Library.</param>
         public HomeViewModel(Func<IReadOnlyList<Game>> quickResume, Func<IEnumerable<Game>> recent, Func<int> recentCount,
-            Func<QuickResumePlacement> placement, Action<Game> play, Action<Game> close, Action openLibrary)
+            Func<QuickResumePlacement> placement, ContributionRegistry shelves, Action<Game> play, Action<Game> close, Action openLibrary)
         {
             _quickResume = quickResume;
             _recent = recent;
             _recentCount = recentCount;
             _placement = placement;
+            _shelves = shelves;
             _play = play;
             _close = close;
             _openLibrary = openLibrary;
@@ -200,10 +207,14 @@ namespace Scarlett.Surfaces
             var focusedKey = Selected?.Key;
             var quick = _quickResume();
             var inQuickResume = quick.Select(x => x.Key).ToHashSet();
-            var rest = _recent().Where(x => !inQuickResume.Contains(x.Key)).Take(Math.Clamp(_recentCount(), 3, 30));
-            // Layout "row": Quick Resume games lead the row as their own group. Layout "strip": they're in the strip.
             _shownPlacement = _placement();
-            bool row = _shownPlacement == QuickResumePlacement.Row;
+            // The shelves that show (home.shelf): Quick Resume's games lead the row as their own group with the row
+            // placement (with the strip or the panel they're there instead), then the games played last.
+            var shelf = new HomeShelfContext(_shownPlacement, quick.Count);
+            var rest = HomeShelves.Shows(_shelves, HomeShelves.Recent, shelf)
+                ? _recent().Where(x => !inQuickResume.Contains(x.Key)).Take(Math.Clamp(_recentCount(), 3, 30))
+                : Enumerable.Empty<Game>();
+            bool row = HomeShelves.Shows(_shelves, HomeShelves.QuickResumeRow, shelf);
             QuickResumeInRow = row ? quick.Count : 0;
             var games = (row ? quick.Concat(rest) : rest).ToList();
             // The same games in the same order keep the same list, so nothing is told the row changed when it didn't.
@@ -212,6 +223,10 @@ namespace Scarlett.Surfaces
             Index = idx >= 0 ? idx : 0;
             Tell(before);
         }
+
+        /// <summary>Whether Home's shelf <paramref name="id"/> shows with this many games in Quick Resume, where they go now.</summary>
+        public bool ShelfShows(string id, int quickResumeGames) =>
+            HomeShelves.Shows(_shelves, id, new HomeShelfContext(_placement(), quickResumeGames));
 
         /// <summary>The strip or the panel shows these games now; the card picked stays in range.</summary>
         public void ShowQuickResume(IReadOnlyList<Game> games)

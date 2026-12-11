@@ -73,7 +73,7 @@ namespace Scarlett.Surfaces
         {
             string[] lines;
             try { lines = DebugLogger.RecentLines(); }
-            catch (IOException) { Host.ShowToast(L10n.Get("CouldnTReadTheLatestLog")); return; }
+            catch (IOException) { Host.ShowToast(L10n.Get("CouldnTReadTheLatestLog"), NoticeKind.Error); return; }
             var panel = new PadPanel(PanelSide.Full, L10n.Get("RecentLog"), L10n.Get("LatestEntriesFirst"), settingsRows: true);
             var rows = new List<PadRow>
             {

@@ -13,9 +13,9 @@ using System.Linq;
 namespace Scarlett.Surfaces
 {
     /// <summary>
-    /// Settings → Sleep: Enhanced sleep and the rows under it, only where Scarlett can take over the power button. On the
-    /// hub Sleep is a tile of its own, without a "Sleep" heading over its rows; in the rail its rows are a group of Quick
-    /// Resume, after Quick Resume's own, under that heading.
+    /// Settings → Sleep: Enhanced sleep and the rows under it, only where Scarlett can take over the power button (the
+    /// handheld's IPowerButton, used as a handheld). On the hub Sleep is a tile of its own, without a "Sleep" heading
+    /// over its rows; in the rail its rows are a group of Quick Resume, after Quick Resume's own, under that heading.
     /// </summary>
     internal sealed class SleepSettingsRows : SettingsRowsBase
     {
@@ -38,12 +38,25 @@ namespace Scarlett.Surfaces
             AddRows("quickResume.sleep", SettingsViewModel.QuickResumeId, 300, () => SleepRows(), visible: hub => !hub);
             // A setup from Settings or from first-run setup's answer; the rows live as long as the app.
             PowerButtonAccessService.Finished += OnEnhancedSleepSetupFinished;
+            // Development only: the setup guide on a PC, where the Sleep rows are hidden (dev-sleep-guide).
+            EnhancedSleepGuidePreview.StartIfAsked(Host, _dispatcher);
+            // The screen-off set-up's rows follow its state (read in the background, set up or removed from here, from
+            // the update screen or along with Enhanced sleep's setup).
+            PanelOffSetup.Changed += OnPanelOffChanged;
         }
 
-        /// <summary>Settings opened: the animation previews start on "Going to sleep" again.</summary>
-        public void SettingsOpened() => _sleepPreviewDownload = false;
+        /// <summary>
+        /// Settings opened: the animation previews start on "Going to sleep" again, and the screen-off set-up's state is
+        /// read again (its rows follow when it changes: <see cref="OnPanelOffChanged"/>).
+        /// </summary>
+        public void SettingsOpened()
+        {
+            _sleepPreviewDownload = false;
+            try { PanelOffSetup.Refresh(); }
+            catch (Exception ex) { DebugLogger.Log("[Sleep] couldn't read the screen-off set-up again: " + ex.Message); }
+        }
 
-        /// <summary>The Sleep rows, only where Scarlett can take over the power button (a ROG Ally as a handheld).</summary>
+        /// <summary>The Sleep rows, only where Scarlett can take over the power button (PowerButtonService.CanRun).</summary>
         /// <param name="header">Start with a "Sleep" section heading (not wanted where Sleep is a category of its own).</param>
         private PadRow[] SleepRows(bool header = true)
         {
@@ -53,6 +66,7 @@ namespace Scarlett.Surfaces
             [
                 new() { Label = L10n.Get("EnhancedSleep"), Glyph = "",
                     Detail = L10n.Get("EnhancedSleepDescription"),
+                    Note = () => Services.Devices.Handheld.Current.PowerButton?.NoteKey is string note ? L10n.Get(note) : null,
                     IsOn = () => d.EnhancedSleep,
                     Adjust = _ => { d.EnhancedSleep = !d.EnhancedSleep; SettingsStore.Save(); PowerButtonService.Apply(); Hibernation.Apply(); EnhancedSleepSwitched(); },
                     Preview = () => SleepPreview(SleepAnimations.FromId(d.SleepAnimation)),
@@ -63,7 +77,8 @@ namespace Scarlett.Surfaces
                     Blocked = () => d.EnhancedSleep ? null : L10n.Format("UsedWhen0IsOn", L10n.Get("EnhancedSleep")),
                     Options = new[] { L10n.Get("DownloadModeOn"), L10n.Get("DownloadModeOnlyOnCharger"), L10n.Get("DownloadModeOff") },
                     Selected = () => Array.IndexOf(SleepModeDecision.DownloadModes, SleepModeDecision.DownloadModeFor(d.DownloadMode)),
-                    Choose = i => { d.DownloadMode = SleepModeDecision.DownloadModes[i]; SettingsStore.Save(); } },
+                    Choose = i => { d.DownloadMode = SleepModeDecision.DownloadModes[i]; SettingsStore.Save(); DownloadModeChosen(); } },
+                .. PanelOffRows(),
                 IdleSleepRow(battery: true),
                 IdleSleepRow(battery: false),
                 new() { Label = L10n.Get("HibernateExperimental"), Glyph = "\uE708", Indent = true,
@@ -152,7 +167,7 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>
-        /// Under Enhanced sleep, on the Allys whose power button only Windows' power events show
+        /// Under Enhanced sleep, on the handhelds whose power button only Windows' power events show
         /// (PowerButtonAccessService.NeedsTrace) while it is on: the one-time setup while it is needed, a fact while it
         /// waits for a sign-out, while the daemon waits for its first power-button sleep or wake, or when it couldn't
         /// follow the button; nothing once it owns the button. Built with the page: Settings rebuilds after a setup.
@@ -164,8 +179,8 @@ namespace Scarlett.Surfaces
             var daemon = PowerButtonService.DaemonState;
             if (state == PowerButtonAccessState.NeedsSetup)
                 yield return new() { Label = L10n.Get("SetUpEnhancedSleep"), Glyph = "\uE7EF", Indent = true,
-                    Detail = L10n.Get("SetUpEnhancedSleepDescription"),
-                    Invoke = RunEnhancedSleepSetup };
+                    Detail = L10n.Get(Services.Devices.Handheld.Current.PowerButton?.SetUpDescriptionKey ?? "SetUpEnhancedSleepDescription"),
+                    Invoke = () => OpenEnhancedSleepGuide(startSetup: true) };
             else if (state == PowerButtonAccessState.NeedsSignOut)
                 yield return Fact("EnhancedSleepSignOutNeeded", "EnhancedSleepSetUpSignOut");
             else if (state == PowerButtonAccessState.Ready && daemon == PowerButtonDaemonState.Listening)
@@ -186,40 +201,209 @@ namespace Scarlett.Surfaces
         /// </summary>
         private void EnhancedSleepSwitched()
         {
-            _dispatcher.TryEnqueue(() =>
+            int turn = ++_enhancedSleepTurn;
+            _dispatcher.TryEnqueue(async () =>
             {
-                Settings.Rebuild();
-                if (SettingsStore.Data.EnhancedSleep && PowerButtonAccessService.NeedsTrace
-                    && PowerButtonAccessService.State == PowerButtonAccessState.NeedsSetup) RunEnhancedSleepSetup();
+                try
+                {
+                    Settings.Rebuild();
+                    if (!SettingsStore.Data.EnhancedSleep || !PowerButtonAccessService.NeedsTrace) return;
+                    // The daemon has only just been started. Where the permission can't be read without admin rights, it
+                    // is the daemon being refused that says the setup is needed, half a second later (a Legion Go 2:
+                    // asked at once, the state read as ready, no prompt came, and the first sleeps were Windows' own).
+                    for (int i = 0; i < EnhancedSleepGuide.DaemonAnswerTries && PowerButtonService.DaemonState == PowerButtonDaemonState.Unknown; i++)
+                    {
+                        await System.Threading.Tasks.Task.Delay(EnhancedSleepGuide.DaemonAnswerStepMs);
+                        if (turn != _enhancedSleepTurn || !SettingsStore.Data.EnhancedSleep) return;
+                    }
+                    var daemon = PowerButtonService.DaemonState;
+                    var state = PowerButtonAccessService.State;
+                    DebugLogger.Log($"[Sleep] Enhanced sleep switched on: the daemon says {daemon}, access {state}");
+                    Settings.Rebuild();
+                    // The guide walks the player through what is left, over Settings; Settings closed meanwhile, the
+                    // setup still starts, with its toasts.
+                    if (Settings.Active != null && EnhancedSleepGuide.Opens(state, daemon)) OpenEnhancedSleepGuide(startSetup: true);
+                    else if (state == PowerButtonAccessState.NeedsSetup) RunEnhancedSleepSetup();
+                }
+                catch (Exception ex) { DebugLogger.Log("[Sleep] after switching Enhanced sleep: " + ex.Message); }
             });
         }
+
+        /// <summary>Counts the switch's presses, so an earlier press's wait for the daemon gives way to the latest.</summary>
+        private int _enhancedSleepTurn;
 
         /// <summary>
         /// Run Enhanced sleep's one-time setup (the Set up Enhanced sleep row, or switching it on where it is needed). How
         /// it went is shown by <see cref="OnEnhancedSleepSetupFinished"/>, which every announced setup reaches.
         /// </summary>
+        /// <remarks>While the setup guide is up it says how the setup goes, so the toasts would only say it twice.</remarks>
         private async void RunEnhancedSleepSetup()
         {
             if (PowerButtonAccessService.SetupRunning) return;
-            Host.ShowToast(L10n.Get("ApproveAdminPromptEnhancedSleep"), spinner: true, ms: 120000);
+            if (GuideOpen) _guide!.SetupStarted();
+            else Host.ShowToast(L10n.Get("ApproveAdminPromptEnhancedSleep"), NoticeKind.Working);
             try
             {
-                if (await PowerButtonAccessService.SetupAsync() == null) Host.ShowToast(L10n.Get("ApproveAdminPromptEnhancedSleep"), ms: 3000);
+                if (await PowerButtonAccessService.SetupAsync() == null && !GuideOpen) Host.ShowToast(L10n.Get("ApproveAdminPromptEnhancedSleep"));
             }
             catch (Exception ex)
             {
                 DebugLogger.Log("[Sleep] Enhanced sleep setup crashed: " + ex.Message);
-                Host.ShowToast(L10n.Get("EnhancedSleepSetupFailed"), ms: 6000);
+                if (GuideOpen) { _guide!.SetupFinished(PowerButtonAccessResult.Failed, PowerButtonAccessService.State); Host.HideToast(); }
+                else Host.ShowToast(L10n.Get("EnhancedSleepSetupFailed"), NoticeKind.Error);
             }
         }
 
         /// <summary>A setup for Enhanced sleep finished (from Settings or from first-run setup's answer): say how, and rebuild the rows.</summary>
         private void OnEnhancedSleepSetupFinished(PowerButtonAccessResult result, PowerButtonAccessState state) => _dispatcher.TryEnqueue(() =>
         {
-            Host.ShowToast(PowerButtonAccessService.Message(result, state), ms: 7000);
+            // The guide may have opened while the spinner was up: it says the result, so the spinner just goes.
+            if (GuideOpen) { _guide!.SetupFinished(result, state); Host.HideToast(); }
+            else Host.ShowToast(PowerButtonAccessService.Message(result, state),
+                result is PowerButtonAccessResult.Done or PowerButtonAccessResult.Declined ? NoticeKind.Info : NoticeKind.Error);
             Settings.Rebuild();
             Shell.RefreshGameMenuPerformance();
         });
+
+        /// <summary>Enhanced sleep's setup guide, made the first time it opens.</summary>
+        private EnhancedSleepGuideCard? _guide;
+
+        private bool GuideOpen => _guide?.IsOpen == true;
+
+        /// <summary>
+        /// The setup guide over Settings, at the step where things stand; with <paramref name="startSetup"/> and the
+        /// setup still needed, its administrator prompt comes at once.
+        /// </summary>
+        private void OpenEnhancedSleepGuide(bool startSetup)
+        {
+            if (_guide == null)
+            {
+                _guide = new EnhancedSleepGuideCard(Host, RunEnhancedSleepSetup);
+                // Settings isn't rebuilt while the card covers it: the rows catch up with the setup once it closes.
+                _guide.Closed += () => Settings.Rebuild();
+            }
+            DebugLogger.Log($"[Sleep] opening the Enhanced sleep setup guide{(startSetup ? ", starting the setup where needed" : "")}");
+            _guide.Open(startSetup);
+        }
+
+        // ── Download mode turns the screen off ──────────────────────────
+
+        /// <summary>The screen-off set-up's state the rows were last built with, so only a change builds them again.</summary>
+        private PanelOffSetupState? _panelOffShown;
+
+        private static PanelOffSetupState PanelOffState()
+        {
+            try { return PanelOffSetup.State; }
+            catch (Exception ex)
+            {
+                DebugLogger.Log("[Sleep] couldn't tell where the screen-off set-up stands: " + ex.Message);
+                return PanelOffSetupState.NotOffered;
+            }
+        }
+
+        /// <summary>
+        /// Under Download mode, while Enhanced sleep is on, download mode is in use and the screen-off set-up is offered
+        /// here (PanelOffSetupState.NotOffered: no panel to switch off, or someone else's virtual display): whether
+        /// download mode switches the screen off, which sets it up (or brings it up to date) on A or Y, and once it is
+        /// in place, its removal. Built with the page: Settings rebuilds when the state changes.
+        /// </summary>
+        private IEnumerable<PadRow> PanelOffRows()
+        {
+            var d = SettingsStore.Data;
+            var state = PanelOffState();
+            _panelOffShown = state;
+            if (!d.EnhancedSleep || SleepModeDecision.DownloadModeFor(d.DownloadMode) == SleepModeDecision.DownloadModeOff
+                || state == PanelOffSetupState.NotOffered) yield break;
+
+            // Set up, or brought up to date, on A or Y (with the action's name on Y); a fact once it is in place.
+            bool wanted = PanelOffSetupRules.Wanted(state);
+            string? action = !wanted ? null : L10n.Get(state == PanelOffSetupState.NeedsUpdate ? "PanelOffUpdate" : "PanelOffSetUp");
+            yield return new()
+            {
+                Label = L10n.Get("PanelOffRow"), Glyph = "\uE7F4", Indent = true, Fact = !wanted,
+                Value = () => L10n.Get(state switch
+                {
+                    PanelOffSetupState.SetUp => "PanelOffStateSetUp",
+                    PanelOffSetupState.NeedsUpdate => "PanelOffStateUpdate",
+                    _ => "PanelOffStateNotSetUp",
+                }),
+                Detail = L10n.Get(state switch
+                {
+                    PanelOffSetupState.SetUp => "PanelOffRowSetUpDescription",
+                    PanelOffSetupState.NeedsUpdate => "PanelOffRowUpdateDescription",
+                    _ => "PanelOffRowNotSetUpDescription",
+                }),
+                Invoke = wanted ? new Action(RunPanelOffSetup) : null,
+                ExtraLabel = () => action,
+                ExtraAction = wanted ? new Action(RunPanelOffSetup) : null,
+            };
+            if (PanelOffSetupRules.Usable(state))
+                yield return new()
+                {
+                    Label = L10n.Get("PanelOffRemove"), Glyph = "\uE74D", Indent = true,
+                    Detail = L10n.Get("PanelOffRemoveDescription"),
+                    Invoke = () => Host.Confirm(PanelSide.Full, L10n.Get("PanelOffRemoveQuestion"), L10n.Get("Remove"), RunPanelOffRemoval),
+                };
+        }
+
+        /// <summary>Download mode was chosen: the screen-off rows come or go with it (only where they are offered).</summary>
+        private void DownloadModeChosen()
+        {
+            if (PanelOffState() != PanelOffSetupState.NotOffered) _dispatcher.TryEnqueue(() => Settings.Rebuild());
+        }
+
+        /// <summary>
+        /// The screen-off set-up's state changed (raised on any thread): Settings is built again when it shows something
+        /// else now. Rows that weren't built since the last change are left alone.
+        /// </summary>
+        private void OnPanelOffChanged() => _dispatcher.TryEnqueue(() =>
+        {
+            if (_panelOffShown is not { } shown || shown == PanelOffState()) return;
+            Settings.Rebuild();
+        });
+
+        /// <summary>The set-up (or its update), one admin prompt; how it went in a toast, as Enhanced sleep's setup says it.</summary>
+        private async void RunPanelOffSetup()
+        {
+            if (PanelOffSetup.Running)
+            {
+                Host.ShowToast(PanelOffSetup.SetUpMessage(PanelOffSetupResult.AlreadyRunning));
+                return;
+            }
+            Host.ShowToast(L10n.Get("PanelOffApprovePrompt"), NoticeKind.Working);
+            PanelOffSetupResult result;
+            try { result = await PanelOffSetup.SetUpAsync(); }
+            catch (Exception ex)
+            {
+                DebugLogger.Log("[Sleep] screen-off set-up crashed: " + ex.Message);
+                result = PanelOffSetupResult.Failed;
+            }
+            DebugLogger.Log($"[Sleep] screen-off set-up from Settings: {result}");
+            Host.ShowToast(PanelOffSetup.SetUpMessage(result), PanelOffFailed(result) ? NoticeKind.Error : NoticeKind.Info);
+        }
+
+        /// <summary>The removal, once confirmed: one admin prompt, how it went in a toast.</summary>
+        private async void RunPanelOffRemoval()
+        {
+            if (PanelOffSetup.Running)
+            {
+                Host.ShowToast(PanelOffSetup.SetUpMessage(PanelOffSetupResult.AlreadyRunning));
+                return;
+            }
+            Host.ShowToast(L10n.Get("PanelOffRemoveApprovePrompt"), NoticeKind.Working);
+            PanelOffSetupResult result;
+            try { result = await PanelOffSetup.RemoveAsync(); }
+            catch (Exception ex)
+            {
+                DebugLogger.Log("[Sleep] screen-off removal crashed: " + ex.Message);
+                result = PanelOffSetupResult.Failed;
+            }
+            DebugLogger.Log($"[Sleep] screen-off removal from Settings: {result}");
+            Host.ShowToast(PanelOffSetup.RemoveMessage(result), PanelOffFailed(result) ? NoticeKind.Error : NoticeKind.Info);
+        }
+
+        /// <summary>Whether a screen-off set-up or removal failed, rather than being done, declined or already running.</summary>
+        private static bool PanelOffFailed(PanelOffSetupResult result) => result is PanelOffSetupResult.CouldNotStart or PanelOffSetupResult.Failed;
 
         /// <summary>Settings → Sleep summary: "Enhanced sleep off", or "Enhanced sleep on · Lights out".</summary>
         private static string SleepSummary()

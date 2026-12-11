@@ -195,18 +195,71 @@ namespace Scarlett.Services.Library
             }))).Value;
         }
 
-        /// <summary>Official store and SteamGridDB choices for a game or an explicit artwork search.</summary>
+        /// <summary>Official store, SteamGridDB and local LaunchBox choices for a game or an explicit artwork search.</summary>
         public static async Task<List<ArtChoice>> GetChoicesAsync(Game game, ArtKind kind, string? search = null)
         {
             var xbox = XboxChoiceAsync(game, kind, search);
             var steam = SteamChoiceAsync(game, kind, search);
+            var launchBox = LaunchBoxChoicesAsync(kind, search ?? game.MatchName);
             var community = ApiKey == null ? Task.FromResult(new List<ArtChoice>())
                 : search == null ? SgdbPickerChoicesAsync(game, kind) : SgdbSearchChoicesAsync(search, kind);
             var choices = await community;
+            choices.AddRange(await launchBox);
             if (await steam is { } steamChoice) choices.Insert(0, steamChoice);
             if (await xbox is { } xboxChoice) choices.Insert(kind == ArtKind.Landscape ? choices.Count : 0, xboxChoice);
             return choices.DistinctBy(choice => choice.Url).ToList();
         }
+
+        /// <summary>
+        /// The LaunchBox images for a kind of artwork, from the local index (when the player turned LaunchBox on in Settings):
+        /// a cover from front boxes, a landscape tile from banners and backgrounds, a hero from backgrounds, a logo from clear
+        /// logos, a square from square art and front boxes.
+        /// </summary>
+        private static Task<List<ArtChoice>> LaunchBoxChoicesAsync(ArtKind kind, string query)
+        {
+            if (!SettingsStore.Data.LaunchBoxMetadataEnabled) return Task.FromResult(new List<ArtChoice>());
+            LaunchBoxImageKind[] kinds = kind switch
+            {
+                ArtKind.Cover => new[] { LaunchBoxImageKind.BoxFront },
+                ArtKind.Landscape => new[] { LaunchBoxImageKind.Banner, LaunchBoxImageKind.Background },
+                ArtKind.Hero => new[] { LaunchBoxImageKind.Background },
+                ArtKind.Logo => new[] { LaunchBoxImageKind.ClearLogo },
+                ArtKind.Square => new[] { LaunchBoxImageKind.Square, LaunchBoxImageKind.BoxFront },
+                _ => Array.Empty<LaunchBoxImageKind>(),
+            };
+            if (kinds.Length == 0) return Task.FromResult(new List<ArtChoice>());
+
+            return Task.Run(() =>
+            {
+                try
+                {
+                    return LaunchBoxMetadataIndex.SearchArtwork(GameMetadataService.LaunchBoxFolder, query, kinds)
+                        .Select(image =>
+                        {
+                            string region = image.Region.Length == 0 ? "" : $" · {image.Region}";
+                            return new ArtChoice($"LaunchBox · {image.Title} ({image.Platform}){region} · {LaunchBoxKindName(image.Kind)}",
+                                image.Url, image.Url, CropToFill: kind is ArtKind.Landscape or ArtKind.Hero);
+                        })
+                        .ToList();
+                }
+                catch (Exception ex)
+                {
+                    DebugLogger.Log($"[Art] LaunchBox search failed: {ex.Message}");
+                    return new List<ArtChoice>();
+                }
+            });
+        }
+
+        /// <summary>A LaunchBox image kind as LaunchBox names it.</summary>
+        private static string LaunchBoxKindName(LaunchBoxImageKind kind) => kind switch
+        {
+            LaunchBoxImageKind.BoxFront => "Box - Front",
+            LaunchBoxImageKind.Banner => "Banner",
+            LaunchBoxImageKind.Background => "Fanart - Background",
+            LaunchBoxImageKind.ClearLogo => "Clear Logo",
+            LaunchBoxImageKind.Square => "Square",
+            _ => "Screenshot",
+        };
 
         private static async Task<ArtChoice?> XboxChoiceAsync(Game game, ArtKind kind, string? search)
         {

@@ -195,7 +195,8 @@ widget compiles the same file. `scripts/check-tokens.py` checks the widget's col
   with a trace of `accentDim` at the bottom.
 - **Kept apart on purpose.** Store colors, friend avatar colors and the HUD's graph colors: each tells things apart.
   `callout` (sale and achievement chips, named `highlight` before 2026-12-08) stays as it is for now.
-- **Command Center widget.** Its 14 brushes and the page's colors come from the palette.
+- **Command Center widget.** Its 14 brushes and the page's colors come from the palette. A theme's values reach it
+  through `state.json` (layout-renderer.md, "Token values"); the player's accent and highlight still go as choice IDs.
 - **GDI+ font.** The HUD, the desktop-controls overlay and the cartridge art use Segoe UI Variable, like WinUI text,
   with Segoe UI where it isn't installed.
 - **Waiting for the Ally screenshots.** Corner radii and focus rings (Windows uses 4 px on controls and 8 px on panels,

@@ -30,6 +30,14 @@ namespace Scarlett.Services
             _ => null,
         };
 
+        /// <summary>The press code a slot's button reports (the Library button's own, 147, for the Library slot), or null for any other id.</summary>
+        internal static byte? PressCodeFor(string slot) => slot switch
+        {
+            LibrarySlot => AllyButtonGestures.LibraryPress,
+            CommandCenterSlot => AllyButtonGestures.CommandCenterPress,
+            _ => null,
+        };
+
         /// <summary>What a slot's hold does until changed: Scarlett's quick menu on Command Center (Game Bar before it), Task View on Library.</summary>
         internal static string Default(string slot) => slot == CommandCenterSlot ? QuickMenu : TaskView;
 

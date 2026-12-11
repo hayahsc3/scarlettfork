@@ -34,24 +34,42 @@ namespace Scarlett.Controls
         /// <summary>The box gained or lost focus (so the page can hide its own cursor while you type).</summary>
         public event System.Action? FocusChanged;
 
+        private readonly Grid _row = new() { ColumnSpacing = 8, Padding = new Thickness(14, 0, 6, 0) };
+        private FrameworkElement _hint;
+
         public CatalogSearchBar()
         {
-            var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(14, 0, 6, 0) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(new FontIcon { Glyph = "\uE721", FontSize = TypeRamp.BodyLarge, VerticalAlignment = VerticalAlignment.Center });
+            _row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _row.ColumnDefinitions.Add(new ColumnDefinition());
+            _row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _row.Children.Add(new FontIcon { Glyph = "\uE721", FontSize = TypeRamp.BodyLarge, VerticalAlignment = VerticalAlignment.Center });
             Grid.SetColumn(_box, 1);
-            row.Children.Add(_box);
-            var hint = PadPanel.Glyph("Y");
-            Grid.SetColumn(hint, 2);
-            row.Children.Add(hint);
-            _frame.Child = row;
+            _row.Children.Add(_box);
+            _hint = PadPanel.Glyph("Y");
+            Grid.SetColumn(_hint, 2);
+            _row.Children.Add(_hint);
+            _frame.Child = _row;
             Content = _frame;
             _box.GotFocus += (_, _) => { Highlight(); FocusChanged?.Invoke(); };
             _box.LostFocus += (_, _) => { Highlight(); FocusChanged?.Invoke(); };
             _box.TextChanged += (_, _) => QueryChanged?.Invoke();
             _box.KeyDown += OnKeyDown;
+            // The bar outlives the shell it is built into, so the hint's keycap follows the pad's
+            // faces as they flip, not only as the bar is drawn.
+            Scarlett.Services.PadFace.Changed += OnPadFaceChanged;
+            Unloaded += (_, _) => Scarlett.Services.PadFace.Changed -= OnPadFaceChanged;
+        }
+
+        /// <summary>The listener thread noticed the pad's faces flip; the hint is drawn on the UI thread's.</summary>
+        private void OnPadFaceChanged() => DispatcherQueue.TryEnqueue(RefreshHint);
+
+        private void RefreshHint()
+        {
+            int at = _row.Children.IndexOf(_hint);
+            _hint = PadPanel.Glyph("Y");
+            Grid.SetColumn(_hint, 2);
+            _row.Children.RemoveAt(at);
+            _row.Children.Insert(at, _hint);
         }
 
         public void Begin()

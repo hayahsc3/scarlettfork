@@ -41,8 +41,16 @@ namespace Scarlett.Theming
 
         /// <summary>Gap between an element and the focus ring drawn around it.</summary>
         public static double RingGap { get; internal set; } = 3;
-        /// <summary>Radius of the focus ring around a tile with <see cref="RadiusMedium"/> corners.</summary>
-        public static double FocusRingRadius => RadiusMedium + RingGap;
+        /// <summary>
+        /// Radius of the focus ring around a tile with <see cref="RadiusMedium"/> corners: that radius and the gap, unless
+        /// a theme gives it a value of its own.
+        /// </summary>
+        public static double FocusRingRadius
+        {
+            get => _focusRingRadius ?? RadiusMedium + RingGap;
+            internal set => _focusRingRadius = value;
+        }
+        private static double? _focusRingRadius;
         public static double FocusRingWidth { get; internal set; } = 2;
         /// <summary>Ring width on tiles, the game page and the cartridge ring.</summary>
         public static double FocusRingWidthLarge { get; internal set; } = 3;
@@ -59,16 +67,26 @@ namespace Scarlett.Theming
         /// <summary>Multiplies every duration (and divides speeds). 0 = no motion (reduced motion).</summary>
         public static double Scale { get; internal set; } = 1.0;
 
-        public static TimeSpan Quick => Scaled(90);
-        public static TimeSpan Fast => Scaled(150);
-        public static TimeSpan Normal => Scaled(220);
-        public static TimeSpan Slow => Scaled(350);
+        // The durations' and speeds' values before Scale: what a theme sets (durationQuick … durationSlow in
+        // milliseconds; tileSpeed, ringSpeed and scrollSpeed per second).
+        public static double QuickMs { get; internal set; } = 90;
+        public static double FastMs { get; internal set; } = 150;
+        public static double NormalMs { get; internal set; } = 220;
+        public static double SlowMs { get; internal set; } = 350;
+        public static double TileRate { get; internal set; } = 13;
+        public static double RingRate { get; internal set; } = 18;
+        public static double ScrollRate { get; internal set; } = 11;
+
+        public static TimeSpan Quick => Scaled(QuickMs);
+        public static TimeSpan Fast => Scaled(FastMs);
+        public static TimeSpan Normal => Scaled(NormalMs);
+        public static TimeSpan Slow => Scaled(SlowMs);
 
         /// <summary>Home row tile growth: exponential ease rate per second.</summary>
-        public static double TileSpeed => Speed(13);
+        public static double TileSpeed => Speed(TileRate);
         /// <summary>Focus ring glide on Home and in grids.</summary>
-        public static double RingSpeed => Speed(18);
-        public static double ScrollSpeed => Speed(11);
+        public static double RingSpeed => Speed(RingRate);
+        public static double ScrollSpeed => Speed(ScrollRate);
 
         /// <summary>A choreographed step that keeps its own timing (tab indicator, sleep screen, resume transition).</summary>
         // Never zero: composition animations refuse a zero duration, so reduced motion becomes 1 ms.

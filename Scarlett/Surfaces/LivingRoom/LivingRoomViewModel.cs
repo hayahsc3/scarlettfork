@@ -9,7 +9,7 @@ namespace Scarlett.Surfaces
     /// The living room's own menus as data: Quick settings' pages in their order, the running games and what can be done
     /// to one, the display Scarlett opens on, and the link a checkout opens as on a phone. Each opens or runs through the
     /// action of its ID. What the pages list from Windows (audio outputs, Wi-Fi networks, Bluetooth devices, controllers)
-    /// is read by the view (LivingRoomPanels); the order networks and devices are listed in is here.
+    /// is read by the view (LivingRoomPanels); the order networks are listed in is here (Bluetooth devices': ConnectionRules).
     /// </summary>
     internal sealed class LivingRoomViewModel : SurfaceModel
     {
@@ -119,11 +119,6 @@ namespace Scarlett.Surfaces
             networks.Where(network => !string.IsNullOrWhiteSpace(ssid(network)))
                 .OrderByDescending(bars)
                 .DistinctBy(network => (ssid(network), security(network)));
-
-        /// <summary>Bluetooth devices as the Bluetooth page lists them: named ones that can pair, each once, by name.</summary>
-        public static IEnumerable<T> DevicesToList<T>(IEnumerable<T> devices, Func<T, bool> canPair, Func<T, string?> name, Func<T, string> id) =>
-            devices.Where(device => canPair(device) && !string.IsNullOrWhiteSpace(name(device)))
-                .DistinctBy(id).OrderBy(name);
 
         private bool Open(string id, object? argument)
         {

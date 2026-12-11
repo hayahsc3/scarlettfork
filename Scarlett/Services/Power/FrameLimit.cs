@@ -7,8 +7,8 @@ namespace Scarlett.Services.Power
     /// <summary>
     /// The frame rate limit, per game. The AMD driver has one limit for everything (<see cref="AmdGraphics"/>), so
     /// Scarlett keeps the choices itself and writes the one that applies whenever the running game changes, the way the
-    /// power limit follows the game: a game with Game profile on keeps its own limit, every other game and everything
-    /// outside games gets the default. Until a limit is chosen in Scarlett nothing is written, so a limit set in AMD's
+    /// power limit follows the game: a game with Game preset on keeps its own limit (in its preset, GamePresets), every
+    /// other game and everything outside games gets the default. Until a limit is chosen in Scarlett nothing is written, so a limit set in AMD's
     /// own software stays; after that Scarlett's choice is written over it at the next change of game.
     /// </summary>
     internal static class FrameLimit
@@ -26,11 +26,11 @@ namespace Scarlett.Services.Power
             ApplySoon(); // a limit left in the driver by a game that was running when Scarlett last closed
         }
 
-        /// <summary>The running game whose profile the limit belongs to, or null: the default applies.</summary>
+        /// <summary>The running game whose preset the limit belongs to, or null: the default applies.</summary>
         private static Game? ProfileGame() =>
             PowerService.Supported && PowerService.ScarlettControl && PowerService.ForegroundGame is Game g && PowerService.HasProfile(g) ? g : null;
 
-        private static int? GameLimit(Game? g) => g != null && SettingsStore.Data.GameFrameLimit.TryGetValue(g.Key, out int fps) ? fps : null;
+        private static int? GameLimit(Game? g) => g != null ? GamePresets.FrameLimit(g) : null;
 
         private static int? Target() => FrameRateLimits.Target(GameLimit(ProfileGame()), SettingsStore.Data.DefaultFrameLimit);
 
@@ -40,7 +40,7 @@ namespace Scarlett.Services.Power
         public static int Default(AmdGraphics.FrameRate driver) => SettingsStore.Data.DefaultFrameLimit ?? Of(driver);
 
         /// <summary>
-        /// A limit chosen by the player (0 = off): for the running game when its Game profile is on, otherwise (or with
+        /// A limit chosen by the player (0 = off): for the running game when its Game preset is on, otherwise (or with
         /// <paramref name="asDefault"/>, as the menu over Home asks) as the default. Returns what to tell the player when
         /// the driver has no frame rate limit, or null.
         /// </summary>
@@ -51,14 +51,11 @@ namespace Scarlett.Services.Power
             var d = SettingsStore.Data;
             var game = asDefault ? null : ProfileGame();
             d.DefaultFrameLimit = FrameRateLimits.DefaultAfter(d.DefaultFrameLimit, Of(driver), fps, game != null);
-            if (game != null) d.GameFrameLimit[game.Key] = fps;
+            if (game != null) GamePresets.SetFrameLimit(game, fps);
             SettingsStore.Save();
             DebugLogger.Log($"[FrameLimit] {game?.Name ?? "default"}: {(fps > 0 ? fps + " FPS" : "off")}");
             return Apply();
         }
-
-        /// <summary>Game profile was turned off for a game: its limit goes with it. The caller saves and applies.</summary>
-        public static void Forget(Game g) => SettingsStore.Data.GameFrameLimit.Remove(g.Key);
 
         /// <summary>Writes the limit that applies now, and waits for it: after a change the player made, so what is shown next is true.</summary>
         public static string? Apply()

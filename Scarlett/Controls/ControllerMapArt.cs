@@ -87,12 +87,12 @@ namespace Scarlett.Controls
 
         /// <summary>
         /// Buttons that do something other than their default in a map: a changed primary, or a secondary function.
-        /// Outside games and in apps (the map being edited fixes the gamepad) the front buttons are themselves, so only
-        /// the back paddles' primaries count there.
+        /// In apps (the map being edited fixes the gamepad as itself) the front buttons are themselves, so only the back
+        /// paddles' primaries count there; in the In games map they are the Global map's.
         /// </summary>
         public static HashSet<GamepadInputId> MappedButtons(Game? map)
         {
-            bool locked = ControllerMap.PadLockedReasonKey != null;
+            bool locked = ControllerMap.PadIsItself;
             return ControllerMap.Buttons()
                 .Where(b => b.Exists && (((b.IsPaddle || !locked) && !ControllerMap.GetPrimary(map, b.Id).IsDefault) || ControllerMap.HasSecondary(b.Id)))
                 .Select(b => b.Id).ToHashSet();

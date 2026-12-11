@@ -54,9 +54,12 @@ ROG Ally to sleep with almost no battery drain.
   You can also suspend games automatically when switching and show short gameplay clips on their Home cards.
   Home offers a choice of background, clock format and where suspended games appear. **Minimal UI** hides the
   source pill and shows the **Jump back in** heading only when it separates games in the same row as Quick Resume.
-- **Enhanced sleep and hibernate (ROG Ally).** Windows standby keeps draining the battery while the device
-  sleeps. Turn on **Settings → Quick Resume → Enhanced sleep** and the power button suspends your games before
-  the device sleeps, or keeps running downloads going with the screen off and sleeps when they finish.
+- **Enhanced sleep and hibernate (ROG Ally; experimental on the Legion Go).** Windows standby keeps draining the
+  battery while the device sleeps. Turn on **Settings → Quick Resume → Enhanced sleep** and the power button
+  suspends your games before the device sleeps, or keeps running downloads going with the screen dark and sleeps
+  when they finish. After a one-time set-up (**Turn the screen off** under **Download mode**, one administrator
+  approval), download mode switches the screen off completely; without it, it shows a black screen at the lowest
+  brightness.
   **Hibernate** (experimental) then saves everything in memory to the drive and cuts all power, so the device
   uses almost no battery however long it sleeps, with your suspended games still ready to resume.
   **Standard hibernate** cuts power about a minute after every sleep. **Adaptive hibernate** learns when and how
@@ -90,7 +93,7 @@ ROG Ally to sleep with almost no battery drain.
 
 ## Requirements
 
-- **Windows 11** build 26100.7019 or later, with an Xbox-compatible controller or built-in controls.
+- **Windows 11** build 26100.7019 or later, with an Xbox-compatible or DualSense (PlayStation 5) controller, or built-in controls.
 - To use Scarlett as the Xbox mode home app, enable **Choose home app** in Windows Settings → Gaming → Xbox mode.
   The ROG Xbox Ally and ROG Xbox Ally X ship with this option. See [Microsoft's Xbox mode guide](https://support.microsoft.com/en-us/servicing/os/windows/docs/2025/10/windows-gaming-full-screen-experience).
   On a PC with standard Xbox mode, you can enable the handheld experience with the
@@ -135,24 +138,68 @@ What is there, untested:
 - **Per-game power limits**, with separate limits on battery and plugged in, from 7 W up to 30 W (Legion Go,
   Legion Go S) or 35 W (Legion Go 2). This needs Scarlett control, which stops Legion Space's background
   service and apps and asks for administrator approval when you switch.
-- **Legion L and Legion R**, while Scarlett is in control: Legion L opens the Library, Legion R opens
-  Scarlett's menu, over a game or in Scarlett.
+- **Legion L and Legion R**, while Scarlett is in control: Legion L opens Scarlett's menu (Quick access over
+  anything that isn't a game with the in-game menu), Legion R opens the Library, over a game or in Scarlett.
+  Both can be changed in Settings → Controller. The Legion Go 2's controller reports them differently from the
+  original Legion Go's; Scarlett reads both, and each button was checked by pressing it on a Go 2.
+- **Stick lighting**, as on the Ally. On the Legion Go 2 the controller is a Windows Dynamic Lighting device, so
+  its lights are set through Windows by default, or on the controller with Lenovo's own commands if you pick that.
+- **Vibration strength** on the Legion Go and Go 2: Off, Low, Medium or High, as a default and per game.
+- **The back buttons** on the Legion Go and Go 2 (Y1 to Y3, M1 to M3, the wheel's click), while Scarlett is in
+  control: each can run one of Scarlett's or Windows' actions or send a keyboard key or combination, held for as
+  long as the button is, in the Global, In games and per-game maps. Nothing until you set them; not tried on a
+  device yet.
+- **Back buttons as controller buttons** on the Legion Go and Go 2: Y1, Y2, Y3, M2 and M3 can send a gamepad
+  button (A, B, X, Y, the bumpers, triggers, D-pad, stick clicks, View, Menu), set inside the controller while
+  Scarlett is in control. Scarlett leaves back buttons it didn't set alone, and clears its own when you hand control
+  back to Legion Space. Experimental: tried on a Legion Go 2 for Y1 as A only.
+- **Touchpad on or off** on the Legion Go and Go 2, in Controller settings and the in-game menu. Scarlett writes
+  nothing until you switch it; not tried on a device yet.
+- **Holds for Legion L and Legion R**: a hold of their own in every map, nothing until set. A button with a hold
+  set presses on release and holds after half a second; not tried on a device yet.
+- **A back button as the Secondary function button** on the Legion Go and Go 2: while it is held, Legion L and R,
+  the other back buttons and the gamepad buttons run their secondary function. A gamepad button's own press still
+  reaches the game. Experimental; not tried on a device yet.
 - **A drawing of the device**, front and top, in setup and Controller settings.
+- **Fan mode**, while Scarlett is in control: Automatic (the firmware decides) or Full speed on every model, and
+  on the Legion Go S also Quiet, Balanced and Performance fan curves. Curves aren't offered on the Legion Go and
+  Legion Go 2 yet: how their firmware reads a fan table is unknown.
+- **Charge limit**, 80% or 100% (Lenovo's battery care), while Scarlett is in control.
+- **Readings**: the APU's temperature on every model, and fan speed on the Legion Go S and Legion Go 2.
+- **Lenovo's mode button and sleep** don't undo Scarlett's limit and fan setting: they are put back at once.
+- **Enhanced sleep**, with download mode, Sleep when idle and Hibernate. The power button is a plain ACPI button,
+  as on the ROG Ally and Ally X, so Scarlett follows it through Windows' power events after one administrator
+  approval (none if Scarlett control already gave it), and only takes it after it has heard one press that Windows
+  still handled. On the Legion Go 2 the sleep screen's hint points at the power button on the left. Before a game
+  is frozen for sleep, the controller's gamepad is switched off in Windows and back on once the game has resumed,
+  which needs **Settings → Quick Resume → Controller reconnect after sleep → Gamepad only** (one more approval);
+  without it the controller stays on. Only the gamepad's own USB interface is switched: Legion L and R, the back
+  buttons and the touchpad keep working. Known risks: the original Legion Go's BIOS N3CN42WW, since pulled, fixed a
+  power button and Modern Standby problem, so units on N3CN40WW or older may still have it; and some Legion Go 2
+  reviews report it not staying asleep. Not tried on a device yet.
+
+Scarlett control installs a small helper in `C:\Program Files\Scarlett` that Windows starts elevated when
+Scarlett needs it, because Lenovo's firmware only answers administrators. It answers only your account, takes a
+fixed list of requests, checks every value against your model's range, and ends a minute after Scarlett closes.
+Switching back to Legion Space removes it. The design follows [GoPilot](https://github.com/dlavia/GoPilot).
 
 What is missing:
 
-- **Controller remapping.** Scarlett can't change what the buttons send on a Legion Go, including the back
-  and side buttons (Y1 to Y3, M1 to M3). Set them up in Legion Space before switching to Scarlett control.
-  Settings → Controller only offers a keyboard key per button.
-- **Controller features**: gyro, FPS mode, the touchpad, vibration strength, stick dead zones and lighting.
+- **Controller remapping.** Scarlett can't change what the gamepad buttons send on a Legion Go, and M1 and the
+  wheel's click can't send a controller button. Set that up in Legion Space before switching to Scarlett control.
+  Settings → Controller only offers a keyboard key per gamepad button, and a secondary function once a back button
+  has that role. The Legion Go S's back buttons aren't read.
+- **Controller features**: FPS mode, stick dead zones and trigger ranges, and the Legion Go S's vibration and
+  touchpad. Gyro aiming uses the tablet's own gyroscope where Windows lists one (it does on the Legion Go 2),
+  not the controllers' own, so it follows the tablet even with a controller detached.
 - **Detached controllers** on the Legion Go and Legion Go 2. Nothing is known yet about how Legion L and
   Legion R behave when the controllers are off the tablet.
-- **Lenovo's thermal modes and fan control.** Quiet, Balanced and Performance in Scarlett are watt presets
-  (8, 15 and 25 W; Performance is 20 W on the original Legion Go), not Lenovo's own modes, and there is no fan
-  curve or fan speed setting.
+- **Lenovo's thermal modes.** Quiet, Balanced and Performance in Scarlett are watt presets, not Lenovo's own
+  modes: the watts the firmware states for each mode where it can be read (7, 15 and 20 W on the Legion Go 2),
+  otherwise 8, 15 and 25 W (20 W on the original Legion Go).
+- **Fan curves on the Legion Go and Legion Go 2**, and a fan speed reading on the original Legion Go.
 - **The Legion Go S's higher limits.** It is capped at 30 W until its real ceiling is confirmed.
-- **Charge limit**, and fan speed and temperature readings.
-- **The Command Center widget in Game Bar** still shows the Ally's mode names and may show empty readings.
+- **The Command Center widget in Game Bar** still shows the Ally's power mode names.
 - **Tour pointers.** The welcome tour doesn't point at where the buttons are on the device.
 - **While Legion Space is in charge**, Scarlett leaves Legion L and Legion R to it and sets no power limits.
 
@@ -205,6 +252,14 @@ and choose **Check for updates** to download and install it. To have Scarlett in
 **Install updates automatically** there: it updates when you're back on Home with no game running.
 Scarlett verifies the installer from GitHub and opens setup to update the app and widget in place.
 You can also run the installer from a newer release directly.
+
+### Uninstall
+
+If download mode turns the screen off on your device, remove that set-up first: **Settings → Quick Resume →
+Remove the screen-off set-up** (**Settings → Sleep** in the tile layout). Windows can't run Scarlett's clean-up
+when the app is uninstalled, so otherwise a disabled virtual display driver, two scheduled tasks, a folder in
+Program Files and the driver signer's certificate among the trusted publishers stay behind. Then uninstall Scarlett
+from Windows Settings → **Apps → Installed apps**.
 
 ## Build from source
 

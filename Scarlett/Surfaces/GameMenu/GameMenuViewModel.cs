@@ -56,10 +56,17 @@ namespace Scarlett.Surfaces
             RsrTile = "rsr", Fsr4Tile = "fsr4", FrameGenTile = "afmf";
         /// <summary>
         /// The card's own tiles on its Command Center tab, after the others, as the Command Center widget has them: the
-        /// frame rate limit and the display's refresh rate (whose lists A opens), and beside a game or app the game's
-        /// power profile and desktop controls (which A turns on or off).
+        /// frame rate limit and the display's refresh rate (whose lists A opens), and beside a game or app desktop controls
+        /// (which A turns on or off). Game profile's tile ("profile") is gone: Game preset is a switch above the board
+        /// (<see cref="GameMenuEntries.ShowsPresetSwitch"/>), and a board saved with the tile loads without it.
         /// </summary>
-        public const string FrameLimitTile = "fps", GameProfileTile = "profile", DesktopControlsTile = "desk", RefreshRateTile = "hz";
+        public const string FrameLimitTile = "fps", DesktopControlsTile = "desk", RefreshRateTile = "hz";
+        /// <summary>
+        /// The player's own Lossless Scaling beside a library game, where it is installed: its frame generation (Off, 2×,
+        /// 3×, 4×: A holds the tile, ‹ › picks, A applies), or where Scarlett can't change its settings, its scale shortcut.
+        /// On the card's board as it comes, Wide; Normal at the player's choice.
+        /// </summary>
+        public const string LosslessTile = "lossless";
         /// <summary>
         /// Tiles the Command Center board offers to add (not on it as it comes, CommandCenterBoard.Default): the screen's
         /// resolution and RSR's sharpness, the power drawn now (a readout), CPU boost, the fan mode, the charge limit and
@@ -67,6 +74,17 @@ namespace Scarlett.Surfaces
         /// </summary>
         public const string ResolutionTile = "res", RsrSharpnessTile = "sharp", PowerDrawTile = "draw", CpuBoostTile = "boost",
             FanModeTile = "fan", ChargeLimitTile = "charge", OverlayPositionTile = "ovpos";
+        /// <summary>
+        /// The card's Connections tiles, in place of Windows' quick settings, which Xbox mode doesn't have: Wi-Fi and
+        /// Bluetooth (whose lists A opens; on the board as it comes, where the device has the radio), airplane mode (A turns
+        /// it on or off) and Windows Settings (A opens the app).
+        /// </summary>
+        public const string WifiTile = "wifi", BluetoothTile = "bt", AirplaneModeTile = "plane", WindowsSettingsTile = "winset";
+        /// <summary>
+        /// The built-in controls on or off while another controller is connected (A turns them the other way for that
+        /// connection: ExternalControllerSwitch). Offered to add, and shown, only while one is connected.
+        /// </summary>
+        public const string BuiltInControlsTile = "builtin";
 
         private readonly Func<IEnumerable<SuspendedGame>> _suspended;
         private readonly Func<JsonObject?> _state;
@@ -246,7 +264,10 @@ namespace Scarlett.Surfaces
         /// </summary>
         public IReadOnlyList<BoardTile> Board { get; private set; } = CommandCenterBoard.Default;
 
-        /// <summary>The Command Center board is being edited (its Edit row): A picks a tile up, Y resizes it, X removes it, B is done.</summary>
+        /// <summary>
+        /// The Command Center board is being edited (Menu on the tab): A picks a tile up, Y resizes it, X removes it, the
+        /// panel beside it adds the tiles not on it (<see cref="BoardPanel"/>), Menu or B is done.
+        /// </summary>
         public bool Editing { get; private set; }
 
         /// <summary>The tile picked up while editing (the D-pad moves it through the board), or null.</summary>
@@ -324,8 +345,8 @@ namespace Scarlett.Surfaces
         /// RSR, FSR 4.1 and AFMF where it has them. A living-room PC has neither brightness nor those (it may have any
         /// graphics card). The card's Command Center tab (<paramref name="context"/> quick or home) adds, as the widget has
         /// them, the frame rate limit (where Scarlett controls the power and the driver has one) and the refresh rate;
-        /// beside a game or app also the game profile (over a library game) and desktop controls (while there is an app or
-        /// game to turn them on for). Over Home there is nothing in front for those two. The card also offers tiles that are
+        /// beside a game or app also desktop controls (while there is an app or game to turn them on for). Over Home there
+        /// is nothing in front for it. The card also offers tiles that are
         /// only on its board when added (<see cref="ResolutionTile"/> and the others): the card draws its board
         /// (<see cref="PickBoard"/>), not this list.
         /// </summary>
@@ -359,6 +380,14 @@ namespace Scarlett.Surfaces
             Carried = null;
             return true;
         }
+
+        /// <summary>
+        /// While the board is edited, the panel beside it: every tile not on the board that shows on
+        /// <paramref name="device"/> in <paramref name="context"/>, under its heading (CommandCenterBoard.PanelGroups).
+        /// Nothing while it isn't.
+        /// </summary>
+        public IReadOnlyList<TileGroup> BoardPanel(GameMenuDevice device, string context) =>
+            Editing ? CommandCenterBoard.PanelGroups(Board, device, context) : Array.Empty<TileGroup>();
 
         /// <summary>Done editing: a tile picked up is dropped where it is.</summary>
         public void StopEditing()
@@ -501,12 +530,18 @@ namespace Scarlett.Surfaces
     /// <param name="Fsr4">The graphics driver has FSR 4.1 upscaling.</param>
     /// <param name="FrameGen">The graphics driver has frame generation (AFMF).</param>
     /// <param name="FrameLimit">The graphics driver has a frame rate limit (or Command Center hasn't reported yet).</param>
-    /// <param name="GameProfile">A library game is in front whose power settings Scarlett keeps (Game profile).</param>
+    /// <param name="GamePreset">A library game is in front that can have its own settings (Game preset): Scarlett controls performance.</param>
     /// <param name="DesktopControls">There is an app or game in front that desktop controls can be turned on or off for.</param>
     /// <param name="CpuBoost">Command Center reports CPU boost (or hasn't reported yet).</param>
     /// <param name="FanMode">The device's fans can be set (Handheld.Thermal).</param>
+    /// <param name="Lossless">The player's own Lossless Scaling is installed.</param>
+    /// <param name="LibraryGame">A library game is in front (what Lossless Scaling's tile acts on).</param>
+    /// <param name="Wifi">The device has a Wi-Fi radio (or its radios haven't been read yet).</param>
+    /// <param name="Bluetooth">The device has a Bluetooth radio (or its radios haven't been read yet).</param>
+    /// <param name="OtherController">Another controller is connected, and the device has built-in controls Scarlett can switch off for it.</param>
     internal sealed record GameMenuDevice(bool Power, bool LivingRoom, bool Brightness, bool Rsr, bool Fsr4, bool FrameGen,
-        bool FrameLimit = false, bool GameProfile = false, bool DesktopControls = false, bool CpuBoost = false, bool FanMode = false);
+        bool FrameLimit = false, bool GamePreset = false, bool DesktopControls = false, bool CpuBoost = false, bool FanMode = false,
+        bool Lossless = false, bool LibraryGame = false, bool Wifi = false, bool Bluetooth = false, bool OtherController = false);
 
     /// <summary>
     /// Where the menu is open (<see cref="GameMenuViewModel.Context"/>), whether over a library game, whether over a
@@ -539,7 +574,7 @@ namespace Scarlett.Surfaces
         /// <summary>For the card's Command Center tab (beside a game or app, or over Home).</summary>
         public bool Card => Context is GameMenuViewModel.QuickContext or GameMenuViewModel.OverHomeContext;
 
-        /// <summary>For the card beside a game or app: something is in front for the game profile and desktop controls.</summary>
+        /// <summary>For the card beside a game or app: something is in front for Game preset and desktop controls.</summary>
         public bool Beside => Context == GameMenuViewModel.QuickContext;
     }
 
@@ -564,16 +599,18 @@ namespace Scarlett.Surfaces
         private static bool NotOverHome(GameMenuWhere w) => w.Context != GameMenuViewModel.OverHomeContext;
 
         /// <summary>
-        /// The tabs, in every context: Game (over Home only the card's lists: no game is in front), Performance (named
+        /// The tabs, in every context: Game (over Home only the card's lists: no game is in front), Achievements (the card's,
+        /// beside a library game: where Scarlett isn't in front to pop one up), Performance (named
         /// Command Center on the card), Controller and System (power, sleep, Settings), last at the far end from the game.
         /// Their IDs are the focus ID's names.
         /// </summary>
         public static readonly IReadOnlyList<GameMenuEntry<MenuTab, GameMenuWhere>> Tabs = new GameMenuEntry<MenuTab, GameMenuWhere>[]
         {
             new("game", MenuTab.Game, 0),
-            new("performance", MenuTab.Performance, 100),
-            new("controller", MenuTab.Controller, 200),
-            new("system", MenuTab.System, 300),
+            new("achievements", MenuTab.Achievements, 100, w => w.Context == GameMenuViewModel.QuickContext && w.HasGame),
+            new("performance", MenuTab.Performance, 200),
+            new("controller", MenuTab.Controller, 300),
+            new("system", MenuTab.System, 400),
         };
 
         /// <summary>
@@ -614,40 +651,50 @@ namespace Scarlett.Surfaces
 
         /// <summary>
         /// The quick tiles (<see cref="GameMenuViewModel.TilesFor"/> says when each shows), each carrying what it is
-        /// (<see cref="GameMenuTile"/>: whether it is a slider, its size when added to the card's board). The full menu's
-        /// Game tab shows them in this order; the card's Command Center tab is a board of them in the player's order
-        /// (CommandCenterBoard), and only offers the last ones (resolution onwards) to be added to it.
+        /// (<see cref="GameMenuTile"/>: whether it is a slider, its size when added to the card's board, the heading the
+        /// board's edit panel lists it under). The full menu's Game tab shows them in this order; the card's Command Center
+        /// tab is a board of them in the player's order (CommandCenterBoard), and while it is edited its panel offers every
+        /// one not on it that shows there (CommandCenterBoard.PanelGroups).
         /// </summary>
         public static readonly IReadOnlyList<GameMenuEntry<GameMenuTile, GameMenuTileContext>> Tiles = new GameMenuEntry<GameMenuTile, GameMenuTileContext>[]
         {
-            Tile(GameMenuViewModel.PowerTile, 0, c => c.Device.Power, size: TileSize.Wide),
-            Tile(GameMenuViewModel.BrightnessTile, 100, c => c.Device.Brightness && !c.Device.LivingRoom, slider: true),
-            Tile(GameMenuViewModel.VolumeTile, 200, slider: true),
-            Tile(GameMenuViewModel.OverlayTile, 300),
-            Tile(GameMenuViewModel.RsrTile, 400, c => c.Device.Rsr && !c.Device.LivingRoom),
-            Tile(GameMenuViewModel.Fsr4Tile, 500, c => c.Device.Fsr4 && !c.Device.LivingRoom),
-            Tile(GameMenuViewModel.FrameGenTile, 600, c => c.Device.FrameGen && !c.Device.LivingRoom),
-            // The card's Command Center tab only. The frame rate limit and the game profile are the full menu's
-            // Performance rows, there only where Scarlett controls the power. The game profile and desktop controls are
-            // about what is in front: not over Home.
-            Tile(GameMenuViewModel.FrameLimitTile, 700, c => c.Card && c.Device.Power && c.Device.FrameLimit),
-            Tile(GameMenuViewModel.GameProfileTile, 800, c => c.Beside && c.Device.Power && c.Device.GameProfile),
-            Tile(GameMenuViewModel.DesktopControlsTile, 900, c => c.Beside && c.Device.DesktopControls),
-            Tile(GameMenuViewModel.RefreshRateTile, 1000, c => c.Card),
+            Tile(GameMenuViewModel.PowerTile, TileCategory.Performance, 0, c => c.Device.Power, size: TileSize.Wide),
+            Tile(GameMenuViewModel.BrightnessTile, TileCategory.Display, 100, c => c.Device.Brightness && !c.Device.LivingRoom, slider: true),
+            Tile(GameMenuViewModel.VolumeTile, TileCategory.System, 200, slider: true),
+            Tile(GameMenuViewModel.OverlayTile, TileCategory.Overlay, 300),
+            Tile(GameMenuViewModel.RsrTile, TileCategory.Graphics, 400, c => c.Device.Rsr && !c.Device.LivingRoom),
+            Tile(GameMenuViewModel.Fsr4Tile, TileCategory.Graphics, 500, c => c.Device.Fsr4 && !c.Device.LivingRoom),
+            Tile(GameMenuViewModel.FrameGenTile, TileCategory.Graphics, 600, c => c.Device.FrameGen && !c.Device.LivingRoom),
+            // The card's Command Center tab only. The frame rate limit is one of the full menu's Performance rows, there
+            // only where Scarlett controls the power.
+            Tile(GameMenuViewModel.FrameLimitTile, TileCategory.Performance, 700, c => c.Card && c.Device.Power && c.Device.FrameLimit),
+            // The player's own Lossless Scaling, beside a library game only (it acts on the game in front).
+            Tile(GameMenuViewModel.LosslessTile, TileCategory.Graphics, 800, c => c.Beside && c.Device.Lossless && c.Device.LibraryGame, size: TileSize.Wide),
+            // Desktop controls are about what is in front: not over Home.
+            Tile(GameMenuViewModel.DesktopControlsTile, TileCategory.System, 900, c => c.Beside && c.Device.DesktopControls),
+            Tile(GameMenuViewModel.RefreshRateTile, TileCategory.Display, 1000, c => c.Card),
             // The card's board only, when added: each a settings row of the full menu's Performance or System tab, where
             // the device has it.
-            Tile(GameMenuViewModel.ResolutionTile, 1100, c => c.Card),
-            Tile(GameMenuViewModel.RsrSharpnessTile, 1200, c => c.Card && c.Device.Rsr && !c.Device.LivingRoom, slider: true),
-            Tile(GameMenuViewModel.PowerDrawTile, 1300, c => c.Card && c.Device.Power),
-            Tile(GameMenuViewModel.CpuBoostTile, 1400, c => c.Card && c.Device.Power && c.Device.CpuBoost),
-            Tile(GameMenuViewModel.FanModeTile, 1500, c => c.Card && c.Device.Power && c.Device.FanMode),
-            Tile(GameMenuViewModel.ChargeLimitTile, 1600, c => c.Card && c.Device.Power),
-            Tile(GameMenuViewModel.OverlayPositionTile, 1700, c => c.Card),
+            Tile(GameMenuViewModel.ResolutionTile, TileCategory.Display, 1100, c => c.Card),
+            Tile(GameMenuViewModel.RsrSharpnessTile, TileCategory.Graphics, 1200, c => c.Card && c.Device.Rsr && !c.Device.LivingRoom, slider: true),
+            Tile(GameMenuViewModel.PowerDrawTile, TileCategory.Performance, 1300, c => c.Card && c.Device.Power),
+            Tile(GameMenuViewModel.CpuBoostTile, TileCategory.Performance, 1400, c => c.Card && c.Device.Power && c.Device.CpuBoost),
+            Tile(GameMenuViewModel.FanModeTile, TileCategory.Performance, 1500, c => c.Card && c.Device.Power && c.Device.FanMode),
+            Tile(GameMenuViewModel.ChargeLimitTile, TileCategory.System, 1600, c => c.Card && c.Device.Power),
+            Tile(GameMenuViewModel.OverlayPositionTile, TileCategory.Overlay, 1700, c => c.Card),
+            // In place of Windows' quick settings, on the card only: each radio's tile where the device has it, airplane
+            // mode where it has either, and Windows Settings everywhere.
+            Tile(GameMenuViewModel.WifiTile, TileCategory.Connections, 1800, c => c.Card && c.Device.Wifi),
+            Tile(GameMenuViewModel.BluetoothTile, TileCategory.Connections, 1900, c => c.Card && c.Device.Bluetooth),
+            Tile(GameMenuViewModel.AirplaneModeTile, TileCategory.Connections, 2000, c => c.Card && (c.Device.Wifi || c.Device.Bluetooth)),
+            Tile(GameMenuViewModel.WindowsSettingsTile, TileCategory.Connections, 2100, c => c.Card),
+            // On the card only, while another controller is connected and the device has built-in controls to switch.
+            Tile(GameMenuViewModel.BuiltInControlsTile, TileCategory.System, 2200, c => c.Card && c.Device.OtherController),
         };
 
-        private static GameMenuEntry<GameMenuTile, GameMenuTileContext> Tile(string id, int order, Func<GameMenuTileContext, bool>? visible = null,
+        private static GameMenuEntry<GameMenuTile, GameMenuTileContext> Tile(string id, TileCategory category, int order, Func<GameMenuTileContext, bool>? visible = null,
             bool slider = false, TileSize size = TileSize.Normal) =>
-            new(id, new GameMenuTile(id, slider, size), order, visible);
+            new(id, new GameMenuTile(id, slider, size, category), order, visible);
 
         /// <summary>What the entries that show in <paramref name="context"/> carry, by order hint (equal hints in the order listed).</summary>
         public static IReadOnlyList<TValue> Pick<TValue, TContext>(IReadOnlyList<GameMenuEntry<TValue, TContext>> entries, TContext context) =>
@@ -655,6 +702,12 @@ namespace Scarlett.Surfaces
 
         /// <summary>The tabs in a context (<see cref="GameMenuViewModel.OverGameContext"/> and the others), over a library game.</summary>
         public static IReadOnlyList<MenuTab> TabsIn(string context) => Pick(Tabs, new GameMenuWhere(context, true));
+
+        /// <summary>
+        /// The Game preset switch at the top of the card's Command Center tab, above the board and not one of its tiles:
+        /// beside a library game (Quick access, not over Home), where Scarlett controls the device's performance.
+        /// </summary>
+        public static bool ShowsPresetSwitch(GameMenuTileContext context) => context.Beside && context.Device.Power && context.Device.GamePreset;
     }
 
     /// <summary>
@@ -685,8 +738,13 @@ namespace Scarlett.Surfaces
 
         public static string MenuSource(JsonObject st) => Str(st, "src") ?? "battery";
 
-        public static bool MenuProfileOn(JsonObject st)
+        /// <summary>
+        /// Game preset is on for the running game, as the state says ("preset"); a state without it (from before Game
+        /// preset) says it by the game having power limits of its own, as Game profile did.
+        /// </summary>
+        public static bool MenuPresetOn(JsonObject st)
         {
+            if (Bool(Obj(st, "preset"), "on") is bool on) return on;
             var g = Obj(Obj(st, "watts"), "game");
             return g != null && ((Num(g, "battery") ?? -1) >= 0 || (Num(g, "plugged") ?? -1) >= 0);
         }
@@ -695,23 +753,33 @@ namespace Scarlett.Surfaces
         {
             var w = Obj(st, "watts");
             var src = MenuSource(st);
-            if (MenuProfileOn(st) && Num(Obj(w, "game"), src) is double gw && gw >= 0) return (int)gw;
+            if (MenuPresetOn(st) && Num(Obj(w, "game"), src) is double gw && gw >= 0) return (int)gw;
             return (int)(Num(Obj(w, "default"), src) ?? 0);
         }
 
         public static bool MenuManual(JsonObject st)
         {
             var man = Obj(Obj(st, "watts"), "manual");
-            var scope = Obj(st, "game") != null && MenuProfileOn(st) ? "game" : "default";
+            var scope = Obj(st, "game") != null && MenuPresetOn(st) ? "game" : "default";
             return Bool(Obj(man, scope), MenuSource(st)) == true;
         }
 
-        /// <summary>windows / silent / perf / turbo / manual — Manual is kept even when the watts match a preset.</summary>
+        /// <summary>
+        /// The watts a mode stands for: the device's own power levels where the state has them ("levels", a Legion Go's,
+        /// whose Silent can be Lenovo's 7 W), otherwise <see cref="MenuModes"/>' (0 for Windows, -1 for Manual).
+        /// </summary>
+        public static int ModeWatts(JsonObject? st, string id) =>
+            Num(Obj(st, "levels"), id) is double w && w > 0 ? (int)w : MenuModes.First(m => m.Id == id).Watts;
+
+        /// <summary>
+        /// windows / silent / perf / turbo / manual — Manual is kept even when the watts match a preset. The limits in the
+        /// state are already the levels' watts as they are now (PowerService.DefaultWatts), so they are compared with those.
+        /// </summary>
         public static string MenuMode(JsonObject st)
         {
             int w = MenuWatts(st);
             if (w > 0 && MenuManual(st)) return "manual";
-            foreach (var m in MenuModes) if (m.Watts == w) return m.Id;
+            foreach (var m in MenuModes) if (ModeWatts(st, m.Id) == w) return m.Id;
             return "manual";
         }
 

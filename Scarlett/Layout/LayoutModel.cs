@@ -16,9 +16,18 @@ namespace Scarlett.Layout
     {
         public bool IsError => Severity == ProblemSeverity.Error;
 
+        /// <summary>
+        /// Whether the package is written for a newer Scarlett than this one, so it is shown as "needs a newer Scarlett"
+        /// rather than as broken. Always an error.
+        /// </summary>
+        public bool NeedsNewerScarlett { get; init; }
+
         public override string ToString() => $"{Severity}: {File} {Path}: {Message}";
 
         public static LayoutProblem Error(string file, string path, string message) => new(ProblemSeverity.Error, file, path, message);
+
+        public static LayoutProblem NeedsNewer(string file, string path, string message) =>
+            new(ProblemSeverity.Error, file, path, message) { NeedsNewerScarlett = true };
 
         public static LayoutProblem Warning(string file, string path, string message) => new(ProblemSeverity.Warning, file, path, message);
     }
@@ -185,6 +194,12 @@ namespace Scarlett.Layout
         /// </summary>
         public IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> FocusEnter { get; init; } = NoMoves;
 
+        /// <summary>
+        /// Whether a move a region doesn't name goes to the nearest showing region in that direction on screen
+        /// (<c>"focus": { "spatial": true }</c>); without it such a move goes nowhere. Only a variant's root has it.
+        /// </summary>
+        public bool FocusSpatial { get; init; }
+
         internal static readonly IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> NoMoves = new Dictionary<string, IReadOnlyList<MoveTarget>>();
 
         /// <summary>The other properties as written, by name.</summary>
@@ -233,7 +248,8 @@ namespace Scarlett.Layout
     internal sealed record TemplateFile(string File, string Name, LayoutNode? Root, IReadOnlyDictionary<string, TemplateState> States);
 
     /// <summary>
-    /// A theme's <c>theme.json</c>: the contract version, the theme it builds on, its token sections (section → token
+    /// A theme's <c>theme.json</c>: the contract version, the theme it builds on, how the cursor travels inside its lists,
+    /// its token sections (section → token
     /// name → value), its templates (name → file, or <see cref="BuiltIn"/> for one drawn by Scarlett's own controls)
     /// and its layouts (surface → file).
     /// </summary>
@@ -244,6 +260,9 @@ namespace Scarlett.Layout
 
         public int? ApiVersion { get; init; }
         public string? Base { get; init; }
+
+        /// <summary>How the cursor travels inside the theme's lists that don't say (<c>listCursor</c>); null when it doesn't say either.</summary>
+        public string? ListCursor { get; init; }
         public IReadOnlyDictionary<string, IReadOnlyDictionary<string, LayoutValue>> Tokens { get; init; } =
             new Dictionary<string, IReadOnlyDictionary<string, LayoutValue>>();
         public IReadOnlyDictionary<string, string> Templates { get; init; } = new Dictionary<string, string>();
@@ -282,7 +301,20 @@ namespace Scarlett.Layout
     {
         public string Id => Packages[0].Manifest.Id ?? "";
 
+        /// <summary>
+        /// How the cursor travels inside a list that doesn't say: the nearest <c>listCursor</c> in the chain, or
+        /// <see cref="LayoutCatalog.Glide"/> when none says.
+        /// </summary>
+        public string ListCursor { get; init; } = LayoutCatalog.Glide;
+
         private HashSet<string>? _templateNames;
+        private TokenValues? _values;
+
+        /// <summary>
+        /// The token values the theme's chain gives (each over its base's, so ending in Scarlett Default's), read once
+        /// when first asked: a measure token written where a place goes is resolved from these.
+        /// </summary>
+        public TokenValues Values => _values ??= TokenValues.From(Tokens);
 
         /// <summary>Every template name a layout of this theme may use: its own, its bases' and Scarlett's built-in ones.</summary>
         public IReadOnlyCollection<string> TemplateNames

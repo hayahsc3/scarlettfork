@@ -16,5 +16,14 @@ namespace Scarlett.Services.Devices
         public bool RestartTasksAvailable => GamepadRestart.Available;
         public bool RestartTasksInstalled => GamepadRestart.Installed;
         public bool StartRestart() => GamepadRestart.Start();
+        public IWindowsGamepad? WindowsGamepad { get; } = new AllyWindowsGamepad();
+    }
+
+    /// <summary>The Ally's gamepad as GamepadRestart always found it: <see cref="AllyController"/>'s checks, unchanged.</summary>
+    internal sealed class AllyWindowsGamepad : IWindowsGamepad
+    {
+        public bool ControllerPresent => AllyController.Present;
+        public bool GamepadPresent() => AllyController.GamepadPresent();
+        public GamepadInterfaceIds Ids => GamepadInterfaceIds.Ally;
     }
 }

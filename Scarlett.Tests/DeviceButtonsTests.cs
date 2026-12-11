@@ -1,6 +1,7 @@
 using Scarlett.Models;
 using Scarlett.Services;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace Scarlett.Tests
@@ -86,11 +87,62 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void AnOutsideGamesValueAppliesOnlyOutsideGames()
+        public void AGlobalValueAppliesEverywhere()
         {
             var s = DeviceButtons.WithBase(null, false, Lib, DeviceSlot.Hold, Of(HoldShortcuts.Record));
             Assert.Equal(Of(HoldShortcuts.Record), Resolve(s, Lib, DeviceSlot.Hold, null));
-            Assert.Equal(Of(HoldShortcuts.TaskView), Resolve(s, Lib, DeviceSlot.Hold, Game));
+            Assert.Equal(Of(HoldShortcuts.Record), Resolve(s, Lib, DeviceSlot.Hold, Game));
+            Assert.Equal(Of(HoldShortcuts.Record), Resolve(s, Lib, DeviceSlot.Hold, OtherGame));
+        }
+
+        [Fact]
+        public void EachLevelOverridesTheOneBeforeIt()
+        {
+            // Global → In games → a game's own, per button and per slot.
+            var s = DeviceButtons.WithBase(null, false, CC, DeviceSlot.Press, Of(HoldShortcuts.Screenshot));
+            s = DeviceButtons.WithBase(s, false, Lib, DeviceSlot.Press, Of(HoldShortcuts.Keyboard));
+            s = DeviceButtons.WithBase(s, true, CC, DeviceSlot.Press, Of(HoldShortcuts.Record));
+            s = DeviceButtons.WithGame(s, Game, CC, DeviceSlot.Press, Of(HoldShortcuts.TaskManager));
+
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(s, CC, DeviceSlot.Press, null));
+            Assert.Equal(Of(HoldShortcuts.Record), Resolve(s, CC, DeviceSlot.Press, OtherGame));
+            Assert.Equal(Of(HoldShortcuts.TaskManager), Resolve(s, CC, DeviceSlot.Press, Game));
+            // In games and the game set nothing for the Library press: Global's, in every context.
+            Assert.Equal(Of(HoldShortcuts.Keyboard), Resolve(s, Lib, DeviceSlot.Press, null));
+            Assert.Equal(Of(HoldShortcuts.Keyboard), Resolve(s, Lib, DeviceSlot.Press, Game));
+            // Nothing sets the holds: the defaults.
+            Assert.Equal(Of(HoldShortcuts.QuickMenu), Resolve(s, CC, DeviceSlot.Hold, Game));
+            Assert.Equal(Of(HoldShortcuts.TaskView), Resolve(s, Lib, DeviceSlot.Hold, null));
+        }
+
+        [Fact]
+        public void AGameWithoutItsOwnValueFollowsInGamesAndThenGlobal()
+        {
+            var s = DeviceButtons.WithBase(null, false, CC, DeviceSlot.Press, Of(HoldShortcuts.Screenshot));
+            s = DeviceButtons.WithGame(s, Game, Lib, DeviceSlot.Press, Of(HoldShortcuts.Record));
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(s, CC, DeviceSlot.Press, Game));
+
+            s = DeviceButtons.WithBase(s, true, CC, DeviceSlot.Press, Of(HoldShortcuts.Keyboard));
+            Assert.Equal(Of(HoldShortcuts.Keyboard), Resolve(s, CC, DeviceSlot.Press, Game));
+            Assert.Equal(Of(HoldShortcuts.Keyboard), DeviceButtons.BaseValue(s, true, CC, DeviceSlot.Press));
+            Assert.Equal(Of(HoldShortcuts.Screenshot), DeviceButtons.BaseValue(s, false, CC, DeviceSlot.Press));
+        }
+
+        [Fact]
+        public void AnInGamesValueEqualToTheDefaultIsKeptAndStandsAgainstGlobal()
+        {
+            var s = DeviceButtons.WithBase(null, false, CC, DeviceSlot.Press, Of(HoldShortcuts.Screenshot));
+            s = DeviceButtons.WithBase(s, true, CC, DeviceSlot.Press, Of(DeviceButtons.Menu));
+
+            Assert.Equal<DeviceFunction?>(Of(DeviceButtons.Menu), DeviceButtons.BaseOwn(s, true, CC, DeviceSlot.Press));
+            Assert.Equal(Of(DeviceButtons.Menu), Resolve(s, CC, DeviceSlot.Press, Game));
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(s, CC, DeviceSlot.Press, null));
+            Assert.Equal(1, DeviceButtons.ChangeCount(s, true, null));
+            Assert.Equal(1, DeviceButtons.ChangeCount(s, false, null));
+
+            // Not set again: In games follows Global.
+            s = DeviceButtons.WithBase(s, true, CC, DeviceSlot.Press, null);
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(s, CC, DeviceSlot.Press, Game));
         }
 
         [Fact]
@@ -133,7 +185,7 @@ namespace Scarlett.Tests
                 {
                     [CC] = new DeviceButtonSlots { Press = Unknown(), Hold = new DeviceButtonFunction { Action = HoldShortcuts.Record } },
                 },
-                OutsideGames = new() { [CC] = new DeviceButtonSlots { Press = Unknown() } },
+                Global = new() { [CC] = new DeviceButtonSlots { Press = Unknown() } },
                 Games = new() { [Game] = new() { [CC] = new DeviceButtonSlots { Press = Unknown(), Hold = Unknown() } } },
                 Secondary = new() { [CC] = Unknown() },
             };
@@ -213,10 +265,12 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void TheLegionGoIgnoresAStoredSecondary()
+        public void TheLegionGoRunsAStoredSecondaryAndTheGoSHasNone()
         {
+            // The Go has buttons that can hold the layer (Secondary function role); the Go S has none, so its press runs.
             var s = DeviceButtons.WithSecondary(null, CC, Of(HoldShortcuts.Screenshot));
-            Assert.Equal<DeviceFunction?>(Of(DeviceButtons.Menu), DeviceButtons.ForPress(s, DeviceButtonFamily.LegionGo, CC, Game, layerHeld: true));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.Screenshot), DeviceButtons.ForPress(s, DeviceButtonFamily.LegionGo, CC, Game, layerHeld: true));
+            Assert.Equal<DeviceFunction?>(Of(DeviceButtons.Menu), DeviceButtons.ForPress(s, DeviceButtonFamily.LegionGoS, CC, Game, layerHeld: true));
         }
 
         // ------------------------------------------------------------------ hold
@@ -231,12 +285,12 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void TheLegionGoHasNoHolds()
+        public void TheLegionGoHoldsNothingUntilAHoldIsSet()
         {
             var s = DeviceButtons.WithBase(null, true, CC, DeviceSlot.Hold, Of(HoldShortcuts.Screenshot));
             Assert.Null(DeviceButtons.ForHold(null, DeviceButtonFamily.LegionGo, CC, Game));
             Assert.Null(DeviceButtons.ForHold(null, DeviceButtonFamily.LegionGo, Lib, null));
-            Assert.Null(DeviceButtons.ForHold(s, DeviceButtonFamily.LegionGo, CC, Game));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.Screenshot), DeviceButtons.ForHold(s, DeviceButtonFamily.LegionGo, CC, Game));
         }
 
         [Fact]
@@ -269,14 +323,77 @@ namespace Scarlett.Tests
         // ------------------------------------------------------------------ devices
 
         [Fact]
-        public void TheLegionGoButtonsHaveOnlyAPress()
+        public void LegionLAndRHaveAPressAHoldAndOnTheGoASecondary()
         {
             foreach (var button in DeviceButtons.Buttons)
             {
                 Assert.True(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGo, button, DeviceSlot.Press));
-                Assert.False(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGo, button, DeviceSlot.Hold));
-                Assert.False(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGo, button, DeviceSlot.Secondary));
+                Assert.True(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGo, button, DeviceSlot.Hold));
+                Assert.True(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGo, button, DeviceSlot.Secondary));
+                // The Go S: no back buttons read, so no layer to hold.
+                Assert.True(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGoS, button, DeviceSlot.Hold));
+                Assert.False(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGoS, button, DeviceSlot.Secondary));
             }
+        }
+
+        [Fact]
+        public void LegionLAndRHoldNothingUntilSetAndTheAllysKeepTheirDefaults()
+        {
+            foreach (var family in new[] { DeviceButtonFamily.LegionGo, DeviceButtonFamily.LegionGoS })
+                foreach (var button in DeviceButtons.Buttons)
+                {
+                    Assert.Equal(DeviceFunction.None, DeviceButtons.Default(button, DeviceSlot.Hold, family));
+                    Assert.Null(DeviceButtons.ForHold(null, family, button, Game));
+                    Assert.Null(DeviceButtons.ForHold(null, family, button, null));
+                    Assert.Equal(DeviceButtons.Default(button, DeviceSlot.Press), DeviceButtons.Default(button, DeviceSlot.Press, family));
+                }
+            // The Allys: as without a family.
+            foreach (var family in new[] { DeviceButtonFamily.Ally, DeviceButtonFamily.XboxAlly })
+                foreach (var button in DeviceButtons.Buttons)
+                    foreach (var slot in new[] { DeviceSlot.Press, DeviceSlot.Hold, DeviceSlot.Secondary })
+                        Assert.Equal(DeviceButtons.Default(button, slot), DeviceButtons.Default(button, slot, family));
+            Assert.Equal(Of(HoldShortcuts.QuickMenu), DeviceButtons.Default(CC, DeviceSlot.Hold));
+            Assert.Equal(Of(HoldShortcuts.TaskView), DeviceButtons.Default(Lib, DeviceSlot.Hold));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.TaskView), DeviceButtons.ForHold(null, DeviceButtonFamily.Ally, Lib, Game));
+        }
+
+        [Fact]
+        public void ALegionHoldResolvesThroughTheThreeMaps()
+        {
+            const DeviceButtonFamily go = DeviceButtonFamily.LegionGo;
+            // Nothing is what not set means in the Global map on a Legion: not kept there.
+            var s = DeviceButtons.WithBase(null, false, CC, DeviceSlot.Hold, DeviceFunction.None, go);
+            Assert.Null(s);
+            s = DeviceButtons.WithBase(null, false, CC, DeviceSlot.Hold, Of(HoldShortcuts.QuickMenu), go);
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.QuickMenu), DeviceButtons.ForHold(s, go, CC, null));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.QuickMenu), DeviceButtons.ForHold(s, go, CC, Game));
+            s = DeviceButtons.WithBase(s, true, CC, DeviceSlot.Hold, Of(HoldShortcuts.Screenshot), go);
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.Screenshot), DeviceButtons.ForHold(s, go, CC, Game));
+            s = DeviceButtons.WithGame(s, Game, CC, DeviceSlot.Hold, DeviceFunction.None);
+            Assert.Null(DeviceButtons.ForHold(s, go, CC, Game));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.Screenshot), DeviceButtons.ForHold(s, go, CC, OtherGame));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.QuickMenu), DeviceButtons.ForHold(s, go, CC, null));
+            // Legion R's hold is untouched.
+            Assert.Null(DeviceButtons.ForHold(s, go, Lib, Game));
+        }
+
+        [Fact]
+        public void AHoldIsSetAnywhereWhenAnyMapGivesItSomethingToDo()
+        {
+            const DeviceButtonFamily go = DeviceButtonFamily.LegionGo;
+            Assert.False(DeviceButtons.HoldSetAnywhere(null, go, CC));
+            // Nothing set to nothing, and a press, don't count.
+            var s = DeviceButtons.WithBase(null, true, CC, DeviceSlot.Hold, DeviceFunction.None, go);
+            s = DeviceButtons.WithBase(s, false, CC, DeviceSlot.Press, Of(HoldShortcuts.TaskView), go);
+            Assert.False(DeviceButtons.HoldSetAnywhere(s, go, CC));
+            // One game's own map is enough, for every context alike.
+            var game = DeviceButtons.WithGame(s, Game, CC, DeviceSlot.Hold, DeviceFunction.Keyboard(CtrlA));
+            Assert.True(DeviceButtons.HoldSetAnywhere(game, go, CC));
+            Assert.False(DeviceButtons.HoldSetAnywhere(game, go, Lib));
+            Assert.True(DeviceButtons.HoldSetAnywhere(DeviceButtons.WithBase(s, false, Lib, DeviceSlot.Hold, Of(HoldShortcuts.Screenshot), go), go, Lib));
+            Assert.True(DeviceButtons.HoldSetAnywhere(DeviceButtons.WithBase(s, true, Lib, DeviceSlot.Hold, Of(DeviceButtons.Menu), go), DeviceButtonFamily.LegionGoS, Lib));
+            // The back buttons have no hold to set.
+            Assert.False(DeviceButtons.HoldSetAnywhere(DeviceButtons.WithBase(null, false, DeviceButtons.Y1, DeviceSlot.Hold, Of(HoldShortcuts.Screenshot)), go, DeviceButtons.Y1));
         }
 
         [Fact]
@@ -390,10 +507,13 @@ namespace Scarlett.Tests
         [Fact]
         public void TheLegionGoNamesLegionLOnTheLeftAndLegionROnTheRight()
         {
-            Assert.Equal("DeviceButtonLegionL", DeviceButtons.NameKey(DeviceButtonFamily.LegionGo, Lib));
-            Assert.Equal("DeviceButtonLegionR", DeviceButtons.NameKey(DeviceButtonFamily.LegionGo, CC));
-            Assert.True(DeviceButtons.IsLeft(DeviceButtonFamily.LegionGo, Lib));
-            Assert.False(DeviceButtons.IsLeft(DeviceButtonFamily.LegionGo, CC));
+            // Legion L is the Command Center slot (Scarlett's menu by default), Legion R the Library slot.
+            Assert.Equal("DeviceButtonLegionL", DeviceButtons.NameKey(DeviceButtonFamily.LegionGo, CC));
+            Assert.Equal("DeviceButtonLegionR", DeviceButtons.NameKey(DeviceButtonFamily.LegionGo, Lib));
+            Assert.True(DeviceButtons.IsLeft(DeviceButtonFamily.LegionGo, CC));
+            Assert.False(DeviceButtons.IsLeft(DeviceButtonFamily.LegionGo, Lib));
+            Assert.Equal(Of(DeviceButtons.Menu), Resolve(null, CC, DeviceSlot.Press, null));
+            Assert.Equal(Of(DeviceButtons.OpenLibrary), Resolve(null, Lib, DeviceSlot.Press, null));
         }
 
         // ------------------------------------------------------------------ the menu warning
@@ -406,12 +526,17 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void AnExplicitWidgetShortcutOverridesTheMenuOutsideGames()
+        public void AGlobalWidgetShortcutTakesTheMenuPressEverywhereUnlessInGamesKeepsIt()
         {
             var settings = DeviceButtons.WithBase(null, false, CC, DeviceSlot.Press, Of(DeviceButtons.Widget));
             Assert.Equal<DeviceFunction?>(Of(DeviceButtons.Widget),
                 DeviceButtons.ForPress(settings, DeviceButtonFamily.XboxAlly, CC, null, false));
+            Assert.False(DeviceButtons.PressOpensMenu(settings, Game));
+
+            settings = DeviceButtons.WithBase(settings, true, CC, DeviceSlot.Press, Of(DeviceButtons.Menu));
             Assert.True(DeviceButtons.PressOpensMenu(settings, Game));
+            Assert.Equal<DeviceFunction?>(Of(DeviceButtons.Widget),
+                DeviceButtons.ForPress(settings, DeviceButtonFamily.XboxAlly, CC, null, false));
         }
 
         [Fact]
@@ -435,17 +560,26 @@ namespace Scarlett.Tests
         // ------------------------------------------------------------------ changing
 
         [Fact]
-        public void ABaseValueEqualToTheDefaultIsNotStored()
+        public void AGlobalValueEqualToTheDefaultIsNotStored()
         {
-            Assert.Null(DeviceButtons.WithBase(null, true, CC, DeviceSlot.Press, Of(DeviceButtons.Menu)));
             Assert.Null(DeviceButtons.WithBase(null, false, CC, DeviceSlot.Press, Of(DeviceButtons.Menu)));
-            Assert.Null(DeviceButtons.WithBase(null, true, Lib, DeviceSlot.Hold, Of(HoldShortcuts.TaskView)));
+            Assert.Null(DeviceButtons.WithBase(null, false, Lib, DeviceSlot.Hold, Of(HoldShortcuts.TaskView)));
 
-            var s = DeviceButtons.WithBase(null, true, Lib, DeviceSlot.Hold, Of(HoldShortcuts.Record));
-            s = DeviceButtons.WithBase(s, true, CC, DeviceSlot.Press, Of(DeviceButtons.Menu));
+            var s = DeviceButtons.WithBase(null, false, Lib, DeviceSlot.Hold, Of(HoldShortcuts.Record));
+            s = DeviceButtons.WithBase(s, false, CC, DeviceSlot.Press, Of(DeviceButtons.Menu));
             Assert.NotNull(s);
-            Assert.False(s!.InGames.ContainsKey(CC));
+            Assert.False(s!.Global.ContainsKey(CC));
+            Assert.Equal(1, DeviceButtons.ChangeCount(s, false, null));
+        }
+
+        [Fact]
+        public void AnInGamesValueEqualToTheDefaultIsStored()
+        {
+            var s = DeviceButtons.WithBase(null, true, CC, DeviceSlot.Press, Of(DeviceButtons.Menu));
+            Assert.NotNull(s);
+            Assert.Equal<DeviceFunction?>(Of(DeviceButtons.Menu), DeviceButtons.BaseOwn(s, true, CC, DeviceSlot.Press));
             Assert.Equal(1, DeviceButtons.ChangeCount(s, true, null));
+            Assert.Equal(0, DeviceButtons.ChangeCount(s, false, null));
         }
 
         [Fact]
@@ -505,7 +639,8 @@ namespace Scarlett.Tests
             s = DeviceButtons.WithBase(s, false, CC, DeviceSlot.Press, Of(HoldShortcuts.Record));
 
             var cleared = DeviceButtons.WithoutBase(s, true);
-            Assert.Equal(Of(DeviceButtons.Menu), Resolve(cleared, CC, DeviceSlot.Press, Game));
+            // In games cleared follows Global again.
+            Assert.Equal(Of(HoldShortcuts.Record), Resolve(cleared, CC, DeviceSlot.Press, Game));
             Assert.Equal(Of(HoldShortcuts.Record), Resolve(cleared, CC, DeviceSlot.Press, null));
             Assert.Null(DeviceButtons.WithoutBase(cleared, false));
         }
@@ -731,20 +866,144 @@ namespace Scarlett.Tests
             Assert.False(DeviceButtons.HasGameMap(s, Game));
         }
 
+        // ── Maps from before the Global map (version 0) ──
+
+        /// <summary>Settings as a build with In games and Outside games side by side saved them.</summary>
+        private static DeviceButtonSettings Version0(Dictionary<string, DeviceButtonSlots>? inGames = null, Dictionary<string, DeviceButtonSlots>? outside = null,
+            Dictionary<string, Dictionary<string, DeviceButtonSlots>>? games = null, Dictionary<string, DeviceButtonFunction>? secondary = null) => new()
+        {
+            InGames = inGames ?? new(),
+            Global = outside ?? new(),
+            Games = games ?? new(),
+            Secondary = secondary ?? new(),
+        };
+
+        private static DeviceButtonSlots Slots(string? press = null, string? hold = null) => new()
+        {
+            Press = press == null ? null : new DeviceButtonFunction { Action = press },
+            Hold = hold == null ? null : new DeviceButtonFunction { Action = hold },
+        };
+
+        /// <summary>What a press or hold did in a context under version 0: a game's own, else the base map for the context, else the default.</summary>
+        private static DeviceFunction OldResolve(DeviceButtonSettings s, string button, DeviceSlot slot, string? gameKey)
+        {
+            if (gameKey != null && DeviceButtons.GameOwn(s, gameKey, button, slot) is { } own) return own;
+            return DeviceButtons.BaseOwn(s, gameKey != null, button, slot) ?? DeviceButtons.Default(button, slot);
+        }
+
+        [Fact]
+        public void NewSettingsAreMadeAtTheCurrentVersion()
+        {
+            var s = DeviceButtons.WithBase(null, false, CC, DeviceSlot.Press, Of(HoldShortcuts.Screenshot));
+            Assert.Equal(DeviceButtons.CurrentVersion, s!.Version);
+            Assert.Same(s, DeviceButtons.Upgrade(s, legionGo: true));
+            Assert.Null(DeviceButtons.Upgrade(null, legionGo: false));
+        }
+
+        [Fact]
+        public void UpgradingKeepsWhatEveryButtonDoesInEveryContext()
+        {
+            var old = Version0(
+                inGames: new() { [Lib] = Slots(press: HoldShortcuts.Screenshot) },
+                outside: new() { [CC] = Slots(press: HoldShortcuts.Record, hold: HoldShortcuts.Keyboard), [Lib] = Slots(press: HoldShortcuts.TaskManager) },
+                games: new() { [Game] = new() { [CC] = Slots(hold: HoldShortcuts.Screenshot) } });
+
+            var s = DeviceButtons.Upgrade(old, legionGo: false);
+
+            Assert.Equal(DeviceButtons.CurrentVersion, s!.Version);
+            foreach (var button in DeviceButtons.Buttons)
+                foreach (var slot in new[] { DeviceSlot.Press, DeviceSlot.Hold })
+                    foreach (var context in new[] { Game, OtherGame, null })
+                        Assert.Equal(OldResolve(old, button, slot, context), Resolve(s, button, slot, context));
+            // The Outside games values in games went to their defaults, now written into In games.
+            Assert.Equal<DeviceFunction?>(Of(DeviceButtons.Menu), DeviceButtons.BaseOwn(s, true, CC, DeviceSlot.Press));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.QuickMenu), DeviceButtons.BaseOwn(s, true, CC, DeviceSlot.Hold));
+            // The In games value of its own stays as it was.
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.Screenshot), DeviceButtons.BaseOwn(s, true, Lib, DeviceSlot.Press));
+            // The old settings are left as they were.
+            Assert.Equal(0, old.Version);
+            Assert.False(old.InGames.ContainsKey(CC));
+        }
+
+        [Fact]
+        public void UpgradingOnlyStampsSettingsWithoutAnOutsideGamesValue()
+        {
+            var old = Version0(inGames: new() { [CC] = Slots(press: HoldShortcuts.Screenshot) }, secondary: new() { [Lib] = new DeviceButtonFunction { Action = HoldShortcuts.Record } });
+            var s = DeviceButtons.Upgrade(old, legionGo: false);
+
+            Assert.Equal(DeviceButtons.CurrentVersion, s!.Version);
+            Assert.Equal(1, DeviceButtons.ChangeCount(s, true, null));
+            Assert.Equal(0, DeviceButtons.ChangeCount(s, false, null));
+            Assert.Equal(Of(HoldShortcuts.Record), DeviceButtons.SecondaryOf(s, Lib));
+        }
+
+        [Fact]
+        public void UpgradingOnALegionGoKeepsEachChoiceWithItsButton()
+        {
+            // Version 0 on a Legion Go: Legion L was the Library slot, Legion R the Command Center slot.
+            var old = Version0(
+                inGames: new() { [Lib] = Slots(press: HoldShortcuts.Screenshot) },
+                outside: new() { [CC] = Slots(press: HoldShortcuts.Record) },
+                games: new() { [Game] = new() { [CC] = Slots(press: HoldShortcuts.TaskManager), [Lib] = Slots(press: DeviceButtons.Nothing) } });
+
+            var s = DeviceButtons.Upgrade(old, legionGo: true);
+
+            // Each choice made for Legion L (then the Library slot) is now in the Command Center slot, and Legion R's
+            // the other way round, in every map. Where nothing was chosen for a button it gets its new default.
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(s, CC, DeviceSlot.Press, OtherGame));
+            Assert.Equal(Of(DeviceButtons.Menu), Resolve(s, CC, DeviceSlot.Press, null)); // Legion L's new default
+            Assert.Equal(Of(DeviceButtons.Menu), Resolve(s, Lib, DeviceSlot.Press, OtherGame)); // Legion R still opens the menu in games
+            Assert.Equal(Of(HoldShortcuts.Record), Resolve(s, Lib, DeviceSlot.Press, null));
+            Assert.Equal(DeviceFunction.None, Resolve(s, CC, DeviceSlot.Press, Game));
+            Assert.Equal(Of(HoldShortcuts.TaskManager), Resolve(s, Lib, DeviceSlot.Press, Game));
+        }
+
+        [Fact]
+        public void UpgradingOnALegionGoMovesTheSecondaryWithItsButton()
+        {
+            var old = Version0(secondary: new() { [CC] = new DeviceButtonFunction { Action = HoldShortcuts.Screenshot } });
+            var s = DeviceButtons.Upgrade(old, legionGo: true);
+
+            Assert.Equal(Of(HoldShortcuts.Screenshot), DeviceButtons.SecondaryOf(s, Lib));
+            Assert.Equal(DeviceFunction.None, DeviceButtons.SecondaryOf(s, CC));
+        }
+
+        [Fact]
+        public void UpgradingTwiceChangesNothingMore()
+        {
+            var old = Version0(
+                inGames: new() { [Lib] = Slots(press: HoldShortcuts.Screenshot) },
+                outside: new() { [CC] = Slots(press: HoldShortcuts.Record) });
+
+            var once = DeviceButtons.Upgrade(old, legionGo: true);
+            var twice = DeviceButtons.Upgrade(once, legionGo: true);
+
+            Assert.Same(once, twice);
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(twice, CC, DeviceSlot.Press, Game));
+            Assert.Equal(Of(HoldShortcuts.Record), Resolve(twice, Lib, DeviceSlot.Press, null));
+        }
+
+        [Fact]
+        public void UpgradingSettingsWithNothingLeftGivesNothing()
+        {
+            Assert.Null(DeviceButtons.Upgrade(Version0(), legionGo: true));
+        }
+
         // ── Setup and update screens (one hold per button, everywhere) ──
 
         [Fact]
-        public void TheSetupScreenReadsItsHoldsFromTheInGamesMap()
+        public void TheSetupScreenReadsItsHoldsAsTheInGamesMapHasThem()
         {
             Assert.Null(DeviceButtons.SetupHolds(null));
 
             var s = DeviceButtons.WithBase(null, true, Lib, DeviceSlot.Hold, Of(HoldShortcuts.Screenshot));
-            s = DeviceButtons.WithBase(s, false, CC, DeviceSlot.Hold, Of(HoldShortcuts.Record)); // outside games only: not what the screen shows
+            s = DeviceButtons.WithBase(s, false, Lib, DeviceSlot.Hold, Of(HoldShortcuts.Keyboard)); // In games stands against it
+            s = DeviceButtons.WithBase(s, false, CC, DeviceSlot.Hold, Of(HoldShortcuts.Record)); // In games follows it
             var holds = DeviceButtons.SetupHolds(s);
 
             Assert.NotNull(holds);
             Assert.Equal(HoldShortcuts.Screenshot, HoldShortcuts.ActionFor(Lib, holds));
-            Assert.Equal(HoldShortcuts.QuickMenu, HoldShortcuts.ActionFor(CC, holds));
+            Assert.Equal(HoldShortcuts.Record, HoldShortcuts.ActionFor(CC, holds));
         }
 
         [Fact]
@@ -757,7 +1016,7 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void AHoldChangedOnTheSetupScreenGoesIntoBothBaseMaps()
+        public void AHoldChangedOnTheSetupScreenGoesIntoGlobalAndInGamesFollowsIt()
         {
             var before = DeviceButtons.SetupHolds(null);
             var after = HoldShortcuts.With(before, Lib, HoldShortcuts.Keyboard);
@@ -766,6 +1025,12 @@ namespace Scarlett.Tests
             Assert.Equal(Of(HoldShortcuts.Keyboard), Resolve(s, Lib, DeviceSlot.Hold, Game));
             Assert.Equal(Of(HoldShortcuts.Keyboard), Resolve(s, Lib, DeviceSlot.Hold, null));
             Assert.Equal(Of(HoldShortcuts.QuickMenu), Resolve(s, CC, DeviceSlot.Hold, Game));
+
+            // An In games hold of its own gives way too: the screen's choice applies everywhere.
+            var own = DeviceButtons.WithBase(null, true, Lib, DeviceSlot.Hold, Of(HoldShortcuts.Record));
+            var next = DeviceButtons.WithSetupHolds(own, DeviceButtons.SetupHolds(own), HoldShortcuts.With(DeviceButtons.SetupHolds(own), Lib, HoldShortcuts.Screenshot));
+            Assert.Null(DeviceButtons.BaseOwn(next, true, Lib, DeviceSlot.Hold));
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(next, Lib, DeviceSlot.Hold, Game));
         }
 
         [Fact]
@@ -933,10 +1198,10 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void WindowsInABaseMapIsTheDefaultAndNotKept()
+        public void WindowsInTheGlobalMapIsTheDefaultAndNotKept()
         {
-            var s = DeviceButtons.WithBase(null, true, Xbox, DeviceSlot.Press, Of(DeviceButtons.Widget));
-            Assert.Null(DeviceButtons.WithBase(s, true, Xbox, DeviceSlot.Press, Windows));
+            var s = DeviceButtons.WithBase(null, false, Xbox, DeviceSlot.Press, Of(DeviceButtons.Widget));
+            Assert.Null(DeviceButtons.WithBase(s, false, Xbox, DeviceSlot.Press, Windows));
         }
 
         [Fact]
@@ -1037,6 +1302,562 @@ namespace Scarlett.Tests
             Assert.True(DeviceButtons.ChoicesFor(Xbox, DeviceSlot.Hold, quickAccess: true, systemButtonFree: true).Windows);
             Assert.False(DeviceButtons.ChoicesFor(Xbox, DeviceSlot.Press, quickAccess: true, systemButtonFree: true).Windows);
             Assert.False(DeviceButtons.ChoicesFor(CC, DeviceSlot.Hold, quickAccess: false, systemButtonFree: true).Windows);
+        }
+    
+        // ------------------------------------------------------------------ the Legion Go's back buttons
+
+        private static readonly string[] LegionBack =
+            { DeviceButtons.Y1, DeviceButtons.Y2, DeviceButtons.Y3, DeviceButtons.M1, DeviceButtons.M2, DeviceButtons.M3, DeviceButtons.WheelClick };
+
+        [Fact]
+        public void TheLegionGoListsItsBackButtonsAfterLegionLAndR()
+        {
+            var expected = new List<string> { CC, Lib };
+            expected.AddRange(LegionBack);
+            Assert.Equal<string>(expected, DeviceButtons.ButtonsOn(DeviceButtonFamily.LegionGo));
+            // The Go S's back buttons aren't read; the Allys have none.
+            Assert.Equal<string>(new[] { CC, Lib }, DeviceButtons.ButtonsOn(DeviceButtonFamily.LegionGoS));
+            Assert.Equal<string>(new[] { CC, Lib }, DeviceButtons.ButtonsOn(DeviceButtonFamily.Ally));
+            Assert.Equal<string>(new[] { Xbox, CC, Lib }, DeviceButtons.ButtonsOn(DeviceButtonFamily.XboxAlly, systemButtonFree: true));
+            Assert.Empty(DeviceButtons.ExtrasOn(DeviceButtonFamily.LegionGoS));
+        }
+
+        [Fact]
+        public void TheBackButtonIdsNeverMeetTheOtherButtons()
+        {
+            foreach (var button in LegionBack)
+            {
+                Assert.DoesNotContain(button, DeviceButtons.Buttons);
+                Assert.NotEqual(Xbox, button);
+            }
+            Assert.Equal(LegionBack.Length, new HashSet<string>(LegionBack).Count);
+        }
+
+        [Fact]
+        public void TheBackButtonsAreNamedAndOnTheBack()
+        {
+            Assert.Equal("DeviceButtonY1", DeviceButtons.NameKey(DeviceButtonFamily.LegionGo, DeviceButtons.Y1));
+            Assert.Equal("DeviceButtonM3", DeviceButtons.NameKey(DeviceButtonFamily.LegionGo, DeviceButtons.M3));
+            Assert.Equal("DeviceButtonWheelClick", DeviceButtons.NameKey(DeviceButtonFamily.LegionGo, DeviceButtons.WheelClick));
+            foreach (var button in LegionBack)
+            {
+                Assert.True(DeviceButtons.IsBack(button));
+                Assert.False(DeviceButtons.IsLeft(DeviceButtonFamily.LegionGo, button));
+                Assert.True(DeviceButtons.HoldsKeys(button));
+                Assert.True(DeviceButtons.NeedsScarlettControl(DeviceButtonFamily.LegionGo, button));
+            }
+            // Legion L and R keep tapping a key once.
+            Assert.False(DeviceButtons.HoldsKeys(CC));
+            Assert.False(DeviceButtons.HoldsKeys(Lib));
+            Assert.False(DeviceButtons.IsBack(CC));
+        }
+
+        [Fact]
+        public void TheBackButtonsHaveAPressOnlyAndOnlyOnTheLegionGo()
+        {
+            foreach (var button in LegionBack)
+            {
+                Assert.True(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGo, button, DeviceSlot.Press));
+                Assert.False(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGo, button, DeviceSlot.Hold));
+                Assert.True(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGo, button, DeviceSlot.Secondary));
+                foreach (var family in new[] { DeviceButtonFamily.LegionGoS, DeviceButtonFamily.Ally, DeviceButtonFamily.XboxAlly })
+                    foreach (var slot in new[] { DeviceSlot.Press, DeviceSlot.Hold, DeviceSlot.Secondary })
+                        Assert.False(DeviceButtons.SlotExists(family, button, slot));
+                Assert.Null(DeviceButtons.ForHold(null, DeviceButtonFamily.LegionGo, button, Game));
+            }
+        }
+
+        [Fact]
+        public void TheGoSKeepsLegionLAndRAsTheGoHasThem()
+        {
+            Assert.Equal<DeviceButtonFamily?>(DeviceButtonFamily.LegionGoS,
+                DeviceButtons.FamilyFor(ally: false, hasXboxButton: false, legion: true, livingRoom: false, legionGoS: true));
+            Assert.Null(DeviceButtons.FamilyFor(ally: false, hasXboxButton: false, legion: true, livingRoom: true, legionGoS: true));
+            Assert.Equal("DeviceButtonLegionL", DeviceButtons.NameKey(DeviceButtonFamily.LegionGoS, CC));
+            Assert.Equal("DeviceButtonLegionR", DeviceButtons.NameKey(DeviceButtonFamily.LegionGoS, Lib));
+            Assert.True(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGoS, CC, DeviceSlot.Hold));
+            Assert.False(DeviceButtons.SlotExists(DeviceButtonFamily.LegionGoS, Lib, DeviceSlot.Secondary));
+            Assert.False(DeviceButtons.Applies(CommandCenterCode, DeviceButtonFamily.LegionGoS, false, false));
+            Assert.True(DeviceButtons.Applies(CommandCenterCode, DeviceButtonFamily.LegionGoS, true, false));
+        }
+
+        [Fact]
+        public void TheBackButtonsDoNothingUntilSet()
+        {
+            foreach (var button in LegionBack)
+            {
+                Assert.Equal(DeviceFunction.None, DeviceButtons.Default(button, DeviceSlot.Press));
+                Assert.Equal(DeviceFunction.None, DeviceButtons.Default(button, DeviceSlot.Hold));
+                Assert.Equal(DeviceFunction.None, Resolve(null, button, DeviceSlot.Press, null));
+                Assert.Equal(DeviceFunction.None, Resolve(null, button, DeviceSlot.Press, Game));
+                Assert.Null(DeviceButtons.ForPress(null, DeviceButtonFamily.LegionGo, button, Game, layerHeld: false));
+            }
+        }
+
+        [Fact]
+        public void TheBackButtonsObeyTheirMapsWhileScarlettIsInControl()
+        {
+            Assert.True(DeviceButtons.ExtraApplies(DeviceButtons.Y1, DeviceButtonFamily.LegionGo, scarlettControl: true));
+            Assert.False(DeviceButtons.ExtraApplies(DeviceButtons.Y1, DeviceButtonFamily.LegionGo, scarlettControl: false));
+            Assert.False(DeviceButtons.ExtraApplies(DeviceButtons.Y1, DeviceButtonFamily.LegionGoS, scarlettControl: true));
+            Assert.False(DeviceButtons.ExtraApplies(DeviceButtons.Y1, null, scarlettControl: true));
+            Assert.False(DeviceButtons.ExtraApplies(CC, DeviceButtonFamily.LegionGo, scarlettControl: true));
+        }
+
+        [Fact]
+        public void ABackButtonResolvesThroughGlobalInGamesAndTheGamesOwnMap()
+        {
+            string y2 = DeviceButtons.Y2;
+            var s = DeviceButtons.WithBase(null, false, y2, DeviceSlot.Press, DeviceFunction.Keyboard(CtrlA));
+            Assert.Equal(DeviceFunction.Keyboard(CtrlA), Resolve(s, y2, DeviceSlot.Press, null));
+            Assert.Equal(DeviceFunction.Keyboard(CtrlA), Resolve(s, y2, DeviceSlot.Press, Game));
+
+            s = DeviceButtons.WithBase(s, true, y2, DeviceSlot.Press, Of(HoldShortcuts.Screenshot));
+            Assert.Equal(DeviceFunction.Keyboard(CtrlA), Resolve(s, y2, DeviceSlot.Press, null));
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(s, y2, DeviceSlot.Press, Game));
+
+            s = DeviceButtons.WithGame(s, Game, y2, DeviceSlot.Press, DeviceFunction.None);
+            Assert.Equal(DeviceFunction.None, Resolve(s, y2, DeviceSlot.Press, Game));
+            Assert.Equal(Of(HoldShortcuts.Screenshot), Resolve(s, y2, DeviceSlot.Press, OtherGame));
+            Assert.Null(DeviceButtons.ForPress(s, DeviceButtonFamily.LegionGo, y2, Game, layerHeld: false));
+            Assert.Equal<DeviceFunction?>(DeviceFunction.Keyboard(CtrlA), DeviceButtons.ForPress(s, DeviceButtonFamily.LegionGo, y2, null, layerHeld: false));
+
+            // Back to following the map before it, then to the default; nothing else is touched.
+            s = DeviceButtons.WithGame(s, Game, y2, DeviceSlot.Press, null);
+            s = DeviceButtons.WithBase(s, true, y2, DeviceSlot.Press, null);
+            s = DeviceButtons.WithBase(s, false, y2, DeviceSlot.Press, null);
+            Assert.Null(s);
+        }
+
+        [Fact]
+        public void SettingABackButtonToNothingInTheGlobalMapKeepsNothing()
+        {
+            // Nothing is its default: the Global map doesn't keep it.
+            Assert.Null(DeviceButtons.WithBase(null, false, DeviceButtons.M1, DeviceSlot.Press, DeviceFunction.None));
+            // The In games map does, against a Global value.
+            var s = DeviceButtons.WithBase(null, false, DeviceButtons.M1, DeviceSlot.Press, Of(HoldShortcuts.TaskView));
+            s = DeviceButtons.WithBase(s, true, DeviceButtons.M1, DeviceSlot.Press, DeviceFunction.None);
+            Assert.Equal(DeviceFunction.None, Resolve(s, DeviceButtons.M1, DeviceSlot.Press, Game));
+            Assert.Equal(2, DeviceButtons.ChangeCount(s, true, null) + DeviceButtons.ChangeCount(s, false, null));
+        }
+
+        [Fact]
+        public void UpgradingOnALegionGoLeavesTheBackButtonsWhereTheyAre()
+        {
+            var old = Version0(
+                inGames: new() { [DeviceButtons.Y1] = new DeviceButtonSlots { Press = new DeviceButtonFunction { Key = CtrlA } } },
+                outside: new() { [Lib] = Slots(press: HoldShortcuts.Record) });
+            var s = DeviceButtons.Upgrade(old, legionGo: true);
+            Assert.Equal(DeviceFunction.Keyboard(CtrlA), Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, Game));
+            Assert.Equal(DeviceFunction.None, Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, null));
+            Assert.Equal(Of(HoldShortcuts.Record), Resolve(s, CC, DeviceSlot.Press, null)); // Legion R's choice moved with it
+        }
+
+        // ------------------------------------------------------------------ keys held by back buttons
+
+        private static readonly int Shift = KeyCombo.Pack(0xA0), ShiftA = KeyCombo.Pack(0x41, shift: true), CtrlShiftB = KeyCombo.Pack(0x42, ctrl: true, shift: true);
+
+        [Fact]
+        public void AHeldKeyGoesDownOnPressAndUpOnRelease()
+        {
+            var holds = new DeviceKeyHolds();
+            Assert.Equal(new ushort[] { 0xA0 }, holds.Press(DeviceButtons.Y1, DeviceFunction.Keyboard(Shift), Game));
+            Assert.True(holds.Holds(DeviceButtons.Y1));
+            // A second down without an up sends nothing more.
+            Assert.Empty(holds.Press(DeviceButtons.Y1, DeviceFunction.Keyboard(Shift), Game));
+            Assert.Equal(new ushort[] { 0xA0 }, holds.Release(DeviceButtons.Y1));
+            Assert.False(holds.Any);
+            // An up without a down sends nothing.
+            Assert.Empty(holds.Release(DeviceButtons.Y1));
+        }
+
+        [Fact]
+        public void ACombinationGoesDownModifiersFirstAndUpInReverse()
+        {
+            var holds = new DeviceKeyHolds();
+            var down = holds.Press(DeviceButtons.M1, DeviceFunction.Keyboard(CtrlShiftB), null);
+            Assert.Equal(KeyCombo.Keys(CtrlShiftB), down);
+            Assert.Equal(KeyCombo.Keys(CtrlShiftB).Reverse(), holds.Release(DeviceButtons.M1));
+        }
+
+        [Fact]
+        public void AnActionHoldsNoKeys()
+        {
+            var holds = new DeviceKeyHolds();
+            Assert.Empty(holds.Press(DeviceButtons.Y1, Of(HoldShortcuts.Screenshot), Game));
+            Assert.Empty(holds.Press(DeviceButtons.Y2, DeviceFunction.None, Game));
+            Assert.False(holds.Any);
+        }
+
+        [Fact]
+        public void AKeyTwoButtonsHoldStaysDownUntilBothLetGo()
+        {
+            var holds = new DeviceKeyHolds();
+            Assert.Equal(new ushort[] { 0xA0 }, holds.Press(DeviceButtons.Y1, DeviceFunction.Keyboard(Shift), Game));
+            // Left Shift is already down: only A goes down.
+            Assert.Equal(new ushort[] { 0x41 }, holds.Press(DeviceButtons.Y2, DeviceFunction.Keyboard(ShiftA), Game));
+            // Y1 let go: Shift stays down for Y2.
+            Assert.Empty(holds.Release(DeviceButtons.Y1));
+            Assert.Equal(new ushort[] { 0x41, 0xA0 }, holds.Release(DeviceButtons.Y2));
+        }
+
+        [Fact]
+        public void LettingEverythingGoSendsEveryHeldKeyUpOnce()
+        {
+            var holds = new DeviceKeyHolds();
+            holds.Press(DeviceButtons.Y1, DeviceFunction.Keyboard(Shift), Game);
+            holds.Press(DeviceButtons.Y2, DeviceFunction.Keyboard(ShiftA), Game);
+            Assert.Equal(new ushort[] { 0x41, 0xA0 }, holds.ReleaseAll());
+            Assert.False(holds.Any);
+            Assert.Empty(holds.ReleaseAll());
+        }
+
+        [Fact]
+        public void AHeldButtonWhoseMapChangedIsStale()
+        {
+            var holds = new DeviceKeyHolds();
+            var s = DeviceButtons.WithBase(null, true, DeviceButtons.Y3, DeviceSlot.Press, DeviceFunction.Keyboard(Shift));
+            var held = DeviceButtons.ForPress(s, DeviceButtonFamily.LegionGo, DeviceButtons.Y3, Game, layerHeld: false)!.Value;
+            holds.Press(DeviceButtons.Y3, held, Game);
+            DeviceFunction? Now(DeviceButtonSettings? settings, string button, string? context) =>
+                DeviceButtons.ForPress(settings, DeviceButtonFamily.LegionGo, button, context, layerHeld: false);
+
+            // A save that changes nothing for it: still held.
+            Assert.Empty(holds.Stale((button, context) => Now(s, button, context)));
+            // Its own game map now says something else, in the context it was pressed in: let go.
+            var changed = DeviceButtons.WithGame(s, Game, DeviceButtons.Y3, DeviceSlot.Press, DeviceFunction.Keyboard(ShiftA));
+            Assert.Equal<string>(new[] { DeviceButtons.Y3 }, holds.Stale((button, context) => Now(changed, button, context)));
+            // Cleared: nothing to hold any more.
+            Assert.Equal<string>(new[] { DeviceButtons.Y3 }, holds.Stale((button, context) => Now(null, button, context)));
+        }
+
+        // ------------------------------------------------------------------ back buttons as controller buttons
+
+        private static readonly DeviceFunction PadA = DeviceFunction.Controller(GamepadInputId.A), PadB = DeviceFunction.Controller(GamepadInputId.B);
+        private const DeviceButtonFamily Go = DeviceButtonFamily.LegionGo;
+
+        private static DeviceButtonSettings? WithPress(DeviceButtonSettings? s, string? map, string button, DeviceFunction? value) => map switch
+        {
+            "global" => DeviceButtons.WithBase(s, false, button, DeviceSlot.Press, value),
+            "inGames" => DeviceButtons.WithBase(s, true, button, DeviceSlot.Press, value),
+            _ => DeviceButtons.WithGame(s, map!, button, DeviceSlot.Press, value),
+        };
+
+        [Fact]
+        public void OnlyY1ToY3M2AndM3CanBeControllerButtons()
+        {
+            Assert.Equal(new[] { DeviceButtons.Y1, DeviceButtons.Y2, DeviceButtons.Y3, DeviceButtons.M2, DeviceButtons.M3 },
+                DeviceButtons.RemappableOn(Go).Select(e => e.Id));
+            Assert.False(DeviceButtons.CanBeController(DeviceButtons.M1));
+            Assert.False(DeviceButtons.CanBeController(DeviceButtons.WheelClick));
+            Assert.False(DeviceButtons.CanBeController(CC));
+            Assert.False(DeviceButtons.CanBeController(Lib));
+            Assert.False(DeviceButtons.CanBeController(DeviceButtons.Xbox));
+            Assert.Empty(DeviceButtons.RemappableOn(DeviceButtonFamily.LegionGoS));
+            Assert.Empty(DeviceButtons.RemappableOn(DeviceButtonFamily.XboxAlly));
+            Assert.Empty(DeviceButtons.RemappableOn(DeviceButtonFamily.Ally));
+        }
+
+        [Fact]
+        public void AControllerButtonResolvesThroughTheThreeMaps()
+        {
+            var s = WithPress(null, "global", DeviceButtons.Y1, PadA);
+            Assert.Equal(PadA, Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, null));
+            Assert.Equal(PadA, Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, Game));
+            s = WithPress(s, "inGames", DeviceButtons.Y1, PadB);
+            Assert.Equal(PadA, Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, null));
+            Assert.Equal(PadB, Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, Game));
+            s = WithPress(s, Game, DeviceButtons.Y1, DeviceFunction.Keyboard(CtrlA));
+            Assert.Equal(DeviceFunction.Keyboard(CtrlA), Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, Game));
+            Assert.Equal(PadB, Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, OtherGame));
+            // Saved as the button's name, and read back the same.
+            Assert.Equal("A", s!.Global[DeviceButtons.Y1].Press!.Pad);
+            Assert.Null(s.Global[DeviceButtons.Y1].Press!.Action);
+            Assert.Equal(1, DeviceButtons.ChangeCount(s, false, null));
+            Assert.Equal(1, DeviceButtons.ChangeCount(s, true, null));
+            // Back to following the map before.
+            s = WithPress(s, Game, DeviceButtons.Y1, null);
+            Assert.Equal(PadB, Resolve(s, DeviceButtons.Y1, DeviceSlot.Press, Game));
+        }
+
+        [Fact]
+        public void AControllerButtonRunsNothingInSoftware()
+        {
+            var s = WithPress(null, "global", DeviceButtons.Y2, PadA);
+            Assert.Null(DeviceButtons.ForPress(s, Go, DeviceButtons.Y2, null, layerHeld: false));
+            Assert.Null(DeviceButtons.ForPress(s, Go, DeviceButtons.Y2, Game, layerHeld: false, quickAccess: true));
+            Assert.Equal(PadA, DeviceButtons.Effective(PadA, DeviceSlot.Press, quickAccess: true, systemButtonFree: true));
+            Assert.True(PadA.IsPad);
+            Assert.False(PadA.IsNothing);
+            Assert.False(PadA.IsKey);
+            Assert.False(PadA.IsWindows);
+            // A key held by the button lets go when its press becomes a controller button.
+            var holds = new DeviceKeyHolds();
+            var keyed = WithPress(null, "global", DeviceButtons.Y2, DeviceFunction.Keyboard(Shift));
+            holds.Press(DeviceButtons.Y2, DeviceButtons.ForPress(keyed, Go, DeviceButtons.Y2, null, layerHeld: false)!.Value, null);
+            Assert.Equal<string>(new[] { DeviceButtons.Y2 },
+                holds.Stale((button, context) => DeviceButtons.ForPress(s, Go, button, context, layerHeld: false)));
+            // And holds nothing for one.
+            Assert.Empty(new DeviceKeyHolds().Press(DeviceButtons.Y2, PadA, null));
+        }
+
+        [Fact]
+        public void UnknownOrUnsupportedControllerButtonsCountAsNotSet()
+        {
+            DeviceButtonSettings PadSaved(string button, string pad) => new()
+            {
+                Version = DeviceButtons.CurrentVersion,
+                InGames = new() { [button] = new DeviceButtonSlots { Press = new DeviceButtonFunction { Pad = pad } } },
+                Global = new() { [button] = new DeviceButtonSlots { Press = new DeviceButtonFunction { Action = HoldShortcuts.TaskView } } },
+            };
+            // Not a controller button Scarlett offers, or not one at all: the Global map's value shows through.
+            foreach (var pad in new[] { "LStick", "BackLeft", "Nothing", "Teleport", "0", "a", "" })
+                Assert.Equal(Of(HoldShortcuts.TaskView), Resolve(PadSaved(DeviceButtons.Y1, pad), DeviceButtons.Y1, DeviceSlot.Press, Game));
+            // A button that can't be one: M1, the wheel's click, Legion L and R.
+            foreach (var button in new[] { DeviceButtons.M1, DeviceButtons.WheelClick, CC, Lib })
+            {
+                Assert.Equal(Of(HoldShortcuts.TaskView), Resolve(PadSaved(button, "A"), button, DeviceSlot.Press, Game));
+                Assert.Equal(0, DeviceButtons.ChangeCount(PadSaved(button, "A"), true, null));
+            }
+            // Offered ones read as themselves.
+            foreach (var pad in DeviceButtons.ControllerButtons)
+                Assert.Equal(DeviceFunction.Controller(pad), Resolve(PadSaved(DeviceButtons.M3, pad.ToString()), DeviceButtons.M3, DeviceSlot.Press, Game));
+        }
+
+        [Fact]
+        public void ControllerButtonsAreOfferedForTheRemappablePressesOnly()
+        {
+            Assert.Equal(DeviceButtons.ControllerButtons,
+                DeviceButtons.ChoicesFor(DeviceButtons.Y1, DeviceSlot.Press, false, false, controllerButtons: true).ControllerButtons);
+            Assert.Empty(DeviceButtons.ChoicesFor(DeviceButtons.Y1, DeviceSlot.Press, false, false, controllerButtons: false).ControllerButtons);
+            Assert.Empty(DeviceButtons.ChoicesFor(DeviceButtons.M1, DeviceSlot.Press, false, false, controllerButtons: true).ControllerButtons);
+            Assert.Empty(DeviceButtons.ChoicesFor(DeviceButtons.WheelClick, DeviceSlot.Press, false, false, controllerButtons: true).ControllerButtons);
+            Assert.Empty(DeviceButtons.ChoicesFor(CC, DeviceSlot.Press, false, false, controllerButtons: true).ControllerButtons);
+            Assert.Empty(DeviceButtons.ChoicesFor(DeviceButtons.Y1, DeviceSlot.Secondary, false, false, controllerButtons: true).ControllerButtons);
+            // The stick directions aren't offered.
+            Assert.DoesNotContain(GamepadInputId.LStick, DeviceButtons.ControllerButtons);
+            Assert.DoesNotContain(GamepadInputId.RStick, DeviceButtons.ControllerButtons);
+            Assert.True(DeviceButtons.IsControllerChoice(DeviceButtons.M2, GamepadInputId.Menu));
+            Assert.False(DeviceButtons.IsControllerChoice(DeviceButtons.M1, GamepadInputId.Menu));
+        }
+
+        [Fact]
+        public void TheContextIsTheGameBesideQuickAccessTheMenusGameOrTheOneInFront()
+        {
+            string? Front() => Game;
+            Assert.Equal(Game, DeviceButtons.ContextOf(quickMenuOpen: true, gameMenuOpen: true, OtherGame, scarlettInFront: true, Front));
+            Assert.Equal(OtherGame, DeviceButtons.ContextOf(false, true, OtherGame, true, Front));
+            Assert.Null(DeviceButtons.ContextOf(false, false, OtherGame, true, Front));
+            Assert.Equal(Game, DeviceButtons.ContextOf(false, false, null, false, Front));
+        }
+
+        // ------------------------------------------------------------------ keeping the controller in step
+
+        private static readonly IReadOnlyDictionary<string, GamepadInputId?> NothingSent = new Dictionary<string, GamepadInputId?>();
+
+        [Fact]
+        public void TheWantedStateFollowsTheMapsPerContext()
+        {
+            var s = WithPress(null, "global", DeviceButtons.Y1, PadA);
+            s = WithPress(s, "inGames", DeviceButtons.M3, PadB);
+            s = WithPress(s, Game, DeviceButtons.Y1, Of(HoldShortcuts.Screenshot));
+            s = WithPress(s, "global", DeviceButtons.M1, PadA); // can't be one: not in the wanted state
+
+            var outside = BackButtonRemap.Wanted(s, Go, null);
+            Assert.Equal(new[] { DeviceButtons.Y1, DeviceButtons.Y2, DeviceButtons.Y3, DeviceButtons.M2, DeviceButtons.M3 }, outside.Keys);
+            Assert.Equal(GamepadInputId.A, outside[DeviceButtons.Y1]);
+            Assert.Null(outside[DeviceButtons.M3]);
+            Assert.Null(outside[DeviceButtons.Y2]);
+
+            var inGame = BackButtonRemap.Wanted(s, Go, Game);
+            Assert.Null(inGame[DeviceButtons.Y1]);                 // its own map: an action
+            Assert.Equal(GamepadInputId.B, inGame[DeviceButtons.M3]);
+
+            var other = BackButtonRemap.Wanted(s, Go, OtherGame);
+            Assert.Equal(GamepadInputId.A, other[DeviceButtons.Y1]); // In games follows Global
+            Assert.Equal(GamepadInputId.B, other[DeviceButtons.M3]);
+
+            Assert.Empty(BackButtonRemap.Wanted(s, DeviceButtonFamily.LegionGoS, Game));
+            Assert.Empty(BackButtonRemap.Wanted(s, DeviceButtonFamily.XboxAlly, Game));
+        }
+
+        [Fact]
+        public void OnlyWhatDiffersFromWhatWasSentIsWritten()
+        {
+            var wanted = new Dictionary<string, GamepadInputId?> { [DeviceButtons.Y1] = GamepadInputId.A, [DeviceButtons.Y2] = null, [DeviceButtons.M3] = GamepadInputId.B };
+            var sent = new Dictionary<string, GamepadInputId?>();
+            var mapped = new List<string>();
+
+            // Nothing sent yet: the two controller buttons; Y2 was never mapped by Scarlett, so it isn't written.
+            var steps = BackButtonRemap.Plan(wanted, sent, mapped);
+            Assert.Equal(new[] { new BackButtonStep(DeviceButtons.Y1, GamepadInputId.A), new BackButtonStep(DeviceButtons.M3, GamepadInputId.B) }, steps);
+            foreach (var step in steps) BackButtonRemap.Record(step, sent, mapped);
+            Assert.Equal(new[] { DeviceButtons.Y1, DeviceButtons.M3 }, mapped);
+
+            // The same again: nothing.
+            Assert.Empty(BackButtonRemap.Plan(wanted, sent, mapped));
+
+            // Y1 changes to B: only Y1.
+            wanted[DeviceButtons.Y1] = GamepadInputId.B;
+            Assert.Equal(new[] { new BackButtonStep(DeviceButtons.Y1, GamepadInputId.B) }, BackButtonRemap.Plan(wanted, sent, mapped));
+
+            // M3 no longer a controller button: disabled, since Scarlett mapped it; then off the list.
+            wanted[DeviceButtons.Y1] = GamepadInputId.A;
+            wanted[DeviceButtons.M3] = null;
+            var off = BackButtonRemap.Plan(wanted, sent, mapped);
+            Assert.Equal(new[] { new BackButtonStep(DeviceButtons.M3, null) }, off);
+            BackButtonRemap.Record(off[0], sent, mapped);
+            Assert.Equal(new[] { DeviceButtons.Y1 }, mapped);
+            Assert.Empty(BackButtonRemap.Plan(wanted, sent, mapped));
+        }
+
+        [Fact]
+        public void AButtonScarlettNeverMappedIsNeverWritten()
+        {
+            // Legion Space may have mapped Y3: with nothing set in Scarlett, nothing is ever sent to it, in any run.
+            var wanted = new Dictionary<string, GamepadInputId?> { [DeviceButtons.Y3] = null, [DeviceButtons.M2] = null };
+            Assert.Empty(BackButtonRemap.Plan(wanted, NothingSent, new List<string>()));
+            Assert.Empty(BackButtonRemap.Plan(wanted, new Dictionary<string, GamepadInputId?> { [DeviceButtons.Y3] = GamepadInputId.A }, new List<string>()));
+            Assert.Empty(BackButtonRemap.HandBack(new List<string>()));
+        }
+
+        [Fact]
+        public void ForgettingWhatWasSentWritesEverythingScarlettSetAgain()
+        {
+            // The controller came back, or Scarlett took control: the run's record is gone, the saved list stays.
+            var wanted = new Dictionary<string, GamepadInputId?> { [DeviceButtons.Y1] = GamepadInputId.A, [DeviceButtons.Y2] = null, [DeviceButtons.M2] = null };
+            var mapped = new List<string> { DeviceButtons.Y1, DeviceButtons.M2 }; // M2 from an earlier run, no longer wanted
+            Assert.Equal(new[] { new BackButtonStep(DeviceButtons.Y1, GamepadInputId.A), new BackButtonStep(DeviceButtons.M2, null) },
+                BackButtonRemap.Plan(wanted, NothingSent, mapped));
+        }
+
+        [Fact]
+        public void HandingBackDisablesEveryButtonScarlettMappedAndEmptiesTheList()
+        {
+            var mapped = new List<string> { DeviceButtons.M3, DeviceButtons.Y1 };
+            var sent = new Dictionary<string, GamepadInputId?> { [DeviceButtons.Y1] = GamepadInputId.A, [DeviceButtons.M3] = GamepadInputId.X };
+            var steps = BackButtonRemap.HandBack(mapped);
+            Assert.Equal(new[] { new BackButtonStep(DeviceButtons.Y1, null), new BackButtonStep(DeviceButtons.M3, null) }, steps);
+            foreach (var step in steps) BackButtonRemap.Record(step, sent, mapped);
+            Assert.Empty(mapped);
+            Assert.Empty(BackButtonRemap.HandBack(mapped));
+        }
+
+        // ------------------------------------------------------------------ back buttons as the Secondary function button
+
+        private static DeviceButtonSettings? Role(DeviceButtonSettings? s, string button, bool on = true) => DeviceButtons.WithLayerButton(s, button, on);
+
+        [Fact]
+        public void OnlyTheGosBackButtonsCanHoldTheLayer()
+        {
+            Assert.True(DeviceButtons.HasLayerButtons(Go));
+            foreach (var family in new[] { DeviceButtonFamily.LegionGoS, DeviceButtonFamily.Ally, DeviceButtonFamily.XboxAlly })
+                Assert.False(DeviceButtons.HasLayerButtons(family));
+            foreach (var button in LegionBack)
+            {
+                Assert.True(DeviceButtons.CanBeLayerButton(Go, button));
+                Assert.False(DeviceButtons.CanBeLayerButton(DeviceButtonFamily.LegionGoS, button));
+            }
+            foreach (var button in new[] { CC, Lib, DeviceButtons.Xbox })
+                Assert.False(DeviceButtons.CanBeLayerButton(Go, button));
+            // A role saved for a button that can't have it counts for nothing.
+            var s = Role(Role(null, CC), DeviceButtons.Y3);
+            Assert.False(DeviceButtons.IsLayerButton(s, Go, CC));
+            Assert.False(DeviceButtons.IsLayerButton(s, DeviceButtonFamily.LegionGoS, DeviceButtons.Y3));
+            Assert.Equal(new[] { DeviceButtons.Y3 }, DeviceButtons.LayerButtonsOn(s, Go));
+        }
+
+        [Fact]
+        public void TheRoleIsKeptThroughCopyTrimAndUpgrade()
+        {
+            var s = Role(null, DeviceButtons.M3);
+            Assert.NotNull(s); // the role alone is a setting
+            Assert.Equal(new[] { DeviceButtons.M3 }, s!.LayerButtons);
+            s = Role(s, DeviceButtons.Y1);
+            s = Role(s, DeviceButtons.Y1); // given twice: once
+            Assert.Equal(new[] { DeviceButtons.Y1, DeviceButtons.M3 }, DeviceButtons.LayerButtonsOn(s, Go));
+            // Other changes copy it.
+            s = DeviceButtons.WithBase(s, false, DeviceButtons.Y2, DeviceSlot.Press, DeviceFunction.Keyboard(CtrlA));
+            s = DeviceButtons.WithBase(s, false, DeviceButtons.Y2, DeviceSlot.Press, null);
+            Assert.NotNull(s);
+            Assert.Equal(new[] { DeviceButtons.Y1, DeviceButtons.M3 }, DeviceButtons.LayerButtonsOn(s, Go));
+            // Maps from an older build: carried through the upgrade, on a Legion Go too.
+            var old = new DeviceButtonSettings { Version = 0, LayerButtons = new() { DeviceButtons.Y2, DeviceButtons.Y2 } };
+            var upgraded = DeviceButtons.Upgrade(old, legionGo: true);
+            Assert.Equal(new[] { DeviceButtons.Y2 }, DeviceButtons.LayerButtonsOn(upgraded, Go));
+            Assert.Equal(DeviceButtons.CurrentVersion, upgraded!.Version);
+            // Taken away: nothing left.
+            Assert.Null(Role(Role(s, DeviceButtons.M3, false), DeviceButtons.Y1, false));
+        }
+
+        [Fact]
+        public void ARoleButtonRunsNothingAndKeepsItsPress()
+        {
+            var s = WithPress(null, "global", DeviceButtons.Y3, DeviceFunction.Keyboard(Shift));
+            s = DeviceButtons.WithSecondary(s, DeviceButtons.Y3, Of(HoldShortcuts.Screenshot));
+            s = Role(s, DeviceButtons.Y3);
+            Assert.Null(DeviceButtons.ForPress(s, Go, DeviceButtons.Y3, null, layerHeld: false));
+            Assert.Null(DeviceButtons.ForPress(s, Go, DeviceButtons.Y3, Game, layerHeld: true));
+            // The press is still saved, for when the role goes.
+            Assert.Equal(DeviceFunction.Keyboard(Shift), Resolve(s, DeviceButtons.Y3, DeviceSlot.Press, Game));
+            Assert.Equal<DeviceFunction?>(DeviceFunction.Keyboard(Shift),
+                DeviceButtons.ForPress(Role(s, DeviceButtons.Y3, false), Go, DeviceButtons.Y3, null, layerHeld: false));
+            // Elsewhere the role means nothing (no back buttons there).
+            Assert.False(DeviceButtons.IsLayerButton(s, DeviceButtonFamily.LegionGoS, DeviceButtons.Y3));
+        }
+
+        [Fact]
+        public void ARoleButtonIsNeverAControllerButton()
+        {
+            var s = WithPress(null, "global", DeviceButtons.Y1, PadA);
+            s = WithPress(s, "global", DeviceButtons.M2, PadB);
+            Assert.Equal(GamepadInputId.A, BackButtonRemap.Wanted(s, Go, null)[DeviceButtons.Y1]);
+            s = Role(s, DeviceButtons.Y1);
+            var wanted = BackButtonRemap.Wanted(s, Go, Game);
+            Assert.Null(wanted[DeviceButtons.Y1]);
+            Assert.Equal(GamepadInputId.B, wanted[DeviceButtons.M2]);
+            // So a mapping Scarlett left on it is taken off.
+            Assert.Equal(new[] { new BackButtonStep(DeviceButtons.Y1, null) },
+                BackButtonRemap.Plan(wanted, new Dictionary<string, GamepadInputId?> { [DeviceButtons.Y1] = GamepadInputId.A, [DeviceButtons.M2] = GamepadInputId.B },
+                    new List<string> { DeviceButtons.Y1, DeviceButtons.M2 }));
+        }
+
+        [Fact]
+        public void WhileTheLayerIsHeldTheOtherButtonsRunTheirSecondary()
+        {
+            var s = Role(null, DeviceButtons.M3);
+            s = WithPress(s, "global", DeviceButtons.Y1, DeviceFunction.Keyboard(Shift));
+            s = WithPress(s, "inGames", CC, Of(HoldShortcuts.TaskView));
+            s = WithPress(s, Game, CC, Of(HoldShortcuts.Keyboard));
+            s = DeviceButtons.WithSecondary(s, DeviceButtons.Y1, DeviceFunction.Keyboard(CtrlA));
+            s = DeviceButtons.WithSecondary(s, CC, Of(HoldShortcuts.Screenshot));
+            // The secondary is one value for every map.
+            foreach (var context in new[] { null, Game, OtherGame })
+            {
+                Assert.Equal<DeviceFunction?>(DeviceFunction.Keyboard(CtrlA), DeviceButtons.ForPress(s, Go, DeviceButtons.Y1, context, layerHeld: true));
+                Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.Screenshot), DeviceButtons.ForPress(s, Go, CC, context, layerHeld: true));
+            }
+            // Without the layer, each map's press.
+            Assert.Equal<DeviceFunction?>(Of(DeviceButtons.Menu), DeviceButtons.ForPress(s, Go, CC, null, layerHeld: false));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.TaskView), DeviceButtons.ForPress(s, Go, CC, OtherGame, layerHeld: false));
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.Keyboard), DeviceButtons.ForPress(s, Go, CC, Game, layerHeld: false));
+            // A button without one keeps its press with the layer held.
+            Assert.Equal<DeviceFunction?>(Of(DeviceButtons.OpenLibrary), DeviceButtons.ForPress(s, Go, Lib, Game, layerHeld: true));
+            // The Go S has no layer: its press.
+            Assert.Equal<DeviceFunction?>(Of(HoldShortcuts.Keyboard), DeviceButtons.ForPress(s, DeviceButtonFamily.LegionGoS, CC, Game, layerHeld: true));
+        }
+
+        [Fact]
+        public void ABackButtonsSecondaryKeyStaysHeldWhileTheMapsDontChangeIt()
+        {
+            var s = Role(null, DeviceButtons.M3);
+            s = DeviceButtons.WithSecondary(s, DeviceButtons.Y1, DeviceFunction.Keyboard(Shift));
+            var holds = new DeviceKeyHolds();
+            var run = DeviceButtons.ForPress(s, Go, DeviceButtons.Y1, Game, layerHeld: true)!.Value;
+            Assert.Equal(new ushort[] { 0xA0 }, holds.Press(DeviceButtons.Y1, run, Game, layer: true));
+            Assert.Empty(holds.Stale((button, context, layer) => DeviceButtons.ForPress(s, Go, button, context, layer)));
+            var changed = DeviceButtons.WithSecondary(s, DeviceButtons.Y1, DeviceFunction.Keyboard(ShiftA));
+            Assert.Equal<string>(new[] { DeviceButtons.Y1 }, holds.Stale((button, context, layer) => DeviceButtons.ForPress(changed, Go, button, context, layer)));
         }
     }
 }

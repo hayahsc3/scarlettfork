@@ -30,12 +30,12 @@ namespace Scarlett.Surfaces
         {
             if (_uninstalling is { } running)
             {
-                _host.ShowToast(L10n.Format("Uninstalling0", running.Name), spinner: true, ms: 120000);
+                _host.ShowToast(L10n.Format("Uninstalling0", running.Name), NoticeKind.Working);
                 return;
             }
             _uninstalling = g;
             _gamePage.Close();
-            _host.ShowToast(L10n.Format("Uninstalling0", g.Name), spinner: true, ms: 120000);
+            _host.ShowToast(L10n.Format("Uninstalling0", g.Name), NoticeKind.Working);
             try
             {
                 await Uninstaller.UninstallAsync(g);
@@ -44,7 +44,7 @@ namespace Scarlett.Surfaces
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Uninstall] {g.Key} failed: {ex}");
-                _host.ShowToast(L10n.Format("CouldnTUninstall01", g.Name, ex.Message), ms: 5000);
+                _host.ShowToast(L10n.Format("CouldnTUninstall01", g.Name, ex.Message), NoticeKind.Error);
             }
             finally { _uninstalling = null; }
             StorageService.ForgetDrives();

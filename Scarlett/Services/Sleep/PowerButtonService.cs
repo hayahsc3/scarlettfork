@@ -45,7 +45,10 @@ namespace Scarlett.Services.Sleep
         private static bool _running, _gaveUp;
         private static string? _aumid, _stateFolder;
 
-        /// <summary>Where the feature can work: a ROG Ally used as a handheld (the button was measured there).</summary>
+        /// <summary>
+        /// Where the feature can work: a handheld whose power button Scarlett knows (IPowerButton: the ROG Ally, where it
+        /// was measured, and the Legion Go line-up, experimental), used as a handheld.
+        /// </summary>
         public static bool CanRun => CanRunAs(DeviceProfile.IsLivingRoom);
 
         /// <summary>As <see cref="CanRun"/>, for a device choice not saved yet (first-run setup asks before it saves).</summary>
@@ -97,6 +100,19 @@ namespace Scarlett.Services.Sleep
         /// </summary>
         public static PowerButtonDaemonState DaemonState =>
             _stateFolder is { } folder && DaemonRunning() ? PowerButtonProtocol.ReadDaemonState(folder) : PowerButtonDaemonState.Unknown;
+
+        /// <summary>
+        /// A daemon has heard the power button before and saved where its presses come from, so the next one takes the
+        /// button as soon as it starts: Enhanced sleep's set-up is done here. False when that can't be read.
+        /// </summary>
+        public static bool SourceSaved
+        {
+            get
+            {
+                try { return _stateFolder is { } folder && File.Exists(Path.Combine(folder, PowerButtonProtocol.SourceFileName)); }
+                catch { return false; }
+            }
+        }
 
         /// <summary>
         /// Windows has just allowed this sign-in to read its power events (PowerButtonAccessService): a daemon that was

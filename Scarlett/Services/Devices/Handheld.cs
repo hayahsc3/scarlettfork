@@ -8,11 +8,13 @@ namespace Scarlett.Services.Devices
     /// The handheld Scarlett runs on, from the one place that detects it: <see cref="AllyModel"/> and
     /// <see cref="LegionModel"/>, with no detection of its own. Built the first time it is asked, from models that are
     /// themselves detected on first use, so a development preview set at startup (DevPreview) counts as before. Never
-    /// null: a PC that isn't a handheld Scarlett knows is a generic one, with no capabilities.
+    /// null: a PC that isn't a handheld Scarlett knows is a generic one, with no capabilities. Its controller switch goes
+    /// through <see cref="ControllerPowerHold"/>, so nothing switches the built-in controller on while it is held off for
+    /// another controller.
     /// </summary>
     internal static partial class Handheld
     {
-        private static readonly Lazy<IHandheld> Detected = new(() => For(AllyModel.Current ?? AllyModel.Unrecognized, LegionModel.Current));
+        private static readonly Lazy<IHandheld> Detected = new(() => ControllerPowerHold.Guard(For(AllyModel.Current ?? AllyModel.Unrecognized, LegionModel.Current)));
 
         /// <summary>This device.</summary>
         internal static IHandheld Current => Detected.Value;
@@ -40,15 +42,6 @@ namespace Scarlett.Services.Devices
         /// </summary>
         internal static bool IsBuiltInGamepad(ushort vendorId, ushort productId) =>
             AllyController.IsBuiltInGamepad(vendorId, productId) || LegionButtons.IsBuiltInGamepad(vendorId, productId);
-
-        /// <summary>
-        /// The charge limits the Settings row and the in-game menu offer. Those rows show wherever power control is, a
-        /// Legion Go included, where setting one fails for now: a device without a <see cref="IHandheld.ChargeLimit"/>
-        /// offers the Ally's, as before, until the rows ask for the capability.
-        /// </summary>
-        // Bridge until the Legion Go's firmware support (PR "legion-firmware"): its IChargeLimit replaces the fallback, the
-        // rows ask for the capability, and this goes.
-        internal static int[] ChargeLimitChoices => Current.ChargeLimit?.Choices ?? AllyChargeLimit.Percentages;
     }
 
     /// <summary>
@@ -71,7 +64,9 @@ namespace Scarlett.Services.Devices
         public IControllerPower? ControllerPower => null;
         public IPowerButton? PowerButton => null;
         public IStickLighting? Lighting => null;
+        public IPowerLight? PowerLight => null;
         public IControllerConfig? ControllerConfig => null;
         public IDeviceButtons? DeviceButtons => null;
+        public IPowerLevels? PowerLevels => null;
     }
 }

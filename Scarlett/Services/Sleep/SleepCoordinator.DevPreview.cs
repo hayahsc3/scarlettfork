@@ -71,6 +71,7 @@ namespace Scarlett.Services.Sleep
             try
             {
                 var screen = Show(App.MainHwnd);
+                EdgeSwipeBlock.Hold(_surface?.Handle ?? IntPtr.Zero, App.MainHwnd);
                 if (!download)
                 {
                     screen.ShowGoingToSleep();
@@ -97,6 +98,7 @@ namespace Scarlett.Services.Sleep
             catch (Exception ex) { DebugLogger.Log($"[Sleep] dev preview failed: {ex}"); }
             finally
             {
+                try { EdgeSwipeBlock.Release(); } catch { }
                 try { _surface?.Hide(); if (_surface != null) _surface.Content = null; } catch { }
                 _screen = null;
                 _previewing = false;

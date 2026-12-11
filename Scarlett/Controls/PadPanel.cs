@@ -3,6 +3,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Scarlett.Layout.Rendering;
 using Scarlett.Services;
 using Scarlett.Theming;
 using System;
@@ -15,7 +16,9 @@ namespace Scarlett.Controls
 
     /// <summary>
     /// A sliding panel holding a title, optional extra content and a <see cref="PadList"/>.
-    /// The shell keeps a stack of these; the top one receives controller input.
+    /// The shell keeps a stack of these; the top one receives controller input. Its side and width are its own; what is
+    /// inside it is arranged from Scarlett Default's panel layout (Themes/scarlett.default/layouts/panel.json, drawn by
+    /// <see cref="PanelArrangement"/>).
     /// </summary>
     public sealed class PadPanel : Grid
     {
@@ -24,8 +27,10 @@ namespace Scarlett.Controls
         private readonly TextBlock _title = new() { FontSize = TypeRamp.TitleLarge, FontWeight = TypeRamp.Bold, TextWrapping = TextWrapping.WrapWholeWords, MaxLines = 2 };
         private readonly TextBlock _eyebrow = new() { FontSize = TypeRamp.BodySmall, Opacity = 0.65 };
         private readonly ContentPresenter _extra = new();
-        private readonly StackPanel _head = new() { Spacing = 4, Margin = new Thickness(16, 0, 0, 20) };
-        private readonly StackPanel _hints = new() { Orientation = Orientation.Horizontal, Spacing = 20, Margin = new Thickness(16, 12, 0, 0) };
+        private readonly StackPanel _head = new() { Spacing = 4 };
+        private readonly StackPanel _hints = new() { Orientation = Orientation.Horizontal, Spacing = 20 };
+        /// <summary>The panel layout this panel was drawn from: the rows it resizes and the place a body takes.</summary>
+        private readonly PanelArrangement.Drawing _layout;
 
         /// <summary>B pressed. Default: close this panel.</summary>
         public Action? Back { get; set; }
@@ -57,23 +62,14 @@ namespace Scarlett.Controls
                 Width = width;
                 HorizontalAlignment = side == PanelSide.Left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             }
-            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             _eyebrow.Text = eyebrow;
             if (string.IsNullOrEmpty(eyebrow)) _eyebrow.Visibility = Visibility.Collapsed;
             _title.Text = title;
             _head.Children.Add(_eyebrow);
             _head.Children.Add(_title);
-            Children.Add(_head);
-            SetRow(_extra, 1);
-            Children.Add(_extra);
-            SetRow(List, 2);
-            Children.Add(List);
-            SetRow(_hints, 3);
-            Children.Add(_hints);
+            // The title, the extra content, the list and the hints, where the panel layout puts them.
+            _layout = PanelArrangement.Arrange(this, _head, _extra, List, _hints);
             SetHints(("A", L10n.Get("Select")), ("B", L10n.Get("Back")));
 
             Opacity = 0;
@@ -87,13 +83,13 @@ namespace Scarlett.Controls
         public UIElement? Extra { get => _extra.Content as UIElement; set => _extra.Content = value; }
         public FrameworkElement? Body { get; private set; }
 
-        /// <summary>The panel's body instead of its list; a second call replaces the body set before.</summary>
+        /// <summary>The panel's body instead of its list, in the list's place; a second call replaces the body set before.</summary>
         public void SetBody(FrameworkElement body)
         {
             if (Body != null) Children.Remove(Body);
             Body = body;
             Children.Remove(List);
-            SetRow(body, 2);
+            PanelArrangement.Place(body, _layout.Frame.ListNode.Placement);
             Children.Add(body);
             _hints.HorizontalAlignment = HorizontalAlignment.Right;
         }
@@ -124,10 +120,11 @@ namespace Scarlett.Controls
             Background = null;
             _head.Visibility = Visibility.Collapsed;
             _hints.Visibility = Visibility.Collapsed;
+            // With its list hidden, the extra content gets the room the list had.
             if (List.Visibility == Visibility.Collapsed)
             {
-                RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
-                RowDefinitions[2].Height = GridLength.Auto;
+                RowDefinitions[_layout.Frame.ExtraRow].Height = new GridLength(1, GridUnitType.Star);
+                RowDefinitions[_layout.Frame.ListRow].Height = GridLength.Auto;
             }
             Show();
         }
@@ -144,9 +141,11 @@ namespace Scarlett.Controls
             }
         }
 
-        /// <summary>A white outline controller glyph (A, B, X, Y as circles; LB/RB/LT/RT as pills).</summary>
+        /// <summary>A white outline controller glyph (A, B, X, Y as circles; LB/RB/LT/RT as pills) —
+        /// the PlayStation pad's own faces while one is connected (see <see cref="PadFace"/>).</summary>
         public static FrameworkElement Glyph(string g)
         {
+            if (PadFace.PlayStation) g = PadFace.RemapText(g);
             bool round = g.Length == 1;
             var border = new Border
             {
@@ -158,11 +157,12 @@ namespace Scarlett.Controls
                 Padding = new Thickness(round ? 0 : 6, 0, round ? 0 : 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            border.Child = g == "≡"
+            border.Child = PlayStationGlyphs.Face(g) ?? PlayStationGlyphs.Symbol(g)
+                ?? (g == "≡"
                 ? new FontIcon { Glyph = "", FontSize = TypeRamp.Caption }
                 : g == "⊞" ? new FontIcon { Glyph = "\uE9E9", FontSize = TypeRamp.Caption } // Command Center (Segoe Fluent: Equalizer)
                 : g == "⧉" ? new FontIcon { Glyph = "", FontSize = TypeRamp.Caption }
-                : new TextBlock { Text = g, FontSize = TypeRamp.Caption, FontWeight = TypeRamp.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextLineBounds = TextLineBounds.Tight };
+                : new TextBlock { Text = g, FontSize = TypeRamp.Caption, FontWeight = TypeRamp.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextLineBounds = TextLineBounds.Tight });
             return border;
         }
 

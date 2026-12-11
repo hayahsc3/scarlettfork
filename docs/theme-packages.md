@@ -1,0 +1,486 @@
+# Phase 5 design: theme packages
+
+Status: written 2026-12-11 as a plan for discussion; nothing is built. It fills in phase 5 of
+[modular-architecture.md](modular-architecture.md#phase-5-theme-packages) and follows what
+[extension-design.md](extension-design.md) and [layout-renderer.md](layout-renderer.md) already decided: themes are
+data only and run no code, the first theme release supports full layout reskins of every screen, extensions are
+local imports only (no in-app catalog), Scarlett Default is a theme package like any other, and nothing on the
+controller reaches a development layout. Plans carry no version or date targets.
+
+Phase 5 is the first phase players see. It ends when a player can import a `.scarlett-theme`, look at it, apply it,
+get back from a broken one with only a controller, and choose between Scarlett Default and a second official theme
+that visibly rearranges the launcher; and when an author has the schemas, a validator that names the file and field,
+**Export a copy** and a reload that shows each save.
+
+## What exists today
+
+From reading the code on main (1086e10) and the phase 4 progress in layout-renderer.md.
+
+| Area | State | What phase 5 builds on |
+| --- | --- | --- |
+| Package format | `manifest.json` (`schemaVersion` 1, `kind` `theme`, `apiVersion` 1, `id`, `name`, `version`, `theme`) and `theme.json` (`apiVersion`, `base`, token sections `colors`, `type`, `radii`, `durations`, `measures`, `templates`, `layouts`), parsed by `LayoutParser` without throwing. | The format is the one phase 5 publishes. It has no assets yet: `image` takes art fields only and `source` is an error. |
+| Loader | `ThemeLoader.Load` / `LoadAndValidate` read a package through `IPackageFiles` (relative path in, bytes out, 512 KiB a file), follow `base` up to four packages, and merge layouts, templates and tokens. `IsPackageId` checks lowercase reverse-DNS IDs by hand. Problems carry file and JSON path. | Import validates a ZIP by handing the loader a ZIP-backed `IPackageFiles`, so nothing is unpacked before it passes. |
+| File access | `PackagePaths.IsSafe` (no `..`, `.`, empty segments, rooted paths, drive letters, backslashes, control characters, 260 characters at most); `EmbeddedPackageFiles` (Scarlett Default from the assembly); `FolderPackageFiles` (refuses links). | Installed themes are read with `FolderPackageFiles`; the ZIP reader adds the checks a folder doesn't need. |
+| Limits | `LayoutLimits`: depth 12, 400 nodes a variant, 60 a template, 30 list items, 512 KiB a file, JSON depth 64, base chain 4, `ApiVersion` and `SchemaVersion` both exactly 1. | Archive limits are new. The loader accepts exactly one API version; phase 5 has to say how a newer Scarlett reads an older theme. |
+| Validator | `LayoutValidator`: unknown nodes, surfaces, feeds, actions, templates and tokens, parts on the wrong surface, duplicate IDs, moves to nothing, Required actions out of reach, the limits. Reports by file and JSON path with a sentence the author can act on. | Shared by import, start-up, the CLI and author mode. Phase 5 adds contrast, asset and reserved-ID checks. |
+| Tokens | `TokenValues.From` reads a theme's sections into numbers. `PackageTokens.Apply` (in `Layout/Rendering/LayoutTokens.cs`) applies only the accent family and the highlight, through `Appearance.UseThemeColors`, which wins over the player's own choices while set; every other token is logged as not applied. The statics (`Palette`, `TypeRamp`, `Shape`, `Motion`, `Metrics`) have `internal set`, and about 300 places in code and every `x:Bind` read them once, when an element is built. `TokenResources` puts a few values into the application's resources at start; only its four shared brushes follow changes. | Changing anything but the accent family means building the views again. Phase 4 step 4 part C (not started) applies every token at start-up. |
+| Bundled packages | `Scarlett/Themes/scarlett.default/` (manifest, `theme.json` with six built-in templates and no token values, `layouts/shell.json`, `layouts/home.json`), embedded as `Scarlett.Themes.scarlett.default/…`. `scarlett.dev.list-home` is embedded in Debug builds only. | The official catalog is these resources plus the second official theme. |
+| Drawing | `ShellArrangement.Arrange` draws the frame once in `ShellPage`'s constructor and loads Scarlett Default once (`ArrangedShell.ScarlettDefault`); `HomeArrangement.Arrange` draws Home from the same load; `RenderedLayout.Dispose` gives parts back their XAML places. Phase 4 steps 5 to 10 add the other screens. | Every arrangement has to take the active theme from one place instead of the embedded Scarlett Default. |
+| Development switch | Debug only: `DevPreview` reads `dev-theme` in LocalState and watches it; `ShellPage.DevTheme.cs` applies it at start and on F9 or a change to the file. Only Home is redrawn, the cursor is saved by region and focus ID and put back; the frame is always Scarlett Default's. | The proof that a layout can be swapped live. It stays a developer tool; nothing on the controller reaches it. |
+| Settings | A category is a `settings.category` contribution and its rows `settings.rows` groups, registered by a class under `Scarlett/Surfaces/Settings/Rows/` (`SettingsRowsBase.AddCategory(id, rail, hub, head)` and `AddRows`). Rail order today: Home 0 … System 1000, Updates and about 1100; hub: Home 0 … System 1100, Updates 1200. A row is a `PadRow` (label, value, detail, `Preview` drawn beside it, `OpensPage`, `Invoke`). `Saved(name)` saves and publishes `setting.changed`. | The Themes page is one more rows class. |
+| Settings storage | `SettingsStore`: `LocalState\scarlett-settings.json`, one `ScarlettSettingsData` (`AccentColor`, `HighlightColor`, `HomeTileStyle`, `SettingsLayout`, Quick Resume's suspended games …). | extension-design.md keeps the theme selection out of this file, in an extension index with its own commit point. |
+| Start-up | `Program.Main` handles the power button daemon, `DevPreview.Load`, single instance by `AppInstance.FindOrRegisterForKey`, redirecting a second launch, and protocol links (`scarlett:`, `windows.gaming:`). No command-line switches. `App.RestartApp` restarts through `AppInstance.Restart("")` (the language change uses it). | `--safe-mode` and opening a `.scarlett-theme` file go here. |
+| Overlay (HUD) | `OverlayService` is Scarlett's own Win32 window drawn with GDI+: `Palette.Accent` read at every paint, the rest (`callout`, `overlayLight`, `shade`, `text`, the HUD's metric colours) captured once in static fields. | In-process, so it can read the tokens directly once those fields are read per paint. |
+| Command Center widget | A UWP app in Game Bar that compiles `Theming/Palette.cs` and `Theming/SharedTokens.cs` itself. `CommandCenterBridge` writes `state.json` to the publisher cache folder `ScarlettShared`; it carries the player's accent and highlight **choice IDs**, which the widget resolves with `Palette.ApplyChoices`. | The widget never sees a theme today, not even the development theme's accent. Phase 5 sends it resolved values. |
+| Home tile presets | `HomeTheme` presets picked by `HomeTileStyle` in Settings → Home. Scarlett Default's `home-tile` template is `builtIn` and drawn by the row's code. | Kept as they are; a theme that replaces `home-tile` takes the row over (below). |
+
+## The design
+
+### 1. The `.scarlett-theme` file
+
+A `.scarlett-theme` is a ZIP with `manifest.json` at its root, `theme.json` where the manifest says, and the
+layouts, templates and assets `theme.json` names. It is the folder format the loader already reads, zipped.
+
+**Manifest.** As today, plus three optional fields shown in Settings as plain text: `author` (at most 60
+characters), `description` (at most 300) and `preview` (a picture in the package, shown beside the theme's row).
+Control characters and bidirectional overrides are removed before display. A field Scarlett doesn't know is a
+warning, as for layouts.
+
+**Assets** (decision 4). With images and fonts allowed: `theme.json` gains `assets` (a name to a file: `"wallpaper":
+"art/wall.jpg"`), `image` gains `asset` (an image asset by name, beside `feed` and `field`), and a `fonts` section
+maps a font token (`fontBody`, `fontDisplay`) to a font asset. A layout still never names a file directly, so every
+file a theme uses is listed once in `theme.json` and checked there. Sounds wait: Scarlett plays Windows' own control
+sounds today and has no playback path for files (design-tokens.md, "Effects and sounds").
+
+**Limits**, checked while reading, never trusting the ZIP's own sizes:
+
+| What | Limit |
+| --- | --- |
+| The `.scarlett-theme` file | 32 MiB |
+| Entries | 512 files, folders at most 8 deep, names at most 200 characters |
+| Unpacked total | 64 MiB, and no entry more than 100 times its packed size |
+| JSON files | 512 KiB each (`LayoutLimits.MaxFileBytes`), nesting 64 deep |
+| Images | PNG or JPEG, 8 MiB each, at most 4096 by 4096 pixels (read from the header, nothing decoded) |
+| Fonts | TrueType or OpenType, 4 MiB each, at most 4 fonts |
+| Other files | `.txt` and `.md` (a licence, a readme) only; anything else is an error |
+
+**Checks before anything is unpacked.** The import reads the ZIP's central directory and refuses the whole file on
+the first of these: an entry whose name fails `PackagePaths.IsSafe`; a Windows device name (`CON`, `NUL`, `COM1` …)
+or a segment ending in a dot or space; two entries that are the same name under Windows' case rules or Unicode
+normalisation; an entry marked as a link in its external attributes; encryption or a method other than stored and
+deflate; an extension outside the list above; any limit above. It then hands `ThemeLoader.LoadAndValidate` a
+`ZipPackageFiles` (an `IPackageFiles` that inflates one entry at a time into memory, counting the bytes it really
+gets), so the manifest, `theme.json`, every layout and template, the base chain, reachability and the new checks
+below all run before a byte reaches the disk. Every asset `theme.json` names must exist and pass its type check;
+a file nothing names is a warning.
+
+**New validator checks.** Reserved IDs (below). Contrast between the colour tokens as merged with the base: `text`
+on `background`, `surface` and `surfaceRaised` at least 4.5:1, `textSecondary` 3:1, `focusRing` on `background` 3:1;
+below that is an error, because the Themes page, the Keep theme prompt's surroundings and every Settings row are drawn
+with those tokens. A `when`, layout or template that names something a newer Scarlett defines is reported as "needs a
+newer Scarlett" rather than "unknown".
+
+**Reserved IDs.** `scarlett.*` belongs to the official themes. An imported package with such an ID, or whose `base`
+names a `scarlett.dev.*` package, is refused. `scarlett.dev.*` packages are never listed, never selected from the
+index and exist only in Debug builds. An imported theme's `base` must be an official theme: themes building on other
+imported themes would break when that one is removed or updated, and an Export copies everything it needs (section 8).
+
+**API versions.** The loader today accepts exactly `apiVersion` 1. From phase 5 a Scarlett reads every API version
+from 1 to its own; an optional addition stays inside a version, a new required piece of contract raises it, and a
+theme written for a newer version than this Scarlett reads is shown as "needs a newer Scarlett" and can't be applied.
+
+**Where an imported theme is kept.** Under `LocalState\Extensions\` as extension-design.md has it:
+
+- `staging\<random>\`: the import is unpacked here, read back through `FolderPackageFiles` and validated again, then
+  moved. Staging folders left by a crash are deleted at start.
+- `themes\<id>\<version>-<hash>\`: the installed files, read-only to Scarlett once written; `<hash>` is the first
+  eight hex digits of the archive's SHA-256. The current and the previous version of each theme are kept, nothing
+  older.
+- `index.json`: the one commit point, written to a temporary file and moved over the old one (as `state.json` is
+  for the widget): for each installed theme its current and previous folders and when it was imported; the selected
+  theme, the previous selection, and a pending selection while the Keep theme prompt is up. An empty or missing index
+  means Scarlett Default. It is separate from `scarlett-settings.json`.
+- `start.json`: the start marker (section 6), the theme a start began with and how many starts in a row did so
+  without finishing. Kept apart from the index so a start doesn't rewrite the commit point.
+
+One service (`ThemeStore`, free of XAML and tested) does every import, update, rollback and removal, one at a time.
+Importing the same archive again (same ID and hash) says it is already installed. Importing another version of an
+installed ID asks first, naming both versions, and says so when the new one is older.
+
+**Official themes** are embedded in the app as Scarlett Default is (their assets as package content), listed first
+with an Official mark, can't be removed, and update with Scarlett. Imported themes say "Publisher not verified".
+
+### 2. The Themes page in Settings
+
+The docs put it at **Settings → Extensions → Themes** in both Settings layouts. In phase 5 Extensions is a category
+of its own (`ExtensionsSettingsRows`, ID `extensions`) after System in the rail (order 1050) and after System among
+the hub's tiles (1150), with one group of rows, `extensions.themes`; phase 6 adds its Plugins group below it.
+
+| Row | Shows | A |
+| --- | --- | --- |
+| Section: Themes | | |
+| One per theme, official first, then imported by name | Name; value "In use" or the version; detail: author, Official or Publisher not verified, and "Needs a newer Scarlett" or "Can't be used: N problems" when so. Beside it (`Preview`): the theme's `preview` picture, otherwise a schematic of where its shell layout puts the navigation, content and hints, drawn like `SettingsHub.Schematic`. | Opens the theme's page |
+| Import a theme | "From a .scarlett-theme file" | Opens the file browser |
+| Reset theme | Only while a theme other than Scarlett Default is in use | Applies Scarlett Default, with the Keep theme prompt |
+| Theme authoring | A switch, decision 7 | |
+
+**A theme's page** (a page inside Settings, as the Language page is): its name, author, version, description, the
+problems the validator found (errors first, each as file, field and sentence), and these rows: **Preview**, **Apply**
+(not shown for the theme in use), **Export a copy**, **Go back to version X** (when a previous version is kept; asks
+first), **Remove** (imported themes only; asks first, says it can't be undone; removing the theme in use applies
+Scarlett Default first).
+
+**Import by file.** The controller-friendly file browser that adding games and Change program already use
+(`AddGamePanels`), filtered to `.scarlett-theme` and opening in Downloads; touch and mouse work as on every page. Opening
+a `.scarlett-theme` from File Explorer starts the same import through a file type association (handled in
+`Program.Main` beside the protocol links). The import shows progress, then either the problems (the first 20, with a
+count of the rest) and "This theme can't be imported", or a summary (name, author, version, Publisher not verified,
+which screens it lays out, how many templates, tokens and assets) and **Install**. After installing it offers
+**Preview**, **Apply** and **Later**.
+
+The page is reached from Settings in the launcher. Opened from Settings over a game (through the in-game menu), the
+theme rows still show, but Preview, Apply and Import say "Go back to Scarlett to change the theme", because a rebuild
+over a running game's menu is not worth the risk.
+
+**Home's tile style.** While the theme in use replaces the `home-tile` template, Settings → Home's Tile style row says
+"Set by the theme" and is disabled; the saved `HomeTileStyle` is kept for when a theme without one returns.
+Theme-supplied presets for that picker (extension-design.md) wait for a theme that needs them.
+
+### 3. Applying a theme while Scarlett runs
+
+This is the live rebuild that layout-renderer.md's choice 9 left to this phase (decision 1). Because tokens are read
+when each element is built, applying a theme builds a new shell rather than redrawing the old one.
+
+**When.** Only with the launcher in front and nothing in flight: no game starting (the loading screen), no control
+switch running, no sign-in open, no in-game menu over a game. Games in Quick Resume stay frozen and untouched,
+downloads go on (their services aren't the shell's), and the HUD and widget follow on their next paint or state write.
+
+**What is saved** (`ShellState`, a plain record that can also be written to a file): the tab showing; for every tab
+its cursor as the focus manager saves it (region ID, place, item focus ID) and its own pick (Home's game, the
+Library's section, sort, filter and search text, the shelf and item on the Store and Game Pass, the friend picked);
+the overlays open from the bottom up, each by ID (the game page by title and copy, the media viewer by index); and
+Settings, by category ID and the page open in it (the theme's page, by theme ID). Other panels, the welcome tour and
+the toast are closed first.
+
+**What is kept and what is built again.** The feeds (`HomeFeed`, `LibraryFeed`, `StoreFeed`, `GamePassFeed`,
+`FriendsFeed`), the contribution registry and the event bus's other subscribers are kept: they hold what is slow to
+get back (the library grouped into titles, the catalogues, friends). They move out of `ShellPage` into a
+`ShellSession` that `MainWindow` owns. The view models are built again with their views and restored by ID. This
+differs from choice 9's "view models are untouched": today each surface makes its view model and is handed its XAML
+parts in its constructor, so keeping the models would mean splitting every surface again for nothing a player sees,
+and restoring by ID already covers it.
+
+**The steps**, logged as `[Theme] <id> applied in … ms (save, tokens, build, restore)`:
+
+1. Save the `ShellState`. Cover the window with a picture of the current screen, so nothing flashes.
+2. Set every token static back to its compiled value, then apply the theme's values (so nothing a previous theme set
+   lingers), resolve the accent family against the player's choices (decision 3), and install `TokenResources`
+   again.
+3. Tear the old `ShellPage` down: controller input stopped first (two pages listening would double every press),
+   every subscription to a static event, timer and watcher it holds released, every rendered layout disposed,
+   pictures let go. Every subscription the page and its surfaces make goes through one lifetime object the page
+   owns, so the teardown can't miss one; a Debug build counts subscribers before and after.
+4. Build a new `ShellPage` with the session and the theme, exactly as start-up does, and restore the `ShellState`:
+   the same tab, overlays and cursors by ID, or where the new layout starts when it has no such region.
+5. Fade the picture out over `durationNormal`.
+
+If any step throws, Scarlett writes the `ShellState` and the previous theme to `LocalState\shell-state.json` and
+restarts through `App.RestartApp`, which reads them back: the same path the language change uses, so a failed rebuild
+still ends on a working screen.
+
+### 4. Preview
+
+Decision 2. **Preview** draws the whole launcher in the theme through the real renderer, with the player's own
+library, and lets them move everywhere: tabs, the game page, the media viewer, the Library's sections, search,
+Settings. Anything that would leave Scarlett or change something is held back by Scarlett: launching, resuming or
+closing a game, installing, buying, uninstalling, signing in, power and performance changes, the control switch, the
+in-game menu, and saving any setting. A held-back press shows a toast, "Not while previewing". The gate sits at the
+few places these all pass (the shell's `IShellHost` launch, resume, close and install calls, `SettingsRowsBase.Saved`,
+the power service's setters, opening the in-game menu), and the step's tests list each one.
+
+Preview is the live rebuild of section 3 with the gate on and nothing written to the index. A bar along the top edge,
+drawn by Scarlett above every overlay and never by the theme, says "Previewing <name>" and "View: Apply or leave".
+View opens Scarlett's own dialog: **Apply** (goes on to the Keep theme prompt), **Keep looking**, **Leave** (rebuilds
+the previous theme and returns to the theme's page). Two minutes without a press leaves the preview.
+
+### 5. The Keep theme prompt
+
+After Apply (from the theme's page, from the preview, after import, or Reset theme) the shell is rebuilt in the new
+theme, the selection is written to the index as pending, and Scarlett's own dialog shows above everything: "Keep
+<name>?", **Keep** and **Go back**, and "Going back in 15 s" counting down (decision 8). Keep makes the selection
+final. Go back, B, Esc and the countdown rebuild the previous theme and clear the pending entry. If Scarlett ends
+while the prompt is up, the next start uses the previous theme, as extension-design.md asks ("keep the previous
+selection committed until the user confirms").
+
+The prompt, the preview bar and its dialog, safe mode's page and the recovery panel are drawn from a small set of
+compiled values (`RecoveryLook`, held equal to Scarlett Default's compiled tokens by a test), never from the token
+statics, so no theme can make them unreadable.
+
+### 6. Getting back from a broken theme
+
+**At start.** `App` reads the index and loads the selected theme before the shell is built: an imported one through
+`FolderPackageFiles`, an official one from the assembly, validated again (milliseconds, logged with the other
+start-up stages). A theme that is missing, unreadable, fails validation or needs a newer Scarlett gives Scarlett
+Default for this start, keeps the selection (an update of Scarlett or of the theme may fix it), and says so in a
+toast and on the theme's row. Before building the shell Scarlett writes a start marker naming the theme; it is
+cleared once the shell has been interactive for ten seconds. A start that finds the marker from two starts in a row
+uses the previous theme, or Scarlett Default, and tells the player why.
+
+**`--safe-mode`.** `Program.Main` reads it before anything else that depends on the theme. Safe mode starts with
+Scarlett Default whatever the index says, loads no imported theme, and opens a compiled page: "Scarlett started in
+safe mode" with **Reset theme** (select Scarlett Default; the theme stays installed), **Remove the theme**, **Continue
+in safe mode** (this session only) and **Restart normally**. A second launch with `--safe-mode` while Scarlett runs is
+redirected as now; the running instance restarts itself in safe mode. `App.RestartApp` gains the arguments to pass,
+and Settings → Extensions gets **Restart in safe mode** (phase 6 renames it **Restart with extensions disabled**).
+
+**With only a controller** (decision 5): holding View and ≡ together for three seconds anywhere in the launcher opens
+the compiled recovery panel, with **Reset theme** and **Cancel**. Both buttons stay global under every layout (a
+layout can't unbind them), the panel is Scarlett's own, and it needs no restart. Together with the Keep theme
+prompt, the contrast check and the start marker, a player whose theme draws badly can always get back.
+
+### 7. Tokens for the overlay and the widget
+
+Neither takes layouts. Each gets a subset of tokens, resolved by Scarlett, as data.
+
+- **HUD** (`OverlayService`, in Scarlett's process): `accent`, `text`, `shade` (the pill behind the text),
+  `overlayLight` (dim labels) and `callout`, read at every paint, as `accent` already is. The HUD's metric colours
+  (`Palette.Hud`) and the store colours stay Scarlett's: they are data colours, as design-tokens.md keeps store colours
+  out of themes.
+- **Command Center widget** (UWP, its own process): `state.json` gains `theme`: the theme's ID and a revision, and the
+  values as applied, already resolved against the player's choices: colours as `#AARRGGBB` (`background`,
+  `surface`, `surfaceRaised`, `surfaceFocused`, `divider`, `text`, `textSecondary`, `textDim`, `accent`,
+  `accentMuted`, `accentDim`, `focusRing`) and the radii in pixels. The widget checks each value, applies the good
+  ones to its own compiled `Palette` and `Shape` (it compiles the same files, so the setters are its own), and builds
+  again when the revision changes. The old `accent` and `highlight` choice IDs stay in the file for older widgets; a
+  newer widget beside an older Scarlett finds no `theme` and keeps its defaults. No layouts, templates, fonts or
+  pictures go to the widget in phase 5, so the "dedicated subfolder for referenced assets" of extension-design.md
+  isn't needed yet.
+
+This also mends a gap today: under the development theme the widget shows the player's accent, not the theme's.
+
+### 8. The authoring kit
+
+- **Schemas.** JSON Schemas (draft-07) for `manifest.json`, `theme.json`, a layout and a template, in
+  `docs/theme-schema/` (`manifest.schema.json`, `theme.schema.json`, `layout.schema.json`, `template.schema.json`),
+  generated by `tools/theme-check/ThemeSchemas.cs` from `LayoutCatalog` (node types and properties, surfaces with their
+  feeds, actions and parts, token names by kind, item fields, states) and the fields the parser reads.
+  `theme-check schemas docs/theme-schema` writes them, and a test fails when the files in the repository differ from
+  what the catalog gives, as the translations check does. A schema says what one file can be checked for on its own:
+  feeds, actions and parts are listed for every surface together, each with the surfaces it belongs to, and the
+  validator still decides which surface's a layout may use, what the cursor can reach and which templates a theme has.
+  Editors then complete names and flag unknown ones as the author types. Every file may name its schema in a
+  top-level `"$schema"` field, which the parser skips without a word.
+- **Validator.** `tools/theme-check`, a .NET console program with no WinUI that links the same XAML-free files the
+  tests link (`Scarlett/Layout/…`, the archive reader included) and embeds Scarlett Default as the app does.
+  `theme-check <folder>` prints each problem as `file: $.path: error|warning: sentence` and exits 1 on an error (0 with
+  warnings only, 2 when it can't do what was asked). A folder is going to be imported, so it is held to an import's
+  rules too (`ThemeImport.Validate`: no `scarlett.*` ID, an official base, a warning for a file nothing names); an
+  official or development theme checked as itself is checked as Scarlett loads it. `theme-check <file.scarlett-theme>`
+  runs `ThemeImport.Check`, the import's own checks, and an archive the reader refuses is that one line
+  (`entry: $: error: why`, or `.scarlett-theme: $: …` for the file as a whole). `theme-check pack <folder> [--out
+  <file>]` checks the folder and writes a `.scarlett-theme` with the manifest, theme.json, every layout and template
+  theme.json names and any text file, only of the types and under the names the archive reader accepts (a named file
+  it wouldn't is an error and nothing is written; pictures and fonts go in once theme.json can name them), in path
+  order with one fixed time on every entry, so the same files always give the same archive. Any other file is named as
+  left out. The archive is then opened again through `ThemeImport.Check` and kept only when that finds no error. An
+  author runs it from a checkout with `dotnet run --project tools/theme-check -- <folder>`. The tests check the
+  official themes through the same code, so CI does.
+- **Reference.** Phase 4's finishing step writes the first draft of the authoring reference (node types, parts and
+  their parameters, item fields). Phase 5 publishes it with the surface contracts and the schemas, and both official
+  themes as sample sources.
+- **Export a copy**, on every theme's page: asks for a name (`TextEntry`), makes the ID `user.<name>` (letters and
+  digits, a number added if taken), and writes the theme's own files with everything it inherits from any base
+  other than Scarlett Default copied in, `base` set to `scarlett.default`, `version` 1.0.0 and the new ID and name, to
+  `Documents\Scarlett Themes\<id>\` as a folder and as `<id>.scarlett-theme` beside it. Exporting Scarlett Default
+  gives the starting point: its layouts as written, with every part.
+- **Hot reload for authors** (decision 7): with **Theme authoring** on, folders in `Documents\Scarlett Themes\` are
+  listed on the Themes page with a Folder mark and can be applied as they are, without importing. The folder in use
+  is watched; on each save Scarlett validates it and, when it has no errors, rebuilds the shell in it at once (no Keep
+  theme prompt); when it has, the last good build stays and a compiled panel lists the problems by file and field
+  until the next save. The Debug-only `dev-theme` switch stays as it is for Scarlett's own development.
+
+### 9. The second official theme, as a requirement on the format
+
+Its look is the owner's to design. To prove the format, it must:
+
+- **Move the navigation** off the top header, for example to a rail down one side, so moving between the navigation
+  and the content is Left and Right, purely from `shell.json`. Today `tabStrip` is the shell's own horizontal strip
+  placed like a part; the format needs an `orientation` for it, and the header's buttons need to work along either
+  axis.
+- **Rearrange Home** without the carousel or with it somewhere else, with a template of its own in place of a
+  built-in one (`home-tile` or `game-card`).
+- **Rearrange the Library** (the rail and the grid somewhere else, a different number of columns), **the game page**
+  (art, title, buttons and media in another arrangement) and **Settings** (the frame and its parts in another
+  arrangement in both Settings layouts).
+- Have a `tv` variant for at least the shell and Home.
+- Set values in every token section, and use a picture and a font if decision 4 allows them.
+- Pass the validator with no warnings, reach every Required action on every surface, and keep frame times on the Ally
+  within run-to-run noise of Scarlett Default.
+- Render the same, pixel for pixel in the VM, when exported, imported under a new ID and applied.
+
+Whatever it needs that a part doesn't offer is a format addition made before it ships, so the format it proves is the
+one authors get.
+
+## Order of work
+
+One pull request per step, each tried on the Ally before the next player-facing one, as in phases 2 and 4.
+
+| # | Step | Files and areas | Needs from phase 4 | Before phase 4 finishes? |
+| --- | --- | --- | --- | --- |
+| 1 | **Archive reader and import checks.** `ZipPackageFiles`, the central-directory checks, the archive limits, reserved IDs, the API version range, the contrast check. Tests with crafted archives (traversal, links, bombs, duplicates under case folding, device names). | New `Scarlett/Layout/PackageArchive.cs` and `PackageLimits.cs`; `ThemeLoader.CheckManifest` and `LayoutValidator` (small additions); `Scarlett.Tests` | Step 1 (done) | Yes |
+| 2 | **Theme store.** `ThemeStore`, `index.json`, staging, install, replace, roll back, remove, the official catalog, the start marker's logic. Free of XAML, tested. | New `Scarlett/Extensions/` (`ThemeStore.cs`, `ThemeIndex.cs`, `OfficialThemes.cs`); `Scarlett.Tests` | Step 1 | Yes, beside step 1 against its `IPackageFiles` |
+| 3 | **Schemas and the validator program.** | New `tools/theme-check/`, `docs/theme-schema/`; a test in `Scarlett.Tests`; `Scarlett.sln` | The catalog as it stands; the schemas regenerate as steps 5 to 10 add parts | Yes |
+| 4 | **HUD and widget tokens.** | `Services/OverlayService.cs`, `Services/CommandCenterBridge.cs`, `ScarlettWidget/MainPage.xaml.cs` | The accent family works now; the rest of the subset follows step 4 part C | Yes |
+| 5 | **The Themes page, import and remove.** Extensions category, theme rows and page, import through the file browser, problems shown, Remove, Go back to version. Apply restarts Scarlett (`App.RestartApp`) until step 8 replaces it. | New `Surfaces/Settings/Rows/ExtensionsSettingsRows.cs`; `SettingsViewModel` (the ID); one registration in `ShellPage.xaml.cs`; `Strings/*/Resources.resw` | None (rows are contributions; step 9 converts the frame, not rows) | Yes, after 1 and 2 |
+| 6 | **Start-up, safe mode and recovery.** `App` loads the selected theme for every arrangement from one place (`ActiveTheme`), the start marker, `--safe-mode`, `RestartApp` arguments, the compiled safe-mode page and recovery panel with the View and ≡ hold, `RecoveryLook`, the file type association. | `Program.cs`, `App.xaml.cs`, `Package.appxmanifest`, `Layout/Rendering/ShellArrangement.cs` and `HomeArrangement.cs`, new `Surfaces/Recovery/` | Step 4 part C (every token applied at start) | Yes, after part C; landing it early lets steps 5 to 10 read the theme from `ActiveTheme` as they convert each screen |
+| 7 | **Live shell rebuild.** `ShellSession` (feeds, registry), `ShellState`, the lifetime object and teardown of `ShellPage` and every surface, the page made in code by `MainWindow`, the covering picture, the restart fallback. | `Pages/ShellPage*.cs`, `MainWindow.xaml(.cs)`, every surface's constructor and a `Dispose`, new `Surfaces/ShellSession.cs` | Steps 4 to 10: every screen drawn from its layout | No |
+| 8 | **Preview and the Keep theme prompt.** The gate, the preview bar and dialog, the prompt, the pending selection; Apply moves from restart to the rebuild. | New `Surfaces/Themes/ThemePreview.cs` and `KeepThemePrompt.cs`; the shell's `IShellHost` calls; `SettingsRowsBase.Saved`; `ExtensionsSettingsRows.cs` | Through step 7 above | No |
+| 9 | **Assets** (if decision 4 allows): `assets`, `fonts`, `image`'s `asset`, the picture and font checks, drawing them. | `LayoutParser`, `LayoutValidator`, `LayoutCatalog`, `Layout/Rendering/LayoutElements.cs`, `PackageArchive.cs` | Step 11, when the renderer's files stop moving | No |
+| 10 | **The second official theme.** Its package, the format additions it needs (the vertical `tabStrip` first), its screenshots and frame times. | New `Scarlett/Themes/scarlett.<name>/`, `Scarlett.csproj`; catalog and renderer for the additions | Steps 4, 5, 8 and 9 converted (shell, Home, Library, game page, Settings) and step 11; the owner's visual design | The visual design can start now; the package after |
+| 11 | **Author mode.** Export a copy, folder themes, the watcher, the problems panel. | `ExtensionsSettingsRows.cs`, `ThemeStore` (folder source), new `Surfaces/Themes/ThemeAuthoring.cs` | Through step 7 above | No |
+| 12 | **Finish.** An exported and imported copy of the second theme against the bundled one, pixel for pixel; offline first start; an upgrade keeping the selection; both Settings layouts; a living-room PC; a mixed old and new widget; the published reference; the changelog. | Docs, tests, scripts | All of phase 4 | No |
+
+**In parallel:** steps 1, 2, 3 and 4 touch no file in common and can be built at once now. Step 5 follows 1 and 2 and
+can run beside 3 and 4. Step 6 shares `Program.cs` with nothing else in phase 5 but touches the arrangements phase 4
+is changing, so it waits for step 4 part C and is best merged before steps 5 to 10 of phase 4 add more arrangements.
+After phase 4: step 9 (format and renderer files) runs beside step 7 (shell, `MainWindow`, surfaces); step 8 and step
+11 follow 7 and touch different files, so they can run together; step 10 follows 9.
+
+## Decisions for the owner
+
+| # | Choice | Recommended | The other way |
+| --- | --- | --- | --- |
+| 1 | How Apply takes effect | A new shell in the same window, feeds kept, everything else rebuilt and restored by ID (section 3), about as long as the shell takes to build at start-up, with a restart as the fallback. Preview and author reload need this. | Restart Scarlett, as the language change does: proven and simple, but a few seconds each time, the Store and Game Pass catalogues fetched again, and Preview and hot reload would each cost a restart. |
+| 2 | What Preview shows | The player's own library, with every action that leaves Scarlett or changes something held back (section 4). It shows how their games look in the theme. | A made-up demo library, as extension-design.md describes: nothing of the player's on screen, but a demo source is needed behind every feed (the Store and Game Pass are live catalogues) and demo artwork must ship. |
+| 3 | A theme's colours and the player's colour choices | A theme that sets an accent adds a **Theme** entry to Settings → System → Accent colour and selects it when applied; the player can pick another and that wins. The highlight stays the player's unless they pick Theme there too. | The theme's colours always win while it is in use (how the development switch behaves today), or the player's always win and themes can't set the accent family. |
+| 4 | Assets in the first release | Pictures (PNG, JPEG) and fonts (TTF, OTF), with the limits in section 1. Sounds later, with a playback path of their own. | JSON only: the smallest import surface, but no wallpaper, frame art or typeface, so themes differ less. Or sounds too now. |
+| 5 | The controller route to Reset theme | Hold View and ≡ together for three seconds anywhere in the launcher: Scarlett's own recovery panel, no restart. Checked against the device button maps' holds first. | Only at start-up (hold a button while Scarlett starts), or only the automatic fallback and the Keep theme prompt. |
+| 6 | How the Themes page looks | Drawn in the active theme like every Settings page, protected by the contrast check, the Keep theme prompt and the recovery panel. | Always in Scarlett Default's look, as modular-architecture.md's surface table says ("Scarlett-only"): safer, but a second copy of the Settings rows' drawing kept apart from the tokens. |
+| 7 | Tools for theme authors in release builds | A **Theme authoring** switch on the Themes page: folder themes in Documents, reload on save, problems on screen. | Only the validator program and re-importing; hot reload stays in DevPreview (Debug builds), as modular-architecture.md has it, which community authors don't run. |
+| 8 | The Keep theme prompt's timing | 15 seconds, cursor on **Keep**. The prompt is Scarlett's own, so the cursor always works there. | 30 seconds with the cursor on **Go back**, so a player who looks away is never left with a theme they didn't confirm. |
+
+Not listed because the docs decide them: data only, full reskins, local imports only, the index apart from the
+settings file, reserved `scarlett.*` IDs, Scarlett Default always available, rollback to the previous version, the
+category being Settings → Extensions.
+
+## Where the docs disagree with each other or with the code
+
+The design above follows the code where they differ.
+
+- **Example IDs and the theme.json draft.** extension-design.md's examples use `root`, `home.recentGames`,
+  `home.focusedGame` and `game.open`; the code has `variants`, `home.games`, `home.hero` and `home.open`.
+  modular-architecture.md's `theme.json` draft (`typography`, `shape`, `motion`, `sounds`, `wallpaper`, `homeTiles`, a
+  list of template files) was replaced by layout-renderer.md section 8 and the parser; phase 5's assets follow the
+  parser's shape.
+- **`hero` smart primitive.** modular-architecture.md lists one; the code has the hero as Home's parts.
+- **Navigation.** extension-design.md makes spatial navigation primary with directional overrides; the code moves by
+  named moves, with spatial moves left for phase 4's finishing step.
+- **Onboarding.** extension-design.md lets themes lay out onboarding; modular-architecture.md and surface-contracts.md
+  give it tokens only, as does this plan.
+- **The theme picker's look.** modular-architecture.md calls it Scarlett-only with tokens ignored; extension-design.md
+  puts it in Settings → Extensions with the usual rows. Decision 6.
+- **Hot reload.** modular-architecture.md puts it in DevPreview, which only Debug builds read. Decision 7.
+- **Choice 9's "view models untouched".** The code makes each view model inside its surface's constructor with its
+  XAML parts, so the rebuild keeps the feeds and rebuilds the models (section 3).
+- **The widget.** extension-design.md sends it validated theme descriptors and assets in a subfolder; the code sends
+  `state.json` with the player's colour choice IDs, so the widget doesn't follow even the development theme's accent.
+  Phase 5 sends resolved values in `state.json` (section 7).
+- **API versions.** extension-design.md lets optional additions stay within an API version; the loader accepts
+  exactly version 1. Section 1 gives the range.
+- **A code comment.** `TokenValues` (`Layout/ThemeTokens.cs`) says `PackageTokens` is in
+  `Layout/Rendering/PackageTokens.cs`; it is in `Layout/Rendering/LayoutTokens.cs`.
+
+## Risks
+
+| Risk | What limits it |
+| --- | --- |
+| Tearing `ShellPage` down leaves a subscription, a timer or controller input behind (double presses, leaks) | One lifetime object owns every subscription; Debug builds count subscribers before and after; twenty rebuilds in a row in the VM with memory and handles back to where they started; the restart fallback. |
+| Preview lets an action through (a part's own code that launches or saves without passing the gate) | The gate sits where launching, saving and power changes already pass; the step's tests list each one; a part that bypasses them is found by walking every screen in preview. |
+| A crafted archive escapes the checks (paths, links, sizes) | Everything is checked from the central directory and while inflating, before anything is written; validation runs again from the unpacked folder; tests with crafted archives; the loader's own path checks and refusal of links stay. |
+| A theme is unreadable or hides something | The contrast check, reachability of Required actions, the Keep theme prompt, the compiled recovery panel and safe mode. |
+| The parts and feeds freeze as a public contract before the second theme has tested them | Nothing is published until the second theme has used the parts it needs; additions stay inside an API version; a removal raises it. |
+| An imported theme is slow (heavy templates, long lists without virtualisation) | The node, list and asset limits; frame times measured for the official themes; virtualised lists stay a later addition. |
+| Fonts and pictures from LocalState don't load in the packaged app as they do in a Debug build | Step 9 is tried from the signed package on the Ally before the second theme depends on it (extension-design.md asks for this). |
+| The View and ≡ hold clashes with a device's button map or a game's own use | It acts only in the launcher, never over a game, and is checked against the device buttons' holds before it is built. |
+| The second theme waits on its visual design | The design can start now; steps 1 to 6 don't need it. |
+
+## Progress
+
+- **Step 1, archive reader and import checks** (branch `theme-archive`). `Layout/PackageLimits.cs` holds the limits
+  table and the list of file types (extension, kind, largest size, most of a kind), so leaving pictures or fonts out of
+  the first release is removing their lines. `Layout/PackageArchive.cs` reads a `.scarlett-theme` held in memory (at
+  most 32 MiB, however long the stream says it is) and parses the ZIP's end record and central directory by hand rather
+  than through `ZipArchive`, so every field is checked: no ZIP64, no split archive, nothing between the directory and
+  the end record; per entry a name that is strict UTF-8 (or plain ASCII when the entry doesn't say UTF-8), passes
+  `PackagePaths.IsSafe`, has none of `< > " | ? *`, no segment that is a device name (with any extension) or ends in a
+  dot or space, at most 200 characters and 8 folders deep; not encrypted, stored or deflate only, not a link (a Unix
+  mode other than file or folder, or the reparse-point attribute), a local header that agrees with the directory, data
+  inside the file and not shared with another entry; no two names alike under upper-casing and composed Unicode, no
+  name both a file and a folder; an allowed extension, its kind's size and count limits, at most 100 times its packed
+  size, 64 MiB in all. The first failure refuses the whole file. `ZipPackageFiles` then inflates one entry at a time,
+  into a buffer of the stated size (already within the limits), refuses an entry that gives more or fewer bytes than
+  stated or a wrong CRC-32, counts what it really gets against the 64 MiB, and finds names as Windows would (ignoring
+  case), so the archive reads as its unpacked folder does. `ThemeImport.Check` runs that, then
+  `ThemeLoader.LoadAndValidate` over the archive with only official themes as bases (never a `scarlett.dev.*` one, even
+  in Debug builds), then the import-only checks: no `scarlett.*` ID, an ID that can name a folder (64 characters at most, no device name
+  as its first part), a base that is official (one message in place of
+  the loader's "isn't installed"), and a warning for a JSON file, picture or font nothing in theme.json names.
+  `ThemeImport.Validate` is the same over any `IPackageFiles`, for the unpacked folder. The loader reads API versions
+  `LayoutLimits.MinApiVersion` to `ApiVersion` (both 1); a manifest or theme.json above that, or a manifest format
+  above this Scarlett's, is reported with `LayoutProblem.NeedsNewerScarlett` (`ThemeLoadResult.NeedsNewerScarlett`)
+  and nothing more of that package is read, so nothing in it is called unknown. `LayoutValidator` checks the contrast
+  pairs on the colors as merged with the bases, falling back to Palette's compiled values for any the chain doesn't
+  set, and reports a pair at the nearest theme.json that sets one of the two. An archive that needs a newer Scarlett
+  can't be installed (it has an error); it is told apart for the page. Not done here: the manifest's `author`,
+  `description` and `preview` (still warnings as unknown fields; they come with the Themes page), the picture and font
+  header checks (step 9). Nothing in the app calls the new code, and Scarlett Default and the development package load
+  exactly as before (both pass the contrast check). Verified: the app and tests compile; tests written for each crafted
+  archive and a good one read from a folder and from the archive alike; not run here.
+- **Step 2, theme store** (branch `theme-store`, on `theme-archive`). New `Scarlett/Extensions/`: `ThemeIndex`
+  (`index.json` read and written by hand with `Utf8JsonWriter` and `JsonDocument`, a `format` number, entries whose ID
+  isn't a package ID or is reserved, or whose folder isn't one the store makes, left out; damaged or missing means
+  Scarlett Default), `OfficialThemes` (the official IDs in order, and a finder over the app's embedded packages that
+  never returns a `scarlett.dev.*` one) and `ThemeStore`, which takes its folder and the official finder as
+  parameters. `Check(stream)` gives an `ImportPlan` (new, the same archive, or another version with both versions and
+  whether the new one is older); `Install(plan)` unpacks into `staging\<random>\` (each file read through
+  `ZipPackageFiles`, written with `CreateNew` and flushed), validates the folder again with `ThemeImport.Validate`, moves
+  it to `themes\<id>\<version>-<hash8>\`, then writes the index to `index.json.tmp`, flushes it and moves it over
+  `index.json`; the replaced version becomes the previous one and the one before that is deleted after the write.
+  Importing the kept previous version again swaps the two without unpacking. `RollBack`, `Remove` (official themes
+  refused; the theme in use gives way to Scarlett Default in the same write), `Select`, `Propose` / `Keep` / `GoBack`
+  (the pending selection), `List` (official first, then imported by name), `Open`, `Load`. Every operation holds one
+  lock. A failure the store sees (an `IOException` or refused access while unpacking, moving or writing the index)
+  deletes what it made and leaves the index as it was; Scarlett ending half-way leaves at most a staging folder, a
+  version folder the index doesn't name or `index.json.tmp`, which `CleanUp` (for start-up) deletes; with a damaged
+  index it deletes no installed folder. `BeginStart` drops a pending selection, keeps a count of unfinished starts in
+  `start.json`, and on the third start after two unfinished ones selects the previous selection (or Scarlett Default)
+  with no previous kept, so a failing fallback goes to Scarlett Default rather than back; `ShellInteractive` clears the
+  marker. An archive that needs a newer Scarlett is not installed. Nothing in the app constructs the store yet.
+  Verified: the app and tests compile; tests written for each operation, each way one stops half-way, a damaged or
+  missing index and the official themes; not run here.
+- **Step 3, schemas and the validator program** (branch `theme-check`). `tools/theme-check/` is a .NET 9 console
+  program (`theme-check.csproj`, `Program.cs`, `ThemeCheck.cs`, `ThemeSchemas.cs`) linking the loader, parser,
+  catalog, validator and package files from `Scarlett/Layout/`, with Scarlett Default embedded under the app's resource
+  names; it is in `Scarlett.sln` as an Any CPU project, and CI, which builds the app, the widget and the tests by their
+  own project files, doesn't build it. The four schemas in `docs/theme-schema/` are generated, not written: nodes
+  check their type's own properties (a type available only on some surfaces takes only what they allow, and the
+  carousel only Home's values), every common field the parser reads, `when` (with a feed's words), moves and `focus`;
+  theme.json checks token names by section and their values, built-in template names and surfaces. The tests
+  (`ThemeSchemaTests`, `ThemeCheckTests`) hold the committed schemas to the generator, validate both bundled packages
+  against them with JsonSchema.Net (a test-only package), hold every field the schemas give to the parser and the ID,
+  color and star patterns to the code, check that theme-check reports the bundled themes exactly as the loader does
+  and a folder of known mistakes by file, field and the validator's sentence, and that packing is selective and
+  reproducible. Nothing in the app changed and nothing a player sees changed. Verified: the app, the tests and the tool
+  build with no new warnings, `theme-check --help` and the check of both bundled themes run in the VM (no problems),
+  and the schemas were written by the tool itself. Not verified: the unit tests were not run, and the schemas were not
+  tried in an editor.
+- **Step 3, the archive side** (branch `theme-check`, rebased on `theme-store`). theme-check links `PackageLimits.cs`
+  and `PackageArchive.cs`: it checks a `.scarlett-theme` with `ThemeImport.Check`, reporting the reader's refusal in
+  the same one-line form; a folder that isn't one of Scarlett's own is held to the import-only rules; `pack` takes only
+  the file types and names the reader accepts, reopens what it wrote through `ThemeImport.Check`, and deletes it and
+  exits 1 on any error, so an official theme (whose ID an import refuses) can't be packed as itself. The parser skips a
+  top-level `"$schema"` field in manifest, theme, layout and template files, and every schema lists it; theme.json's and
+  the manifest's `apiVersion` is the range `MinApiVersion` to `ApiVersion`. The schemas were written again by the tool.
+  Nothing a player sees changed. Verified: the app, the tests and the tool build with no new warnings; in the VM both
+  bundled themes check with no problems, a copy of Scarlett Default under another ID packs and the archive checks with
+  no problems, and packing a bundled theme as itself is refused at its ID. Not verified: the unit tests were not run.

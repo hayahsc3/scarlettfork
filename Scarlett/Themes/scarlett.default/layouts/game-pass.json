@@ -1,0 +1,22 @@
+{
+  "surface": "game-pass",
+  "variants": {
+    "default": {
+      "type": "grid",
+      "rows": [44, "*"],
+      "rowSpacing": 10,
+      "focus": { "start": "main" },
+      "children": [
+        { "type": "grid", "columns": ["*", "auto", 360], "columnSpacing": 18, "children": [
+          { "type": "stack", "orientation": "horizontal", "spacing": 12, "children": [
+            { "type": "part", "name": "gamepass.title", "alignY": "center" },
+            { "type": "part", "name": "gamepass.count" } ] },
+          { "type": "part", "name": "gamepass.allGames", "column": 1, "alignY": "center" },
+          { "type": "searchBar", "id": "search", "column": 2, "width": 360, "typed": "gamepass.search", "down": "main", "back": "main" } ] },
+        { "type": "shelves", "id": "main", "row": 1, "items": "gamepass.shelves", "activate": "gamepass.open", "x": "gamepass.all", "up": "search" },
+        { "type": "part", "name": "gamepass.results", "row": 1 },
+        { "type": "part", "name": "gamepass.loading", "rowSpan": 2, "align": "center" }
+      ]
+    }
+  }
+}

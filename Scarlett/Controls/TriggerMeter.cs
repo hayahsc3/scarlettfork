@@ -132,6 +132,9 @@ namespace Scarlett.Controls
                 var r = pad.GetCurrentReading();
                 lt = Math.Max(lt, r.LeftTrigger); rt = Math.Max(rt, r.RightTrigger);
             }
+            // A PlayStation pad reads from its own reports, whatever is in front (DualSenseInput), as everywhere else.
+            var dualsense = DualSenseInput.Current;
+            lt = Math.Max(lt, dualsense.LeftTrigger); rt = Math.Max(rt, dualsense.RightTrigger);
             // Behind a game (the in-game menu) only the controller's raw reports reach Scarlett, and they share one axis
             // between the triggers, so both pressed reads as neither. XInput and GameInput don't reach Scarlett there (tested).
             if (lt == 0 && rt == 0) { var raw = BackgroundGamepad.Current; lt = raw.LeftTrigger; rt = raw.RightTrigger; }

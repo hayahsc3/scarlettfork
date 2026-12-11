@@ -28,8 +28,28 @@ namespace Scarlett.Layout.Rendering
         /// <summary>The elements the surface draws its smart primitives with, by node type (<c>carousel</c>: Home's row).</summary>
         public IReadOnlyDictionary<string, FrameworkElement> Smart { get; init; } = None;
 
-        /// <summary>The fields of the surface's items (<see cref="GameFields.Create"/> for games); null when its layout draws no items.</summary>
-        public IItemProjection? Items { get; init; }
+        private IItemProjection? _items;
+        private Func<IItemProjection>? _makeItems;
+
+        /// <summary>
+        /// The fields of the surface's items (<see cref="GameFields.Create"/> for games); null when its layout draws no
+        /// items. Given through <see cref="ItemsFrom"/>, it is made the first time a node reads an item's field.
+        /// </summary>
+        public IItemProjection? Items
+        {
+            get => _items ??= _makeItems?.Invoke();
+            init => _items = value;
+        }
+
+        /// <summary>
+        /// Makes <see cref="Items"/> when a node first reads an item's field, so a layout that draws no items (Scarlett
+        /// Default's of every tab) builds no projection.
+        /// </summary>
+        public Func<IItemProjection>? ItemsFrom
+        {
+            get => _makeItems;
+            init => _makeItems = value;
+        }
 
         /// <summary>The UI thread's dispatcher: a feed changed on another thread is redrawn there.</summary>
         public required DispatcherQueue Dispatcher { get; init; }

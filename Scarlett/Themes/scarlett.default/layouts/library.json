@@ -1,0 +1,24 @@
+{
+  "surface": "library",
+  "variants": {
+    "default": {
+      "type": "grid",
+      "columns": [190, "*"],
+      "columnSpacing": 32,
+      "focus": { "start": "main" },
+      "children": [
+        { "type": "rail", "id": "rail", "items": "library.sections", "selected": "library.section",
+          "previous": "library.section.previous", "next": "library.section.next", "right": "main", "back": "main" },
+        { "type": "grid", "column": 1, "rows": ["auto", "*"], "rowSpacing": 10, "children": [
+          { "type": "grid", "columns": ["*", "2*", "auto"], "padding": [6, 0], "children": [
+            { "type": "part", "name": "library.count" },
+            { "type": "searchBar", "id": "search", "column": 1, "maxWidth": 420, "margin": [12, 0], "typed": "library.search",
+              "down": "main", "back": "main" },
+            { "type": "part", "name": "library.sort", "column": 2, "alignX": "right" } ] },
+          { "type": "coverGrid", "id": "main", "row": 1, "items": "library.tiles", "activate": "library.open", "x": "library.sort.set",
+            "up": "search", "left": "rail" },
+          { "type": "part", "name": "library.downloads", "row": 1 } ] }
+      ]
+    }
+  }
+}

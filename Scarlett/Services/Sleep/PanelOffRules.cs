@@ -22,6 +22,15 @@ namespace Scarlett.Services.Sleep
     {
         public const uint BuiltInOnly = 1, Duplicate = 2, Extend = 4, SecondOnly = 8;
 
+        /// <summary>
+        /// The scheduled tasks that switch the virtual display on and off (elevated, so Scarlett needs no prompt). Kept
+        /// here, free of Windows calls, because the set-up that registers them (PanelOffSetupScript) is tested.
+        /// </summary>
+        public const string OnTask = "ScarlettVirtualDisplayOn", OffTask = "ScarlettVirtualDisplayOff";
+
+        /// <summary>The virtual display device's hardware id (the Virtual Display Driver's INF).</summary>
+        public const string HardwareId = @"Root\MttVDD";
+
         /// <summary>Tries at "built-in only" before falling back to "extend" (which at least shows the picture).</summary>
         public const int BuiltInAttempts = 2;
 

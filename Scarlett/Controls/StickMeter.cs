@@ -124,6 +124,10 @@ namespace Scarlett.Controls
                 Further(ref lx, ref ly, r.LeftThumbstickX, r.LeftThumbstickY);
                 Further(ref rx, ref ry, r.RightThumbstickX, r.RightThumbstickY);
             }
+            // A PlayStation pad reads from its own reports, whatever is in front (DualSenseInput), as everywhere else.
+            var dualsense = DualSenseInput.Current;
+            Further(ref lx, ref ly, dualsense.X, dualsense.Y);
+            Further(ref rx, ref ry, dualsense.RightX, dualsense.RightY);
             // Behind a game (the in-game menu) only the controller's raw reports reach Scarlett, and only the left stick
             // is decoded from them; the right stick then stays centred.
             if (lx == 0 && ly == 0) { var raw = BackgroundGamepad.Current; lx = raw.X; ly = raw.Y; }

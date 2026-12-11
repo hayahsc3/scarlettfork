@@ -8,14 +8,15 @@ namespace Scarlett.Tests
     public sealed class SetupFlowTests
     {
         private static readonly SetupFlow.Facts AllyHandheld = new(
-            LivingRoom: false, DeviceControl: true, HoldShortcuts: true, EnhancedSleep: true, Hibernate: true, SleepAnimation: true, EmulatedGames: true);
+            LivingRoom: false, DeviceControl: true, HoldShortcuts: true, EnhancedSleep: true, Hibernate: true, SleepAnimation: true, EmulatedGames: true,
+            QuickAccess: true);
 
         [Fact]
         public void AnAllyHandheldGetsEveryPageInItsPlace() => Assert.Equal(new[]
         {
             Step.Device, Step.DeviceControl, Step.Colors, Step.HoldShortcuts, Step.QuickResume, Step.EnhancedSleep, Step.Hibernate, Step.SleepAnimation,
-            Step.Home, Step.Theme, Step.Pages, Step.SettingsLayout, Step.AchievementPopups, Step.Updates, Step.SteamGridDb, Step.Accounts,
-            Step.EmulatedGames, Step.Community,
+            Step.Home, Step.Theme, Step.Pages, Step.SettingsLayout, Step.AchievementPopups, Step.QuickAccess, Step.Updates, Step.SteamGridDb,
+            Step.Accounts, Step.EmulatedGames, Step.Community,
         }, SetupFlow.Order(AllyHandheld));
 
         [Fact]
@@ -39,8 +40,20 @@ namespace Scarlett.Tests
                 var order = SetupFlow.Order(facts);
                 Assert.Single(order, step => step == Step.AchievementPopups);
                 Assert.Equal(order.IndexOf(Step.SettingsLayout) + 1, order.IndexOf(Step.AchievementPopups));
-                Assert.Equal(order.IndexOf(Step.AchievementPopups) + 1, order.IndexOf(Step.Updates));
+                bool quickAccess = facts.QuickAccess && !facts.LivingRoom;
+                Assert.Equal(order.IndexOf(Step.AchievementPopups) + 1, order.IndexOf(quickAccess ? Step.QuickAccess : Step.Updates));
             }
+        }
+
+        [Fact]
+        public void QuickAccessIsOfferedOnAHandheldWithDeviceButtonsAfterTheAchievementPopUps()
+        {
+            // The switch only changes buttons set to Game Bar, which only a handheld's device buttons can be.
+            var order = SetupFlow.Order(AllyHandheld);
+            Assert.Single(order, step => step == Step.QuickAccess);
+            Assert.Equal(order.IndexOf(Step.QuickAccess) + 1, order.IndexOf(Step.Updates));
+            Assert.DoesNotContain(Step.QuickAccess, SetupFlow.Order(AllyHandheld with { LivingRoom = true }));
+            Assert.DoesNotContain(Step.QuickAccess, SetupFlow.Order(AllyHandheld with { QuickAccess = false }));
         }
 
         [Fact]
@@ -130,7 +143,7 @@ namespace Scarlett.Tests
             foreach (var fewer in new[]
             {
                 AllyHandheld with { HoldShortcuts = false }, AllyHandheld with { EnhancedSleep = false }, AllyHandheld with { Hibernate = false },
-                AllyHandheld with { SleepAnimation = false }, AllyHandheld with { EmulatedGames = false },
+                AllyHandheld with { SleepAnimation = false }, AllyHandheld with { EmulatedGames = false }, AllyHandheld with { QuickAccess = false },
             })
                 Assert.All(SetupFlow.Order(fewer), step => Assert.Contains(step, full));
         }

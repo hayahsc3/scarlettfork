@@ -20,6 +20,10 @@ namespace Scarlett.Surfaces
     {
         /// <summary>Whether this Ally's controller chip takes dead zones and vibration strength from Scarlett.</summary>
         private static bool FeelAdjustable => Services.Devices.Handheld.Current.ControllerConfig?.Feel == true;
+        /// <summary>A controller that takes vibration strength alone (the Legion Go's), without the dead zones.</summary>
+        private static Services.Devices.IVibrationStrength? VibrationOnly => Services.Devices.Handheld.Current.ControllerConfig?.Vibration;
+        /// <summary>Vibration strength with the dead zones (<see cref="FeelAdjustable"/>), or alone.</summary>
+        private static bool VibrationAdjustable => FeelAdjustable || VibrationOnly != null;
 
         /// <summary>While the app in control has the button mapping, it sets these too; Scarlett's apply once it's back.</summary>
         private static string? FeelNote() => PowerService.ThirdPartyHasButtons ? L10n.Get("FeelSetByAppInControl") : null;
@@ -259,7 +263,7 @@ namespace Scarlett.Surfaces
         /// <summary>The vibration strength for a map (null: the default map), with "Use the default vibration" for a game that has its own.</summary>
         private static IEnumerable<PadRow> VibrationRows(Game? map)
         {
-            if (!FeelAdjustable) yield break;
+            if (!VibrationAdjustable) yield break;
             yield return PadRow.Section(L10n.Get("Vibration"));
             yield return new PadRow
             {
@@ -269,7 +273,7 @@ namespace Scarlett.Surfaces
                 Stepper = true,
                 Value = () => VibrationValue(map),
                 Fraction = () => Vibration(map) / 100.0,
-                Note = FeelNote,
+                Note = () => FeelNote() ?? (VibrationOnly?.NoteKey is string note ? L10n.Get(note) : null),
                 Adjust = step => AdjustVibration(map, step),
             };
             if (map is Game game && GameControllerMapping.VibrationOf(game, inherit: false) != null)
@@ -304,6 +308,7 @@ namespace Scarlett.Surfaces
             int before = Vibration(map), after = ControllerFeel.StepVibration(before, step);
             if (after == before) return;
             var data = SettingsStore.Data;
+            VibrationOnly?.UserChanged();
             if (map != null)
             {
                 data.GameVibration[map.Key] = after;
@@ -324,7 +329,7 @@ namespace Scarlett.Surfaces
         /// </summary>
         private static void PreviewFeelWhileShown(PadPanel panel)
         {
-            if (!FeelAdjustable) return;
+            if (!VibrationAdjustable) return;
             bool on = false;
             panel.Loaded += (_, _) => { if (!on) { on = true; GameControllerMapping.PreviewFeel(true); } };
             panel.Unloaded += (_, _) => { if (on) { on = false; GameControllerMapping.PreviewFeel(false); } };
@@ -332,19 +337,21 @@ namespace Scarlett.Surfaces
 
         /// <summary>
         /// The entry under the picture and its page: "Adjust triggers", "Adjust triggers, sticks and vibration", "Adjust
-        /// sticks and vibration" or "Reset", by what this controller takes.
+        /// sticks and vibration", "Adjust vibration and touchpad", "Adjust vibration" or "Reset", by what this controller takes.
         /// </summary>
         private static string AdjustTitle() =>
             FeelAdjustable ? L10n.Get(TriggersAdjustable ? "TriggersSticksAndVibration" : "SticksAndVibration")
-            : L10n.Get(TriggersAdjustable ? "TriggersAndReset" : "Reset");
+            : L10n.Get(TriggersAdjustable ? "TriggersAndReset"
+                : VibrationAdjustable ? (Touchpad != null ? "AdjustVibrationAndTouchpad" : "AdjustVibration") : "Reset");
 
-        /// <summary>The entry's second line: both actuation points, then the vibration strength, where the controller takes them.</summary>
+        /// <summary>The entry's second line: both actuation points, then the vibration strength and the touchpad, where the controller takes them.</summary>
         private static string AdjustSummary()
         {
-            string triggers = TriggersSummary();
-            if (!FeelAdjustable) return triggers;
-            string vibration = L10n.Format("VibrationSummary", VibrationText(Vibration(ControllerMap.PadMap)));
-            return triggers.Length > 0 ? triggers + " · " + vibration : vibration;
+            var parts = new List<string>();
+            if (TriggersSummary() is { Length: > 0 } triggers) parts.Add(triggers);
+            if (VibrationAdjustable) parts.Add(L10n.Format("VibrationSummary", VibrationText(Vibration(ControllerMap.PadMap))));
+            if (Touchpad is { } touchpad) parts.Add(L10n.Format("TouchpadSummary", TouchpadValue(touchpad)));
+            return string.Join(" · ", parts);
         }
     }
 }

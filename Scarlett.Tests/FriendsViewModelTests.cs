@@ -78,7 +78,11 @@ namespace Scarlett.Tests
             // A theme's layout binds to these (phase 4): a renamed ID would break every theme that uses it.
             var model = new Harness().Model;
             Assert.Equal(
-                new[] { "friends.filter", "friends.filters", "friends.offline", "friends.online", "friends.people", "friends.playing", "friends.selected" },
+                new[]
+                {
+                    "friends.filter", "friends.filters", "friends.offline", "friends.online", "friends.people", "friends.playing", "friends.selected",
+                    "friends.selected.place",
+                },
                 model.FeedIds.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal(
                 new[]
@@ -185,6 +189,81 @@ namespace Scarlett.Tests
             Assert.False(h.Model.Run(FriendsViewModel.Play));
             Assert.False(h.Model.Run(FriendsViewModel.Profile));
             Assert.False(h.Model.Run(FriendsViewModel.SelectNext));
+        }
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>Every feed's value now, as a test compares it: the lists by the friends in them, in order.</summary>
+        private static Dictionary<string, object?> Snapshot(FriendsViewModel model)
+        {
+            var values = new Dictionary<string, object?>();
+            foreach (var id in model.FeedIds) values[id] = model.Read(id);
+            return values;
+        }
+
+        private static bool SameValue(object? a, object? b) => (a, b) switch
+        {
+            (IReadOnlyList<Person> x, IReadOnlyList<Person> y) => x.SequenceEqual(y),
+            (IReadOnlyList<(FriendService?, int)> x, IReadOnlyList<(FriendService?, int)> y) => x.SequenceEqual(y),
+            _ => Equals(a, b),
+        };
+
+        [Fact]
+        public void FeedChangedNamesEachChangedFeedOnceAndNothingElse()
+        {
+            var h = new Harness(Steam("Ann", online: true, game: "Celeste"), Steam("Bo", last: "Hades", hoursAgo: 2), Xbox("Cy", online: true));
+            var told = new List<string>();
+            h.Model.FeedChanged += told.Add;
+
+            void Check(string what, Action call)
+            {
+                var before = Snapshot(h.Model);
+                told.Clear();
+                call();
+                var after = Snapshot(h.Model);
+                var changed = h.Model.FeedIds.Where(id => !SameValue(before[id], after[id])).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+                Assert.True(told.Count == told.Distinct().Count(), $"{what}: a feed was announced twice: {string.Join(", ", told)}");
+                Assert.True(changed.SequenceEqual(told.OrderBy(id => id, StringComparer.Ordinal)),
+                    $"{what}: changed {string.Join(", ", changed)}; announced {string.Join(", ", told)}");
+            }
+
+            Check("the same refresh", () => h.Model.Refresh());
+            Check("next friend", () => h.Model.Run(FriendsViewModel.SelectNext));
+            Check("previous friend", () => h.Model.Run(FriendsViewModel.SelectPrevious));
+            Check("previous past the top", () => h.Model.Run(FriendsViewModel.SelectPrevious));
+            Check("pick the last", () => h.Model.Run(FriendsViewModel.SelectAt, 2));
+            Check("pick it again", () => h.Model.Run(FriendsViewModel.SelectAt, 2));
+            Check("pick off the list", () => h.Model.Run(FriendsViewModel.SelectAt, 9));
+            Check("filter to Steam", () => h.Model.Run(FriendsViewModel.FilterNext));
+            Check("filter to Xbox", () => h.Model.Run(FriendsViewModel.FilterNext));
+            Check("Xbox again", () => h.Model.Run(FriendsViewModel.FilterSet, FriendService.Xbox));
+            Check("everyone", () => h.Model.Run(FriendsViewModel.FilterSet, null));
+            Check("play", () => h.Model.Run(FriendsViewModel.Play));
+            Check("profile", () => h.Model.Run(FriendsViewModel.Profile));
+            h.People[1] = h.People[1] with { Online = true, Game = "Hades" };
+            Check("refresh with Bo playing", () => h.Model.Refresh());
+            h.People.Add(Steam("Dee"));
+            Check("refresh with a new friend", () => h.Model.Refresh());
+            h.People.RemoveAt(0);
+            Check("refresh without the friend picked", () => h.Model.Refresh());
+            h.People.Clear();
+            Check("refresh with nobody", () => h.Model.Refresh());
+        }
+
+        [Fact]
+        public void NothingIsNotedWithoutAListener()
+        {
+            // No subscriber: the calls behave as before and nothing is announced to anyone.
+            var h = new Harness(Steam("Ann", online: true), Xbox("Bo"));
+            Assert.True(h.Model.Run(FriendsViewModel.SelectNext));
+            Assert.True(h.Model.Run(FriendsViewModel.FilterNext));
+            h.Model.Refresh();
+            Assert.Equal(new[] { "Ann" }, h.Names);
+
+            var told = new List<string>();
+            h.Model.FeedChanged += told.Add;
+            h.Model.Refresh();
+            Assert.Empty(told);
         }
     }
 }

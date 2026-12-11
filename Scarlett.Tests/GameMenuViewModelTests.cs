@@ -53,12 +53,12 @@ namespace Scarlett.Tests
                     "gamemenu.power.next", "gamemenu.power.previous", "gamemenu.recent.start", "gamemenu.resume", "gamemenu.select",
                     "gamemenu.suspend", "gamemenu.switch-to.select", "gamemenu.tab.next", "gamemenu.tab.previous", "gamemenu.tab.select" },
                 model.ActionIds.OrderBy(id => id, StringComparer.Ordinal));
-            Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "profile", "desk", "hz" },
+            Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "desk", "hz" },
                 new[] { GameMenuViewModel.PowerTile, GameMenuViewModel.BrightnessTile, GameMenuViewModel.VolumeTile,
                     GameMenuViewModel.OverlayTile, GameMenuViewModel.RsrTile, GameMenuViewModel.Fsr4Tile, GameMenuViewModel.FrameGenTile,
-                    GameMenuViewModel.FrameLimitTile, GameMenuViewModel.GameProfileTile, GameMenuViewModel.DesktopControlsTile,
+                    GameMenuViewModel.FrameLimitTile, GameMenuViewModel.DesktopControlsTile,
                     GameMenuViewModel.RefreshRateTile });
-            Assert.Equal(new[] { "game", "performance", "controller", "system" }, GameMenuEntries.Tabs.Select(e => e.Id));
+            Assert.Equal(new[] { "game", "achievements", "performance", "controller", "system" }, GameMenuEntries.Tabs.Select(e => e.Id));
             Assert.Equal(new[] { "header", "actions", "open", "recent", "apps", "empty" }, GameMenuEntries.Sections.Select(e => e.Id));
             Assert.Equal(new[] { "game", "home", "quick" },
                 new[] { GameMenuViewModel.OverGameContext, GameMenuViewModel.OverHomeContext, GameMenuViewModel.QuickContext });
@@ -72,7 +72,7 @@ namespace Scarlett.Tests
             Assert.True(model.Quick);
             Assert.False(model.OverHome);
             Assert.Equal("quick", model.Read(GameMenuViewModel.ContextFeed));
-            Assert.Equal(new[] { MenuTab.Game, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, model.Tabs);
+            Assert.Equal(new[] { MenuTab.Game, MenuTab.Achievements, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, model.Tabs);
             Assert.Equal(QuickMenu.Opening, model.Tab);
             Assert.Equal(MenuTab.Game, model.Tab);
             Assert.Equal(0, model.TabIndex);
@@ -182,10 +182,14 @@ namespace Scarlett.Tests
         {
             var model = new Harness().Model;
             var device = new GameMenuDevice(Power: true, LivingRoom: false, Brightness: true, Rsr: true, Fsr4: true, FrameGen: true,
-                FrameLimit: true, GameProfile: true, DesktopControls: true);
+                FrameLimit: true, GamePreset: true, DesktopControls: true);
             // Every tile the card can have, the ones only added to its board last (it draws its board, PickBoard).
-            Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "profile", "desk", "hz", "res", "sharp", "draw", "charge", "ovpos" },
+            // Game preset is not among them: it is the switch above the board (GameMenuEntries.ShowsPresetSwitch).
+            Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "desk", "hz", "res", "sharp", "draw", "charge", "ovpos", "winset" },
                 model.PickTiles(device, GameMenuViewModel.QuickContext));
+            // With the radios: Wi-Fi, Bluetooth and airplane mode before Windows Settings.
+            Assert.Equal(new[] { "ovpos", "wifi", "bt", "plane", "winset" },
+                model.PickTiles(device with { Wifi = true, Bluetooth = true }, GameMenuViewModel.QuickContext).TakeLast(5));
             // The full menu's Game tab keeps its own.
             Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf" }, model.PickTiles(device));
         }
@@ -193,12 +197,12 @@ namespace Scarlett.Tests
         [Fact]
         public void CommandCenterLeavesOutWhatDoesNotApply()
         {
-            // No power control: no frame rate limit or game profile (the Performance tab's rows are in its power card).
-            Assert.Equal(new[] { "vol", "ov", "desk", "hz", "res", "ovpos" }, GameMenuViewModel.TilesFor(
+            // No power control: no frame rate limit (the Performance tab's rows are in its power card).
+            Assert.Equal(new[] { "vol", "ov", "desk", "hz", "res", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
                 new GameMenuDevice(Power: false, LivingRoom: false, Brightness: false, Rsr: false, Fsr4: false, FrameGen: false,
-                    FrameLimit: true, GameProfile: true, DesktopControls: true, CpuBoost: true, FanMode: true), GameMenuViewModel.QuickContext));
+                    FrameLimit: true, GamePreset: true, DesktopControls: true, CpuBoost: true, FanMode: true), GameMenuViewModel.QuickContext));
             // No game in front, no frame rate limit in the driver, nothing for desktop controls.
-            Assert.Equal(new[] { "power", "vol", "ov", "hz", "res", "draw", "charge", "ovpos" }, GameMenuViewModel.TilesFor(
+            Assert.Equal(new[] { "power", "vol", "ov", "hz", "res", "draw", "charge", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
                 new GameMenuDevice(Power: true, LivingRoom: false, Brightness: false, Rsr: false, Fsr4: false, FrameGen: false), GameMenuViewModel.QuickContext));
         }
 
@@ -207,15 +211,15 @@ namespace Scarlett.Tests
         {
             var model = new Harness().Model;
             var device = new GameMenuDevice(Power: true, LivingRoom: false, Brightness: true, Rsr: true, Fsr4: true, FrameGen: true,
-                FrameLimit: true, GameProfile: true, DesktopControls: true);
-            // No game profile and no desktop controls: nothing is in front. The frame rate limit and the refresh rate stay.
-            var all = new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "hz", "res", "sharp", "draw", "charge", "ovpos" };
+                FrameLimit: true, GamePreset: true, DesktopControls: true);
+            // No desktop controls: nothing is in front. The frame rate limit and the refresh rate stay.
+            var all = new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "hz", "res", "sharp", "draw", "charge", "ovpos", "winset" };
             Assert.Equal(all, model.PickTiles(device, GameMenuViewModel.OverHomeContext));
             Assert.Equal(all, (IReadOnlyList<string>)model.Read(GameMenuViewModel.TilesFeed)!);
             // No frame rate limit in the driver: no fps tile; no power control: none either (it is a power row).
-            Assert.Equal(new[] { "power", "vol", "ov", "hz", "res", "draw", "charge", "ovpos" }, GameMenuViewModel.TilesFor(
+            Assert.Equal(new[] { "power", "vol", "ov", "hz", "res", "draw", "charge", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
                 new GameMenuDevice(Power: true, LivingRoom: false, Brightness: false, Rsr: false, Fsr4: false, FrameGen: false), GameMenuViewModel.OverHomeContext));
-            Assert.Equal(new[] { "vol", "ov", "hz", "res", "ovpos" }, GameMenuViewModel.TilesFor(
+            Assert.Equal(new[] { "vol", "ov", "hz", "res", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
                 new GameMenuDevice(Power: false, LivingRoom: true, Brightness: true, Rsr: true, Fsr4: true, FrameGen: true, FrameLimit: true), GameMenuViewModel.OverHomeContext));
         }
 
@@ -522,7 +526,7 @@ namespace Scarlett.Tests
                 model.PickTiles(new GameMenuDevice(Power: true, LivingRoom: false, Brightness: true, Rsr: true, Fsr4: true, FrameGen: true), GameMenuViewModel.OverGameContext));
             Assert.Equal(new[] { "vol", "ov", "fsr4" },
                 model.PickTiles(new GameMenuDevice(Power: false, LivingRoom: false, Brightness: false, Rsr: false, Fsr4: true, FrameGen: false,
-                    FrameLimit: true, GameProfile: true, DesktopControls: true)));
+                    FrameLimit: true, GamePreset: true, DesktopControls: true)));
             Assert.Equal(new[] { "vol", "ov", "fsr4" }, (IReadOnlyList<string>)model.Read(GameMenuViewModel.TilesFeed)!);
         }
 
@@ -586,15 +590,52 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void TheModeFollowsTheDevicesOwnLevels()
+        {
+            // A Legion Go's state names its levels' watts (Lenovo's 7 / 15 / 20 W): the modes are read against those.
+            JsonObject Legion(int watts)
+            {
+                var st = PowerState(watts);
+                st["levels"] = new JsonObject { ["silent"] = 7, ["perf"] = 15, ["turbo"] = 20 };
+                return st;
+            }
+            Assert.Equal("silent", GameMenuState.MenuMode(Legion(7)));
+            Assert.Equal("perf", GameMenuState.MenuMode(Legion(15)));
+            Assert.Equal("turbo", GameMenuState.MenuMode(Legion(20)));
+            Assert.Equal("manual", GameMenuState.MenuMode(Legion(13)));
+            Assert.Equal("windows", GameMenuState.MenuMode(Legion(0)));
+            Assert.Equal(15, GameMenuState.ModeWatts(Legion(7), "perf"));
+            // Without them (an Ally's state): Scarlett's own 13 / 17 / 25 W.
+            Assert.Equal(13, GameMenuState.ModeWatts(PowerState(7), "silent"));
+            Assert.Equal(25, GameMenuState.ModeWatts(null, "turbo"));
+            Assert.Equal(-1, GameMenuState.ModeWatts(Legion(7), "manual"));
+        }
+
+        [Fact]
         public void AGamesProfileWinsOverTheDefault()
         {
             var st = PowerState(13);
             st["src"] = "plugged";
             ((JsonObject)st["watts"]!)["default"]!["plugged"] = 13;
             ((JsonObject)st["watts"]!)["game"] = new JsonObject { ["battery"] = -1, ["plugged"] = 25 };
-            Assert.True(GameMenuState.MenuProfileOn(st));
+            Assert.True(GameMenuState.MenuPresetOn(st));
             Assert.Equal(25, GameMenuState.MenuWatts(st));
             Assert.Equal("turbo", GameMenuState.MenuMode(st));
+        }
+
+        [Fact]
+        public void TheStateSaysWhetherGamePresetIsOn()
+        {
+            // Scarlett's state names it: that wins over the game's power limits (a preset can keep the normal ones).
+            var st = PowerState(13);
+            ((JsonObject)st["watts"]!)["game"] = new JsonObject { ["battery"] = -1, ["plugged"] = -1 };
+            st["preset"] = new JsonObject { ["on"] = true };
+            Assert.True(GameMenuState.MenuPresetOn(st));
+            Assert.Equal(13, GameMenuState.MenuWatts(st));
+            ((JsonObject)st["watts"]!)["game"] = new JsonObject { ["battery"] = 20, ["plugged"] = 20 };
+            st["preset"] = new JsonObject { ["on"] = false };
+            Assert.False(GameMenuState.MenuPresetOn(st));
+            Assert.Equal(13, GameMenuState.MenuWatts(st));
         }
 
         [Fact]

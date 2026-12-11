@@ -542,6 +542,36 @@ Section 'Controllers' {
     foreach ($d in $devices) { Say ('    {0,-16} {1,-46} {2,-8} {3}' -f $d.Class, (HardwareId $d.InstanceId), $d.Status, $d.FriendlyName) }
     if (-not $devices) { Say '    none found' }
 
+    # Enhanced sleep switches the XInput gamepad's USB interface off and on around a frozen game (Controller reconnect
+    # after sleep: Gamepad only). It is the first MI_ interface above the gamepad's IG_ collection, and must never be one
+    # Scarlett reads or writes the controller through: MI_01 to MI_03 on the Go and Go 2, MI_03 and MI_06 on the Go S.
+    Say ''
+    Say '  XInput gamepad collections (IG_) and the interface Scarlett would switch around sleep:'
+    $pads = @($devices | Where-Object { $_.InstanceId -match '^HID\\.*&IG_' })
+    foreach ($p in $pads) {
+        $chain = @()
+        $node = $p.InstanceId
+        $switched = $null
+        foreach ($hop in 1..3) {
+            try { $node = (Get-PnpDeviceProperty -InstanceId $node -KeyName 'DEVPKEY_Device_Parent' -ErrorAction Stop).Data }
+            catch { $chain += "unknown: $($_.Exception.Message)"; break }
+            if (-not $node) { break }
+            $chain += (HardwareId $node)
+            if ($node -match '^USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}&MI_[0-9A-F]{2}\\') { $switched = $node; break }
+        }
+        Say ('    {0}' -f (HardwareId $p.InstanceId))
+        Say ('      parents, nearest first: {0}' -f ($chain -join ', '))
+        if (-not $switched) { Say '      no USB interface found above it: Scarlett would set nothing up' }
+        elseif ($switched -match '^USB\\VID_17EF.*&MI_0[123]\\' -or $switched -match '^USB\\VID_1A86.*&MI_0[36]\\') {
+            Say "      $(HardwareId $switched) is one Scarlett keeps on: it would refuse to switch it" }
+        else { Say "      Scarlett would switch $(HardwareId $switched)" }
+    }
+    if (-not $pads) { Say '    none found (DirectInput and FPS modes have no XInput gamepad)' }
+    try {
+        $off = Get-ScheduledTask -TaskName 'ScarlettControllerOff' -ErrorAction Stop
+        Say "  Gamepad only is set up: the switch-off task runs $($off.Actions[0].Execute) $($off.Actions[0].Arguments)"
+    } catch { Say '  Gamepad only is not set up (no ScarlettControllerOff task)' }
+
     Say ''
     if (-not $hidReady) { Say "  HID details unavailable: the helper did not load ($hidProblem)"; return }
     $script:hid = @([ScarlettDiag.Hid]::Find(@('17EF', '1A86')) | Where-Object { $_.Id -match $legionCollection } | Sort-Object Id)

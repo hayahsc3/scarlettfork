@@ -25,5 +25,8 @@ namespace Scarlett.Services.Devices
         /// </summary>
         public double HintInset => _known && _model.BoardPrefix is "RC71L" or "RC72L" ? 0.09 : 0.058;
         public HintSide HintEdgeSide => HintSide.Right;
+
+        /// <summary>The panel-off experiment (scripts/experiments/panel-off-test.ps1) ran on an Ally.</summary>
+        public bool PanelOffProven => true;
     }
 }

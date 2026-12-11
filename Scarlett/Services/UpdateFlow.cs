@@ -39,12 +39,14 @@ namespace Scarlett.Services
         internal static IReadOnlyList<string> Offered(IEnumerable<string> catalogue, IEnumerable<string>? seen, bool inviteOff)
         {
             var done = new HashSet<string>(seen ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
-            bool compat = !done.Contains(FeatureStepIds.EnhancedSleepCompat);
+            // The sleep animation and Hibernate pages follow a page that may turn Enhanced sleep on for the first time:
+            // 0.2.1's compatibility page on an Ally, 0.2.5's Enhanced sleep set-up on a Legion Go.
+            bool afterSleep = !done.Contains(FeatureStepIds.EnhancedSleepCompat) || !done.Contains(FeatureStepIds.LegionEnhancedSleep);
             return catalogue.Where(id => FeatureStepIds.ScreenOf(id) switch
             {
                 StepScreen.SetupOnly => false,
                 StepScreen.EveryUpdate => !inviteOff,
-                StepScreen.AfterSleepCompat => compat,
+                StepScreen.AfterSleepCompat => afterSleep,
                 _ => !done.Contains(id),
             }).ToList();
         }
@@ -83,8 +85,9 @@ namespace Scarlett.Services
         /// </summary>
         EveryUpdate,
         /// <summary>
-        /// First-run setup, and on the update screen only with the Enhanced sleep compatibility page, whatever was seen:
-        /// the sleep animation and Hibernate pages, for someone that page turns Enhanced sleep on for (FeatureSteps.WantsSleepAnimation).
+        /// First-run setup, and on the update screen only with the Enhanced sleep compatibility page (an Ally) or the
+        /// Legion Go's Enhanced sleep set-up, whatever was seen: the sleep animation and Hibernate pages, for someone that
+        /// page turns Enhanced sleep on for (FeatureSteps.WantsSleepAnimation, FeatureSteps.WantsHibernate).
         /// </summary>
         AfterSleepCompat,
     }
@@ -102,6 +105,14 @@ namespace Scarlett.Services
         internal const string EnhancedSleepCompat = "enhanced-sleep-compat", AchievementPopups = "achievement-popups";
         // 0.2.2
         internal const string Colors = "colors";
+        // 0.2.4
+        internal const string QuickAccess = "quick-access";
+        // 0.2.5
+        internal const string PanelOff = "panel-off";
+        // 0.2.5, the Legion Go line-up: Scarlett control (or renewing an older Scarlett's helper), the power levels'
+        // preset, and Enhanced sleep's set-up, walked through to the first press.
+        internal const string LegionControl = "legion-control", LegionPowerLevels = "legion-power-levels",
+            LegionEnhancedSleep = "legion-enhanced-sleep";
         // Retired, never to be used again: the approval page of 0.2.1's test builds, replaced by EnhancedSleepCompat (a
         // new id, so the builds that saved this one still see the new page).
         internal const string EnhancedSleepApproval = "enhanced-sleep-approval";
@@ -120,6 +131,10 @@ namespace Scarlett.Services
             (Discord, new(0, 2, 0), StepScreen.EveryUpdate),
             (EnhancedSleepCompat, new(0, 2, 1), StepScreen.Update), (AchievementPopups, new(0, 2, 1), StepScreen.Update),
             (Colors, new(0, 2, 2), StepScreen.Update),
+            (QuickAccess, new(0, 2, 4), StepScreen.Update),
+            (PanelOff, new(0, 2, 5), StepScreen.Update),
+            (LegionControl, new(0, 2, 5), StepScreen.Update), (LegionPowerLevels, new(0, 2, 5), StepScreen.Update),
+            (LegionEnhancedSleep, new(0, 2, 5), StepScreen.Update),
         };
 
         /// <summary>The screens a step is on; an id not in <see cref="Introduced"/> counts as an update-screen step.</summary>

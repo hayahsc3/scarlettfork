@@ -1,3 +1,4 @@
+using System.Linq;
 using Scarlett.Services;
 using Scarlett.Surfaces;
 using Xunit;
@@ -10,11 +11,11 @@ namespace Scarlett.Tests
         public void ItHasEveryTabAndOpensOnTheGameTab()
         {
             var tabs = GameMenuEntries.TabsIn(GameMenuViewModel.QuickContext);
-            Assert.Equal(new[] { MenuTab.Game, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, tabs);
+            Assert.Equal(new[] { MenuTab.Game, MenuTab.Achievements, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, tabs);
             Assert.Equal(MenuTab.Game, QuickMenu.Opening);
             Assert.Contains(QuickMenu.Opening, tabs);
-            // Not over a library game too: the Game tab still has Resume, Home and the games to switch to.
-            Assert.Equal(tabs, GameMenuEntries.Pick(GameMenuEntries.Tabs, new GameMenuWhere(GameMenuViewModel.QuickContext, HasGame: false)));
+            // Not over a library game: no achievements to show, but the Game tab still has Resume, Home and the games to switch to.
+            Assert.Equal(tabs.Where(t => t != MenuTab.Achievements), GameMenuEntries.Pick(GameMenuEntries.Tabs, new GameMenuWhere(GameMenuViewModel.QuickContext, HasGame: false)));
         }
 
         [Theory]
@@ -54,6 +55,26 @@ namespace Scarlett.Tests
         [InlineData(false, false, nameof(QuickMenuStep.Widget))]
         public void WithoutTheFocusItFallsBackToTheFullMenuOrTheWidget(bool game, bool inGameMenu, string expected) =>
             Assert.Equal(expected, QuickMenu.Fallback(game, inGameMenu).ToString());
+
+        [Theory]
+        // Game Bar on screen: the press closes it, whatever is in front.
+        [InlineData(true, true, true, false, true, nameof(QuickMenuStep.CloseGameBar))]
+        [InlineData(true, false, true, false, false, nameof(QuickMenuStep.CloseGameBar))]
+        [InlineData(true, false, false, true, true, nameof(QuickMenuStep.CloseGameBar))]
+        // Game Bar closed with its frame still in front: the sidebar gets no focus over it, so the menu over Home.
+        [InlineData(false, true, true, false, true, nameof(QuickMenuStep.HomeMenu))]
+        [InlineData(false, true, true, false, false, nameof(QuickMenuStep.HomeMenu))]
+        // A game or app in front: the sidebar, on the first look or the second.
+        [InlineData(false, false, true, false, true, nameof(QuickMenuStep.Sidebar))]
+        [InlineData(false, false, true, true, false, nameof(QuickMenuStep.Sidebar))]
+        // No window in front: one more look, then the widget, or nothing where Quick access replaces Game Bar.
+        [InlineData(false, false, false, false, true, nameof(QuickMenuStep.LookAgain))]
+        [InlineData(false, false, false, false, false, nameof(QuickMenuStep.LookAgain))]
+        [InlineData(false, false, false, true, false, nameof(QuickMenuStep.Widget))]
+        [InlineData(false, false, false, true, true, nameof(QuickMenuStep.Ignore))]
+        public void WhatIsInFrontDecidesBeforeAnythingOpens(bool gameBarOnScreen, bool gameBarFrame, bool something, bool lookedAgain,
+            bool replacesGameBar, string expected) =>
+            Assert.Equal(expected, QuickMenu.OverFront(gameBarOnScreen, gameBarFrame, something, lookedAgain, replacesGameBar).ToString());
 
         [Fact]
         public void TheFullMenuRowNeedsALibraryGameAndTheInGameMenu()
@@ -99,6 +120,36 @@ namespace Scarlett.Tests
             // No sidebar: where it was. A work area starting further right counts from its edge.
             Assert.Equal(12, QuickMenu.OverlayX(12, 0, 12, 0));
             Assert.Equal(712, QuickMenu.OverlayX(112, 100, 12, 600));
+        }
+
+        [Fact]
+        public void ClosingWithAButtonDownWaitsToGiveTheFocusBack()
+        {
+            // B (or A on Resume, or the menu button) still held as it closes: the game gets the focus once it is let go.
+            Assert.Equal(QuickFocusBack.Wait, QuickMenu.FocusBack(giveBack: true, buttonDown: true, hiddenAtOnce: false));
+            Assert.Equal(QuickFocusBack.Now, QuickMenu.FocusBack(giveBack: true, buttonDown: false, hiddenAtOnce: false));
+        }
+
+        [Fact]
+        public void AWindowHiddenAtOnceCannotKeepTheFocusMeanwhile() =>
+            Assert.Equal(QuickFocusBack.Now, QuickMenu.FocusBack(giveBack: true, buttonDown: true, hiddenAtOnce: true));
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFocusThatGoesElsewhereIsNotGivenBack(bool buttonDown) =>
+            Assert.Equal(QuickFocusBack.None, QuickMenu.FocusBack(giveBack: false, buttonDown, hiddenAtOnce: false));
+
+        [Fact]
+        public void AWaitingHandBackGoesOnceTheButtonsAreLetGoOrItHasWaitedLongEnough()
+        {
+            Assert.False(QuickMenu.HandBackNow(buttonDown: true, waitedMs: 0));
+            Assert.False(QuickMenu.HandBackNow(buttonDown: true, waitedMs: QuickMenu.HandBackGiveUpMs - 1));
+            Assert.True(QuickMenu.HandBackNow(buttonDown: false, waitedMs: 30));
+            Assert.True(QuickMenu.HandBackNow(buttonDown: true, waitedMs: QuickMenu.HandBackGiveUpMs));
+            // It looks often enough to follow a quick tap, and gives up within about a second.
+            Assert.InRange(QuickMenu.HandBackPollMs, 1, 50);
+            Assert.InRange(QuickMenu.HandBackGiveUpMs, 500, 2000);
         }
     }
 }

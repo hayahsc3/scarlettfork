@@ -9,7 +9,7 @@ namespace Scarlett.Services
     /// dev-device in the app's LocalState folder makes Scarlett detect that model. It holds an ROG Ally's board code
     /// ("RC71L", "RC72L", "RC73X"…) or Lenovo's product id for a Legion Go ("83E1", "83N0", "83L3"…). Nothing is sent
     /// to the hardware and the maker's software is left alone: power control only logs what it would do. F1 and F2
-    /// stand in for the Library and Command Center buttons (Legion L and Legion R).
+    /// stand in for the Library and Command Center buttons (Legion R and Legion L).
     /// </summary>
     internal static class DevPreview
     {

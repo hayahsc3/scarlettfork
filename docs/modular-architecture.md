@@ -1,8 +1,8 @@
 # Modular Scarlett: plugins and themes
 
 Status: written 2026-12-07 as a draft for discussion. Phases 1 and 2 are built and shipped (0.2.2, 0.2.3); phase 3 is
-done apart from what its Progress notes leave for later (`home.shelf`, `gamemenu.tile`, `hud.metric` and the registry's
-change notice). Phase 4 has started: its design is agreed, its first three steps are built (Home is drawn from its layout, and
+done apart from what its Progress notes leave for later (`gamemenu.tile`, `hud.metric` and the registry's change
+notice; `home.shelf` came with phase 4's last step). Phase 4 has started: its design is agreed, its first three steps are built (Home is drawn from its layout, and
 in Debug builds a development theme draws Home as a list and switches with Scarlett Default while it runs) and so is
 the first two parts of step 4 (the frame around every screen is drawn from its layout, and the cursor moves by the
 layouts' named moves through one focus manager; [layout-renderer.md](layout-renderer.md)). Phases 5 and 6 aren't started.
@@ -331,7 +331,7 @@ Progress (one PR per screen, each tested on the Ally before the next):
   settings and its pages, Running games, a checkout as a code for the phone), opened from the game menu's living-room Home
   menu, Settings and the game page. `LivingRoomViewModel` (no XAML; linked into the tests) has Quick settings' pages in
   their order, the running games and what can be done to one, the display Scarlett opens on and the number it's named by,
-  the link a checkout opens as on a phone, and the order Wi-Fi networks and Bluetooth devices are listed in.
+  the link a checkout opens as on a phone, and the order Wi-Fi networks are listed in (Bluetooth devices: `ConnectionRules`).
   `LivingRoomPanels` is the view, the old panel code unchanged. It opens them through `IShellHost` on the shell's panel
   stack (as a page of Settings when Settings is open), whose code drives them until the panels move onto the surface
   stack. No feed: no other screen reads its state, and the `DeviceProfile.IsLivingRoom` checks elsewhere stay where they
@@ -438,7 +438,7 @@ Progress:
   and its download; the details under the rows aren't contributions). Adding a built-in tab, Settings category or
   ≡ Options row is one registration call, with no switch to edit; a new tab's view still needs its place in the frame's
   XAML. The surface contracts and the built-in contributions' IDs are written down in
-  [surface-contracts.md](surface-contracts.md). Still to come: `home.shelf`, `gamemenu.tile` and `hud.metric`, and a notice from the registry so the shell
+  [surface-contracts.md](surface-contracts.md). Still to come: `gamemenu.tile` and `hud.metric` (`home.shelf` is below), and a notice from the registry so the shell
   rebuilds what's showing when a plugin's contributions come or go (phase 6).
 - **Settings rows** (branch `settings-rows`). `settings.rows` is a group of rows of one Settings category, by the
   category's ID: an order hint among the category's groups, visible for the layout, built afresh on every build of
@@ -537,6 +537,16 @@ Progress:
   Performance are given it, so `IShellHost` lost the toggle and `ISettingsHost` the switch and whether one runs. The
   shell still calls its checks when Scarlett comes to the front and its hand-back when the device profile changes, and
   MainWindow reaches it through ShellPage.
+- **Home's shelves** (branch `layout-finish`, with phase 4's last step). `home.shelf` is a shelf of Home (`HomeShelf`:
+  the piece of Home's layout that draws it, a part's name or `carousel` for the row), visible for `HomeShelfContext`
+  (where Quick Resume goes and how many games are in it). The built-ins are registered by `HomeShelves` (linked into the
+  tests): Quick Resume's panel, its strip and its group at the start of the row, each only in its own placement and with
+  games in Quick Resume, and the games played last in the row, always. `HomeViewModel` asks the registry whether Quick
+  Resume leads the row and whether the games played last show, and `HomeSurface` asks it whether the panel or the strip
+  shows, where both decided it inline before; each answer is what the code gave, asked when the row or Quick Resume is
+  built again, never on a press. Nothing is drawn differently. There are no living-room rows on Home today (a
+  living-room PC's own pages are its menus), so none is registered. No plugin can add a shelf yet: where a plugin's shelf
+  goes in a layout is phase 6.
 
 Progress:
 - **Events and GameInfo** (branch `phase3-events`, alongside the phase 2 moves since it doesn't touch ShellPage or

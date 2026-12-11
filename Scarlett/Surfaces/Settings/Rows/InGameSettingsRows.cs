@@ -48,7 +48,7 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>
-        /// "Open Quick access instead of Game Bar" (experimental): what opens Game Bar on a button opens Quick access. The
+        /// "Open Quick access instead of Game Bar": what opens Game Bar on a button opens Quick access. The
         /// buttons follow by themselves, reading the setting when one runs; the Controller panel names the choices by it
         /// as it is built. On a device whose system button isn't free (an Xbox Ally without the driver that keeps its Xbox
         /// button from Windows), one line says that button stays Windows'.
@@ -59,7 +59,7 @@ namespace Scarlett.Surfaces
             var systemButton = ControllerMap.SystemButton;
             return new PadRow[]
             {
-                new() { Label = L10n.Get("QuickAccessReplacesGameBarExperimental"), Glyph = "\uE700",
+                new() { Label = L10n.Get("QuickAccessReplacesGameBar"), Glyph = "\uE700",
                     Detail = L10n.Get("QuickAccessReplacesGameBarDescription"),
                     Note = () => systemButton is { Free: false } ? L10n.Format("QuickAccessSystemButtonStaysWithWindows0", L10n.Get(systemButton.NameKey)) : null,
                     IsOn = () => d.QuickAccessReplacesGameBar,

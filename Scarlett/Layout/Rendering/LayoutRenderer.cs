@@ -11,9 +11,9 @@ namespace Scarlett.Layout.Rendering
     /// <summary>
     /// Builds a resolved layout (<see cref="LayoutPlan"/>) out of XAML elements, once, when a surface is built. Layers
     /// and grids become <see cref="Grid"/>s, stacks <see cref="StackPanel"/>s and spacers empty <see cref="Border"/>s;
-    /// a part is the surface's own element, moved out of wherever the XAML declared it; a carousel (Home's row) and the
-    /// shell's tab strip, status area, clock and hints are the elements the surface supplies for them, placed the same
-    /// way. The generic nodes (text, image, shape, scroll, button, template, list) are built here, read their token
+    /// a part is the surface's own element, moved out of wherever the XAML declared it; Home's row (a carousel on its games), the
+    /// shell's tab strip, status area, clock and hints, and the Library's rail, search bar and cover grid are the
+    /// elements the surface supplies for them, placed the same way. The generic nodes (text, image, shape, scroll, button, template, list, and a carousel on any other feed of games) are built here, read their token
     /// values as they are built, and bind their feeds and actions once: afterwards they redraw only
     /// when the model announces a feed they show changed. Only the properties a node names are set, so everything else
     /// keeps WinUI's defaults (or the part's own XAML). Nothing here runs per frame.
@@ -172,6 +172,7 @@ namespace Scarlett.Layout.Rendering
             {
                 FrameworkElement? element;
                 Action<bool>? focus = null;
+                OwnPick? own = null;
                 bool supplied = false;
                 switch (node.Type)
                 {
@@ -202,7 +203,11 @@ namespace Scarlett.Layout.Rendering
                         element = node.Name != null && _binding.Parts.TryGetValue(node.Name, out var part) ? part : null;
                         if (element == null) Report(c.File, node.Path + ".name", $"This surface has no element for the part \"{node.Name}\".");
                         break;
-                    case "carousel" or "tabStrip" or "statusArea" or "clock" or "hints":
+                    case "carousel" when !LayoutCatalog.IsHomeRow(_plan.Surface, node.Binds.GetValueOrDefault("items")):
+                        element = Carousel(node, c, out focus, out own);
+                        break;
+                    case "carousel" or "tabStrip" or "statusArea" or "clock" or "hints" or "rail" or "searchBar" or "coverGrid" or "shelves"
+                        or "padList":
                         supplied = true;
                         element = _binding.SmartFor(node.Type);
                         if (element == null)
@@ -238,7 +243,7 @@ namespace Scarlett.Layout.Rendering
                         element = Template(node, c);
                         break;
                     case "list":
-                        element = List(node, c, out focus);
+                        element = List(node, c, out focus, out own);
                         break;
                     default:
                         Report(c.File, node.Path + ".type", $"Scarlett doesn't draw a \"{node.Type}\" yet.");
@@ -279,9 +284,38 @@ namespace Scarlett.Layout.Rendering
                 if (node.When != null) When(node, placed, c);
 
                 if (node.TakesCursor && _regions.TryGetValue(node.Path, out var region))
-                    _layout.AddRegion(new RenderedRegion(region, element, _layout) { ShowFocus = focus });
+                {
+                    var rendered = new RenderedRegion(region, element, _layout) { ShowFocus = focus };
+                    if (node.Type is "list" or "carousel" && !supplied)
+                    {
+                        rendered.Axis = RegionSteps.AxisOf(node.Type, node.Orientation);
+                        rendered.OwnStep = own?.Step;
+                        Pick(node, rendered, own?.Pick);
+                    }
+                    _layout.AddRegion(rendered);
+                }
                 return placed;
             }
+
+            /// <summary>
+            /// For a list or a drawn carousel: the buttons whose action takes the item it acts on, of the kind the list
+            /// draws (<see cref="LayoutCatalog.ItemTakers"/>), get the picked item when such a button is pressed: its own
+            /// pick's (<paramref name="own"/>) when it binds no selected feed, otherwise read from the items and selected
+            /// feeds. The others run with nothing, on what the model has picked.
+            /// </summary>
+            private void Pick(PlanNode node, RenderedRegion region, ListPick? own)
+            {
+                if (_binding.Model is not { } model || !node.Binds.TryGetValue("items", out var items)) return;
+                node.Binds.TryGetValue("selected", out var selected);
+                if (own == null && selected == null) return;
+                var takers = LayoutCatalog.ItemTakers(_plan.Surface, items, region.Buttons);
+                if (takers.Count == 0) return;
+                region.ItemButtons = takers;
+                region.Picked = own != null ? () => own.Item : () => LayoutValues.ItemAt(model.Read(items), model.Read(selected!));
+            }
+
+            /// <summary>The pick a list or a drawn carousel keeps itself when it binds no selected feed, and the step that moves it on screen.</summary>
+            private sealed record OwnPick(ListPick Pick, Func<int, bool> Step);
 
             // ── Generic nodes ────────────────────────────────────────────────
 
@@ -314,11 +348,17 @@ namespace Scarlett.Layout.Rendering
                 return text;
             }
 
+            /// <summary>
+            /// A text's size and color when it gives none (<see cref="LayoutCatalog.TextSize"/>, <see cref="LayoutCatalog.TextColor"/>),
+            /// so a theme's text follows the theme rather than WinUI's own defaults; read as a node that names them would.
+            /// </summary>
+            private static readonly PlanValue DefaultSize = PlanValue.Token(LayoutCatalog.TextSize), DefaultColor = PlanValue.Token(LayoutCatalog.TextColor);
+
             private static void StyleText(TextBlock text, IReadOnlyDictionary<string, PlanValue> style)
             {
-                if (style.TryGetValue("size", out var size) && LayoutTokens.Number(size) is double fontSize) text.FontSize = fontSize;
+                if (LayoutTokens.Number(style.TryGetValue("size", out var size) ? size : DefaultSize) is double fontSize) text.FontSize = fontSize;
                 if (style.TryGetValue("weight", out var weight) && LayoutTokens.Weight(weight) is { } fontWeight) text.FontWeight = fontWeight;
-                if (style.TryGetValue("color", out var color) && LayoutTokens.Brush(color) is { } brush) text.Foreground = brush;
+                if (LayoutTokens.Brush(style.TryGetValue("color", out var color) ? color : DefaultColor) is { } brush) text.Foreground = brush;
                 if (style.TryGetValue("opacity", out var opacity) && LayoutTokens.Number(opacity) is double alpha) text.Opacity = alpha;
                 if (style.TryGetValue("textAlign", out var align))
                     text.TextAlignment = align.Text switch { "center" => TextAlignment.Center, "right" => TextAlignment.Right, _ => TextAlignment.Left };
@@ -361,14 +401,14 @@ namespace Scarlett.Layout.Rendering
                     void Show()
                     {
                         var item = model.Read(feed);
-                        slot.Show(item, _binding.Items!.Art(item, field));
+                        slot.Show(_binding.Items!.Art(item, field));
                     }
                     Show();
                     _layout.Watch(feed, c.Scope, Show);
                 }
                 else if (c.HasItem && HasItems(node, c))
                 {
-                    slot.Show(c.Item, _binding.Items!.Art(c.Item, field));
+                    slot.Show(_binding.Items!.Art(c.Item, field));
                 }
                 return frame;
             }
@@ -398,12 +438,18 @@ namespace Scarlett.Layout.Rendering
                 foreach (var child in node.Children)
                     if (Build(child, inside) is { } built) button.Children.Add(built);
                 if (node.Style.TryGetValue("text", out var literal))
-                    button.Children.Add(new TextBlock
+                {
+                    var label = new TextBlock
                     {
                         Text = literal.Text ?? "",
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
-                    });
+                    };
+                    // A button's own text takes the theme's body size and text color, as a text node that names none does.
+                    if (LayoutTokens.Number(DefaultSize) is double fontSize) label.FontSize = fontSize;
+                    if (LayoutTokens.Brush(DefaultColor) is { } brush) label.Foreground = brush;
+                    button.Children.Add(label);
+                }
                 double radius = node.Style.TryGetValue("radius", out var r) && LayoutTokens.Number(r) is double corner ? corner : Theming.Shape.RadiusMedium;
                 var ring = LayoutStates.Ring(radius);
                 button.Children.Add(ring);
@@ -441,10 +487,14 @@ namespace Scarlett.Layout.Rendering
                 return host.Element;
             }
 
-            /// <summary>A list: its items drawn again when the items feed changes, its pick moved when the selected feed does.</summary>
-            private ScrollViewer? List(PlanNode node, Context c, out Action<bool>? focus)
+            /// <summary>
+            /// A list: its items drawn again when the items feed changes, its pick moved when the selected feed does. A list
+            /// that binds no selected feed keeps its own pick (<paramref name="own"/>), over the items it draws.
+            /// </summary>
+            private ScrollViewer? List(PlanNode node, Context c, out Action<bool>? focus, out OwnPick? own)
             {
                 focus = null;
+                own = null;
                 if (node.Template == null || !_plan.Templates.TryGetValue(node.Template, out var template))
                 {
                     Report(c.File, node.Path + ".itemTemplate", $"The template \"{node.Template}\" isn't drawn from JSON in this theme, so the list can't draw its items.");
@@ -452,18 +502,82 @@ namespace Scarlett.Layout.Rendering
                 }
                 var trailingHosts = new List<TemplateHost>();
                 var trailing = node.Trailing != null ? Build(node.Trailing, c with { Hosts = trailingHosts }) : null;
-                var list = new LayoutList(node.Orientation, node.Spacing, item => Instance(template, item), trailing, trailingHosts, node.Path);
+                var list = new LayoutList(node.Orientation, node.Spacing, node.Glides, item => Instance(template, item), trailing, trailingHosts, node.Path);
                 c.Scope.Own(list);
                 focus = list.ShowCursor;
                 if (!node.Binds.TryGetValue("items", out var items) || !HasModel(node, c)) return list.Element;
 
                 var model = _binding.Model!;
-                node.Binds.TryGetValue("selected", out var selected);
+                if (!node.Binds.TryGetValue("selected", out var selected))
+                {
+                    var pick = new ListPick(LayoutLimits.MaxListItems);
+                    void Show()
+                    {
+                        var value = model.Read(items);
+                        pick.Follow(value);
+                        list.ShowItems(value, pick.Index);
+                    }
+                    Show();
+                    _layout.Watch(items, c.Scope, Show);
+                    own = new OwnPick(pick, by =>
+                    {
+                        if (!pick.Step(by)) return false;
+                        list.SelectAt(pick.Index);
+                        return true;
+                    });
+                    return list.Element;
+                }
                 list.ShowItems(model.Read(items));
-                list.Select(selected != null ? model.Read(selected) : null);
+                list.Select(model.Read(selected));
                 _layout.Watch(items, c.Scope, () => list.ShowItems(model.Read(items)));
-                if (selected != null) _layout.Watch(selected, c.Scope, () => list.Select(model.Read(selected)));
+                _layout.Watch(selected, c.Scope, () => list.Select(model.Read(selected)));
                 return list.Element;
+            }
+
+            /// <summary>
+            /// A carousel that isn't Home's row: its tiles drawn from its template, only those near the view, again when the
+            /// items feed changes; when the selected feed changes it scrolls to the pick and moves its states and ring. A
+            /// carousel that binds no selected feed keeps its own pick (<paramref name="own"/>).
+            /// </summary>
+            private FrameworkElement? Carousel(PlanNode node, Context c, out Action<bool>? focus, out OwnPick? own)
+            {
+                focus = null;
+                own = null;
+                if (node.Template == null || !_plan.Templates.TryGetValue(node.Template, out var template) || template.Root.Placement.Width is not double width)
+                {
+                    Report(c.File, node.Path + ".tile", $"The template \"{node.Template}\" isn't drawn from JSON in this theme with a \"width\" on its root, so the carousel can't draw its tiles.");
+                    return null;
+                }
+                var carousel = new LayoutCarousel(width, template.Root.Placement.Height, node.Spacing ?? 0, item => Instance(template, item));
+                c.Scope.Own(carousel);
+                focus = carousel.ShowCursor;
+                if (!node.Binds.TryGetValue("items", out var items) || !HasModel(node, c)) return carousel.Element;
+
+                var model = _binding.Model!;
+                if (!node.Binds.TryGetValue("selected", out var selected))
+                {
+                    var pick = new ListPick();
+                    void Show()
+                    {
+                        var value = model.Read(items);
+                        pick.Follow(value);
+                        carousel.ShowItems(value, pick.Index);
+                    }
+                    Show();
+                    _layout.Watch(items, c.Scope, Show);
+                    own = new OwnPick(pick, by =>
+                    {
+                        if (!pick.Step(by)) return false;
+                        carousel.SelectAt(pick.Index);
+                        return true;
+                    });
+                    return carousel.Element;
+                }
+                carousel.ShowItems(model.Read(items));
+                carousel.Select(model.Read(selected));
+                _layout.Watch(items, c.Scope, () => carousel.ShowItems(model.Read(items)));
+                _layout.Watch(selected, c.Scope, () => carousel.Select(model.Read(selected)));
+                return carousel.Element;
             }
 
             /// <summary>A template drawn for one item, with its own IDs and what it owns, or null when it couldn't be built.</summary>

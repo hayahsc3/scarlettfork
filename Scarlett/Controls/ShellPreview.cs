@@ -152,6 +152,84 @@ namespace Scarlett.Controls
             return Preview(row, L10n.Get(suspended ? "GameRowWithASuspendedGameAtTheFront" : "GameRowWithRecentGames"));
         }
 
+        /// <summary>
+        /// What a button set to Game Bar opens over a running game: Quick access, Scarlett's card beside the game (its
+        /// tabs as icons, the game's actions, what else is open), or Game Bar, drawn only as a labelled bar with blank
+        /// panels: none of its own artwork.
+        /// </summary>
+        internal static Viewbox OverGame(bool quickAccess)
+        {
+            var frame = new Grid
+            {
+                Width = Width, Height = Height, CornerRadius = Shape.CornerXL,
+                Background = Surface, BorderBrush = Stroke, BorderThickness = new Thickness(1),
+            };
+            frame.Children.Add(new Border { Background = Art(), CornerRadius = new CornerRadius(Shape.RadiusXL - 1) });
+            Border Panel(double alpha) => new()
+            {
+                Background = new SolidColorBrush(Palette.Alpha(Palette.Background, (byte)alpha)), BorderBrush = Stroke,
+                BorderThickness = new Thickness(1), CornerRadius = Shape.CornerLarge,
+            };
+
+            if (quickAccess)
+            {
+                // About a third of the screen, set in from its edges, the game clear beside it (QuickMenu.SidebarWidth).
+                var card = Panel(244);
+                card.Width = Width / 3;
+                card.HorizontalAlignment = HorizontalAlignment.Left;
+                card.Margin = new Thickness(8);
+                card.Padding = new Thickness(11, 9, 11, 10);
+                var column = new StackPanel { Spacing = 7 };
+                var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center };
+                // Game, Command Center, Controller, System, as GameMenuSurface.MenuTabGlyph draws them; Game is open.
+                foreach (string glyph in new[] { "\uE768", "\uEC4A", "\uE7FC", "\uE7E8" })
+                    tabs.Children.Add(new FontIcon { Glyph = glyph, FontSize = TypeRamp.Subtitle, Opacity = tabs.Children.Count == 0 ? 1 : 0.55 });
+                column.Children.Add(tabs);
+                column.Children.Add(Label(GameName, TypeRamp.Subtitle, bold: true));
+                foreach (var (action, primary) in new[] { (L10n.Get("Resume"), true), (L10n.Get("Suspend"), false), (L10n.Get("CloseGame"), false) })
+                {
+                    var row = Chip(action, primary ? Green : Surface, primary ? Ink : null);
+                    row.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    column.Children.Add(row);
+                }
+                // What else is open: one suspended game, the card's width.
+                var open = GameCard(double.NaN, 64, "Fablewood", L10n.Get("Suspended"), FablewoodMenuArt);
+                open.Margin = new Thickness(0, 5, 0, 0);
+                column.Children.Add(open);
+                card.Child = column;
+                frame.Children.Add(card);
+                return Preview(frame, L10n.Get("QuickAccessPreviewBesideARunningGame"));
+            }
+
+            // Game Bar covers the game: a dimmed screen, its bar across the top and panels under it, all blank.
+            frame.Children.Add(new Border { Background = new SolidColorBrush(Palette.Alpha(Palette.Background, 120)), CornerRadius = new CornerRadius(Shape.RadiusXL - 1) });
+            var bar = Panel(244);
+            bar.HorizontalAlignment = HorizontalAlignment.Center;
+            bar.VerticalAlignment = VerticalAlignment.Top;
+            bar.Margin = new Thickness(0, 16, 0, 0);
+            bar.Padding = new Thickness(14, 8, 14, 8);
+            var items = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var name = Label(L10n.Get("HoldActionGameBar"), TypeRamp.BodySmall, bold: true);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            name.Margin = new Thickness(0, 0, 6, 0);
+            items.Children.Add(name);
+            for (int i = 0; i < 5; i++)
+                items.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = Shape.CornerSmall, Background = Stroke });
+            bar.Child = items;
+            frame.Children.Add(bar);
+            foreach (var (width, height, left) in new[] { (150.0, 150.0, true), (150.0, 104.0, false) })
+            {
+                var widget = Panel(232);
+                widget.Width = width;
+                widget.Height = height;
+                widget.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                widget.VerticalAlignment = VerticalAlignment.Top;
+                widget.Margin = new Thickness(26, 74, 26, 0);
+                frame.Children.Add(widget);
+            }
+            return Preview(frame, L10n.Get("GameBarPreviewOverARunningGame"));
+        }
+
         internal static FrameworkElement Navigation(bool gamePass, bool store, bool friends = true)
         {
             var preview = new Border

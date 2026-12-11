@@ -62,7 +62,7 @@ namespace Scarlett.Surfaces
                 if (_settings.Active != settings || settings.ActivePage != panel) return;
                 panel.Back?.Invoke();
                 settings.Refresh();
-                if (!ok) { _host.ShowToast(L10n.Get("XboxSignInDidntFinishTryAgain")); return; }
+                if (!ok) { _host.ShowToast(L10n.Get("XboxSignInDidntFinishTryAgain"), NoticeKind.Error); return; }
                 _host.ShowToast(XboxFriends.Gamertag is string tag ? L10n.Format("SignedInToXboxAs0", tag) : L10n.Get("SignedInToXbox"));
                 _friendsFeed.RefreshSoon();
                 _ = _friendsFeed.RefreshAsync();

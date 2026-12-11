@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Scarlett.Layout;
+using Scarlett.Layout.Rendering;
 using Scarlett.Services;
 using Scarlett.Surfaces;
 using Scarlett.Theming;
@@ -12,9 +13,9 @@ using System.Collections.Generic;
 namespace Scarlett.Pages
 {
     // The one cursor (docs/layout-renderer.md, section 7). The focus manager holds the frame's regions (the header's
-    // buttons, from shell.json) and the showing tab's (Home's from its layout, the other tabs' from ScreenRegions), and
-    // answers where a move goes. Here the shell puts the cursor where it answers, with the ring, the footer and the
-    // sound, and handles the presses on the header and the Library's rail. Inside a tab's own regions the tab handles
+    // buttons, from shell.json) and the showing tab's (Home's and the Library's from their layouts, the other tabs' from
+    // ScreenRegions), and answers where a move goes. Here the shell puts the cursor where it answers, with the ring, the
+    // footer and the sound, and handles the presses on the header and the Library's rail. Inside a tab's own regions the tab handles
     // the presses and asks for a move (IShellHost.Leave) when it can't use one.
     // LB/RB still switch tabs; the tab names themselves are never focused.
     public sealed partial class ShellPage
@@ -32,15 +33,20 @@ namespace Scarlett.Pages
 
         /// <summary>
         /// Makes the cursor: the frame's regions are the arranged layout's (or the last resort's), each showing while its
-        /// element is visible. Called once, as soon as the frame is arranged.
+        /// element is visible. Called as soon as the frame is arranged, and again when a development theme draws it from
+        /// another layout, which keeps the cursor (<see cref="FocusManager.Reframe"/>).
         /// </summary>
-        private void MakeFocus(LayoutPlan? framePlan, IReadOnlyDictionary<string, FrameworkElement> frameParts)
+        private void MakeFocus(LayoutPlan? framePlan)
         {
             var plan = framePlan ?? ShellLayout.LastResort();
+            _frameParts.Clear();
             foreach (var region in plan.Regions)
-                if (region.Id != null && region.Name != null && frameParts.TryGetValue(region.Name, out var element)) _frameParts[region.Id] = element;
-            _focus = new FocusManager(FocusGraph.FromPlan(plan,
-                showing: id => !_frameParts.TryGetValue(id, out var element) || element.Visibility == Visibility.Visible));
+                if (region.Id != null && region.Name != null && _shellParts.TryGetValue(region.Name, out var element)) _frameParts[region.Id] = element;
+            // Where a region is on screen is asked only for a spatial move, which only a frame that says "spatial" makes.
+            var frame = FocusGraph.FromPlan(plan, showing: id => !_frameParts.TryGetValue(id, out var element) || element.Visibility == Visibility.Visible,
+                bounds: id => _frameParts.TryGetValue(id, out var element) ? LayoutBounds.Of(element) : null);
+            if (_focus == null) _focus = new FocusManager(frame);
+            else _focus.Reframe(frame);
         }
 
         /// <summary>A tab's regions: its own when it has more than its content, otherwise the one region every plain tab has.</summary>
@@ -93,6 +99,20 @@ namespace Scarlett.Pages
                 if (element is Border button) button.BorderBrush = at.InFrame && at.Region == id ? RingBrush : NoRing;
 
             foreach (var tab in _tabs) tab.Value.Surface.RefreshFocus();
+        }
+
+        /// <summary>
+        /// A press of A, X, Y or ≡ with the cursor on a region the showing tab's theme layout draws itself (a button, a
+        /// list, a carousel from its tile) that binds an action to it: the action runs on the tab's model, before ≡ would
+        /// open Options. Under Scarlett Default no tab hands over a drawing (<see cref="ILayoutSurface"/>), so this is one
+        /// type check per press. Returns true if used.
+        /// </summary>
+        private bool LayoutRegionInput(PadButton b)
+        {
+            if (b is not (PadButton.A or PadButton.X or PadButton.Y or PadButton.Menu)) return false;
+            if (ShowingTab is not ILayoutSurface { Drawn: { } drawn }) return false;
+            var at = _focus.Cursor;
+            return !at.InFrame && drawn.Press(at.Region, b);
         }
 
         /// <summary>Handles input while the cursor is on the header or the Library's rail. Returns true if used.</summary>

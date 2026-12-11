@@ -34,7 +34,7 @@ namespace Scarlett.Surfaces
         /// A feed's value changed, by its ID (docs/layout-renderer.md, "Data"). Raised on the thread that made the
         /// change, once per feed per change, after the model is consistent again, so a handler can read any feed. A
         /// layout's generic nodes redraw from it; parts keep redrawing themselves as before. A model raises it from the
-        /// step its screen is drawn from a layout: Home's does now.
+        /// step its screen is drawn from a layout: Home's and the Library's do now.
         /// </summary>
         public event Action<string>? FeedChanged;
 

@@ -91,20 +91,20 @@ namespace Scarlett.Services
     }
 
     /// <summary>A map the panel can edit.</summary>
-    /// <param name="Game">null = a base map: In games, or Outside games when <paramref name="Outside"/> is set. May be an app.</param>
-    /// <param name="Outside">The Outside games map (only the device buttons can be changed in it).</param>
-    /// <param name="Title">"In games", "Outside games", "Hades", "Hades  ·  3 changed".</param>
+    /// <param name="Game">null = a base map: Global, or In games when <paramref name="InGames"/> is set. May be an app.</param>
+    /// <param name="InGames">The In games map (only the device buttons can be changed in it).</param>
+    /// <param name="Title">"Global", "In games", "Hades", "Hades  ·  3 changed".</param>
     /// <param name="Changes">Buttons and slots this map changes.</param>
     /// <param name="HasOwnMap">A game or app with its own map (always true for the base maps).</param>
     /// <param name="IsRunning">The game is running now.</param>
     /// <param name="IsEditing">This is the map being edited.</param>
-    internal sealed record MapEntry(Game? Game, bool Outside, string Title, int Changes, bool HasOwnMap, bool IsRunning, bool IsEditing);
+    internal sealed record MapEntry(Game? Game, bool InGames, string Title, int Changes, bool HasOwnMap, bool IsRunning, bool IsEditing);
 
     /// <summary>
     /// Everything the Controller panel needs about button mapping, so the UI never touches how it is stored. Each button
-    /// has two slots: a primary, per map (the default map, or a game's own map that falls back to it per button), and a
-    /// secondary, global (one set for every game and outside games), performed while a back paddle set to "Secondary
-    /// function" is held. All members run on the UI thread. Writes save the settings at once and raise <see cref="Changed"/>;
+    /// has two slots: a primary, per map (the default map, which is the Global map's gamepad side, or a game's own map
+    /// that falls back to it per button), and a secondary, global (one set for every game and outside games), performed
+    /// while a back paddle set to "Secondary function" is held. All members run on the UI thread. Writes save the settings at once and raise <see cref="Changed"/>;
     /// the controller chip and the run-time listener (GameControllerMapping) follow on their own.
     /// Storage behind it: DefaultPadRemap / GamePadRemaps (controller-button output on the chip), DefaultControllerMap /
     /// GameControllerMaps (keyboard key or combination; 0 in a game's map = nothing here), SecondaryPaddles and
@@ -228,7 +228,7 @@ namespace Scarlett.Services
 
         /// <summary>
         /// Clear a whole map: a game's (or app's) own keys, buttons, triggers, dead zones, vibration and device buttons;
-        /// for the In games map (null) its keys, triggers, dead zones, vibration, front buttons and device buttons (the
+        /// for the Global map (null) its keys, triggers, dead zones, vibration, front buttons and device buttons (the
         /// back paddles keep their setting, as on the old page). Secondary functions are global and stay.
         /// </summary>
         public static void ClearMap(Game? map)
@@ -244,7 +244,7 @@ namespace Scarlett.Services
                 data.DefaultControllerMap.Clear();
                 data.DefaultTriggers = new TriggerRange();
                 foreach (var id in data.DefaultPadRemap.Keys.Where(k => !Handheld.IsBackButton(k)).ToList()) data.DefaultPadRemap.Remove(id);
-                data.DeviceButtons = DeviceButtons.WithoutBase(data.DeviceButtons, inGames: true);
+                data.DeviceButtons = DeviceButtons.WithoutBase(data.DeviceButtons, inGames: false);
             }
             ClearFeel(map);
             SettingsStore.Save();
@@ -264,11 +264,22 @@ namespace Scarlett.Services
 
         // ------------------------------------------------------------------ secondary (global)
 
-        /// <summary>The secondary layer exists on this device (chip remapping); elsewhere nothing of it is shown or runs.</summary>
-        public static bool SecondaryLayerAvailable => ChipRemapping;
+        /// <summary>
+        /// The secondary layer exists on this device: chip remapping (the Allys' paddles), or back buttons of the
+        /// device's own that can hold it (a Legion Go or Go 2, experimental: <see cref="DeviceLayerAvailable"/>);
+        /// elsewhere nothing of it is shown or runs.
+        /// </summary>
+        public static bool SecondaryLayerAvailable => ChipRemapping || DeviceLayerAvailable;
 
-        /// <summary>The layer is on: available and at least one paddle is set to Secondary function. Otherwise secondaries are kept but do nothing.</summary>
+        /// <summary>The layer is on: available and at least one paddle (or back button) is set to Secondary function. Otherwise secondaries are kept but do nothing.</summary>
         public static bool SecondaryLayerActive => GameControllerMapping.SecondaryLayerActive;
+
+        /// <summary>
+        /// Whether the panel shows the secondary functions: always where the chip has the layer (greyed, with the paddle
+        /// roles one press away, until a paddle has the role); where the device's back buttons hold it, once one of them
+        /// has the role, which is set on that back button's own page.
+        /// </summary>
+        public static bool SecondaryRowsShown => ChipRemapping || (DeviceLayerAvailable && SecondaryLayerActive);
 
         /// <summary>
         /// "Another controller button" as a secondary is not possible: Scarlett has no virtual controller, and the chip's
@@ -279,13 +290,14 @@ namespace Scarlett.Services
 
         /// <summary>
         /// The known limit, to state once near the layer: the button's own press still reaches the game (or app) while the
-        /// paddle is held; only its ordinary keyboard key is replaced.
+        /// paddle is held; only its ordinary keyboard key is replaced. Where back buttons hold the layer, the same said
+        /// for them (experimental).
         /// </summary>
-        public const string SecondaryLimitKey = "SecondaryOwnPressStillReachesGame";
+        public static string SecondaryLimitKey => ChipRemapping ? "SecondaryOwnPressStillReachesGame" : "SecondaryBackButtonNote";
 
-        /// <summary>Paddles set to Secondary function (empty when the layer isn't available).</summary>
+        /// <summary>Paddles set to Secondary function (empty without chip remapping, where there are none to set).</summary>
         public static IReadOnlyList<GamepadInputId> SecondaryPaddles =>
-            SecondaryLayerAvailable ? SettingsStore.Data.SecondaryPaddles.Where(SecondaryLayer.IsPaddle).ToList() : Array.Empty<GamepadInputId>();
+            ChipRemapping ? SettingsStore.Data.SecondaryPaddles.Where(SecondaryLayer.IsPaddle).ToList() : Array.Empty<GamepadInputId>();
 
         public static bool IsSecondaryPaddle(GamepadInputId id) => GameControllerMapping.IsSecondaryPaddle(id);
 
@@ -295,7 +307,7 @@ namespace Scarlett.Services
         /// </summary>
         public static bool SetPaddleRole(GamepadInputId paddle, bool secondary)
         {
-            if (!SecondaryLayerAvailable || !SecondaryLayer.IsPaddle(paddle)) return false;
+            if (!ChipRemapping || !SecondaryLayer.IsPaddle(paddle)) return false;
             SecondaryLayer.SetPaddle(SettingsStore.Data.SecondaryPaddles, paddle, secondary);
             SettingsStore.Save();
             return true;
@@ -345,7 +357,7 @@ namespace Scarlett.Services
 
             if (slot == MapSlot.Secondary)
             {
-                var slotOk = !chip ? Availability.No("SecondaryNeedsChipRemapping")
+                var slotOk = !SecondaryLayerAvailable ? Availability.No("SecondaryNeedsChipRemapping")
                     : paddle ? Availability.No("PaddlesHaveNoSecondary") : Availability.Yes;
                 if (!slotOk.Available)
                     return new SlotOptions(slotOk, null, slotOk, slotOk, slotOk, slotOk, slotOk, slotOk, slotOk, Array.Empty<GamepadInputId>(), null);
@@ -357,8 +369,8 @@ namespace Scarlett.Services
                     Array.Empty<GamepadInputId>(), note);
             }
 
-            // Outside games and in apps the buttons are themselves: only the map being edited can say so, since the
-            // gamepad side has no such map (see PadLockedReasonKey).
+            // In the In games map the buttons follow the Global map, and in apps they are themselves: only the map being
+            // edited can say so, since the gamepad side has no such maps (see PadLockedReasonKey).
             if (PadLockedReasonKey is { } locked)
             {
                 var fixedHere = Availability.No(locked);
@@ -476,8 +488,8 @@ namespace Scarlett.Services
         private static Game? _editing;
 
         /// <summary>
-        /// The map being edited: a game's or app's own, or null for a base map (In games, or Outside games while
-        /// <see cref="EditingOutside"/>; setting this leaves the Outside games or Desktop map, see <see cref="Edit"/>). Shared with
+        /// The map being edited: a game's or app's own, or null for a base map (Global, or In games while
+        /// <see cref="EditingInGames"/>; setting this leaves the In games or Desktop map, see <see cref="Edit"/>). Shared with
         /// the in-game menu; reset each run.
         /// </summary>
         public static Game? Editing
@@ -487,7 +499,7 @@ namespace Scarlett.Services
         }
 
         /// <summary>
-        /// The maps to choose from: the two base maps (In games, Outside games), then games with their own map, then
+        /// The maps to choose from: the two base maps (Global, In games), then games with their own map, then
         /// every other game, then, where the device has device buttons (the only thing an app's map holds), apps the
         /// same way. Within each group the running game comes first, then the most recently played, then by name.
         /// </summary>
@@ -495,11 +507,10 @@ namespace Scarlett.Services
         {
             var running = PowerService.RunningGames().Select(g => g.Key).ToHashSet();
             if (PowerService.ForegroundGame is { } fg) running.Add(fg.Key);
-            var devices = SettingsStore.Data.DeviceButtons;
             var list = new List<MapEntry>
             {
-                new(null, false, MapTitle(null), ChangeCount(null), true, false, !_desktop && _editing == null && !_editingOutside),
-                new(null, true, L10n.Get("MapOutsideGames"), DeviceButtons.ChangeCount(devices, false, null), true, false, !_desktop && EditingOutside),
+                new(null, false, MapTitle(null), ChangeCount(null), true, false, !_desktop && _editing == null && !_editingInGames),
+                new(null, true, L10n.Get("MapInGames"), InGamesChangeCount(), true, false, !_desktop && EditingInGames),
             };
             var entries = LibraryService.Games.Where(g => !g.IsApp).ToList();
             if (DeviceFamily != null) entries.AddRange(LibraryService.Apps);
@@ -518,14 +529,14 @@ namespace Scarlett.Services
             || DeviceButtons.HasGameMap(SettingsStore.Data.DeviceButtons, game.Key);
 
         /// <summary>
-        /// Buttons a map changes: a game's buttons with their own setting; the In games map's buttons that differ from
+        /// Buttons a map changes: a game's buttons with their own setting; the Global map's buttons that differ from
         /// themselves (the back paddles' first-run D-pad left / right not counted). Device button slots the map sets
-        /// count too, where the device has them.
+        /// count too, where the device has them. The In games map: <see cref="InGamesChangeCount"/>.
         /// </summary>
         public static int ChangeCount(Game? map)
         {
             var data = SettingsStore.Data;
-            int device = DeviceFamily == null ? 0 : DeviceButtons.ChangeCount(data.DeviceButtons, true, map?.Key);
+            int device = DeviceFamily == null ? 0 : DeviceButtons.ChangeCount(data.DeviceButtons, false, map?.Key);
             if (map != null)
                 return device + (data.GameControllerMaps.TryGetValue(map.Key, out var keys) ? keys.Keys : Enumerable.Empty<GamepadInputId>())
                     .Union(data.GamePadRemaps.TryGetValue(map.Key, out var pads) ? pads.Keys : Enumerable.Empty<GamepadInputId>()).Count();
@@ -536,10 +547,10 @@ namespace Scarlett.Services
                 (id == GamepadInputId.BackLeft && output == GamepadInputId.DPadLeft) || (id == GamepadInputId.BackRight && output == GamepadInputId.DPadRight);
         }
 
-        /// <summary>"In games" (null), "Hades", "Hades  ·  3 changed". The Outside games map: <see cref="EditingTitle"/>.</summary>
+        /// <summary>"Global" (null), "Hades", "Hades  ·  3 changed". The In games map: <see cref="EditingTitle"/>.</summary>
         public static string MapTitle(Game? map)
         {
-            if (map == null) return L10n.Get("MapInGames");
+            if (map == null) return L10n.Get("MapGlobal");
             int n = ChangeCount(map);
             return n > 0 ? L10n.Format("0DotNChanged", map.Name, n) : map.Name;
         }

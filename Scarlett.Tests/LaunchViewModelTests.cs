@@ -186,5 +186,72 @@ namespace Scarlett.Tests
             h.WindowShown = false;
             Assert.False(h.Model.Run(LaunchViewModel.BackToLoading));
         }
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>The feeds announced while <paramref name="change"/> runs, in order.</summary>
+        private static List<string> Announced(LaunchViewModel model, Action change)
+        {
+            var told = new List<string>();
+            model.FeedChanged += told.Add;
+            change();
+            model.FeedChanged -= told.Add;
+            return told;
+        }
+
+        [Fact]
+        public void TheStagesAreAnnouncedOnlyWhenTheyChange()
+        {
+            var h = new Harness();
+            Assert.Equal(new[] { LaunchViewModel.StageFeed, LaunchViewModel.ProgressFeed }, Announced(h.Model, () => h.Model.Start("Starting")));
+            Assert.Equal(new[] { LaunchViewModel.StageFeed }, Announced(h.Model, () => h.Model.Advance("Waiting for Steam", 0.01)));
+            Assert.Equal(new[] { LaunchViewModel.ProgressFeed }, Announced(h.Model, () => h.Model.Advance("Waiting for Steam", 0.5)));
+            Assert.Empty(Announced(h.Model, () => h.Model.Advance("Waiting for Steam", 0.5)));
+        }
+
+        [Fact]
+        public void APromptItsButtonsAndTheWindowAreAnnounced()
+        {
+            var h = new Harness();
+            // The view brackets what it changes itself.
+            Assert.Equal(new[] { LaunchViewModel.PromptFeed, LaunchViewModel.PromptButtonFeed }, Announced(h.Model, () =>
+            {
+                var before = h.Model.Note();
+                h.Relay(Dialog("OK", "Cancel"));
+                h.Model.Tell(before);
+            }));
+            // The same prompt described afresh isn't a change.
+            Assert.Empty(Announced(h.Model, () =>
+            {
+                var before = h.Model.Note();
+                h.Prompt = Dialog("OK", "Cancel");
+                h.Model.Tell(before);
+            }));
+            Assert.Equal(new[] { LaunchViewModel.PromptButtonFeed }, Announced(h.Model, () => h.Model.Run(LaunchViewModel.NextButton)));
+            Assert.Empty(Announced(h.Model, () => h.Model.Run(LaunchViewModel.NextButton)));
+            // An action whose press shows a launcher's window: announced once the action is done.
+            Assert.Equal(new[] { LaunchViewModel.WindowFeed }, Announced(h.Model, () =>
+            {
+                var before = h.Model.Note();
+                h.WindowOffered = true;
+                h.Model.Tell(before);
+            }));
+            Assert.Equal(new[] { LaunchViewModel.WindowFeed }, Announced(h.Model, () =>
+            {
+                var before = h.Model.Note();
+                h.WindowShown = true;
+                h.Model.Tell(before);
+            }));
+        }
+
+        [Fact]
+        public void NothingIsNotedWithoutAListener()
+        {
+            var h = new Harness();
+            Assert.Null(h.Model.Note());
+            h.Model.Tell(null);
+            h.Model.Start("Starting");
+            Assert.Equal(new[] { LaunchViewModel.StageFeed }, Announced(h.Model, () => h.Model.Advance("Signing in", 0)));
+        }
     }
 }

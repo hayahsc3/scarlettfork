@@ -8,11 +8,20 @@ namespace Scarlett.Surfaces
     internal enum TileSize { Normal, Wide }
 
     /// <summary>
-    /// A quick tile as the catalogue (<see cref="GameMenuEntries.Tiles"/>) has it: its ID, whether it holds a value with a
-    /// range (drawn Wide, a slider with a thumb; Normal, the value with a thin bar), and the size it takes when it is added
-    /// to the board.
+    /// The headings the edit panel beside the Command Center board lists the tiles to add under, in the order it shows
+    /// them (<see cref="CommandCenterBoard.PanelGroups"/>).
     /// </summary>
-    internal sealed record GameMenuTile(string Id, bool Slider = false, TileSize Size = TileSize.Normal);
+    internal enum TileCategory { Performance, Display, Graphics, Overlay, Connections, System }
+
+    /// <summary>
+    /// A quick tile as the catalogue (<see cref="GameMenuEntries.Tiles"/>) has it: its ID, whether it holds a value with a
+    /// range (drawn Wide, a slider with a thumb; Normal, the value with a thin bar), the size it takes when it is added
+    /// to the board, and the heading the edit panel lists it under.
+    /// </summary>
+    internal sealed record GameMenuTile(string Id, bool Slider = false, TileSize Size = TileSize.Normal, TileCategory Category = TileCategory.System);
+
+    /// <summary>A heading of the edit panel and the tiles under it, each at the size it takes when added to the board.</summary>
+    internal sealed record TileGroup(TileCategory Category, IReadOnlyList<BoardTile> Tiles);
 
     /// <summary>A tile placed on the Command Center board, at a size.</summary>
     internal sealed record BoardTile(string Id, TileSize Size)
@@ -27,7 +36,7 @@ namespace Scarlett.Surfaces
     /// The card's Command Center tab (Quick access beside a game or app, over Home and on the desktop) is a board of quick
     /// tiles, each once, at a size, in the player's order: one board everywhere, saved in Scarlett's settings
     /// (ScarlettSettingsData.CommandCenterTiles; none saved: <see cref="Default"/>). A tile that doesn't apply where the
-    /// card is (no game in front for Game profile, no driver feature) hides itself and the others flow up; it keeps its
+    /// card is (no app in front for Desktop controls, no driver feature) hides itself and the others flow up; it keeps its
     /// place on the board. Everything here is a pure function over the board, so it is tested without XAML: resolving the
     /// saved board, what shows in a context, laying tiles into rows, and the edits (move, resize, remove, add, reset).
     /// </summary>
@@ -36,12 +45,13 @@ namespace Scarlett.Surfaces
         /// <summary>The board is two columns across: a Normal tile takes one, a Wide one both.</summary>
         public const int Columns = 2;
 
-        /// <summary>The place of the Add tile at the board's end while it is edited, for <see cref="Layout"/>: never a tile's ID.</summary>
-        public const string AddSlot = "+add";
-
         /// <summary>
         /// The board as it comes, each setting once: Power wide (the mode, and the watts under it), then Brightness, Volume,
-        /// Overlay, Frame rate limit, Refresh rate, RSR, FSR 4.1, AFMF, Game profile and Desktop controls, one column each.
+        /// Overlay, Frame rate limit, Refresh rate, RSR, FSR 4.1 and AFMF one column each, Lossless Scaling wide under the
+        /// driver's frame generation (a row of its own, so the pairs above and below stay whole), Wi-Fi and Bluetooth side
+        /// by side (each where the device has the radio), then Desktop controls. Game preset is not a tile: it is the switch
+        /// above the board (GameMenuEntries.ShowsPresetSwitch). A board the player has edited is saved as it is and keeps
+        /// what it had: tiles added here later reach only those who never edited theirs (<see cref="Load"/>).
         /// </summary>
         public static readonly IReadOnlyList<BoardTile> Default = new BoardTile[]
         {
@@ -54,7 +64,9 @@ namespace Scarlett.Surfaces
             new(GameMenuViewModel.RsrTile, TileSize.Normal),
             new(GameMenuViewModel.Fsr4Tile, TileSize.Normal),
             new(GameMenuViewModel.FrameGenTile, TileSize.Normal),
-            new(GameMenuViewModel.GameProfileTile, TileSize.Normal),
+            new(GameMenuViewModel.LosslessTile, TileSize.Wide),
+            new(GameMenuViewModel.WifiTile, TileSize.Normal),
+            new(GameMenuViewModel.BluetoothTile, TileSize.Normal),
             new(GameMenuViewModel.DesktopControlsTile, TileSize.Normal),
         };
 
@@ -63,8 +75,8 @@ namespace Scarlett.Surfaces
 
         /// <summary>
         /// The board from what was saved: null (nothing saved) is <see cref="Default"/>; otherwise the saved tiles in their
-        /// order, without IDs the catalogue doesn't have (a tile removed in a later version) and without a second copy of
-        /// one. Tiles added to the catalogue since are not added: the player adds them.
+        /// order, without IDs the catalogue doesn't have (a tile removed in a later version, such as Game profile's
+        /// "profile") and without a second copy of one. Tiles added to the catalogue since are not added: the player adds them.
         /// </summary>
         public static IReadOnlyList<BoardTile> Load(IEnumerable<BoardTile>? saved)
         {
@@ -109,15 +121,33 @@ namespace Scarlett.Surfaces
         public static int Rows(IReadOnlyList<BoardCell> cells) => cells.Count == 0 ? 0 : cells.Max(c => c.Row) + 1;
 
         /// <summary>
-        /// The tiles that can be added: every one in the catalogue not on <paramref name="board"/> that applies on the card
-        /// on <paramref name="device"/>, in the catalogue's order, including those that only show beside a game or app (Game
-        /// profile, Desktop controls) wherever the board is being edited.
+        /// The edit panel's tiles: every one in the catalogue not on <paramref name="board"/> that shows on the card in
+        /// <paramref name="context"/> (quick or home) on <paramref name="device"/>, by the catalogue's own rules, each at the
+        /// size it takes when added, grouped under their headings in <see cref="TileCategory"/>'s order and in the
+        /// catalogue's order under each. A heading with nothing under it is left out.
         /// </summary>
-        public static IReadOnlyList<string> Addable(IReadOnlyList<BoardTile> board, GameMenuDevice device)
+        public static IReadOnlyList<TileGroup> PanelGroups(IReadOnlyList<BoardTile> board, GameMenuDevice device, string context)
         {
-            var anywhere = new GameMenuTileContext(device with { GameProfile = true, DesktopControls = true }, GameMenuViewModel.QuickContext);
+            var where = new GameMenuTileContext(device, context);
             var on = board.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-            return GameMenuEntries.Tiles.Where(e => !on.Contains(e.Id) && e.Shows(anywhere)).OrderBy(e => e.Order).Select(e => e.Id).ToList();
+            return GameMenuEntries.Tiles.Where(e => !on.Contains(e.Id) && e.Shows(where))
+                .OrderBy(e => e.Value.Category).ThenBy(e => e.Order)
+                .GroupBy(e => e.Value.Category)
+                .Select(g => new TileGroup(g.Key, g.Select(e => new BoardTile(e.Id, e.Value.Size)).ToList()))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Where the cursor goes in the edit panel once <paramref name="id"/> has been added from it: the tile after it in
+        /// <paramref name="panel"/> (as it was before the add), across headings, else the one before it; null when it was
+        /// the panel's last tile (the cursor goes back to the board then).
+        /// </summary>
+        public static string? NextInPanel(IReadOnlyList<TileGroup> panel, string id)
+        {
+            var ids = panel.SelectMany(g => g.Tiles).Select(t => t.Id).ToList();
+            int i = ids.IndexOf(id);
+            if (i < 0) return null;
+            return i + 1 < ids.Count ? ids[i + 1] : i > 0 ? ids[i - 1] : null;
         }
 
         /// <summary>
@@ -136,9 +166,10 @@ namespace Scarlett.Surfaces
 
         /// <summary>
         /// <paramref name="id"/> into the row above (<paramref name="dir"/> -1) or below (+1) as the tiles
-        /// <paramref name="shown"/> are laid out: a Normal tile to the column it is in (where that row has a tile there,
-        /// else beside the nearest one), a Wide one to the start of the row above or the end of the row below. Tiles hidden
-        /// here keep their places. The same board when there is no row that way.
+        /// <paramref name="shown"/> are laid out, trading places with what is there so nothing else moves: a Normal tile
+        /// with the Normal tile in its column (or the nearest one, where that cell is empty); when either is Wide, the two
+        /// rows trade places, each keeping its order. Tiles hidden here keep their places. The same board when there is no
+        /// row that way.
         /// </summary>
         public static IReadOnlyList<BoardTile> MoveByRow(IReadOnlyList<BoardTile> board, IReadOnlyList<BoardTile> shown, string id, int dir, int columns = Columns)
         {
@@ -155,9 +186,15 @@ namespace Scarlett.Surfaces
                 ? covering
                 : there.OrderBy(x => Math.Abs(x.Cell.Column - from.Column)).First();
             var order = shown.ToList();
-            order.RemoveAt(i);
-            order.Insert(Math.Clamp(target.Index, 0, order.Count), shown[i]);
-            return Reordered(board, shown, order);
+            if (from.Span < columns && target.Cell.Span < columns)
+            {
+                (order[i], order[target.Index]) = (order[target.Index], order[i]);
+                return Reordered(board, shown, order);
+            }
+            // A Wide tile has a row to itself, so swapping it with one tile would leave the other half of that row behind.
+            var rows = cells.Select((c, k) => (c.Row, Tile: shown[k])).GroupBy(x => x.Row).Select(g => g.Select(x => x.Tile).ToList()).ToList();
+            (rows[from.Row], rows[row]) = (rows[row], rows[from.Row]);
+            return Reordered(board, shown, rows.SelectMany(r => r).ToList());
         }
 
         /// <summary><paramref name="id"/> Normal if it is Wide, Wide if it is Normal.</summary>

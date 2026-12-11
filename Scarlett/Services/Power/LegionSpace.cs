@@ -8,17 +8,16 @@ namespace Scarlett.Services.Power
 {
     /// <summary>
     /// Turns Legion Space's background pieces off (Scarlett power control) or back on (Legion Space control), the way
-    /// Handheld Companion does for the Legion Go (its LegionSpaceWatcher: the same service and process names), in one
+    /// Handheld Companion and GoPilot do for the Legion Go (the same service, and the programs it leaves running), in one
     /// elevated PowerShell command (one admin prompt), like <see cref="ArmouryCrateServices"/>.
     ///
-    /// Taking over also installs Scarlett's power helper. Lenovo's firmware interface refuses callers that aren't
-    /// elevated, and Scarlett isn't, so the helper is a scheduled task that runs elevated, without a prompt, each time
-    /// Scarlett asks: the way Handheld Companion and Lenovo Legion Toolkit get their own admin rights at sign-in.
-    /// It does exactly two things: set a power limit inside this model's range, or set one of Lenovo's own modes.
-    ///   request  %LocalAppData%\Packages\(Scarlett)\LocalState\legion-power-request.txt   "id watts 15" / "id mode 2"
-    ///   answer   HKLM\SOFTWARE\Scarlett, LegionPowerResult                                "id ok …" / "id error …"
-    /// The answer goes to the registry because only an administrator can write there: an elevated task must never
-    /// write to a path an ordinary program could have redirected.
+    /// Taking over also installs Scarlett's helper (<see cref="LegionScripts.HelperScript"/>), or renews an older one.
+    /// Lenovo's firmware interface refuses callers that aren't elevated, and Scarlett isn't, so the helper is a script in
+    /// an administrators-only folder that a scheduled task starts elevated, without a prompt, when Scarlett asks: the way
+    /// Handheld Companion and Lenovo Legion Toolkit get their own admin rights at sign-in. It stays running while Scarlett
+    /// does and answers on a named pipe only the signed-in user can open (<see cref="Devices.LegionHelperProtocol"/>);
+    /// Scarlett 0.2.4's helper instead ran once per request (a request file in, an answer in HKLM out) and is still
+    /// served that way until the handoff runs again (LegionPower).
     /// </summary>
     internal static class LegionSpace
     {
@@ -26,8 +25,6 @@ namespace Scarlett.Services.Power
         private static string[] Processes => LegionScripts.Processes;
 
         internal const string HelperTask = LegionScripts.HelperTask;
-        internal const string RequestFile = LegionScripts.RequestFile;
-        internal const string ResultKey = LegionScripts.ResultKey, ResultValue = LegionScripts.ResultValue;
 
         /// <summary>
         /// With Scarlett in control, why Legion Space is no longer switched off (or Scarlett's helper is gone), or null
@@ -53,7 +50,7 @@ namespace Scarlett.Services.Power
                     foreach (var process in running) process.Dispose();
                     if (running.Length > 0) return $"{name} is running";
                 }
-                if (helperNeeded && !HelperInstalled) return "Scarlett's power helper is not installed";
+                if (helperNeeded && !HelperInstalled) return "Scarlett's helper is not installed";
             }
             catch (Exception ex)
             {
@@ -127,14 +124,23 @@ namespace Scarlett.Services.Power
         /// The markers go around <see cref="LegionScripts.ChangeScript"/>: one before it for Legion Space, and one at the
         /// start of the Game Bar slot change it runs last.</param>
         /// <param name="others">Run after Legion Space's own change, inside the same rollback (<see cref="LegionScripts.ChangeScript"/>).</param>
-        internal static Task<bool> SetEnabledAsync(bool enabled, string requestPath, LegionModel model, Action<string>? onStep = null, string others = "")
+        /// <param name="fullFanOff">Handing back: full fan speed goes off (Scarlett had turned it on).</param>
+        internal static Task<bool> SetEnabledAsync(bool enabled, LegionModel model, Action<string>? onStep = null, string others = "", bool fullFanOff = false)
         {
-            string helperPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Scarlett", "legion-power.ps1");
-            string user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+            string helperPath = Devices.LegionLink.HelperPath;
+            var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            string user = identity.Name;
+            string sid = identity.User?.Value ?? "";
+            if (!enabled && !LegionScripts.ValidSid(sid))
+            {
+                DebugLogger.Log($"[Power] not handing control to Scarlett: this account's SID '{sid}' isn't a user's");
+                return Task.FromResult(false);
+            }
             DebugLogger.Log($"[Power] {(enabled ? "re-enabling" : "stopping")} Legion Space services (helper for {user} at {helperPath})");
-            string change = LegionScripts.ChangeScript(enabled, user, helperPath,
-                LegionScripts.HelperScript(requestPath, LegionModel.MinWatts, model.MaxWatts),
-                "Step 'widget'; " + ArmouryCrateServices.SlotScript(!enabled, makersWidget: null), others);
+            string helper = enabled ? "" : LegionScripts.HelperScript(new LegionScripts.HelperSettings(
+                Devices.LegionHelperProtocol.PipeName, sid, LegionModel.MinWatts, model.MaxWatts, model.FanCurveFloor));
+            string change = LegionScripts.ChangeScript(enabled, user, helperPath, helper,
+                "Step 'widget'; " + ArmouryCrateServices.SlotScript(!enabled, makersWidget: null), others, fullFanOff);
             return ArmouryCrateServices.RunElevatedAsync($"Step '{(enabled ? "maker-on" : "maker-off")}'\n" + change, onStep);
         }
     }

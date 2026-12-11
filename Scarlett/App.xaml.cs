@@ -74,6 +74,9 @@ namespace Scarlett
 
         protected override async void OnLaunched(LaunchActivatedEventArgs args)
         {
+            // A development theme's token values first (Debug builds with a dev-theme file only; nothing happens for
+            // Scarlett Default), so the resources below and every window are built with them.
+            Layout.Rendering.PackageTokens.ApplyAtStart(DevPreview.Theme);
             // Before any window is built: pages look these keys up while they load. (Here and not in the
             // constructor, where WinUI refuses to hand out the application's resources.)
             Theming.TokenResources.Install(Resources);

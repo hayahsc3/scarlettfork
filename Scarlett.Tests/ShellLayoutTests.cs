@@ -182,15 +182,8 @@ namespace Scarlett.Tests
         [Fact]
         public void APackageWithoutAShellLayoutGetsScarlettDefaults()
         {
-            // The development theme has no shell.json: it inherits Scarlett Default's, as every package inherits the
+            // A package that defines no layout at all gets both of Scarlett Default's, as every package inherits the
             // layouts it doesn't define from its base, and still loads with no problems.
-            var result = ShellLayout.Build(Find(DevId)!, Find);
-            Assert.Empty(result.Problems.Select(p => p.ToString()));
-            Assert.Equal(DevId, result.Theme!.Id);
-            Assert.Equal("scarlett.default/layouts/shell.json", result.Plan!.File);
-            AssertSameArrangement(DefaultShell().Root, result.Plan.Root);
-
-            // A package that defines no layout at all gets both of Scarlett Default's.
             var bare = new MemoryPackageFiles(new Dictionary<string, string>
             {
                 ["manifest.json"] = """{ "schemaVersion": 1, "kind": "theme", "apiVersion": 1, "id": "example.bare", "name": "Bare", "version": "1.0.0", "theme": "theme.json" }""",
@@ -200,7 +193,15 @@ namespace Scarlett.Tests
             Assert.Empty(loaded.Problems.Select(p => p.ToString()));
             Assert.Equal("scarlett.default/layouts/shell.json", loaded.Theme!.Layouts["shell"].File);
             Assert.Equal("scarlett.default/layouts/home.json", loaded.Theme.Layouts["home"].File);
-            Assert.NotNull(ShellLayout.Resolve(loaded).Plan);
+            Assert.True(ShellLayout.IsScarlettDefaults(loaded.Theme));
+            var result = ShellLayout.Resolve(loaded);
+            Assert.Empty(result.Problems.Select(p => p.ToString()));
+            Assert.Equal("scarlett.default/layouts/shell.json", result.Plan!.File);
+            AssertSameArrangement(DefaultShell().Root, result.Plan.Root);
+
+            // The development theme has a frame of its own (DevelopmentShellTests); Scarlett Default's is its own too.
+            Assert.False(ShellLayout.IsScarlettDefaults(ShellLayout.Build(Find(DevId)!, Find).Theme!));
+            Assert.True(ShellLayout.IsScarlettDefaults(ThemeLoader.Load(Find(ThemeLoader.DefaultId)!, Find).Theme!));
         }
 
         [Fact]

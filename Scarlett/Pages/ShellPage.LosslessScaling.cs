@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Scarlett.Controls;
 using Scarlett.Models;
 using Scarlett.Services;
+using Scarlett.Surfaces;
 using Scarlett.Theming;
 using System;
 using System.Collections.Generic;
@@ -41,45 +42,9 @@ namespace Scarlett.Pages
                     Margin = new Thickness(6, 4, 0, 0), Text = L10n.Get("LosslessAndAfmf") });
         }
 
-        /// <summary>What Scarlett last did for the game in front: it can't see whether Lossless Scaling is scaling.</summary>
-        private string LosslessValue(Game game)
-        {
-            var (outcome, toScale) = LosslessScaling.LastFor(game, _gameMenu.GameWindow);
-            return outcome switch
-            {
-                LosslessOutcome.Asked => L10n.Get(toScale ? "LosslessAskedToScale" : "LosslessAskedToStop"),
-                LosslessOutcome.DidNotStart => L10n.Get("LosslessDidNotStart"),
-                LosslessOutcome.NotInFront => L10n.Get("LosslessGameNotInFront"),
-                LosslessOutcome.NoShortcut => L10n.Get("LosslessCantPressShortcut"),
-                LosslessOutcome.AlreadyScaling => L10n.Get("LosslessLooksScaled"),
-                _ => "",
-            };
-        }
+        private string LosslessValue(Game game) => LosslessMenuText.ScaleValue(game, _gameMenu.GameWindow);
 
-        private static string FrameGenLabel(int multiplier) => multiplier > 0 ? $"{multiplier}×" : L10n.Get("Off");
-
-        /// <summary>
-        /// The choice picked with ‹ ›, else the one Scarlett is switching to (shown as the value while it works), else how
-        /// the last switch failed (for a minute), else what Scarlett has on for the game.
-        /// </summary>
-        private string LosslessFrameGenValue(Game game)
-        {
-            if (_lsMenuChoice is int pick) return FrameGenLabel(pick);
-            var status = LosslessScaling.FrameGenStatusFor(game);
-            if (status is { Busy: true }) return FrameGenLabel(status.Target);
-            int active = LosslessScaling.ActiveFrameGen(game, _gameMenu.GameWindow);
-            if (status != null)
-                return status.Problem switch
-                {
-                    LosslessFrameGenProblem.CouldNotClose => L10n.Get("LosslessCouldNotClose"),
-                    LosslessFrameGenProblem.SettingsUnchanged => L10n.Get("LosslessSettingsUnchanged"),
-                    LosslessFrameGenProblem.DidNotStart => L10n.Get("LosslessDidNotStart"),
-                    LosslessFrameGenProblem.NotInFront => L10n.Get("LosslessGameNotInFront"),
-                    LosslessFrameGenProblem.NoShortcut => L10n.Get("LosslessCantPressShortcut"),
-                    _ => FrameGenLabel(active),
-                };
-            return FrameGenLabel(active);
-        }
+        private string LosslessFrameGenValue(Game game) => LosslessMenuText.FrameGenValue(game, _gameMenu.GameWindow, _lsMenuChoice);
 
         /// <summary>
         /// A: the choice picked with ‹ ›, else Off to 2× or any multiplier to Off. Back to the game; Lossless Scaling is
@@ -88,13 +53,13 @@ namespace Scarlett.Pages
         private void MenuLosslessFrameGen(Game game)
         {
             // Toggled from what the row shows: a switch still under way counts as done.
-            int shown = LosslessScaling.FrameGenStatusFor(game) is { Busy: true } busy ? busy.Target : LosslessScaling.ActiveFrameGen(game, _gameMenu.GameWindow);
+            int shown = LosslessMenuText.ShownFrameGen(game, _gameMenu.GameWindow);
             int x = _lsMenuChoice ?? LosslessScalingRules.ToggledFrameGen(shown);
             _lsMenuChoice = null;
             var shortcut = LosslessScaling.Shortcut;
             if (x > 0 && shortcut.Combo == 0)
             {
-                ShowToast(L10n.Format("LosslessShortcutUnsupported0", shortcut.Raw ?? ""), ms: 5000);
+                ShowToast(L10n.Format("LosslessShortcutUnsupported0", shortcut.Raw ?? ""), NoticeKind.Error);
                 return;
             }
             var window = _gameMenu.GameWindow;
@@ -108,7 +73,7 @@ namespace Scarlett.Pages
             var shortcut = LosslessScaling.Shortcut;
             if (shortcut.Combo == 0)
             {
-                ShowToast(L10n.Format("LosslessShortcutUnsupported0", shortcut.Raw ?? ""), ms: 5000);
+                ShowToast(L10n.Format("LosslessShortcutUnsupported0", shortcut.Raw ?? ""), NoticeKind.Error);
                 return;
             }
             var window = _gameMenu.GameWindow;

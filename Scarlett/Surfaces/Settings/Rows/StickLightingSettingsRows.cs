@@ -103,7 +103,8 @@ namespace Scarlett.Surfaces
                 new() { Label = L10n.Get("StickLighting"), Glyph = "\uEA80",
                     Detail = L10n.Get("StickLightingDescription"),
                     Blocked = StickLightingBlocked,
-                    Note = () => d.StickLighting == null ? L10n.Get("StickLightingNotSetYet") : null,
+                    Note = () => d.StickLighting == null ? L10n.Get("StickLightingNotSetYet")
+                        : Services.Devices.Handheld.Current.Lighting?.NoteKey is string note ? L10n.Get(note) : null,
                     IsOn = () => Shown().On,
                     Adjust = _ => Change(lighting => lighting.On = !lighting.On),
                     Preview = () => StickLightingPicture(Shown()) },
@@ -111,7 +112,7 @@ namespace Scarlett.Surfaces
                     Blocked = StickLightingBlocked,
                     // On the controller (Aura), colour cycle and rainbow can only be dimmed by the chip's own level, which
                     // not every Ally honours; through Dynamic Lighting Scarlett dims every effect itself.
-                    Note = () => OffNote() ?? (StickLightingLamps.BrightnessDims(AllyLighting.WritePath, Shown().Effect) ? null : L10n.Get("StickLightingBrightnessByController")),
+                    Note = () => OffNote() ?? (AllyLighting.BrightnessDims(Shown().Effect) ? null : L10n.Get("StickLightingBrightnessByController")),
                     Options = new[] { L10n.Get("StickLightingLow"), L10n.Get("StickLightingMedium"), L10n.Get("StickLightingHigh") },
                     Selected = () => StickLightingReports.Level(Shown()) - 1,
                     Choose = i => Change(lighting => lighting.Brightness = i + 1),

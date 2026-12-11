@@ -3,6 +3,7 @@ using Scarlett.HostApi;
 using Scarlett.Services;
 using Scarlett.Services.Downloads;
 using Scarlett.Services.Library;
+using System;
 using System.Linq;
 
 namespace Scarlett.Surfaces
@@ -23,6 +24,7 @@ namespace Scarlett.Surfaces
             AddRows("library.sources", SettingsViewModel.LibraryId, 0, SourceRows);
             AddRows("library.add", SettingsViewModel.LibraryId, 100, AddingRows);
             AddRows("library.display", SettingsViewModel.LibraryId, 200, DisplayRows);
+            AddRows("library.metadata", SettingsViewModel.LibraryId, 250, MetadataRows);
             AddRows("library.maintenance", SettingsViewModel.LibraryId, 300, MaintenanceRows);
         }
 
@@ -78,6 +80,34 @@ namespace Scarlett.Surfaces
                     Adjust = _ => { d.HideEmulatedCartridges = !d.HideEmulatedCartridges; Saved(nameof(d.HideEmulatedCartridges)); } },
             ];
         }
+
+        /// <summary>
+        /// LaunchBox's games database as a source of descriptions, screenshots and artwork for games no store describes
+        /// (library.metadata): on or off, and downloading it again (the first time too).
+        /// </summary>
+        private PadRow[] MetadataRows()
+        {
+            var d = SettingsStore.Data;
+            return
+            [
+                PadRow.Section(L10n.Get("Metadata")),
+                new() { Label = L10n.Get("LaunchBoxMetadata"), Glyph = "\ue8f1",
+                    Detail = L10n.Get("UseLaunchBoxMetadataForGames"),
+                    IsOn = () => d.LaunchBoxMetadataEnabled,
+                    Adjust = _ =>
+                    {
+                        d.LaunchBoxMetadataEnabled = !d.LaunchBoxMetadataEnabled;
+                        Saved(nameof(d.LaunchBoxMetadataEnabled));
+                        if (d.LaunchBoxMetadataEnabled) GameMetadataService.NotifyLaunchBoxChanged();
+                    } },
+                new() { Label = L10n.Get("UpdateLaunchBoxMetadata"), Glyph = "\ue72c",
+                    Detail = L10n.Get("UpdateLaunchBoxMetadataDescription"),
+                    Invoke = UpdateLaunchBoxMetadata },
+            ];
+        }
+
+        /// <summary>Downloads the database and builds the index, with a toast while it runs (a few minutes) and when done.</summary>
+        private void UpdateLaunchBoxMetadata() => _ = GameMetadataService.UpdateLaunchBoxWithNoticesAsync(Host.ShowToast);
 
         /// <summary>Scanning the sources again, the artwork, the store lists, and where Epic games are installed (library.maintenance).</summary>
         private PadRow[] MaintenanceRows()

@@ -1,0 +1,16 @@
+{
+  "surface": "quick-access",
+  "variants": {
+    "default": {
+      "type": "grid",
+      "rows": ["auto", "*", "auto", "auto"],
+      "focus": { "start": "page" },
+      "children": [
+        { "type": "part", "name": "quickaccess.tabs", "margin": [0, 0, 0, 10] },
+        { "type": "part", "name": "quickaccess.page", "id": "page", "row": 1 },
+        { "type": "part", "name": "quickaccess.fullMenu", "row": 2 },
+        { "type": "part", "name": "quickaccess.foot", "row": 3, "margin": [0, 12, 0, 0] }
+      ]
+    }
+  }
+}

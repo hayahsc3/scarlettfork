@@ -1,0 +1,13 @@
+{
+  "name": "game-carousel-tile",
+  "root": { "type": "layer", "width": 176, "height": 99, "children": [
+    { "type": "image", "field": "art.wide", "radius": "radiusMedium" },
+    { "type": "shape", "id": "shade", "fill": "#99000000", "radius": "radiusMedium", "opacity": 0.6 },
+    { "type": "stack", "alignY": "bottom", "margin": [10, 0, 10, 8], "spacing": 0, "children": [
+      { "type": "text", "id": "title", "field": "title", "size": "label", "weight": "semiBold", "color": "textSecondary", "wrap": "none" },
+      { "type": "text", "field": "badge", "size": "caption", "weight": "bold", "color": "accent", "when": { "field": "badge" } } ] } ] },
+  "states": {
+    "selected": { "duration": "durationFast", "set": { "shade": { "opacity": 0.2 }, "title": { "color": "text" } } },
+    "focused": { "duration": "durationFast", "set": { "title": { "color": "textStrong" } } }
+  }
+}

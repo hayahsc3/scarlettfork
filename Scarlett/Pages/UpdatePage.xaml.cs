@@ -130,7 +130,8 @@ namespace Scarlett.Pages
             var pending = UpdateFlow.Offered(StepIds, _preview ? UpdateFlow.SeenBy(previewFrom) : settings.SeenUpdateSteps, settings.DiscordInviteOff);
             _offered = FeatureSteps.Catalogue.Where(step => pending.Contains(step.Id) && (_preview || step.AppliesHere(_features))).ToList();
             _features.Load(settings, asksEnhancedSleep: false, preview: _preview,
-                asksSleepCompat: _offered.Any(step => step.Id == FeatureSteps.EnhancedSleepCompatId));
+                asksSleepCompat: _offered.Any(step => step.Id == FeatureSteps.EnhancedSleepCompatId),
+                asksLegionSleep: _offered.Any(step => step.Id == FeatureSteps.LegionSleepId));
             _current = "";
             var pages = PageOrder();
             if (pages.Count == 0)
@@ -148,6 +149,8 @@ namespace Scarlett.Pages
             _current = pages[0];
             _showing = true;
             Visibility = Visibility.Visible;
+            // The screen-off set-up's state is read in the background: its page comes or goes once it is known.
+            _features.WatchPanelOff();
             Render();
             if (_input == null)
             {
@@ -167,6 +170,8 @@ namespace Scarlett.Pages
             Visibility = Visibility.Collapsed;
             _input?.Stop();
             StopPreviewSwap();
+            _features.StopWatchingPanelOff();
+            _features.StopWatchingLegionSleep();
             // Leaving unfinished (Scarlett's setup screen taking over, or the screen failing) leaves the saved colors, not
             // ones the Colors page only previewed. Finish has saved them by now.
             _features.PutBackColors();
@@ -413,12 +418,17 @@ namespace Scarlett.Pages
 
         /// <summary>
         /// This version's screen is done, and every step in the catalogue counts as offered, including the ones that
-        /// don't apply to this device, so none comes up after a later update.
+        /// don't apply to this device, so none comes up after a later update. One exception: the screen-off page, while
+        /// nothing is known yet of where its set-up stands (it is read in the background, and this screen can be done
+        /// before the answer is there). It stays unseen then, and is offered after the next update.
         /// </summary>
         private static void RecordSeen(ScarlettSettingsData settings)
         {
             settings.LastSeenVersion = UpdateFlow.Format(UpdateCheck.Installed);
-            settings.SeenUpdateSteps = (settings.SeenUpdateSteps ?? new List<string>()).Union(StepIds).ToList();
+            bool panelOffKnown = true;
+            try { panelOffKnown = Services.Sleep.PanelOffSetup.Known; } catch { }
+            var seen = StepIds.Where(id => panelOffKnown || id != FeatureSteps.PanelOffId);
+            settings.SeenUpdateSteps = (settings.SeenUpdateSteps ?? new List<string>()).Union(seen).ToList();
         }
 
         // ── Controls ────────────────────────────────────────────────────
@@ -435,10 +445,10 @@ namespace Scarlett.Pages
             return button;
         }
 
-        private Button Choice(string label, string? description, bool selected, Action action)
+        private Button Choice(string label, string? description, bool selected, Action action, string? badge = null)
         {
             var column = new StackPanel { Spacing = 4 };
-            column.Children.Add(OnboardingPage.Text(label, TypeRamp.Subtitle, strong: true));
+            column.Children.Add(OnboardingPage.ChoiceTitle(label, badge));
             if (description != null) column.Children.Add(OnboardingPage.Text(description, TypeRamp.Body, Muted));
             var button = MakeButton(column, action);
             button.Padding = new Thickness(13, 7, 13, 7);
@@ -506,7 +516,8 @@ namespace Scarlett.Pages
         Button IFeatureStepHost.AddAction(string label, Action action, bool primary) => AddAction(label, action, primary);
         void IFeatureStepHost.AddBack() => AddBack();
         Button IFeatureStepHost.MakeButton(object content, Action action, bool primary) => MakeButton(content, action, primary);
-        Button IFeatureStepHost.Choice(string label, string? description, bool selected, Action action) => Choice(label, description, selected, action);
+        Button IFeatureStepHost.Choice(string label, string? description, bool selected, Action action, string? badge) =>
+            Choice(label, description, selected, action, badge);
         void IFeatureStepHost.SetHint(string text) => Hint.Text = text;
         void IFeatureStepHost.Next() => Next();
         void IFeatureStepHost.AddCycle(Button button, Action<int> cycle) => _cycles[button] = cycle;

@@ -49,15 +49,25 @@ namespace Scarlett.Services
         public static string? SetFrameGen(bool on) => Change(() => FrameGen(on).Supported, "frame generation");
         public static string? SetSharpening(bool? on, int? sharpness) => Change(() => Sharpening(on, sharpness).Supported, "image sharpening");
         /// <summary>Off (on = false) keeps the driver's last value for the next time it's turned on.</summary>
-        public static string? SetFrameLimit(bool? on, int? fps) => Change(() => FrameRateTarget(on, fps).Supported, "a frame rate limit");
+        /// <remarks>A refused write isn't reported: the limit is applied on its own at every game switch (FrameLimit), not only when asked.</remarks>
+        public static string? SetFrameLimit(bool? on, int? fps) => Change(() => FrameRateTarget(on, fps).Supported, "a frame rate limit", reportRefused: false);
 
-        private static string? Change(Func<bool> apply, string name)
+        /// <summary>
+        /// Set while a change is applied when the driver turns a write down (ADLX_FAIL and the like): the feature reports
+        /// as supported but the driver won't change it. Seen 2026-12-11 on the Legion Go 2 (driver 32.0.23033.5002): AFMF
+        /// reads supported and off, SetEnabled(true) answers ADLX_FAIL from any process, nothing that conflicts is on.
+        /// </summary>
+        private static bool _refused;
+
+        private static string? Change(Func<bool> apply, string name, bool reportRefused = true)
         {
             lock (Gate)
             {
+                _refused = false;
                 bool supported = apply();
                 _cached = null;
-                return supported ? null : $"This device's graphics driver doesn't support {name}";
+                if (!supported) return $"This device's graphics driver doesn't support {name}";
+                return reportRefused && _refused ? $"The graphics driver didn't change {name}. Try it in AMD Software." : null;
             }
         }
 
@@ -242,7 +252,10 @@ namespace Scarlett.Services
             finally { Release(frtc); Release(gpu); Release(list); Release(svc); }
         }
 
-        private static void Log(string what, int result) =>
+        private static void Log(string what, int result)
+        {
+            if (!Ok(result)) _refused = true;
             DebugLogger.Log(Ok(result) ? $"[AMD] {what} set" : $"[AMD] setting {what} failed ({result})");
+        }
     }
 }

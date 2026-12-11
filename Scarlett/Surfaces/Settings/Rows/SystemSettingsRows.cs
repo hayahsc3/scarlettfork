@@ -13,8 +13,9 @@ using Windows.ApplicationModel;
 namespace Scarlett.Surfaces
 {
     /// <summary>
-    /// Settings → System: the colours, then the device (its profile, the language, sizes and layouts, how Scarlett starts
-    /// and how to leave it), a group of rows each; stick lighting follows them (<see cref="StickLightingSettingsRows"/>).
+    /// Settings → System: the colours, then the device (its profile, the language, sizes and layouts, the power button
+    /// light where Scarlett can switch it, how Scarlett starts and how to leave it), a group of rows each; stick lighting
+    /// follows them (<see cref="StickLightingSettingsRows"/>).
     /// The Language page opens inside Settings.
     /// </summary>
     internal sealed class SystemSettingsRows : SettingsRowsBase
@@ -24,6 +25,8 @@ namespace Scarlett.Surfaces
         /// <summary>Scarlett's startup task on a living-room PC, once looked up (<see cref="FindStartupTaskAsync"/>).</summary>
         private StartupTask? _livingRoomStartup;
         private bool _changingStartup;
+        /// <summary>The power button light's changes refresh Settings (subscribed once, at the first build with the row).</summary>
+        private bool _watchingPowerLight;
 
         public SystemSettingsRows(SettingsRowsContext context, LivingRoomPanels livingRoom) : base(context) => _livingRoom = livingRoom;
 
@@ -121,12 +124,40 @@ namespace Scarlett.Surfaces
                     Value = () => XboxMode.IsScarlettHomeApp ? L10n.Get("Yes") : L10n.Get("No") },
                 DesktopModeRow(),
             };
+            // Before the desktop mode row, which stays last of the device's own.
+            if (PowerLightRow() is { } powerLight) rows.Insert(rows.Count - 1, powerLight);
             // The living-room Quick Settings page, opened from here too.
             if (DeviceProfile.IsLivingRoom)
                 rows.Add(new() { Label = L10n.Get("LauncherDisplay"), Glyph = "", OpensPage = true,
                     Detail = L10n.Get("ChooseWhichDisplayScarlettOpensOn"),
                     Value = _livingRoom.LauncherDisplayName, Invoke = _livingRoom.OpenLauncherDisplays });
             return rows.ToArray();
+        }
+
+        /// <summary>
+        /// The power button light on or off, where the device has one Scarlett can switch (a Legion Go's): the switch shows
+        /// what the light reads. Hidden once the firmware says it has no such light; blocked while Scarlett doesn't control
+        /// the device or its helper is an older one (choosing Scarlett again renews it).
+        /// </summary>
+        private PadRow? PowerLightRow()
+        {
+            if (Services.Devices.Handheld.Current.PowerLight is not { Absent: false } light) return null;
+            if (!_watchingPowerLight)
+            {
+                _watchingPowerLight = true;
+                // The light is read off the UI thread: the row follows while Settings is open.
+                var ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                light.Changed += () => ui?.TryEnqueue(() => Settings.Refresh());
+            }
+            return new PadRow
+            {
+                Label = L10n.Get("PowerButtonLight"), Glyph = "\uE7E8",
+                Detail = L10n.Get("PowerButtonLightDescription"),
+                IsOn = () => light.On,
+                Blocked = () => light.UnavailableReasonKey is { } reason ? L10n.Get(reason) : null,
+                Note = () => light.NoteKey is { } note ? L10n.Get(note) : null,
+                Adjust = _ => { if (light.Available) light.Set(!light.On); },
+            };
         }
 
         /// <summary>
@@ -206,7 +237,7 @@ namespace Scarlett.Surfaces
         {
             if (!string.Equals(tag, AppLanguage.Override, StringComparison.OrdinalIgnoreCase) && !AppLanguage.Set(tag))
             {
-                Host.ShowToast(L10n.Get("LanguageNotChanged"));
+                Host.ShowToast(L10n.Get("LanguageNotChanged"), NoticeKind.Error);
                 return;
             }
             page.Back?.Invoke();

@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Scarlett.Controls"
     xmlns:t="using:Scarlett.Theming"
+    xmlns:s="using:Scarlett.Services"
     IsTabStop="True"
     RequestedTheme="Dark">
 
@@ -64,14 +65,7 @@
                     <Grid x:Name="HeroHost" VerticalAlignment="Top">
                         <Image x:Name="HeroA" Stretch="UniformToFill" VerticalAlignment="Top" Opacity="0"/>
                         <Image x:Name="HeroB" Stretch="UniformToFill" VerticalAlignment="Top" Opacity="0"/>
-                        <Rectangle>
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                                    <GradientStop Color="{x:Bind t:Palette.Background}" Offset="0"/>
-                                    <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 0)}" Offset="0.6"/>
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
+                        <Rectangle Fill="{x:Bind s:BannerFit.Fade()}"/>
                     </Grid>
                     <Rectangle>
                         <Rectangle.Fill>
@@ -144,13 +138,13 @@
                     <StackPanel x:Name="HeroButtons" Orientation="Horizontal" Spacing="12">
                         <Border x:Name="PlayButton" Height="46" Padding="20,0" CornerRadius="{x:Bind t:Shape.CornerMedium}" BorderThickness="{x:Bind t:Shape.FocusRingThickness}" BorderBrush="Transparent">
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                <Border Style="{StaticResource RoundGlyph}" BorderBrush="{x:Bind t:Palette.Paint(t:Palette.Background)}"><TextBlock x:Name="PlayGlyph" Text="A" Style="{StaticResource GlyphText}" Foreground="{x:Bind t:Palette.Paint(t:Palette.Background)}"/></Border>
+                                <Border x:Name="PlayGlyphHost" Style="{StaticResource RoundGlyph}" BorderBrush="{x:Bind t:Palette.Paint(t:Palette.Background)}"><TextBlock x:Name="PlayGlyph" Text="A" Style="{StaticResource GlyphText}" Foreground="{x:Bind t:Palette.Paint(t:Palette.Background)}"/></Border>
                                 <TextBlock x:Name="PlayLabel" x:Uid="ShellPagePlayLabel" FontWeight="{x:Bind t:TypeRamp.Bold}" FontSize="{x:Bind t:TypeRamp.BodyLarge}" Foreground="{x:Bind t:Palette.Paint(t:Palette.Background)}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                         <Border x:Name="OptionsButton" Height="46" Padding="18,0" CornerRadius="{x:Bind t:Shape.CornerMedium}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}" BorderThickness="{x:Bind t:Shape.FocusRingThickness}" BorderBrush="Transparent" Tapped="OptionsButton_Tapped">
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                <Border Style="{StaticResource RoundGlyph}"><FontIcon Glyph="&#xE700;" FontSize="{x:Bind t:TypeRamp.Caption}"/></Border>
+                                <Border x:Name="OptionsGlyphHost" Style="{StaticResource RoundGlyph}"><FontIcon x:Name="OptionsGlyph" Glyph="&#xE700;" FontSize="{x:Bind t:TypeRamp.Caption}"/></Border>
                                 <TextBlock x:Uid="ShellPageOptions" FontWeight="{x:Bind t:TypeRamp.SemiBold}" FontSize="{x:Bind t:TypeRamp.BodyLarge}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
@@ -193,15 +187,16 @@
                 </Grid>
 
                 <!-- ── Library ─────────────────────────────────────────────── -->
-                <Grid x:Name="LibraryView" Margin="48,80,48,52" ColumnSpacing="32">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="190"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="6">
+                <!-- The Library's parts and controls. Where each one goes (its container, cell, margin, alignment and size there)
+                     comes from Scarlett Default's layout, Themes/scarlett.default/layouts/library.json: at start-up the shell moves
+                     them out of here into the tree built from it (Layout/Rendering/SurfaceArrangement.cs). Each keeps its own look
+                     here; the view keeps its margins. -->
+                <Grid x:Name="LibraryView" Margin="48,80,48,52">
+                    <!-- rail: LT RT Section, then the sections with the indicator that glides to the picked one -->
+                    <StackPanel x:Name="LibRailPanel" Spacing="6">
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
-                            <Border Style="{StaticResource PillGlyph}"><TextBlock Text="LT" Style="{StaticResource GlyphText}"/></Border>
-                            <Border Style="{StaticResource PillGlyph}"><TextBlock Text="RT" Style="{StaticResource GlyphText}"/></Border>
+                            <Border Style="{StaticResource PillGlyph}"><TextBlock x:Name="RailLt" Text="LT" Style="{StaticResource GlyphText}"/></Border>
+                            <Border Style="{StaticResource PillGlyph}"><TextBlock x:Name="RailRt" Text="RT" Style="{StaticResource GlyphText}"/></Border>
                             <TextBlock x:Uid="ShellPageSection" Style="{StaticResource HintText}" FontSize="{x:Bind t:TypeRamp.Label}" Margin="4,0,0,0"/>
                         </StackPanel>
                         <Grid>
@@ -211,122 +206,83 @@
                             <StackPanel x:Name="LibRail"/>
                         </Grid>
                     </StackPanel>
-                    <Grid Grid.Column="1" RowSpacing="10">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <Grid Padding="6,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="2*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="LibCountText" Style="{StaticResource HintText}" TextTrimming="CharacterEllipsis"/>
-                            <controls:CatalogSearchBar x:Name="LibrarySearch" Grid.Column="1" MaxWidth="420" Margin="12,0" Placeholder="Search library"/>
-                            <StackPanel x:Name="SortHint" Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Background="Transparent">
-                                <Border Style="{StaticResource RoundGlyph}"><TextBlock Text="X" Style="{StaticResource GlyphText}"/></Border>
-                                <TextBlock x:Name="SortText" Style="{StaticResource HintText}"/>
-                            </StackPanel>
-                        </Grid>
-                        <controls:CoverGrid x:Name="LibGrid" Grid.Row="1"/>
-                        <!-- Downloads: the active download as a large card, then the queue -->
-                        <ScrollViewer x:Name="DownloadsScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Hidden">
-                            <StackPanel x:Name="DownloadsList" Spacing="10" Padding="6,4,6,24"/>
-                        </ScrollViewer>
-                    </Grid>
+                    <!-- library.count -->
+                    <TextBlock x:Name="LibCountText" Style="{StaticResource HintText}" TextTrimming="CharacterEllipsis"/>
+                    <!-- searchBar -->
+                    <controls:CatalogSearchBar x:Name="LibrarySearch" Placeholder="Search library"/>
+                    <!-- library.sort: X Sort and filter -->
+                    <StackPanel x:Name="SortHint" Orientation="Horizontal" Spacing="8" Background="Transparent">
+                        <Border x:Name="SortGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="SortGlyph" Text="X" Style="{StaticResource GlyphText}"/></Border>
+                        <TextBlock x:Name="SortText" Style="{StaticResource HintText}"/>
+                    </StackPanel>
+                    <!-- coverGrid -->
+                    <controls:CoverGrid x:Name="LibGrid"/>
+                    <!-- library.downloads: the active download as a large card, then the queue, in the grid's place -->
+                    <ScrollViewer x:Name="DownloadsScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Hidden">
+                        <StackPanel x:Name="DownloadsList" Spacing="10" Padding="6,4,6,24"/>
+                    </ScrollViewer>
                 </Grid>
 
                 <!-- ── Game Pass ───────────────────────────────────────────── -->
-                <Grid x:Name="GamePassView" Margin="32,76,32,52" RowSpacing="10">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="44"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <Grid ColumnSpacing="18">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="360"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <TextBlock x:Uid="GamePassPageHeader" FontSize="{x:Bind t:TypeRamp.TitleSmall}" FontWeight="{x:Bind t:TypeRamp.Bold}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="GpCountText" Style="{StaticResource HintText}"/>
-                        </StackPanel>
-                        <StackPanel x:Name="GpAllGames" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Background="Transparent">
-                            <Border Style="{StaticResource RoundGlyph}"><TextBlock Text="X" Style="{StaticResource GlyphText}"/></Border>
-                            <TextBlock x:Uid="ShellPageAllGames" Style="{StaticResource HintText}"/>
-                        </StackPanel>
-                        <controls:CatalogSearchBar x:Name="GamePassSearch" Grid.Column="2" Width="360"/>
-                    </Grid>
-                    <controls:ShelfView x:Name="GpShelves" Grid.Row="1"/>
-                    <controls:CoverGrid x:Name="GpSearchResults" Grid.Row="1" Visibility="Collapsed"/>
-                    <StackPanel x:Name="GpLoading" Grid.ColumnSpan="2" Grid.RowSpan="2" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Visibility="Collapsed" IsHitTestVisible="False">
+                <!-- Game Pass's parts and controls. Where each one goes (its container, cell, alignment and size there) comes from
+                     Scarlett Default's layout, Themes/scarlett.default/layouts/game-pass.json: at start-up the shell moves them out
+                     of here into the tree built from it (Layout/Rendering/SurfaceArrangement.cs). Each keeps its own look here; the
+                     view keeps its margins. -->
+                <Grid x:Name="GamePassView" Margin="32,76,32,52">
+                    <!-- gamepass.title -->
+                    <TextBlock x:Name="GpTitleText" x:Uid="GamePassPageHeader" FontSize="{x:Bind t:TypeRamp.TitleSmall}" FontWeight="{x:Bind t:TypeRamp.Bold}"/>
+                    <!-- gamepass.count -->
+                    <TextBlock x:Name="GpCountText" Style="{StaticResource HintText}"/>
+                    <!-- gamepass.allGames: X All games -->
+                    <StackPanel x:Name="GpAllGames" Orientation="Horizontal" Spacing="8" Background="Transparent">
+                        <Border x:Name="GpAllGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="GpAllGlyph" Text="X" Style="{StaticResource GlyphText}"/></Border>
+                        <TextBlock x:Uid="ShellPageAllGames" Style="{StaticResource HintText}"/>
+                    </StackPanel>
+                    <!-- searchBar -->
+                    <controls:CatalogSearchBar x:Name="GamePassSearch"/>
+                    <!-- shelves -->
+                    <controls:ShelfView x:Name="GpShelves"/>
+                    <!-- gamepass.results: the search results, in the shelves' place -->
+                    <controls:CoverGrid x:Name="GpSearchResults" Visibility="Collapsed"/>
+                    <!-- gamepass.loading: the spinner over the whole tab while the catalog loads -->
+                    <StackPanel x:Name="GpLoading" Spacing="16" Visibility="Collapsed" IsHitTestVisible="False">
                         <ProgressRing x:Name="GpLoadingSpinner" Width="44" Height="44" Foreground="{x:Bind t:Palette.Paint(t:Palette.Text)}"/>
                         <TextBlock x:Name="GpLoadingText" x:Uid="ShellPageGpLoadingText" FontSize="{x:Bind t:TypeRamp.Subtitle}" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
 
                 <!-- ── Store ───────────────────────────────────────────────── -->
-                <Grid x:Name="StoreView" Margin="32,76,32,52" ColumnSpacing="0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="0"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="6" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
-                            <Border Style="{StaticResource PillGlyph}"><TextBlock Text="LT" Style="{StaticResource GlyphText}"/></Border>
-                            <Border Style="{StaticResource PillGlyph}"><TextBlock Text="RT" Style="{StaticResource GlyphText}"/></Border>
-                            <TextBlock x:Uid="ShellPageStore" Style="{StaticResource HintText}" FontSize="{x:Bind t:TypeRamp.Label}" Margin="4,0,0,0"/>
-                        </StackPanel>
-                        <Grid>
-                            <Border x:Name="StoreRailIndicator" Height="42" VerticalAlignment="Top" CornerRadius="{x:Bind t:Shape.CornerMedium}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}">
-                                <Rectangle Width="3" Margin="0,9" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5" Fill="{x:Bind t:Palette.Paint(t:Palette.OverlayLight)}"/>
-                            </Border>
-                            <StackPanel x:Name="StoreRail"/>
-                        </Grid>
-                    </StackPanel>
-                    <Grid Grid.Column="1" RowSpacing="10">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="44"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <Grid ColumnSpacing="18">
+                <!-- The Store's parts and controls. Where each one goes (its container, cell, alignment and size there) comes from
+                     Scarlett Default's layout, Themes/scarlett.default/layouts/store.json: at start-up the shell moves them out of
+                     here into the tree built from it (Layout/Rendering/SurfaceArrangement.cs). Each keeps its own look here; the
+                     view keeps its margins. -->
+                <Grid x:Name="StoreView" Margin="32,76,32,52">
+                    <!-- store.title -->
+                    <TextBlock x:Name="StoreHeaderTitle" FontSize="{x:Bind t:TypeRamp.Title}" FontWeight="{x:Bind t:TypeRamp.DisplayWeight}"/>
+                    <!-- store.status: what the search is doing, or what the Store is, on the title's baseline -->
+                    <TextBlock x:Name="StoreInfoText" Style="{StaticResource HintText}" TextTrimming="CharacterEllipsis"/>
+                    <!-- searchBar: the Store's own box in a frame -->
+                    <Border x:Name="StoreSearchFrame" Height="44" CornerRadius="{x:Bind t:Shape.PillCorner(44)}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}"
+                            BorderThickness="{x:Bind t:Shape.FocusRingThickness}" BorderBrush="Transparent">
+                        <Grid ColumnSpacing="8" Padding="14,0,6,0">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="360"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="StoreHeaderTitle" FontSize="{x:Bind t:TypeRamp.Title}" FontWeight="{x:Bind t:TypeRamp.DisplayWeight}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="StoreInfoText" Grid.Column="1" Style="{StaticResource HintText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
-                            </Grid>
-                            <Border x:Name="StoreSearchFrame" Grid.Column="1" Width="360" Height="44" CornerRadius="{x:Bind t:Shape.PillCorner(44)}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}"
-                                    BorderThickness="{x:Bind t:Shape.FocusRingThickness}" BorderBrush="Transparent">
-                                <Grid ColumnSpacing="8" Padding="14,0,6,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE721;" FontSize="{x:Bind t:TypeRamp.Subtitle}" Foreground="{StaticResource Muted}"/>
-                                    <TextBox x:Name="StoreSearchBox" Grid.Column="1" x:Uid="ShellPageStoreSearchBox" FontSize="{x:Bind t:TypeRamp.Subtitle}"
-                                             BorderThickness="0" Background="Transparent" VerticalAlignment="Center" IsSpellCheckEnabled="False"/>
-                                    <Border x:Name="StoreSearchGlyph" Grid.Column="2" Style="{StaticResource RoundGlyph}" VerticalAlignment="Center">
-                                        <TextBlock Text="Y" Style="{StaticResource GlyphText}"/>
-                                    </Border>
-                                </Grid>
+                            <FontIcon Glyph="&#xE721;" FontSize="{x:Bind t:TypeRamp.Subtitle}" Foreground="{StaticResource Muted}"/>
+                            <TextBox x:Name="StoreSearchBox" Grid.Column="1" x:Uid="ShellPageStoreSearchBox" FontSize="{x:Bind t:TypeRamp.Subtitle}"
+                                     BorderThickness="0" Background="Transparent" VerticalAlignment="Center" IsSpellCheckEnabled="False"/>
+                            <Border x:Name="StoreSearchGlyph" Grid.Column="2" Style="{StaticResource RoundGlyph}" VerticalAlignment="Center">
+                                <TextBlock x:Name="StoreSearchGlyphText" Text="Y" Style="{StaticResource GlyphText}"/>
                             </Border>
                         </Grid>
-                        <controls:ShelfView x:Name="StoreShelves" Grid.Row="1"/>
-                    </Grid>
+                    </Border>
+                    <!-- shelves -->
+                    <controls:ShelfView x:Name="StoreShelves"/>
                 </Grid>
 
-                <!-- ── Friends (built in ShellPage.Friends.cs) ─────────────── -->
+                <!-- ── Friends (built in FriendsSurface, arranged from layouts/friends.json) ── -->
                 <Grid x:Name="FriendsView" Margin="48,80,48,52"/>
 
                 <!-- Over the tabs' views, under everything else: takes the touches while one tab fades into another. -->
@@ -343,14 +299,14 @@
             </StackPanel>
             <!-- tabStrip: LB, the tabs' icons and RB -->
             <StackPanel x:Name="HeaderTabs" Orientation="Horizontal" Spacing="22">
-                <Border Style="{StaticResource PillGlyph}" Tapped="PrevTab_Tapped"><TextBlock Text="LB" Style="{StaticResource GlyphText}"/></Border>
+                <Border Style="{StaticResource PillGlyph}" Tapped="PrevTab_Tapped"><TextBlock x:Name="TabLb" Text="LB" Style="{StaticResource GlyphText}"/></Border>
                 <!-- The tabs' icons (built in ShellPage.xaml.cs), with a dot under the current one (TabDot). The dot hangs
                      below the icons without taking room, so LB and RB stay level with them. -->
                 <Grid x:Name="TabStripHost">
                     <StackPanel x:Name="TabStrip" Orientation="Horizontal" Spacing="18"/>
                     <Canvas x:Name="TabDotHost" Height="6" VerticalAlignment="Bottom" Margin="0,0,0,-6" IsHitTestVisible="False"/>
                 </Grid>
-                <Border Style="{StaticResource PillGlyph}" Tapped="NextTab_Tapped"><TextBlock Text="RB" Style="{StaticResource GlyphText}"/></Border>
+                <Border Style="{StaticResource PillGlyph}" Tapped="NextTab_Tapped"><TextBlock x:Name="TabRb" Text="RB" Style="{StaticResource GlyphText}"/></Border>
             </StackPanel>
             <!-- shell.downloads -->
             <Border x:Name="DownloadIndicator" Height="36" Padding="12,0" CornerRadius="{x:Bind t:Shape.PillCorner(36)}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 26)}" BorderThickness="{x:Bind t:Shape.FocusRingThickness}" BorderBrush="Transparent"
@@ -360,10 +316,13 @@
                     <TextBlock x:Name="DownloadIndicatorText" FontSize="{x:Bind t:TypeRamp.Body}" FontWeight="{x:Bind t:TypeRamp.Medium}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
-            <!-- statusArea: the battery -->
-            <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="6">
-                <FontIcon x:Name="BatteryIcon" Glyph="&#xEBA7;" FontSize="{x:Bind t:TypeRamp.Subtitle}"/>
-                <TextBlock x:Name="BatteryText" FontSize="{x:Bind t:TypeRamp.Body}" FontWeight="{x:Bind t:TypeRamp.Medium}" VerticalAlignment="Center"/>
+            <!-- statusArea: the network and the battery (left out on a PC without one) -->
+            <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="16">
+                <controls:NetworkIndicator/>
+                <StackPanel x:Name="BatteryReading" Orientation="Horizontal" Spacing="6">
+                    <FontIcon x:Name="BatteryIcon" Glyph="&#xEBA7;" FontSize="{x:Bind t:TypeRamp.Subtitle}"/>
+                    <TextBlock x:Name="BatteryText" FontSize="{x:Bind t:TypeRamp.Body}" FontWeight="{x:Bind t:TypeRamp.Medium}" VerticalAlignment="Center"/>
+                </StackPanel>
             </StackPanel>
             <!-- clock -->
             <TextBlock x:Name="ClockText" FontSize="{x:Bind t:TypeRamp.Body}" FontWeight="{x:Bind t:TypeRamp.Medium}"/>
@@ -383,37 +342,48 @@
         </Grid>
 
         <!-- ── Game page: one page for every game (play / install / buy / download / loading, Surfaces/GamePage/GamePageSurface.cs) ── -->
+        <!-- Its parts, each with its own look. Where each goes (Back at the top left, the title block, the buttons and the
+             download below it, the loading screen at the bottom left, the description and the media along the bottom, the
+             hints at the bottom right) is Scarlett Default's layouts/game-page.json, drawn into GamePageOverlay when the
+             shell is built (Layout/GamePageLayout.cs). -->
         <Grid x:Name="GamePageOverlay" Background="{x:Bind t:Palette.Paint(t:Palette.Background)}" Opacity="0" IsHitTestVisible="False" RequestedTheme="Dark">
-            <Image x:Name="GpArt" Stretch="UniformToFill"/>
-            <Rectangle>
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 240)}" Offset="0"/>
-                        <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 179)}" Offset="0.42"/>
-                        <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 38)}" Offset="1"/>
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-            <Rectangle>
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                        <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 247)}" Offset="0"/>
-                        <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 0)}" Offset="0.5"/>
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
+            <!-- The art and its two scrims, one part (Layout/GamePageLayout.cs). The art is a banner across the top as on Home
+                 (its height: Services/BannerFit.cs), fading into the page below. -->
+            <Grid x:Name="GpArtLayer">
+                <Grid x:Name="GpArtHost" VerticalAlignment="Top">
+                    <Image x:Name="GpArt" Stretch="UniformToFill" VerticalAlignment="Top"/>
+                    <Rectangle Fill="{x:Bind s:BannerFit.Fade()}"/>
+                </Grid>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 240)}" Offset="0"/>
+                            <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 179)}" Offset="0.42"/>
+                            <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 38)}" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
+                            <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 247)}" Offset="0"/>
+                            <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 0)}" Offset="0.5"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+            </Grid>
 
             <!-- Back -->
-            <Border x:Name="GpBack" Height="36" Padding="12,0" CornerRadius="{x:Bind t:Shape.CornerLarge}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.Shade, 140)}" Margin="56,26,0,0"
-                    HorizontalAlignment="Left" VerticalAlignment="Top" BorderThickness="2" BorderBrush="Transparent">
+            <Border x:Name="GpBack" Height="36" Padding="12,0" CornerRadius="{x:Bind t:Shape.CornerLarge}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.Shade, 140)}"
+                    BorderThickness="2" BorderBrush="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Border Style="{StaticResource RoundGlyph}"><TextBlock Text="B" Style="{StaticResource GlyphText}"/></Border>
+                    <Border x:Name="GpBackGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="GpBackGlyph" Text="B" Style="{StaticResource GlyphText}"/></Border>
                     <TextBlock x:Name="GpBackText" FontSize="{x:Bind t:TypeRamp.BodySmall}" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
                 </StackPanel>
             </Border>
 
             <!-- Title block -->
-            <StackPanel x:Name="GpTitleBlock" Margin="72,100,0,0" Width="680" HorizontalAlignment="Left" VerticalAlignment="Top" Spacing="12">
+            <StackPanel x:Name="GpTitleBlock" Spacing="12">
                 <StackPanel x:Name="GpChips" Orientation="Horizontal" Spacing="8"/>
                 <Grid MinHeight="64">
                     <Image x:Name="GpLogo" MaxWidth="460" MaxHeight="130" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed"/>
@@ -423,7 +393,7 @@
             </StackPanel>
 
             <!-- Main actions: one main button, the store picker, more -->
-            <StackPanel x:Name="GpActions" Orientation="Horizontal" Spacing="12" Margin="72,352,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <StackPanel x:Name="GpActions" Orientation="Horizontal" Spacing="12">
                 <Border x:Name="GpPrimary" Height="54" Padding="24,0" CornerRadius="{x:Bind t:Shape.CornerLarge}" BorderThickness="{x:Bind t:Shape.FocusRingThicknessLarge}" BorderBrush="Transparent">
                     <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                         <Border x:Name="GpPrimaryGlyph" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="GpPrimaryGlyphText" Text="A" Style="{StaticResource GlyphText}"/></Border>
@@ -443,7 +413,7 @@
             </StackPanel>
 
             <!-- Downloading: progress replaces the main button -->
-            <StackPanel x:Name="GpDownload" Margin="72,340,0,0" Width="580" HorizontalAlignment="Left" VerticalAlignment="Top" Spacing="12" Visibility="Collapsed">
+            <StackPanel x:Name="GpDownload" Spacing="12" Visibility="Collapsed">
                 <Grid>
                     <TextBlock x:Name="GpDlTitle" FontSize="{x:Bind t:TypeRamp.BodyLarge}" FontWeight="{x:Bind t:TypeRamp.Bold}"/>
                     <TextBlock x:Name="GpDlDetail" FontSize="{x:Bind t:TypeRamp.BodyLarge}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right"/>
@@ -452,24 +422,25 @@
                 <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
                     <Border x:Name="GpDlPause" Height="44" Padding="18,0" CornerRadius="{x:Bind t:Shape.CornerLarge}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}" BorderThickness="{x:Bind t:Shape.FocusRingThicknessLarge}" BorderBrush="Transparent">
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <Border Style="{StaticResource RoundGlyph}"><TextBlock Text="A" Style="{StaticResource GlyphText}"/></Border>
+                            <Border x:Name="GpDlPauseGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="GpDlPauseGlyph" Text="A" Style="{StaticResource GlyphText}"/></Border>
                             <TextBlock x:Name="GpDlPauseText" FontWeight="{x:Bind t:TypeRamp.SemiBold}" FontSize="{x:Bind t:TypeRamp.BodyLarge}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
                     <Border x:Name="GpDlCancel" Height="44" Padding="18,0" CornerRadius="{x:Bind t:Shape.CornerLarge}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}" BorderThickness="{x:Bind t:Shape.FocusRingThicknessLarge}" BorderBrush="Transparent">
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <Border Style="{StaticResource RoundGlyph}"><TextBlock Text="X" Style="{StaticResource GlyphText}"/></Border>
+                            <Border x:Name="GpDlCancelGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="GpDlCancelGlyph" Text="X" Style="{StaticResource GlyphText}"/></Border>
                             <TextBlock x:Uid="ShellPageCancel" FontWeight="{x:Bind t:TypeRamp.SemiBold}" FontSize="{x:Bind t:TypeRamp.BodyLarge}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
             </StackPanel>
 
-            <!-- Launching: the page becomes the loading screen -->
-            <StackPanel x:Name="GpLaunch" Margin="72,0,72,76" Width="660" HorizontalAlignment="Left" VerticalAlignment="Bottom" Spacing="12" Visibility="Collapsed">
+            <!-- Launching: the page becomes the loading screen. Its stage, bar, prompt and hint go where Scarlett Default's
+                 layouts/launch.json puts them, drawn into GpLaunch (Layout/LaunchLayout.cs). -->
+            <Grid x:Name="GpLaunch" Visibility="Collapsed">
                 <TextBlock x:Name="GpStageText" FontSize="{x:Bind t:TypeRamp.TitleSmall}" FontWeight="{x:Bind t:TypeRamp.Bold}"/>
                 <ProgressBar x:Name="GpStageBar" Height="6" Minimum="0" Maximum="1" Foreground="{x:Bind t:Palette.Paint(t:Palette.OverlayLight)}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 51)}"/>
-                <Border x:Name="GpPromptCard" Visibility="Collapsed" Margin="0,8,0,0" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.Surface, 242)}" CornerRadius="{x:Bind t:Shape.CornerXL}" Padding="22,18"
+                <Border x:Name="GpPromptCard" Visibility="Collapsed" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.Surface, 242)}" CornerRadius="{x:Bind t:Shape.CornerXL}" Padding="22,18"
                         BorderBrush="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 51)}" BorderThickness="1">
                     <StackPanel Spacing="10">
                         <TextBlock x:Name="GpPromptOwner" FontSize="{x:Bind t:TypeRamp.BodySmall}" Foreground="{StaticResource Muted}"/>
@@ -479,46 +450,45 @@
                     </StackPanel>
                 </Border>
                 <TextBlock x:Name="GpHint" FontSize="{x:Bind t:TypeRamp.BodySmall}" Foreground="{StaticResource Muted}" Visibility="Collapsed" TextWrapping="WrapWholeWords"/>
-            </StackPanel>
-
-            <!-- About + media -->
-            <Grid x:Name="GpDetails" Margin="72,0,56,56" VerticalAlignment="Bottom" ColumnSpacing="40">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="460"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Spacing="8">
-                    <TextBlock x:Uid="ShellPageABOUT" FontSize="{x:Bind t:TypeRamp.Label}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" CharacterSpacing="{x:Bind t:TypeRamp.OverlineSpacing}" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextTertiary)}"/>
-                    <Border x:Name="GpDescFrame" Height="118" CornerRadius="{x:Bind t:Shape.CornerMedium}" BorderThickness="{x:Bind t:Shape.FocusRingThickness}" BorderBrush="Transparent" Padding="8,4">
-                        <ScrollViewer x:Name="GpDescScroll" VerticalScrollBarVisibility="Hidden">
-                            <TextBlock x:Name="GpDesc" FontSize="{x:Bind t:TypeRamp.Body}" TextWrapping="WrapWholeWords" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextBody)}" LineHeight="21"/>
-                        </ScrollViewer>
-                    </Border>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Bottom">
-                    <TextBlock x:Name="GpMediaLabel" x:Uid="ShellPageGpMediaLabel" FontSize="{x:Bind t:TypeRamp.Label}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" CharacterSpacing="{x:Bind t:TypeRamp.OverlineSpacing}" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextTertiary)}"/>
-                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled">
-                        <StackPanel x:Name="GpMedia" Orientation="Horizontal" Spacing="10" Padding="2,4"/>
-                    </ScrollViewer>
-                </StackPanel>
             </Grid>
 
+            <!-- About -->
+            <StackPanel x:Name="GpAbout" Spacing="8">
+                <TextBlock x:Uid="ShellPageABOUT" FontSize="{x:Bind t:TypeRamp.Label}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" CharacterSpacing="{x:Bind t:TypeRamp.OverlineSpacing}" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextTertiary)}"/>
+                <Border x:Name="GpDescFrame" Height="118" CornerRadius="{x:Bind t:Shape.CornerMedium}" BorderThickness="{x:Bind t:Shape.FocusRingThickness}" BorderBrush="Transparent" Padding="8,4">
+                    <ScrollViewer x:Name="GpDescScroll" VerticalScrollBarVisibility="Hidden">
+                        <TextBlock x:Name="GpDesc" FontSize="{x:Bind t:TypeRamp.Body}" TextWrapping="WrapWholeWords" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextBody)}" LineHeight="21"/>
+                    </ScrollViewer>
+                </Border>
+            </StackPanel>
+
+            <!-- Screenshots and trailers -->
+            <StackPanel x:Name="GpMediaBlock" Spacing="8">
+                <TextBlock x:Name="GpMediaLabel" x:Uid="ShellPageGpMediaLabel" FontSize="{x:Bind t:TypeRamp.Label}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" CharacterSpacing="{x:Bind t:TypeRamp.OverlineSpacing}" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextTertiary)}"/>
+                <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled">
+                    <StackPanel x:Name="GpMedia" Orientation="Horizontal" Spacing="10" Padding="2,4"/>
+                </ScrollViewer>
+            </StackPanel>
+
             <!-- Footer hints -->
-            <StackPanel x:Name="GpHints" Orientation="Horizontal" Spacing="20" Margin="0,0,56,16" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+            <StackPanel x:Name="GpHints" Orientation="Horizontal" Spacing="20"/>
         </Grid>
 
-        <!-- Full-screen screenshot / trailer viewer (Surfaces/GamePage/MediaViewerSurface.cs) -->
+        <!-- Full-screen screenshot / trailer viewer (Surfaces/GamePage/MediaViewerSurface.cs). Where its stage and its hints
+             go is Scarlett Default's layouts/media-viewer.json (Layout/MediaViewerLayout.cs). -->
         <Grid x:Name="MediaViewer" Background="{x:Bind t:Palette.Paint(t:Palette.Black)}" Opacity="0" IsHitTestVisible="False">
-            <Image x:Name="MediaImage" Stretch="Uniform"/>
-            <!-- The video player is created on demand (see MediaViewerSurface.ShowMediaItem) -->
-            <Grid x:Name="MediaVideoHost"/>
-            <StackPanel Orientation="Horizontal" Spacing="18" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="40,0,40,24">
+            <Grid x:Name="MediaStage">
+                <Image x:Name="MediaImage" Stretch="Uniform"/>
+                <!-- The video player is created on demand (see MediaViewerSurface.ShowMediaItem) -->
+                <Grid x:Name="MediaVideoHost"/>
+            </Grid>
+            <StackPanel x:Name="MediaHints" Orientation="Horizontal" Spacing="18">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Border Style="{StaticResource PillGlyph}"><TextBlock Text="◂ ▸" Style="{StaticResource GlyphText}"/></Border>
                     <TextBlock x:Uid="ShellPagePreviousNext" Style="{StaticResource HintText}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Border Style="{StaticResource RoundGlyph}"><TextBlock Text="B" Style="{StaticResource GlyphText}"/></Border>
+                    <Border x:Name="GpCloseGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="GpCloseGlyph" Text="B" Style="{StaticResource GlyphText}"/></Border>
                     <TextBlock x:Uid="ShellPageClose" Style="{StaticResource HintText}"/>
                 </StackPanel>
             </StackPanel>
@@ -555,7 +525,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition/>
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource RoundGlyph}"><TextBlock Text="B" Style="{StaticResource GlyphText}"/></Border>
+                        <Border x:Name="TourSkipGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="TourSkipGlyph" Text="B" Style="{StaticResource GlyphText}"/></Border>
                         <TextBlock Grid.Column="1" x:Uid="ShellPageHoldToSkipTheTour" FontSize="{x:Bind t:TypeRamp.BodySmall}" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextTertiary)}" VerticalAlignment="Center"/>
                         <Grid Grid.Column="2" Height="4" VerticalAlignment="Center" Margin="6,0,0,0">
                             <Border Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}" CornerRadius="{x:Bind t:Shape.PillCorner(4)}"/>
@@ -565,14 +535,5 @@
                 </StackPanel>
             </Border>
         </Grid>
-
-        <!-- ── Toast ───────────────────────────────────────────────── -->
-        <Border x:Name="Toast" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="{x:Bind t:Palette.PaintAlpha(t:Palette.Surface, 230)}" CornerRadius="{x:Bind t:Shape.CornerXL}" Padding="28,18">
-            <StackPanel Orientation="Horizontal" Spacing="14">
-                <ProgressRing x:Name="ToastSpinner" Width="22" Height="22" Foreground="{x:Bind t:Palette.Paint(t:Palette.Text)}"/>
-                <TextBlock x:Name="ToastText" FontSize="{x:Bind t:TypeRamp.Subtitle}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" VerticalAlignment="Center"/>
-            </StackPanel>
-        </Border>
     </Grid>
 </UserControl>

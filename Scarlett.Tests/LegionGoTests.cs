@@ -1,5 +1,6 @@
 using Scarlett.Services;
 using Scarlett.Services.Power;
+using System.Linq;
 using Xunit;
 
 namespace Scarlett.Tests
@@ -56,7 +57,7 @@ namespace Scarlett.Tests
 
         [Theory]
         [InlineData("83E1", 20)] // Handheld Daemon's performance_tdp for the original Go
-        [InlineData("83N0", 25)]
+        [InlineData("83N0", 20)]
         [InlineData("83L3", 25)]
         public void PerformanceIsTheModelsOwnLimit(string product, int watts) =>
             Assert.Equal(("Performance", watts), LegionModel.Match("LENOVO", "LENOVO", product)!.Presets[^1]);
@@ -129,6 +130,102 @@ namespace Scarlett.Tests
             Assert.Null(LegionButtons.Decode(LegionControllerKind.Detachable, GoReport(0xC0, id: 0x05)));
             Assert.Null(LegionButtons.Decode(LegionControllerKind.Detachable, new byte[] { 0x04, 0x3C, 0x74 }));
         }
+
+        [Theory]
+        [InlineData(0x80, "Y1")]
+        [InlineData(0x40, "Y2")]
+        [InlineData(0x20, "Y3")]
+        [InlineData(0x10, "M1")]
+        [InlineData(0x08, "M2")]
+        [InlineData(0x04, "M3")]
+        [InlineData(0x03, "None")] // View and Menu share the byte
+        public void ReadsTheDetachableControllersBackButtons(byte back, string expected)
+        {
+            var report = GoReport(0x00);
+            report[20] = back;
+            Assert.Equal(expected, LegionButtons.Decode(LegionControllerKind.Detachable, report)?.ToString());
+        }
+
+        [Fact]
+        public void ReadsTheWheelsClick()
+        {
+            var report = GoReport(0x80);
+            report[21] = 0x80;
+            report[25] = 0x81; // scrolling up isn't a button
+            Assert.Equal("LegionL, WheelClick", LegionButtons.Decode(LegionControllerKind.Detachable, report)?.ToString());
+        }
+
+        // A Legion Go 2's report as it streamed on 2026-12-11 (17EF:61EB, nothing pressed): header 04 00 A1, the
+        // Go's layout two bytes earlier.
+        private static byte[] Go2Report()
+        {
+            var report = new byte[64];
+            new byte[] { 0x04, 0x00, 0xA1, 0x64, 0x04, 0x64, 0x04, 0x01, 0x01, 0x01, 0x02, 0x02, 0x80, 0x80, 0x80, 0x80,
+                         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x80, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80, 0x80, 0x80 }.CopyTo(report, 0);
+            return report;
+        }
+
+        [Fact]
+        public void TheGo2sIdleReportHoldsNothing() =>
+            Assert.Equal("None", LegionButtons.Decode(LegionControllerKind.Detachable, Go2Report())?.ToString());
+
+        [Theory]
+        [InlineData(16, 0x80, "LegionL")]
+        [InlineData(16, 0x40, "LegionR")]
+        [InlineData(16, 0x3F, "None")]  // stick clicks and the D-pad
+        [InlineData(17, 0xFF, "None")]  // face buttons and shoulders
+        [InlineData(18, 0x80, "Y1")]
+        [InlineData(18, 0x10, "M1")]
+        [InlineData(18, 0x04, "M3")]
+        [InlineData(19, 0x80, "WheelClick")]
+        public void ReadsTheGo2sReportTwoBytesEarlier(int at, byte value, string expected)
+        {
+            var report = Go2Report();
+            report[at] = value;
+            Assert.Equal(expected, LegionButtons.Decode(LegionControllerKind.Detachable, report)?.ToString());
+        }
+
+        [Fact]
+        public void EveryDecodedExtraButtonIsADeviceButtonOfTheLegionGo()
+        {
+            // One entry each in LegionButtons.Extras and DeviceButtons' Legion Go list, with the same ids, in the same order.
+            Assert.Equal(DeviceButtons.ExtrasOn(DeviceButtonFamily.LegionGo).Select(e => e.Id), LegionButtons.Extras.Select(e => e.Id));
+            Assert.DoesNotContain(LegionButtons.Extras, e => e.Bit is LegionButtons.Buttons.LegionL or LegionButtons.Buttons.LegionR);
+        }
+
+        [Fact]
+        public void ExtraButtonsGoDownAndComeUp()
+        {
+            var y1AndWheel = LegionButtons.Buttons.Y1 | LegionButtons.Buttons.WheelClick;
+            Assert.Equal(new[] { (DeviceButtons.Y1, true), (DeviceButtons.WheelClick, true) },
+                LegionButtons.ExtraChanges(LegionButtons.Buttons.None, y1AndWheel | LegionButtons.Buttons.LegionL));
+            Assert.Equal(new[] { (DeviceButtons.Y1, false), (DeviceButtons.M2, true) },
+                LegionButtons.ExtraChanges(y1AndWheel, LegionButtons.Buttons.WheelClick | LegionButtons.Buttons.M2));
+            // Everything let go at once (the controller went away): every held one comes up.
+            Assert.Equal(new[] { (DeviceButtons.Y1, false), (DeviceButtons.WheelClick, false) },
+                LegionButtons.ExtraChanges(y1AndWheel, LegionButtons.Buttons.None));
+            // Legion L and R are not extra buttons.
+            Assert.Empty(LegionButtons.ExtraChanges(LegionButtons.Buttons.None, LegionButtons.Buttons.LegionL | LegionButtons.Buttons.LegionR));
+        }
+
+        [Fact]
+        public void TheGo2sRepliesAreNotButtonReports()
+        {
+            // The vibration read's answer: 04 00 05 02 00 03. The 0x80 in byte 16 must not read as Legion L.
+            var reply = new byte[64];
+            new byte[] { 0x04, 0x00, 0x05, 0x02, 0x00, 0x03 }.CopyTo(reply, 0);
+            reply[16] = 0x80;
+            Assert.Null(LegionButtons.Decode(LegionControllerKind.Detachable, reply));
+            Assert.Null(LegionButtons.Decode(LegionControllerKind.Detachable, new byte[] { 0x04, 0x00, 0xA1 }));
+        }
+
+        [Theory]
+        [InlineData(@"\\?\HID#VID_17EF&PID_61EB&MI_01&Col01#8&1a2b3c&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", true)]
+        [InlineData(@"\\?\HID#VID_1A86&PID_E310&MI_00#8&1a2b3c&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", true)]
+        [InlineData(@"\\?\HID#VID_17EF&PID_6099&MI_00#8&1a2b3c&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", false)] // a Lenovo keyboard
+        [InlineData(@"\\?\HID#VID_046D&PID_C52B&MI_00#8&1a2b3c&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", false)]
+        public void OnlyTheControllersOwnKeyboardIsLogged(string path, bool own) =>
+            Assert.Equal(own, LegionButtons.IsControllerPath(path));
 
         [Fact]
         public void TheOldReportReadingWithoutTheIdIsNotAButtonReport()

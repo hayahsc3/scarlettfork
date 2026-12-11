@@ -10,9 +10,16 @@ namespace Scarlett.Services
     /// Reads Xbox-compatible controllers while another window (the game) is in front. XInput and Windows.Gaming.Input
     /// only deliver input to the foreground app, and the in-game menu deliberately leaves the game in front. Raw Input
     /// with RIDEV_INPUTSINK does reach background windows (the same way <see cref="AllyButtons"/> hears the Command
-    /// Center button), so this listens to the controller's HID reports and decodes them with the HID parser.
-    /// Only XInput-compatible HID controllers ("IG_" in the device path) are read: their button order is the standard
-    /// Xbox one (A, B, X, Y, LB, RB, View, Menu, LS, RS). Other pads (a DualSense) number their buttons differently.
+    /// Center button), so the controller's HID reports are decoded here with the HID parser — but this has no window
+    /// of its own: Raw Input hands each device class to a single window per process, the last one to register it, so
+    /// <see cref="DualSenseInput"/>'s always-on listener is the process's one registration of the gamepad and joystick
+    /// classes and hands every report (and every unplug) here through <see cref="Offer"/> and <see cref="Forget"/>.
+    /// A second window registering the same classes would steal the first one's reports for the life of the process,
+    /// and unregistering would take them away for good — that is how a PlayStation pad used to go deaf the first time
+    /// the app lost focus and desktop controls came on.
+    /// Only XInput-compatible HID controllers ("IG_" in the device path) are decoded: their button order is the
+    /// standard Xbox one (A, B, X, Y, LB, RB, View, Menu, LS, RS). Other pads (a DualSense) number their buttons
+    /// differently; DualSenseInput decodes those.
     /// The right stick is decoded too (Rx / Ry, as XInput-compatible HID pads declare it; 0 on a pad without them), for
     /// desktop controls, which also wait on <see cref="WaitForReport"/> so their thread sleeps while nothing is touched.
     /// </summary>
@@ -25,9 +32,6 @@ namespace Scarlett.Services
         private static readonly object Lock = new();
         private static readonly Dictionary<IntPtr, Reading> Readings = new();
         private static readonly Dictionary<IntPtr, Device?> Devices = new();
-        private static Thread? _thread;
-        private static WndProc? _proc;
-        private static IntPtr _window;
         private static volatile bool _active;
         private static volatile bool _menuInput;
         private static bool _shortcutInput;
@@ -39,9 +43,11 @@ namespace Scarlett.Services
         private static volatile bool _mappingInput;
         // Sleep when idle: whether the controller is in use while another window is in front (UserActivity).
         private static volatile bool _idleInput;
+        // Scarlett's own screens, in front: read next to Windows.Gaming.Input, to notice (and get past) the times it
+        // lists the controller and reads nothing from it (ControllerInput).
+        private static volatile bool _frontInput;
         /// <summary>Set when a report shows the controller in use (or just let go): desktop controls' thread waits on it.</summary>
         private static readonly AutoResetEvent Arrived = new(false);
-        private static bool _registered;
         private static int _chordSeen;
         private static int _logged;
 
@@ -82,6 +88,17 @@ namespace Scarlett.Services
         internal static void SetActive(bool active)
         {
             _menuInput = active;
+            UpdateActive();
+        }
+
+        /// <summary>
+        /// Scarlett's own screens read the controller while Scarlett is in front (<see cref="ControllerInput"/>): its raw
+        /// reports are decoded then too, sticks and triggers included.
+        /// </summary>
+        internal static void SetFrontWatch(bool active)
+        {
+            if (_frontInput == active) return;
+            _frontInput = active;
             UpdateActive();
         }
 
@@ -140,7 +157,7 @@ namespace Scarlett.Services
 
         private static void UpdateActive()
         {
-            bool active = _menuInput || _shortcutInput || _gyroInput || _desktopInput || _mappingInput || _idleInput || _probeInput || _xboxInput;
+            bool active = _menuInput || _shortcutInput || _gyroInput || _desktopInput || _mappingInput || _idleInput || _frontInput || _probeInput || _xboxInput;
             if (_active == active) return;
             _active = active;
             if (!active)
@@ -148,12 +165,10 @@ namespace Scarlett.Services
                 lock (Lock) Readings.Clear();
                 Interlocked.Exchange(ref _chordSeen, 0);
             }
-            var window = Interlocked.CompareExchange(ref _window, IntPtr.Zero, IntPtr.Zero);
-            if (window != IntPtr.Zero) PostMessage(window, UpdateRegistration, IntPtr.Zero, IntPtr.Zero);
-            if (!active || _thread != null) return;
-            _thread = new Thread(Run) { IsBackground = true, Name = "BackgroundGamepad" };
-            _thread.SetApartmentState(ApartmentState.STA);
-            _thread.Start();
+            // Nothing to start or stop: DualSenseInput's listener hears the pads whatever this says — the flags
+            // below only decide whether Offer decodes a report it is handed. Having a window of its own here would
+            // steal the gamepad classes' one registration per process away from DualSenseInput (and RIDEV_REMOVE
+            // below would take them away for good), leaving a PlayStation pad deaf for the life of the process.
         }
 
         private const GamepadButtons MenuChord = GamepadButtons.Menu | GamepadButtons.View;
@@ -197,72 +212,30 @@ namespace Scarlett.Services
             }
         }
 
-        private static void Run()
+        /// <summary>
+        /// One raw report, handed over by DualSenseInput's listener — the process's one window for the gamepad and
+        /// joystick classes, since Raw Input delivers a class to no more than one window per process. Decoded into
+        /// <see cref="Readings"/> while any feature has this listening, and dropped otherwise, as before.
+        /// </summary>
+        internal static void Offer(IntPtr handle)
         {
-            try
-            {
-                _proc = WindowProc;
-                var wc = new WNDCLASSEX { cbSize = (uint)Marshal.SizeOf<WNDCLASSEX>(), lpfnWndProc = _proc, lpszClassName = "ScarlettBackgroundGamepad", hInstance = GetModuleHandle(null) };
-                RegisterClassEx(ref wc);
-                var hwnd = CreateWindowEx(0, "ScarlettBackgroundGamepad", "", 0, 0, 0, 0, 0, new IntPtr(-3) /* HWND_MESSAGE */, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
-                if (hwnd == IntPtr.Zero) return;
-                Interlocked.Exchange(ref _window, hwnd);
-                UpdateDevices(hwnd);
-                while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
-                {
-                    TranslateMessage(ref msg);
-                    DispatchMessage(ref msg);
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.Log($"[Pad] background controller input failed: {ex.Message}");
-            }
+            if (!_active) return;
+            try { Read(handle); }
+            catch (Exception ex) { if (_logged++ < 3) DebugLogger.Log($"[Pad] report failed: {ex.Message}"); }
         }
 
-        private static IntPtr WindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
+        /// <summary>
+        /// A controller was unplugged or glitched off its port: its last reading goes with it, the same way
+        /// DualSenseInput drops its own — a reading left behind with a button down never sees the release report
+        /// and keeps that button down for good.
+        /// </summary>
+        internal static void Forget(IntPtr handle)
         {
-            if (msg == UpdateRegistration) { UpdateDevices(hwnd); return IntPtr.Zero; }
-            if (msg == 0x00FE /* WM_INPUT_DEVICE_CHANGE */ && wParam.ToInt64() == 2 /* GIDC_REMOVAL */)
+            lock (Lock)
             {
-                lock (Lock)
-                {
-                    Readings.Remove(lParam);
-                    if (Devices.Remove(lParam, out var device)) device?.Release();
-                }
+                Readings.Remove(handle);
+                if (Devices.Remove(handle, out var device)) device?.Release();
             }
-            if (_active && msg == 0x00FF /* WM_INPUT */)
-            {
-                try { Read(lParam); }
-                catch (Exception ex) { if (_logged++ < 3) DebugLogger.Log($"[Pad] report failed: {ex.Message}"); }
-            }
-            return DefWindowProc(hwnd, msg, wParam, lParam);
-        }
-
-        private static void UpdateDevices(IntPtr hwnd)
-        {
-            bool active = _active;
-            if (active == _registered) return;
-            var target = active ? hwnd : IntPtr.Zero;
-            uint flags = active ? RidevInputSink | 0x00002000 /* RIDEV_DEVNOTIFY */ : 0x00000001 /* RIDEV_REMOVE */;
-            var devices = new[]
-            {
-                new RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x05, dwFlags = flags, hwndTarget = target },
-                new RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x04, dwFlags = flags, hwndTarget = target },
-            };
-            if (RegisterRawInputDevices(devices, (uint)devices.Length, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()))
-            {
-                _registered = active;
-                if (!active)
-                {
-                    lock (Lock)
-                    {
-                        foreach (var device in Devices.Values) device?.Release();
-                        Devices.Clear();
-                    }
-                }
-            }
-            else DebugLogger.Log($"[Pad] background controller registration failed ({Marshal.GetLastWin32Error()})");
         }
 
         private static void Read(IntPtr handle)
@@ -303,7 +276,7 @@ namespace Scarlett.Services
                 }
                 // The latest report is the last one in the batch.
                 Marshal.Copy(buffer + (int)header + 8 + sizeHid * (count - 1), report, 0, sizeHid);
-                var reading = device.Decode(report, _menuInput || _gyroInput || _desktopInput || _idleInput);
+                var reading = device.Decode(report, _menuInput || _gyroInput || _desktopInput || _idleInput || _frontInput);
                 if (_xboxInput && device.HasXboxButton)
                 {
                     bool xbox = device.Pressed(report, XboxButtonUsage);
@@ -447,13 +420,12 @@ namespace Scarlett.Services
                 if (!full) return new Reading(buttons, 0, 0, 0, 0);
 
                 // D-pad: a hat switch, 0 = up, going clockwise in eighths; anything outside the range = centered.
-                if (Value(0x39) is (int hat, var (min, max)) && hat >= min && hat <= max)
+                if (Value(0x39) is (int hat, var (min, max)) && HatSwitch.Direction(hat, min, max) is int direction)
                 {
-                    int direction = (hat - min) * 8 / (max - min + 1);
-                    if (direction is 7 or 0 or 1) buttons |= GamepadButtons.DPadUp;
-                    if (direction is 1 or 2 or 3) buttons |= GamepadButtons.DPadRight;
-                    if (direction is 3 or 4 or 5) buttons |= GamepadButtons.DPadDown;
-                    if (direction is 5 or 6 or 7) buttons |= GamepadButtons.DPadLeft;
+                    if (HatSwitch.Covers(direction, HatSwitch.Up)) buttons |= GamepadButtons.DPadUp;
+                    if (HatSwitch.Covers(direction, HatSwitch.Right)) buttons |= GamepadButtons.DPadRight;
+                    if (HatSwitch.Covers(direction, HatSwitch.Down)) buttons |= GamepadButtons.DPadDown;
+                    if (HatSwitch.Covers(direction, HatSwitch.Left)) buttons |= GamepadButtons.DPadLeft;
                 }
 
                 double x = Axis(0x30), y = -Axis(0x31); // left stick; HID Y grows downward, XInput's grows upward
@@ -576,42 +548,12 @@ namespace Scarlett.Services
             }
         }
 
-        private const uint RidevInputSink = 0x00000100, RidInput = 0x10000003, RidiDeviceName = 0x20000007, RidiPreparsedData = 0x20000005;
-        private const uint UpdateRegistration = 0x8001;
+        private const uint RidInput = 0x10000003, RidiDeviceName = 0x20000007, RidiPreparsedData = 0x20000005;
         private const int HidpStatusSuccess = 0x00110000;
-
-        private delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
-
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct WNDCLASSEX
-        {
-            public uint cbSize, style;
-            public WndProc lpfnWndProc;
-            public int cbClsExtra, cbWndExtra;
-            public IntPtr hInstance, hIcon, hCursor, hbrBackground;
-            public string? lpszMenuName, lpszClassName;
-            public IntPtr hIconSm;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RAWINPUTDEVICE { public ushort usUsagePage, usUsage; public uint dwFlags; public IntPtr hwndTarget; }
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RAWINPUTHEADER { public uint dwType, dwSize; public IntPtr hDevice, wParam; }
 
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern IntPtr CreateWindowEx(uint exStyle, string cls, string name, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
-        [DllImport("user32.dll")] private static extern IntPtr DefWindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
-        [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
-        [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG msg);
-        [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG msg);
-        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
-        [DllImport("user32.dll", SetLastError = true)] private static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
         [DllImport("user32.dll")] private static extern uint GetRawInputData(IntPtr handle, uint command, IntPtr data, ref uint size, uint headerSize);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint GetRawInputDeviceInfo(IntPtr device, uint command, IntPtr data, ref uint size);
         [DllImport("hid.dll")] private static extern int HidP_GetCaps(IntPtr preparsed, byte[] caps);

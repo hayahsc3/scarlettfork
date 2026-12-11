@@ -200,7 +200,7 @@
     <value>Approva la richiesta di amministratore per disattivare il TDP di Armoury Crate...</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>  <data name="ArmouryCrateControlSwitchScarlettPerformance" xml:space="preserve">
-    <value>Armoury Crate ha il controllo delle prestazioni. Passa il controllo a Scarlett nelle Impostazioni per settare modalità e profili per gioco.</value>
+    <value>Armoury Crate ha il controllo delle prestazioni. Passa il controllo a Scarlett nelle Impostazioni per settare modalità e preset di gioco.</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="ArmouryCrateControlSwitchScarlettPerformance2" xml:space="preserve">
     <value>Armoury Crate ha il controllo delle prestazioni. Passa il controllo a Scarlett nelle Impostazioni per cambiare modalità qui.</value>
@@ -332,7 +332,7 @@
     <value>Pulisci mappatura</value>
     <comment>ShellPage.ControllerMaps.cs</comment>
   </data>  <data name="ClearThisMapDescription" xml:space="preserve">
-    <value>Rimuove ogni modifica di chiavi e tasti nella mappatura in corso. La mappatura del gioco tornerà a quella predefinito; i tasti posteriori torneranno alla mappatura predefinita.</value>
+    <value>Rimuove ogni modifica nella mappatura in corso. La mappatura di un gioco o di un'app torna a seguire Nei giochi, e Nei giochi torna a seguire Globale; i pulsanti posteriori mantengono la loro impostazione nella mappatura Globale.</value>
     <comment>ShellPage.ControllerMaps.cs</comment>
   </data>  <data name="ClipStarts" xml:space="preserve">
     <value>Inizio clip</value>
@@ -1091,10 +1091,10 @@
     <value>Armoury Crate è stato spento ma Scarlett non ha il controllo delle performance. Questo può accadere se uno switch non va a buon fine. Finché non scegli, i bottoni del Command Center non faranno nulla e nessuno controlla le performance.</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>  <data name="AddEmulatedGames" xml:space="preserve">
-    <value>Aggiungi giochi emnulati</value>
+    <value>Aggiungi giochi emulati</value>
     <comment>ShellPage.Emulation.cs</comment>
   </data>  <data name="AddEmulatedGames2" xml:space="preserve">
-    <value>Aggiungi giochi emnulati...</value>
+    <value>Aggiungi giochi emulati...</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>  <data name="AddEmulatedGames2Description" xml:space="preserve">
     <value>Giochi per EmuDeck, RetroArch, Dolphin e altri emulatori trovati sul dispositivo.</value>
@@ -1206,9 +1206,6 @@
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="Brightness" xml:space="preserve">
     <value>Luminosità</value>
-    <comment>ShellPage.GameMenu.cs</comment>
-  </data>  <data name="AssignKeyboardKeysToControllerButtons" xml:space="preserve">
-    <value>Assegna pulstani tastiera al controller.</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="AudioDisplayAndConnections" xml:space="preserve">
     <value>Audio, display e connessioni</value>
@@ -1697,8 +1694,11 @@
     <value>Predefinito</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="DefaultGameMap" xml:space="preserve">
-    <value>Mappatura predefinita del gioco</value>
+    <value>Mappatura Nei giochi</value>
     <comment>ShellPage.GameMenu.cs — in-game menu, Controller tab: opens the In games map</comment>
+  </data>
+  <data name="GlobalMap" xml:space="preserve">
+    <value>Mappatura Globale</value>
   </data>  <data name="Cpu" xml:space="preserve">
     <value>CPU</value>
     <comment>Services/OverlayService.cs</comment>
@@ -1963,6 +1963,9 @@
   </data>  <data name="ResetThisButtonInGameDescription" xml:space="preserve">
     <value>Questo gioco usa di nuovo il mapping predefinito per questo tasto. Le funzionalità sono uguali per tutti i giochi e saranno mantenute.</value>
     <comment>Controller panel — label menu, a game's map</comment>
+  </data>
+  <data name="ResetThisButtonInGamesMapDescription" xml:space="preserve">
+    <value>La mappatura Nei giochi segue di nuovo quella Globale per questo pulsante. Cancella anche l'azione secondaria.</value>
   </data>  <data name="ResetTheseButtons" xml:space="preserve">
     <value>Reimposta questi tasti</value>
     <comment>Controller panel — group menu</comment>
@@ -2136,8 +2139,8 @@ Menu · M    View · V</value>
   </data>  <data name="ScarlettWillStartWhenSignInToWindows" xml:space="preserve">
     <value>Scarlett partirà all'avvio di Windows.</value>
     <comment>OnboardingPage.xaml.cs</comment>
-  </data>  <data name="PressLegionRToResumeSuspendAdjust" xml:space="preserve">
-    <value>Premi Legion R per riprendere, sospendere o regolare impostazioni.</value>
+  </data>  <data name="PressLegionLToResumeSuspendAdjust" xml:space="preserve">
+    <value>Premi Legion L per riprendere, sospendere o regolare impostazioni.</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>  <data name="PressCommandCenterToResumeSuspend" xml:space="preserve">
     <value>Premi Command Center per riprendere, sospendere o regolare impostazioni.</value>
@@ -2358,15 +2361,15 @@ Menu · M    View · V</value>
   </data>  <data name="MapInGames" xml:space="preserve">
     <value>Nei giochi</value>
     <comment>ControllerMap.cs, ShellPage.ControllerPanel.cs — Controller panel: the base map used while a game or app from the library is in front and has no map of its own (was "Default map")</comment>
-  </data>  <data name="MapOutsideGames" xml:space="preserve">
-    <value>Fuori dai giochi</value>
-    <comment>ControllerMap.cs, ShellPage.ControllerPanel.cs — Controller panel: the base map used at Scarlett's home, on the desktop and in anything not in the library</comment>
-  </data>  <data name="PadFixedOutsideGames" xml:space="preserve">
-    <value>Fuori dai giochi ogni pulsante fa sé stesso e i pulsanti posteriori fanno quello che dice la mappatura Nei giochi. Qui si possono cambiare solo i pulsanti del dispositivo.</value>
-    <comment>ControllerMap.cs — Controller panel: why a gamepad button can't be changed in the Outside games map</comment>
+  </data>
+  <data name="MapGlobal" xml:space="preserve">
+    <value>Globale</value>
   </data>  <data name="PadFixedInApps" xml:space="preserve">
     <value>Nelle app il controller funziona come fuori dai giochi. Nella mappatura di un'app si possono cambiare solo i pulsanti del dispositivo.</value>
     <comment>ControllerMap.cs — Controller panel: why a gamepad button can't be changed in an app's map</comment>
+  </data>
+  <data name="PadFixedInGamesMap" xml:space="preserve">
+    <value>I pulsanti del controller seguono la mappatura Globale, o la mappatura propria di un gioco. Nella mappatura Nei giochi possono essere diversi solo i pulsanti del dispositivo.</value>
   </data>  <data name="DeviceActionMenu" xml:space="preserve">
     <value>Menù Scarlett</value>
     <comment>ControllerMap.DeviceButtons.cs — Controller panel: a device button opens Scarlett's in-game menu</comment>
@@ -2397,6 +2400,9 @@ Menu · M    View · V</value>
   </data>  <data name="UseInGames0" xml:space="preserve">
     <value>Usa Nei giochi: {0}</value>
     <comment>ShellPage.ControllerPanel.cs — device button assign page in a game's or app's map: follow the In games map. {0} is what the In games map does, e.g. Task View</comment>
+  </data>
+  <data name="UseGlobal0" xml:space="preserve">
+    <value>Usa Globale: {0}</value>
   </data>  <data name="ScarlettAction" xml:space="preserve">
     <value>Scarlett</value>
     <comment>ShellPage.ControllerPanel.cs — device button assign page: section over Scarlett's own actions (in-game menu, Command Center widget, Library)</comment>
@@ -2411,13 +2417,16 @@ Menu · M    View · V</value>
     <comment>ShellPage.ControllerPanel.cs — note under the Command Center press in a device button's menu: that press is the only way to open the in-game menu on the device</comment>
   </data>  <data name="BaseMaps" xml:space="preserve">
     <value>Mappature di base</value>
-    <comment>ShellPage.ControllerPanel.cs — Controller panel, Choose a map: section over the In games and Outside games maps</comment>
+    <comment>ShellPage.ControllerPanel.cs — Controller panel, Choose a map: section over the Global and In games maps</comment>
   </data>  <data name="MapInGamesDescription" xml:space="preserve">
-    <value>Usata quando in primo piano c'è un gioco o un'app della tua raccolta senza una mappatura propria.</value>
+    <value>Usata sopra la mappatura Globale quando in primo piano c'è un gioco o un'app della tua raccolta, salvo dove la sua mappatura propria dice altro.</value>
     <comment>ShellPage.ControllerPanel.cs — Controller panel, Choose a map: under In games</comment>
-  </data>  <data name="MapOutsideGamesDescription" xml:space="preserve">
-    <value>Usata nella Home di Scarlett, sul desktop e in tutto ciò che non è nella tua raccolta.</value>
-    <comment>ShellPage.ControllerPanel.cs — Controller panel, Choose a map: under Outside games</comment>
+  </data>
+  <data name="MapGlobalDescription" xml:space="preserve">
+    <value>Usata ovunque, salvo dove la mappatura Nei giochi o quella propria di un gioco o di un'app dice altro.</value>
+  </data>
+  <data name="MapGlobalPadNote" xml:space="preserve">
+    <value>Fuori dai giochi i pulsanti del controller restano sé stessi, perché servono a Scarlett; lì solo i pulsanti del dispositivo seguono questa mappatura.</value>
   </data>  <data name="AppsWithTheirOwnMap" xml:space="preserve">
     <value>App con una mappatura propria</value>
     <comment>ShellPage.ControllerPanel.cs — Controller panel, Choose a map: section over the apps that have their own map (only the device buttons)</comment>
@@ -2652,7 +2661,7 @@ Menu · M    View · V</value>
     <comment>ShellPage.Onboarding.cs — TourSystemBody where Scarlett has no performance rows (no power control on this device, or a living-room PC)</comment>
   </data>  <data name="TourSystemMenuButton" xml:space="preserve">
     <value>Anche il tasto {0} {1} lo apre, sia qui che in gioco.</value>
-    <comment>ShellPage.Onboarding.cs — {0} is the button (Command Center, Legion R), {1} where it is on the device (may be empty)</comment>
+    <comment>ShellPage.Onboarding.cs — {0} is the button (Command Center, Legion L), {1} where it is on the device (may be empty)</comment>
   </data>  <data name="TourCloseSystemTitle" xml:space="preserve">
     <value>Qui trovi alimentazione, schermo e audio</value>
     <comment>ShellPage.Onboarding.cs</comment>
@@ -2812,8 +2821,8 @@ Menu · M    View · V</value>
   </data>  <data name="PowerMode" xml:space="preserve">
     <value>Profilo energetico</value>
     <comment>ShellPage.GameMenu.cs</comment>
-  </data>  <data name="GameProfile" xml:space="preserve">
-    <value>Profilo di gioco</value>
+  </data>  <data name="GamePreset" xml:space="preserve">
+    <value>Preset del gioco</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="OperatingMode" xml:space="preserve">
     <value>Modalità operativa</value>
@@ -2821,11 +2830,11 @@ Menu · M    View · V</value>
   </data>  <data name="ManualPowerLimit" xml:space="preserve">
     <value>Limite di potenza manuale</value>
     <comment>ShellPage.GameMenu.cs</comment>
-  </data>  <data name="On0KeepsItsOwnSettingsOffUsesYourDefaults" xml:space="preserve">
-    <value>On: {0} mantiene le impostazioni proprie. Off: usa i tuoi predefiniti.</value>
+  </data>  <data name="GamePresetDescription0" xml:space="preserve">
+    <value>On: {0} usa le proprie impostazioni, e le modifiche che fai qui vengono salvate lì. Off: usa le tue impostazioni normali e il suo preset resta salvato.</value>
     <comment>ShellPage.GameMenu.cs</comment>
-  </data>  <data name="Silent13WPerformance17WTurbo25WManual" xml:space="preserve">
-    <value>Silenzioso 13 W · Prestazioni 17 W · Turbo 25 W · Manuale</value>
+  </data>  <data name="Silent0WPerformance1WTurbo2WManual" xml:space="preserve">
+    <value>Silenzioso {0} W · Prestazioni {1} W · Turbo {2} W · Manuale</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="PowerPluggedIn" xml:space="preserve">
     <value>Alimentazione · in carica</value>
@@ -2858,7 +2867,7 @@ Menu · M    View · V</value>
     <value>Automatico</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="FrameRateLimitDescription" xml:space="preserve">
-    <value>Impostato nel driver grafico AMD per ogni gioco. Un limite più basso fa risparmiare batteria e riduce il calore.</value>
+    <value>Con il preset del gioco attivo, questo gioco mantiene il proprio limite. Disattivato, usa quello normale. Un limite più basso fa risparmiare batteria e riduce il calore.</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="Screen" xml:space="preserve">
     <value>Schermo</value>
@@ -3002,10 +3011,10 @@ Menu · M    View · V</value>
     <value>Scorciatoie tasti</value>
     <comment>FeatureSteps.cs. The device buttons' holds, set per map in Settings → Controller</comment>
   </data>  <data name="UpdateHoldBody" xml:space="preserve">
-    <value>Tenere premuto uno di questi stasti per un secondo avvia uno shorcut; una breve vibrazione conferma che il comantdo è stato rilevato. La pressione funziona come prima.</value>
+    <value>Tenere premuto uno di questi tasti per un secondo avvia una scorciatoia; una breve vibrazione conferma che il comando è stato rilevato. La pressione funziona come prima.</value>
     <comment>FeatureSteps.cs</comment>
   </data>  <data name="SetupHoldBody" xml:space="preserve">
-    <value>Tenere premuto uno di questi stasti per un secondo avvia uno shorcut; una breve vibrazione conferma che il comantdo è stato rilevato. La pressione rapida resta invariata.</value>
+    <value>Tenere premuto uno di questi tasti per un secondo avvia una scorciatoia; una breve vibrazione conferma che il comando è stato rilevato. La pressione rapida resta invariata.</value>
     <comment>FeatureSteps.cs — first-run setup's version of UpdateHoldBody</comment>
   </data>  <data name="UpdateHoldLater" xml:space="preserve">
     <value>Sinistra / Destra  Cambia   ·   Pressioni brevi e prolungate sono modificabili in seguito in Impostazioni → Controller.</value>
@@ -3035,7 +3044,7 @@ Menu · M    View · V</value>
     <value>Cerca giochi emulati</value>
     <comment>FeatureSteps.cs — button</comment>
   </data>  <data name="UpdateEmulatedLater" xml:space="preserve">
-    <value>Potrai farlo in seguito in Raccolta → Giochi emulati o Impostazioni → Aggiungi giochi emulati.</value>
+    <value>Potrai farlo in seguito in Raccolta → Giochi emulati o Impostazioni → Raccolta → Aggiungi giochi emulati.</value>
     <comment>FeatureSteps.cs</comment>
   </data>  <data name="DiscordTitle" xml:space="preserve">
     <value>Unisciti a noi su Discord e aiutaci a migliorare Scarelett</value>
@@ -3047,7 +3056,7 @@ Menu · M    View · V</value>
     <value>Impossibile aprire il browser. Visita {0}.</value>
     <comment>DiscordInvite.cs — {0} is the link, e.g. discord.gg/abc</comment>
   </data>  <data name="MenuLayout" xml:space="preserve">
-    <value>Layout manu</value>
+    <value>Layout menu</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>  <data name="MenuLayoutDescription" xml:space="preserve">
     <value>Il modo in cui il menu sopra un gioco dispone le sezioni: schede su una barra in alto o lungo il bordo sinistro.</value>
@@ -3179,17 +3188,17 @@ Menu · M    View · V</value>
     <value>Fa ciò che farebbe Windows: apre Visualizzazione attività.</value>
     <comment>ControllerPages.cs — Controller panel, the Xbox button's hold assign page: under the Windows choice. The button is only listed while a driver keeps it from Windows, so Scarlett does what Windows would on a long press: Task View</comment>
   </data>
-  <data name="QuickAccessReplacesGameBarExperimental" xml:space="preserve">
-    <value>Apri Quick access al posto della Game Bar (sperimentale)</value>
-    <comment>InGameSettingsRows.cs — Settings → In game: a switch, marked as experimental like GyroAimingExperimental. Quick access is Scarlett's sidebar over a game (the HoldActionQuickMenu action); Game Bar is Windows' own overlay</comment>
+  <data name="QuickAccessReplacesGameBar" xml:space="preserve">
+    <value>Apri Quick access al posto della Game Bar</value>
+    <comment>InGameSettingsRows.cs — Settings → In game: a switch. Quick access is Scarlett's sidebar over a game (the HoldActionQuickMenu action); Game Bar is Windows' own overlay</comment>
   </data>
   <data name="QuickAccessReplacesGameBarDescription" xml:space="preserve">
-    <value>I pulsanti impostati per aprire la Game Bar o il widget Command Center aprono invece Quick access, la barra laterale di Scarlett sopra il gioco. Le impostazioni dei pulsanti restano invariate: disattiva l’opzione per tornare indietro.</value>
-    <comment>InGameSettingsRows.cs — under QuickAccessReplacesGameBarExperimental: what the switch does</comment>
+    <value>I pulsanti impostati per aprire la Game Bar o il widget Command Center aprono invece Quick access, la barra laterale di Scarlett sopra il gioco. Le impostazioni dei pulsanti restano invariate: disattiva l’opzione per tornare indietro. Su un touchscreen, anche uno scorrimento dal bordo sinistro apre Quick access.</value>
+    <comment>InGameSettingsRows.cs — under QuickAccessReplacesGameBar: what the switch does</comment>
   </data>
   <data name="QuickAccessSystemButtonStaysWithWindows0" xml:space="preserve">
     <value>{0}: resta a Windows e apre la Game Bar finché non è configurato il driver che lo nasconde a Windows. Presto si potrà configurare da Scarlett.</value>
-    <comment>InGameSettingsRows.cs — a line under QuickAccessReplacesGameBarExperimental on a device whose system button Windows still takes; {0} is the button's name (DeviceButtonXbox). The driver is HidHide; setting it up from Scarlett is planned</comment>
+    <comment>InGameSettingsRows.cs — a line under QuickAccessReplacesGameBar on a device whose system button Windows still takes; {0} is the button's name (DeviceButtonXbox). The driver is HidHide; setting it up from Scarlett is planned</comment>
   </data>
   <data name="XboxPressWindowsDescription" xml:space="preserve">
     <value>Fa ciò che farebbe Windows: apre la Game Bar. Windows non rileva il pulsante finché il driver del controller lo tiene nascosto.</value>
@@ -3248,6 +3257,9 @@ Menu · M    View · V</value>
   <data name="CommandCenterAddTile" xml:space="preserve">
     <value>Aggiungi un riquadro</value>
   </data>
+  <data name="CommandCenterAllTilesAdded" xml:space="preserve">
+    <value>Tutti i riquadri sono già in Command Center.</value>
+  </data>
   <data name="CommandCenterResetQuestion" xml:space="preserve">
     <value>Ripristinare Command Center?</value>
   </data>
@@ -3262,5 +3274,683 @@ Menu · M    View · V</value>
   </data>
   <data name="PowerDrawNow" xml:space="preserve">
     <value>Consumo attuale</value>
+  </data>
+  <data name="UpdateQuickAccessTitle" xml:space="preserve">
+    <value>Quick access al posto della Game Bar</value>
+    <comment>FeatureSteps.cs — the Quick access page after an update: its title. Quick access is Scarlett's sidebar over a game (HoldActionQuickMenu); Game Bar is Windows' own overlay</comment>
+  </data>
+  <data name="UpdateQuickAccessBody" xml:space="preserve">
+    <value>Quick access è la barra laterale di Scarlett accanto al gioco, con Gioco, Command Center, Controller e Sistema. Il gioco resta in esecuzione. Ora può aprirsi dove i tuoi pulsanti aprono la Game Bar.</value>
+    <comment>FeatureSteps.cs — the Quick access page after an update: under the title. Game, Command Center, Controller and System are the sidebar's four tabs</comment>
+  </data>
+  <data name="SetupQuickAccessTitle" xml:space="preserve">
+    <value>Quick access o Game Bar?</value>
+    <comment>FeatureSteps.cs — the Quick access page in first-run setup: its title</comment>
+  </data>
+  <data name="SetupQuickAccessBody" xml:space="preserve">
+    <value>Quick access è la barra laterale di Scarlett accanto al gioco, con Gioco, Command Center, Controller e Sistema. Il gioco resta in esecuzione. Può aprirsi dove i tuoi pulsanti aprirebbero la Game Bar.</value>
+    <comment>FeatureSteps.cs — the Quick access page in first-run setup: under the title</comment>
+  </data>
+  <data name="UseQuickAccess" xml:space="preserve">
+    <value>Usa Quick access</value>
+    <comment>FeatureSteps.cs — Quick access page: the first choice, shown with the Recommended badge</comment>
+  </data>
+  <data name="UseQuickAccessDescription" xml:space="preserve">
+    <value>I pulsanti impostati per aprire la Game Bar o il widget Command Center aprono invece Quick access.</value>
+    <comment>FeatureSteps.cs — under UseQuickAccess</comment>
+  </data>
+  <data name="KeepGameBar" xml:space="preserve">
+    <value>Mantieni la Game Bar</value>
+    <comment>FeatureSteps.cs — Quick access page: the second choice</comment>
+  </data>
+  <data name="KeepGameBarDescription" xml:space="preserve">
+    <value>Quei pulsanti continuano ad aprire la Game Bar e il widget Command Center.</value>
+    <comment>FeatureSteps.cs — under KeepGameBar</comment>
+  </data>
+  <data name="QuickAccessPreviewBesideARunningGame" xml:space="preserve">
+    <value>Quick access accanto a un gioco in esecuzione</value>
+    <comment>ShellPreview.cs — screen reader name of the drawing beside the UseQuickAccess choice</comment>
+  </data>
+  <data name="GameBarPreviewOverARunningGame" xml:space="preserve">
+    <value>Game Bar sopra un gioco in esecuzione</value>
+    <comment>ShellPreview.cs — screen reader name of the drawing beside the KeepGameBar choice</comment>
+  </data>
+  <data name="FanQuiet" xml:space="preserve">
+    <value>Silenzioso</value>
+    <comment>LegionThermal.cs — fan curve preset on a Legion Go S</comment>
+  </data>
+  <data name="FanBalanced" xml:space="preserve">
+    <value>Bilanciato</value>
+    <comment>LegionThermal.cs — fan curve preset on a Legion Go S</comment>
+  </data>
+  <data name="FanFullSpeed" xml:space="preserve">
+    <value>Velocità massima</value>
+    <comment>LegionThermal.cs — fan always at its maximum on a Legion Go</comment>
+  </data>
+  <data name="FanFullSpeedShort" xml:space="preserve">
+    <value>Max</value>
+    <comment>GameMenuSurface.cs — short label of FanFullSpeed in the in-game menu segments</comment>
+  </data>
+  <data name="LegionFanModeDescription" xml:space="preserve">
+    <value>Sperimentale. Automatico lascia la ventola al firmware di Lenovo. Silenzioso, Bilanciato e Prestazioni sono curve della ventola; Velocità massima tiene la ventola al massimo. Non ancora provato da Scarlett su una Legion Go.</value>
+    <comment>LegionThermal.cs — Fan mode row detail on a Legion Go S</comment>
+  </data>
+  <data name="LegionFanModeFullSpeedOnlyDescription" xml:space="preserve">
+    <value>Sperimentale. Automatico lascia la ventola al firmware di Lenovo; Velocità massima tiene la ventola al massimo. Le curve della ventola non sono ancora offerte su questo modello: non si sa come le legge il suo firmware. Non ancora provato da Scarlett su una Legion Go.</value>
+    <comment>LegionThermal.cs — Fan mode row detail on a Legion Go 2 or original Legion Go</comment>
+  </data>
+  <data name="LegionChargeLimitDescription" xml:space="preserve">
+    <value>Sperimentale. 80% attiva la cura della batteria di Lenovo, che interrompe la ricarica all’80%; 100% carica completamente. Non ancora provato da Scarlett su una Legion Go.</value>
+    <comment>LegionChargeLimit.cs — Charge limit row detail on a Legion Go</comment>
+  </data>
+  <data name="LegionHelperNeeded" xml:space="preserve">
+    <value>Serve l’helper aggiornato di Scarlett: scegli di nuovo Scarlett in Controllo delle prestazioni</value>
+    <comment>LegionLink.cs — why fan and charge limit rows are blocked until the Legion helper is renewed</comment>
+  </data>
+  <data name="LegionHelperRenewNote" xml:space="preserve">
+    <value>L’helper di Scarlett su questo dispositivo è di una versione precedente. Scegli di nuovo Scarlett per aggiornarlo (una richiesta di amministratore).</value>
+    <comment>PerformanceSettingsRows.cs — note under Performance control when the Legion helper is from an older Scarlett</comment>
+  </data>
+  <data name="AdjustVibration" xml:space="preserve">
+    <value>Regola la vibrazione</value>
+    <comment>Controller panel — entry below the picture, where the controller takes vibration strength only (Legion Go, Legion Go 2)</comment>
+  </data>
+  <data name="LegionControllerExperimentalNote" xml:space="preserve">
+    <value>Sperimentale su questo dispositivo. Segue i protocolli documentati da progetti open source; il controller risponde alle letture di Scarlett, ma le modifiche non sono ancora state verificate su di esso.</value>
+    <comment>Settings — note under the stick lighting and vibration rows on a Legion Go, whose controller support is experimental</comment>
+  </data>
+  <data name="DeviceButtonY1" xml:space="preserve">
+    <value>Y1</value>
+  </data>
+  <data name="DeviceButtonY2" xml:space="preserve">
+    <value>Y2</value>
+  </data>
+  <data name="DeviceButtonY3" xml:space="preserve">
+    <value>Y3</value>
+  </data>
+  <data name="DeviceButtonM1" xml:space="preserve">
+    <value>M1</value>
+  </data>
+  <data name="DeviceButtonM2" xml:space="preserve">
+    <value>M2</value>
+  </data>
+  <data name="DeviceButtonM3" xml:space="preserve">
+    <value>M3</value>
+  </data>
+  <data name="DeviceButtonWheelClick" xml:space="preserve">
+    <value>Clic della rotella</value>
+  </data>
+  <data name="DeviceKeyHeldWithButton" xml:space="preserve">
+    <value>Il tasto o la combinazione resta premuto finché il pulsante è tenuto premuto.</value>
+  </data>
+  <data name="DeviceBackButtonsDescription" xml:space="preserve">
+    <value>I pulsanti sul retro dei controller e il clic della rotella del mouse. Un tasto o una combinazione resta premuto finché il pulsante è tenuto premuto; un’azione viene eseguita una volta per ogni pressione.</value>
+  </data>
+  <data name="Touchpad" xml:space="preserve">
+    <value>Touchpad</value>
+  </data>
+  <data name="TouchpadDescription" xml:space="preserve">
+    <value>Attiva o disattiva il touchpad del controller. Un’unica impostazione per tutti i giochi e le app.</value>
+  </data>
+  <data name="LegionTouchpadNote" xml:space="preserve">
+    <value>Sperimentale su questo dispositivo. Segue il protocollo documentato da progetti open source e non è ancora stato provato su una Legion Go.</value>
+  </data>
+  <data name="BackButtonsControllerNote" xml:space="preserve">
+    <value>Y1, Y2, Y3, M2 e M3 possono anche fare da bottone del controller. Viene impostato nel controller stesso (sperimentale) e vale finché Scarlett controlla il dispositivo.</value>
+  </data>
+  <data name="AdjustVibrationAndTouchpad" xml:space="preserve">
+    <value>Regola vibrazione e touchpad</value>
+  </data>
+  <data name="TouchpadSummary" xml:space="preserve">
+    <value>Touchpad {0}</value>
+  </data>
+  <data name="SecondaryBackButtonDescription" xml:space="preserve">
+    <value>Mentre tieni premuto questo pulsante, gli altri pulsanti eseguono la loro funzione secondaria. Vale per tutti i giochi.</value>
+  </data>
+  <data name="SecondaryBackButtonNote" xml:space="preserve">
+    <value>Sperimentale: su una Legion Go i pulsanti del controller mantengono la propria pressione, quindi il gioco la riceve comunque accanto alla funzione secondaria.</value>
+  </data>
+  <data name="SecondaryFunctionHoldAnyOf0" xml:space="preserve">
+    <value>Funzione secondaria: tieni premuto uno tra {0}</value>
+  </data>
+  <data name="EnhancedSleepExperimentalNote" xml:space="preserve">
+    <value>Sperimentale su questo dispositivo: non è ancora stata provata su un dispositivo come questo. Se la sospensione o il risveglio non funzionano bene, disattiva la sospensione avanzata.</value>
+    <comment>SleepSettingsRows.cs, FeatureSteps.cs — under Enhanced sleep on a device where it is experimental (the Legion Go line-up)</comment>
+  </data>
+  <data name="ControllerReconnectLegionNote" xml:space="preserve">
+    <value>Sperimentale su questo dispositivo. Qui solo Solo gamepad spegne e riaccende il controller, e solo con la sospensione avanzata attiva; con Controller intero resta acceso.</value>
+    <comment>QuickResumeSettingsRows.cs — under Controller reconnect after sleep on a Legion Go, which has no switch for the whole controller; "Gamepad only" and "Whole controller" are its choices</comment>
+  </data>
+  <data name="EnhancedSleepNeedsApprovalHandheld" xml:space="preserve">
+    <value>Su questo dispositivo, attivarlo chiede una volta a Windows l'approvazione di amministratore, così Scarlett può seguire il tasto di accensione. Fino ad allora il tasto di accensione funziona nel modo normale di Windows.</value>
+    <comment>FeatureSteps.cs — on the Enhanced sleep page of setup on a handheld other than the ROG Ally (the Legion Go line-up); EnhancedSleepNeedsApproval with "this handheld"</comment>
+  </data>
+  <data name="SetUpEnhancedSleepDescriptionHandheld" xml:space="preserve">
+    <value>Su questo dispositivo, Scarlett può seguire il tasto di accensione solo dopo che Windows ha chiesto una volta l'approvazione di amministratore. Fino ad allora il tasto di accensione funziona nel modo normale di Windows. La stessa approvazione configura anche il contatore FPS.</value>
+    <comment>SleepSettingsRows.cs — under Set up Enhanced sleep on a handheld other than the ROG Ally (the Legion Go line-up); SetUpEnhancedSleepDescription with "this handheld"</comment>
+  </data>
+  <data name="EnhancedSleepStepApprove" xml:space="preserve">
+    <value>Approva la richiesta di amministratore</value>
+    <comment>EnhancedSleepGuideCard.cs — the first step of the Enhanced sleep setup guide over Settings</comment>
+  </data>
+  <data name="EnhancedSleepStepSignOut" xml:space="preserve">
+    <value>Esci e accedi di nuovo</value>
+    <comment>EnhancedSleepGuideCard.cs — the Enhanced sleep setup guide's step shown only when Windows needs a sign-out</comment>
+  </data>
+  <data name="EnhancedSleepStepPress" xml:space="preserve">
+    <value>Premi una volta il tasto di accensione</value>
+    <comment>EnhancedSleepGuideCard.cs — the Enhanced sleep setup guide's step that waits for the first power button press</comment>
+  </data>
+  <data name="EnhancedSleepStepReady" xml:space="preserve">
+    <value>Enhanced sleep è pronto</value>
+    <comment>EnhancedSleepGuideCard.cs — the last step of the Enhanced sleep setup guide</comment>
+  </data>
+  <data name="EnhancedSleepReadyDescription" xml:space="preserve">
+    <value>Ora Enhanced sleep gestisce il tasto di accensione.</value>
+    <comment>EnhancedSleepGuideCard.cs — under the steps of the Enhanced sleep setup guide once it is done</comment>
+  </data>
+  <data name="Connections" xml:space="preserve">
+    <value>Wi-Fi e Bluetooth</value>
+  </data>
+  <data name="ConnectionsSummary01" xml:space="preserve">
+    <value>Wi-Fi: {0} · Bluetooth: {1}</value>
+  </data>
+  <data name="NotConnected" xml:space="preserve">
+    <value>Non connesso</value>
+  </data>
+  <data name="AirplaneMode" xml:space="preserve">
+    <value>Modalità aereo</value>
+  </data>
+  <data name="AirplaneModeDescription" xml:space="preserve">
+    <value>Disattiva Wi-Fi e Bluetooth. Quando lo disattivi, si riattivano quelli che erano attivi.</value>
+  </data>
+  <data name="WindowsSettings" xml:space="preserve">
+    <value>Impostazioni di Windows</value>
+  </data>
+  <data name="WindowsSettingsDescription" xml:space="preserve">
+    <value>Apre l’app Impostazioni di Windows sopra Scarlett. Chiudila per tornare.</value>
+  </data>
+  <data name="WiFiNetworks" xml:space="preserve">
+    <value>Reti Wi-Fi</value>
+  </data>
+  <data name="WiFiNetworksDescription" xml:space="preserve">
+    <value>Connettiti a una rete vicina. Digita la password con la tastiera su schermo.</value>
+  </data>
+  <data name="NoPairedDevices" xml:space="preserve">
+    <value>Nessun dispositivo accoppiato</value>
+  </data>
+  <data name="RepairDevice" xml:space="preserve">
+    <value>Accoppia di nuovo</value>
+  </data>
+  <data name="RepairDeviceDescription" xml:space="preserve">
+    <value>Dimenticalo e accoppialo di nuovo, per un dispositivo che non si connette.</value>
+  </data>
+  <data name="RemoveDeviceDescription" xml:space="preserve">
+    <value>Dimenticalo. Per usarlo di nuovo, accoppialo da Accoppia un nuovo dispositivo.</value>
+  </data>
+  <data name="Put0InPairingModeToRepair" xml:space="preserve">
+    <value>Metti {0} in modalità di accoppiamento. Scarlett lo accoppia di nuovo appena lo trova.</value>
+  </data>
+  <data name="RepairForgotten0" xml:space="preserve">
+    <value>{0} ora è dimenticato. Per usarlo di nuovo più tardi, accoppialo da Accoppia un nuovo dispositivo.</value>
+  </data>
+  <data name="Pairing0" xml:space="preserve">
+    <value>Accoppiamento di {0}…</value>
+  </data>
+  <data name="Paired0Again" xml:space="preserve">
+    <value>{0} accoppiato di nuovo</value>
+  </data>
+  <data name="CouldntFind0" xml:space="preserve">
+    <value>Impossibile trovare {0}. Accoppialo da Accoppia un nuovo dispositivo.</value>
+  </data>
+  <data name="CouldntPair0" xml:space="preserve">
+    <value>Impossibile accoppiare {0}. Riprova da Accoppia un nuovo dispositivo.</value>
+  </data>
+  <data name="SearchingForDevices" xml:space="preserve">
+    <value>Ricerca dei dispositivi… Metti il tuo in modalità di accoppiamento.</value>
+  </data>
+  <data name="FoundCount0" xml:space="preserve">
+    <value>Trovati: {0}</value>
+  </data>
+  <data name="SearchFinishedPickADevice" xml:space="preserve">
+    <value>Ricerca terminata. Scegli un dispositivo per accoppiarlo.</value>
+  </data>
+  <data name="PairingInProgress" xml:space="preserve">
+    <value>Accoppiamento…</value>
+  </data>
+  <data name="PairedDevices" xml:space="preserve">
+    <value>Dispositivi accoppiati</value>
+  </data>
+  <data name="PairANewDevice" xml:space="preserve">
+    <value>Accoppia un nuovo dispositivo</value>
+  </data>
+  <data name="TurnWiFiOn" xml:space="preserve">
+    <value>Attiva Wi-Fi</value>
+  </data>
+  <data name="TurnWiFiOff" xml:space="preserve">
+    <value>Disattiva Wi-Fi</value>
+  </data>
+  <data name="TurnBluetoothOn" xml:space="preserve">
+    <value>Attiva Bluetooth</value>
+  </data>
+  <data name="TurnBluetoothOff" xml:space="preserve">
+    <value>Disattiva Bluetooth</value>
+  </data>
+  <data name="WiFiIsOff" xml:space="preserve">
+    <value>Il Wi-Fi è disattivato</value>
+  </data>
+  <data name="BluetoothIsOff" xml:space="preserve">
+    <value>Il Bluetooth è disattivato</value>
+  </data>
+  <data name="CouldntRemove0" xml:space="preserve">
+    <value>Impossibile rimuovere {0}</value>
+  </data>
+  <data name="CouldntChange0" xml:space="preserve">
+    <value>Impossibile attivare o disattivare: {0}. Prova dalle Impostazioni di Windows.</value>
+  </data>
+  <data name="TurnOn0ToConnectIt" xml:space="preserve">
+    <value>Accendi {0} per connetterlo</value>
+  </data>
+  <data name="PowerLevels" xml:space="preserve">
+    <value>Livelli di potenza</value>
+  </data>
+  <data name="PowerLevelsLenovo" xml:space="preserve">
+    <value>Lenovo</value>
+  </data>
+  <data name="PowerLevelsAsus" xml:space="preserve">
+    <value>ASUS</value>
+  </data>
+  <data name="LegionPowerLevelsDescription" xml:space="preserve">
+    <value>Sperimentale. Cosa usano Silenzioso, Prestazioni e Turbo. Lenovo: le modalità Silenziosa, Bilanciata e Prestazioni di Lenovo, con la loro ventola. ASUS: 13, 17 e 25 W, come sulla ROG Ally. Cambia un livello qui sotto per impostarne i watt. I livelli di Lenovo cambiano anche il colore del tasto di accensione; quelli ASUS e quelli modificati lo mostrano viola.</value>
+  </data>
+  <data name="PowerLevelsChanged0" xml:space="preserve">
+    <value>{0} (modificato)</value>
+  </data>
+  <data name="ResetPowerLevelsTo0" xml:space="preserve">
+    <value>Ripristina {0}</value>
+  </data>
+  <data name="ResetPowerLevelsDescription" xml:space="preserve">
+    <value>Riporta ogni livello ai watt del preset</value>
+  </data>
+  <data name="LegionLevelLenovoQuiet" xml:space="preserve">
+    <value>Usa la modalità Silenziosa di Lenovo</value>
+  </data>
+  <data name="LegionLevelLenovoBalanced" xml:space="preserve">
+    <value>Usa la modalità Bilanciata di Lenovo</value>
+  </data>
+  <data name="LegionLevelLenovoPerformance" xml:space="preserve">
+    <value>Usa la modalità Prestazioni di Lenovo</value>
+  </data>
+  <data name="LegionLevelCustom" xml:space="preserve">
+    <value>Usa la modalità Personalizzata di Lenovo con questi watt</value>
+  </data>
+  <data name="LegionFanSetByLenovo" xml:space="preserve">
+    <value>Decide Lenovo</value>
+  </data>
+  <data name="LegionFanSetByLenovoNote" xml:space="preserve">
+    <value>La modalità di Lenovo per questo livello di potenza gestisce la ventola. La tua modalità ventola torna quando un livello usa i propri watt.</value>
+  </data>
+  <data name="PowerButtonLight" xml:space="preserve">
+    <value>Luce del pulsante di accensione</value>
+  </data>
+  <data name="PowerButtonLightDescription" xml:space="preserve">
+    <value>La luce intorno al pulsante di accensione. Il suo colore indica la modalità di alimentazione di Lenovo.</value>
+  </data>
+  <data name="LegionPowerButtonLightNote" xml:space="preserve">
+    <value>Sperimentale. Provata solo su una Legion Go 2.</value>
+  </data>
+  <data name="PanelOffSetupDone" xml:space="preserve">
+    <value>Ora la modalità download spegne lo schermo.</value>
+    <comment>PanelOffSetup.cs — after the screen-off set-up finished</comment>
+  </data>
+  <data name="PanelOffSetupDeclined" xml:space="preserve">
+    <value>La configurazione è stata annullata. La modalità download continua a mostrare uno schermo nero.</value>
+    <comment>PanelOffSetup.cs — the admin prompt of the screen-off set-up was declined</comment>
+  </data>
+  <data name="PanelOffSetupBusy" xml:space="preserve">
+    <value>La configurazione è già in corso.</value>
+    <comment>PanelOffSetup.cs — the screen-off set-up (or its removal) is already running</comment>
+  </data>
+  <data name="PanelOffSetupFailed" xml:space="preserve">
+    <value>La configurazione non è stata completata e ciò che aveva aggiunto è stato rimosso. La modalità download continua a mostrare uno schermo nero.</value>
+    <comment>PanelOffSetup.cs, FeatureSteps.cs — the screen-off set-up failed and was rolled back</comment>
+  </data>
+  <data name="PanelOffRemoveDone" xml:space="preserve">
+    <value>La configurazione per spegnere lo schermo è stata rimossa.</value>
+    <comment>PanelOffSetup.cs — after the screen-off set-up was removed</comment>
+  </data>
+  <data name="PanelOffRemoveDeclined" xml:space="preserve">
+    <value>Non è stato rimosso nulla.</value>
+    <comment>PanelOffSetup.cs — the admin prompt of the removal was declined</comment>
+  </data>
+  <data name="PanelOffRemoveFailed" xml:space="preserve">
+    <value>Non è stato possibile rimuovere completamente la configurazione per spegnere lo schermo.</value>
+    <comment>PanelOffSetup.cs — the removal didn't finish</comment>
+  </data>
+  <data name="PanelOffTitle" xml:space="preserve">
+    <value>La modalità download può spegnere lo schermo</value>
+    <comment>FeatureSteps.cs — update screen page title</comment>
+  </data>
+  <data name="PanelOffBody" xml:space="preserve">
+    <value>Finora la modalità download mostrava uno schermo nero alla luminosità minima. Con una configurazione da fare una sola volta, spegne del tutto lo schermo mentre i download continuano.</value>
+    <comment>FeatureSteps.cs — update screen page body</comment>
+  </data>
+  <data name="PanelOffWhat" xml:space="preserve">
+    <value>Cosa viene installato</value>
+    <comment>FeatureSteps.cs — benefit heading</comment>
+  </data>
+  <data name="PanelOffWhatDescription" xml:space="preserve">
+    <value>Un driver di schermo virtuale (Virtual Display Driver, open source). Scarlett lo tiene disattivato tranne quando la modalità download spegne lo schermo.</value>
+    <comment>FeatureSteps.cs — benefit text; “Virtual Display Driver” is the project's name, not translated</comment>
+  </data>
+  <data name="PanelOffApproval" xml:space="preserve">
+    <value>Un'approvazione</value>
+    <comment>FeatureSteps.cs — benefit heading</comment>
+  </data>
+  <data name="PanelOffApprovalDescription" xml:space="preserve">
+    <value>Windows chiede una volta l'approvazione di amministratore.</value>
+    <comment>FeatureSteps.cs — benefit text</comment>
+  </data>
+  <data name="PanelOffFlicker" xml:space="preserve">
+    <value>Lo schermo potrebbe sfarfallare una volta durante la configurazione.</value>
+    <comment>FeatureSteps.cs — muted line under the benefits</comment>
+  </data>
+  <data name="PanelOffLater" xml:space="preserve">
+    <value>Puoi configurarlo in seguito in {0} → Modalità download.</value>
+    <comment>FeatureSteps.cs — hint; {0} is the Settings place, e.g. Settings → Sleep</comment>
+  </data>
+  <data name="PanelOffApprovePrompt" xml:space="preserve">
+    <value>Approva la richiesta di amministratore per permettere alla modalità download di spegnere lo schermo...</value>
+    <comment>FeatureSteps.cs, SleepSettingsRows.cs — shown while the admin prompt of the screen-off set-up is up</comment>
+  </data>
+  <data name="PanelOffRemoveApprovePrompt" xml:space="preserve">
+    <value>Approva la richiesta di amministratore per rimuovere la configurazione per spegnere lo schermo...</value>
+    <comment>SleepSettingsRows.cs — toast while the admin prompt of the removal is up</comment>
+  </data>
+  <data name="PanelOffRow" xml:space="preserve">
+    <value>Spegni lo schermo</value>
+    <comment>SleepSettingsRows.cs — row label under Download mode</comment>
+  </data>
+  <data name="PanelOffStateSetUp" xml:space="preserve">
+    <value>Configurato</value>
+    <comment>SleepSettingsRows.cs — row value: the set-up is in place</comment>
+  </data>
+  <data name="PanelOffStateNotSetUp" xml:space="preserve">
+    <value>Non configurato</value>
+    <comment>SleepSettingsRows.cs — row value</comment>
+  </data>
+  <data name="PanelOffStateUpdate" xml:space="preserve">
+    <value>Aggiornamento disponibile</value>
+    <comment>SleepSettingsRows.cs — row value: the set-up can be brought up to date</comment>
+  </data>
+  <data name="PanelOffRowNotSetUpDescription" xml:space="preserve">
+    <value>La modalità download mostra uno schermo nero alla luminosità minima. Configuralo una volta per spegnere del tutto lo schermo.</value>
+    <comment>SleepSettingsRows.cs — row detail</comment>
+  </data>
+  <data name="PanelOffRowSetUpDescription" xml:space="preserve">
+    <value>La modalità download spegne del tutto lo schermo.</value>
+    <comment>SleepSettingsRows.cs — row detail</comment>
+  </data>
+  <data name="PanelOffRowUpdateDescription" xml:space="preserve">
+    <value>È pronto un aggiornamento della configurazione per spegnere lo schermo.</value>
+    <comment>SleepSettingsRows.cs — row detail</comment>
+  </data>
+  <data name="PanelOffSetUp" xml:space="preserve">
+    <value>Configura</value>
+    <comment>SleepSettingsRows.cs — action (Y) on the row: run the set-up</comment>
+  </data>
+  <data name="PanelOffUpdate" xml:space="preserve">
+    <value>Aggiorna</value>
+    <comment>SleepSettingsRows.cs — action (Y) on the row: run the set-up again to update it</comment>
+  </data>
+  <data name="PanelOffRemove" xml:space="preserve">
+    <value>Rimuovi la configurazione per spegnere lo schermo</value>
+    <comment>SleepSettingsRows.cs — row label</comment>
+  </data>
+  <data name="PanelOffRemoveDescription" xml:space="preserve">
+    <value>Rimuove il driver di schermo virtuale e tutto ciò che la configurazione ha aggiunto. La modalità download torna a uno schermo nero.</value>
+    <comment>SleepSettingsRows.cs — row detail</comment>
+  </data>
+  <data name="PanelOffRemoveQuestion" xml:space="preserve">
+    <value>Rimuovere la configurazione per spegnere lo schermo? La modalità download torna a uno schermo nero alla luminosità minima.</value>
+    <comment>SleepSettingsRows.cs — confirmation before removing</comment>
+  </data>
+  <data name="OtherControllers" xml:space="preserve">
+    <value>Altri controller</value>
+    <comment>ControllerPages.OtherControllers.cs — section heading on the Adjust page</comment>
+  </data>
+  <data name="BuiltInControlsOffForOtherController" xml:space="preserve">
+    <value>Disattiva i controlli integrati mentre è collegato un altro controller</value>
+    <comment>ControllerPages.OtherControllers.cs — switch label</comment>
+  </data>
+  <data name="BuiltInControlsOffForOtherControllerDescription" xml:space="preserve">
+    <value>Quando si collega un controller compatibile con Xbox, Scarlett disattiva i controlli integrati e li riattiva quando si scollega o la sua batteria si esaurisce. Il riquadro Controlli integrati nel Command Center lo cambia per un solo collegamento.</value>
+    <comment>ControllerPages.OtherControllers.cs — what the switch does</comment>
+  </data>
+  <data name="BuiltInControlsOffForOtherControllerNote" xml:space="preserve">
+    <value>I giochi che ascoltano solo il giocatore 1 sentono così l'altro controller. I controlli integrati tornano quando si scollega.</value>
+    <comment>ControllerPages.OtherControllers.cs — quiet line under the switch</comment>
+  </data>
+  <data name="BuiltInControls" xml:space="preserve">
+    <value>Controlli integrati</value>
+    <comment>GameMenuSurface.CommandCenter.cs — Command Center tile name, shown while another controller is connected</comment>
+  </data>
+  <data name="BuiltInControlsOffWhile0IsConnected" xml:space="preserve">
+    <value>Controlli integrati disattivati mentre {0} è collegato</value>
+    <comment>ExternalControllerSwitch.cs — toast; {0} is the other controller's name, or AnotherController</comment>
+  </data>
+  <data name="BuiltInControlsBackOn" xml:space="preserve">
+    <value>Controlli integrati di nuovo attivi</value>
+    <comment>ExternalControllerSwitch.cs — toast after the other controller disconnected</comment>
+  </data>
+  <data name="AnotherController" xml:space="preserve">
+    <value>un altro controller</value>
+    <comment>ExternalControllerSwitch.cs — stands in for a controller's name in BuiltInControlsOffWhile0IsConnected</comment>
+  </data>
+  <data name="GenericControllerConnected" xml:space="preserve">
+    <value>Un controller è collegato come controller generico, che la maggior parte dei giochi e Scarlett non possono usare. Collegalo con il suo adattatore USB o nella sua modalità Xbox.</value>
+    <comment>ExternalControllerSwitch.cs — toast, once a run per controller, for a controller Windows lists only as a generic game controller (an 8BitDo pad over Bluetooth in plain HID mode, which Windows names only "HID-compliant game controller")</comment>
+  </data>
+  <data name="LaunchBoxMetadata" xml:space="preserve">
+    <value>Metadati di LaunchBox</value>
+    <comment>LibrarySettingsRows.cs — Settings → Library toggle to use LaunchBox game metadata</comment>
+  </data>
+  <data name="LaunchBoxMetadataUpdateFailed" xml:space="preserve">
+    <value>Impossibile aggiornare i metadati di LaunchBox</value>
+    <comment>LibrarySettingsRows.cs — error toast when the metadata download or index build fails</comment>
+  </data>
+  <data name="LaunchBoxMetadataUpdated0" xml:space="preserve">
+    <value>Metadati di LaunchBox aggiornati · {0} giochi</value>
+    <comment>LibrarySettingsRows.cs — success toast; {0} is the number of indexed games</comment>
+  </data>
+  <data name="UpdateLaunchBoxMetadata" xml:space="preserve">
+    <value>Aggiorna database di LaunchBox</value>
+    <comment>LibrarySettingsRows.cs — Settings → Library action to download and index Metadata.zip</comment>
+  </data>
+  <data name="UpdateLaunchBoxMetadataDescription" xml:space="preserve">
+    <value>Scarica i metadati dei giochi più recenti e ricostruisci l'indice locale</value>
+    <comment>LibrarySettingsRows.cs — detail under UpdateLaunchBoxMetadata</comment>
+  </data>
+  <data name="UpdatingLaunchBoxMetadata" xml:space="preserve">
+    <value>Aggiornamento dei metadati di LaunchBox in corso…</value>
+    <comment>LibrarySettingsRows.cs — progress toast while downloading and indexing LaunchBox metadata</comment>
+  </data>
+  <data name="UseLaunchBoxMetadataForGames" xml:space="preserve">
+    <value>Usa LaunchBox per le descrizioni e le copertine dei giochi</value>
+    <comment>LibrarySettingsRows.cs — detail under LaunchBoxMetadata</comment>
+  </data>
+  <data name="AccentColor" xml:space="preserve">
+    <value>Colore principale</value>
+  </data>
+  <data name="Colors" xml:space="preserve">
+    <value>Colori</value>
+  </data>
+  <data name="ColorsAccentDetail" xml:space="preserve">
+    <value>Interruttori, barre di avanzamento e il gioco in esecuzione.</value>
+  </data>
+  <data name="ColorsHint" xml:space="preserve">
+    <value>Sinistra / Destra  Cambia   ·   Ogni colore si applica subito.</value>
+  </data>
+  <data name="DiscordLater" xml:space="preserve">
+    <value>Puoi trovarlo in seguito in Impostazioni → Aggiornamenti e informazioni.</value>
+  </data>
+  <data name="EnhancedSleep" xml:space="preserve">
+    <value>Enhanced sleep</value>
+  </data>
+  <data name="ExperimentalLegionDescription" xml:space="preserve">
+    <value>Su questo modello Scarlett può gestire l’alimentazione e usare i pulsanti Legion L e Legion R. È una novità non ancora verificata su ogni Legion Go, quindi Legion Space resta al comando a meno che tu non scelga il controllo di Scarlett.</value>
+  </data>
+  <data name="ExperimentalPowerControlNote" xml:space="preserve">
+    <value>Il controllo di Scarlett è una novità su questo modello. Se qualcosa non funziona, torna a usare Armoury Crate nelle Impostazioni.</value>
+  </data>
+  <data name="HibernateAdaptive" xml:space="preserve">
+    <value>Ibernazione adattiva</value>
+  </data>
+  <data name="HibernateExperimental" xml:space="preserve">
+    <value>Ibernazione (sperimentale)</value>
+  </data>
+  <data name="HibernateStandard" xml:space="preserve">
+    <value>Ibernazione standard</value>
+  </data>
+  <data name="HighlightColor" xml:space="preserve">
+    <value>Colore di evidenziazione</value>
+  </data>
+  <data name="HighlightColorDescription" xml:space="preserve">
+    <value>L’anello intorno all’elemento su cui si trova il controller.</value>
+  </data>
+  <data name="NotNow" xml:space="preserve">
+    <value>Non ora</value>
+  </data>
+  <data name="OnYourPhoneOrAnotherDeviceGoTo0" xml:space="preserve">
+    <value>Sul telefono o su un altro dispositivo, vai su {0} e inserisci questo codice:</value>
+  </data>
+  <data name="OpenOnThisPC" xml:space="preserve">
+    <value>Apri su questo PC</value>
+  </data>
+  <data name="PasteCodeAndSignIn" xml:space="preserve">
+    <value>Incolla il codice e accedi</value>
+  </data>
+  <data name="ScarlettUsesXboxSignOnlyShow" xml:space="preserve">
+    <value>Scarlett usa il tuo accesso Xbox solo per mostrare i tuoi amici Xbox, a cosa giocano e i tuoi obiettivi Xbox. Questo accesso non è approvato da Microsoft, quindi potrebbe smettere di funzionare.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Impostazioni</value>
+  </data>
+  <data name="SettingsLayout" xml:space="preserve">
+    <value>Layout delle impostazioni</value>
+  </data>
+  <data name="SetupColorsBody" xml:space="preserve">
+    <value>Scegli il colore principale di Scarlett e l’evidenziazione intorno all’elemento su cui si trova il controller. Li trovi anche in Impostazioni → Sistema → Colori.</value>
+  </data>
+  <data name="UpdateColorsBody" xml:space="preserve">
+    <value>Ora Scarlett usa gli stessi colori di Windows e dell’esperienza a schermo intero Xbox. Scegli il colore principale e l’evidenziazione intorno all’elemento su cui si trova il controller. Li trovi anche in Impostazioni → Sistema → Colori.</value>
+  </data>
+  <data name="SignInToXbox" xml:space="preserve">
+    <value>Accedi a Xbox</value>
+  </data>
+  <data name="SignedInToXbox" xml:space="preserve">
+    <value>Accesso a Xbox effettuato</value>
+  </data>
+  <data name="SignedInToXboxAs0" xml:space="preserve">
+    <value>Accesso a Xbox effettuato come {0}</value>
+  </data>
+  <data name="SleepAnimationDescription" xml:space="preserve">
+    <value>Cosa viene mostrato quando il pulsante di accensione mette il dispositivo in sospensione o avvia la modalità download. Si usa con Enhanced sleep.</value>
+  </data>
+  <data name="StartScarlettAtSignIn" xml:space="preserve">
+    <value>Avvia Scarlett all’accesso</value>
+  </data>
+  <data name="XboxFriends" xml:space="preserve">
+    <value>Account Xbox</value>
+  </data>
+  <data name="XboxSignInDidntFinishTryAgain" xml:space="preserve">
+    <value>L’accesso a Xbox non è stato completato. Riprova.</value>
+  </data>
+  <data name="ExperimentalLegionGo2Description" xml:space="preserve">
+    <value>Il controllo di Scarlett è pronto sulla Legion Go 2: gestisce l’alimentazione e usa i pulsanti Legion L, Legion R e i pulsanti posteriori. È ancora indicato come sperimentale mentre più persone lo provano, quindi Legion Space resta al comando a meno che tu non scelga il controllo di Scarlett.</value>
+  </data>
+  <data name="SetupLaunchBoxDetail" xml:space="preserve">
+    <value>Descrizioni, screenshot e immagini per i giochi emulati dal database dei giochi di LaunchBox. Scarica qualche centinaio di MB una sola volta, al termine della configurazione.</value>
+  </data>
+  <data name="SetupLaunchBoxTitle" xml:space="preserve">
+    <value>Dettagli da LaunchBox</value>
+  </data>
+  <data name="SetupXboxAccountDetail" xml:space="preserve">
+    <value>Vedi i tuoi amici e obiettivi Xbox. Microsoft non ha approvato questo accesso, quindi potrebbe smettere di funzionare.</value>
+  </data>
+  <data name="LegionControlTitle" xml:space="preserve">
+    <value>Lascia che Scarlett controlli la tua Legion Go</value>
+  </data>
+  <data name="LegionControlBody" xml:space="preserve">
+    <value>Legion Space gestisce ancora la tua Legion Go. Con Scarlett al comando, potenza, ventola e limite di carica si impostano dal menu di gioco di Scarlett, dal Command Center e dalle Impostazioni. Sperimentale sulla Legion Go.</value>
+  </data>
+  <data name="LegionControlLevelsDescription" xml:space="preserve">
+    <value>Silenzioso, Prestazioni e Turbo, anche per singolo gioco, dal menu di gioco o con LT / RT. Subito dopo scegli i loro watt.</value>
+  </data>
+  <data name="LegionControlFan" xml:space="preserve">
+    <value>Ventola, limite di carica e letture</value>
+  </data>
+  <data name="LegionControlFanDescription" xml:space="preserve">
+    <value>Un'impostazione della ventola, un limite di carica, e la temperatura dell'APU e la velocità della ventola nell'overlay e nel Command Center.</value>
+  </data>
+  <data name="LegionControlApproval" xml:space="preserve">
+    <value>Una richiesta di amministratore</value>
+  </data>
+  <data name="LegionControlApprovalDescription" xml:space="preserve">
+    <value>Scarlett installa un piccolo helper e chiude Legion Space. La stessa approvazione permette a Enhanced sleep di seguire il tasto di accensione. Puoi restituire il controllo a Legion Space nelle Impostazioni.</value>
+  </data>
+  <data name="LegionControlLater" xml:space="preserve">
+    <value>Potrai cambiarlo più tardi in {0}.</value>
+  </data>
+  <data name="LegionHelperTitle" xml:space="preserve">
+    <value>Aggiorna l'helper di Scarlett per Legion Go</value>
+  </data>
+  <data name="LegionHelperBody" xml:space="preserve">
+    <value>Scarlett controlla la tua Legion Go tramite un helper installato da una versione precedente. L'helper di questa versione è più veloce e fa di più.</value>
+  </data>
+  <data name="LegionHelperFast" xml:space="preserve">
+    <value>Cambi immediati</value>
+  </data>
+  <data name="LegionHelperFastDescription" xml:space="preserve">
+    <value>I limiti di potenza cambiano in millisecondi invece che in qualche secondo e non restano più bloccati su un limite basso mentre un gioco è in esecuzione.</value>
+  </data>
+  <data name="LegionHelperLightDescription" xml:space="preserve">
+    <value>Spegni e accendi la luce attorno al tasto di accensione in Impostazioni → Sistema.</value>
+  </data>
+  <data name="LegionHelperApprovalDescription" xml:space="preserve">
+    <value>Windows chiede una volta il permesso di installare il nuovo helper. Non cambia nient'altro.</value>
+  </data>
+  <data name="UpdateNow" xml:space="preserve">
+    <value>Aggiorna ora</value>
+  </data>
+  <data name="LegionPowerLevelsTitle" xml:space="preserve">
+    <value>Scegli i livelli di potenza</value>
+  </data>
+  <data name="LegionPowerLevelsBody" xml:space="preserve">
+    <value>Cosa usano Silenzioso, Prestazioni e Turbo nel menu di gioco, nel Command Center e con LT / RT. Sperimentale.</value>
+  </data>
+  <data name="LegionPowerLevelsLenovoChoice" xml:space="preserve">
+    <value>Le modalità Silenziosa, Bilanciata e Prestazioni di Lenovo, come in Legion Space.</value>
+  </data>
+  <data name="LegionPowerLevelsAsusChoice" xml:space="preserve">
+    <value>13, 17 e 25 W, come sulla ROG Ally.</value>
+  </data>
+  <data name="LegionPowerLevelsLenovoPreview" xml:space="preserve">
+    <value>Il firmware di Lenovo gestisce la ventola per ogni modalità e il colore del tasto di accensione indica la modalità, come con Legion Space.</value>
+  </data>
+  <data name="LegionPowerLevelsAsusPreview" xml:space="preserve">
+    <value>Funzionano nella modalità Personalizzata di Lenovo con i watt di Scarlett. Il tasto di accensione diventa viola.</value>
+  </data>
+  <data name="LegionPowerLevelsLater" xml:space="preserve">
+    <value>Potrai cambiarlo più tardi, e impostare i watt di ogni livello, in {0}.</value>
+  </data>
+  <data name="LegionSleepBody" xml:space="preserve">
+    <value>Enhanced sleep ora funziona sulla Legion Go: il tasto di accensione mette in pausa il gioco con Quick Resume e va in sospensione alla maniera di Scarlett. La configurazione richiede un minuto.</value>
+  </data>
+  <data name="LegionSleepBefore" xml:space="preserve">
+    <value>Windows chiede una volta l'approvazione di amministratore, a meno che il controllo di Scarlett non l'abbia già data. Poi premi una volta il tasto di accensione, così Scarlett può impararlo.</value>
+  </data>
+  <data name="LegionSleepPressNow" xml:space="preserve">
+    <value>Premi il tasto di accensione e aspetta 10 secondi. Solo questa volta la tua Legion Go va in sospensione nel modo normale di Windows. Poi premilo di nuovo per riattivarla e Scarlett completerà la configurazione qui.</value>
   </data>
 </root>

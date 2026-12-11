@@ -20,8 +20,8 @@ namespace Scarlett.Services.Sleep
             string.Equals(Environment.GetEnvironmentVariable(PowerButtonProtocol.SourceOverrideVariable)?.Trim(), "trace", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// This device's power button is only seen through Windows' power events (an Ally without an Xbox button, or a
-        /// newer Ally Scarlett doesn't know yet, or the developer override), so setups ask for the permission too.
+        /// This device's power button is only seen through Windows' power events (an Ally without an Xbox button, a
+        /// newer Ally Scarlett doesn't know yet, a Legion Go, or the developer override), so setups ask for the permission too.
         /// </summary>
         public static bool GrantWanted
         {
@@ -30,7 +30,7 @@ namespace Scarlett.Services.Sleep
                 try
                 {
                     var button = Handheld.Current.PowerButton;
-                    return PowerButtonAccess.NeedsTrace(isAlly: button?.NeedsTraceFamily == true, button?.HasXboxButton, TraceOverride);
+                    return PowerButtonAccess.NeedsTrace(traceFamily: button?.NeedsTraceFamily == true, button?.HasXboxButton, TraceOverride);
                 }
                 catch { return false; }
             }

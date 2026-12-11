@@ -32,7 +32,10 @@ namespace Scarlett.Services.Devices
         public IControllerPower? ControllerPower { get; } = new AllyControllerPower();
         public IPowerButton? PowerButton { get; }
         public IStickLighting? Lighting { get; } = new AllyStickLighting();
+        public IPowerLight? PowerLight => null;
         public IControllerConfig? ControllerConfig { get; } = new AllyControllerConfig();
         public IDeviceButtons? DeviceButtons { get; }
+        /// <summary>Scarlett's own Silent / Performance / Turbo (13 / 17 / 25 W) are the Ally's.</summary>
+        public IPowerLevels? PowerLevels => null;
     }
 }

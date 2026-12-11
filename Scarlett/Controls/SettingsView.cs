@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
+using Scarlett.Layout;
+using Scarlett.Layout.Rendering;
 using Scarlett.Services;
 using Scarlett.Surfaces;
 using Scarlett.Theming;
@@ -19,7 +21,10 @@ namespace Scarlett.Controls
     /// (<see cref="SettingsHub"/>); a tile opens a full-width page of that category's rows and the same preview, with a
     /// Back chip, the breadcrumb and an LB / RB switcher in the head. Both share the pages, rows, choice lists, extra
     /// actions, sub-pages and <see cref="Rebuild"/>; only the way to the categories differs. Which category is open, and
-    /// where a rebuild, a layout switch or LB / RB take it, is the model's (<see cref="SettingsViewModel"/>).
+    /// where a rebuild, a layout switch or LB / RB take it, is the model's (<see cref="SettingsViewModel"/>). Below the
+    /// head, the rail, the page (the rows and the preview) and the hub's tiles are arranged from Settings' layout
+    /// (Themes/scarlett.default/layouts/settings.json, <see cref="SettingsLayout"/>), and the cursor moves between them as
+    /// its regions' named moves say.
     /// </summary>
     internal sealed class SettingsView : Grid
     {
@@ -84,8 +89,12 @@ namespace Scarlett.Controls
         private readonly TextBlock _extraLabel = new() { FontSize = TypeRamp.BodySmall, VerticalAlignment = VerticalAlignment.Center };
         private readonly Border _previewPane;
         private readonly ColumnDefinition _previewColumn = new() { Width = new GridLength(0.9, GridUnitType.Star) };
-        /// <summary>Rail, rows and preview (the rail layout), or rows and preview (a hub page).</summary>
+        /// <summary>The page: the rows and the preview beside them (in the hub layout, shown while a category is open).</summary>
         private readonly Grid _body = new() { ColumnSpacing = 18 };
+        /// <summary>Where Settings' layout arranges the rail, the page and the hub's tiles, below the head.</summary>
+        private readonly Grid _frame = new();
+        /// <summary>The rail, the page and the hub's tiles as regions, with the moves between them, from Settings' layout.</summary>
+        private readonly FocusGraph _focus;
         private readonly PadPanel _host;
         private readonly Func<IReadOnlyList<Category>> _build;
         private readonly SettingsViewModel _model;
@@ -143,8 +152,9 @@ namespace Scarlett.Controls
 
         /// <param name="build">Builds every category with its rows; called again by <see cref="Rebuild"/>. Empty categories are left out.</param>
         /// <param name="hub">Present the hub layout (tiles, then full-width pages) instead of the rail.</param>
+        /// <param name="layout">Settings' layout, resolved once (<see cref="SettingsArrangement.Resolve"/>), which this view is drawn from.</param>
         /// <param name="start">Open at this place (from the other layout's <see cref="Where"/>); null: the first category, on the rail / the hub.</param>
-        public SettingsView(PadPanel host, Func<IReadOnlyList<Category>> build, SettingsViewModel model, bool hub = false, Position? start = null)
+        public SettingsView(PadPanel host, Func<IReadOnlyList<Category>> build, SettingsViewModel model, LayoutPlan layout, bool hub = false, Position? start = null)
         {
             _host = host;
             _build = build;
@@ -171,23 +181,12 @@ namespace Scarlett.Controls
             }
             Children.Add(head);
 
-            // ── Body ──
-            SetRow(_body, 1);
-            Children.Add(_body);
-            if (!hub)
-            {
-                _body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
-                _body.Children.Add(new Border
-                {
-                    BorderBrush = Divider,
-                    BorderThickness = new Thickness(0, 0, 1, 0),
-                    Padding = new Thickness(0, 0, 12, 0),
-                    Child = _rail,
-                });
-            }
+            // ── Body: the rail or the hub's tiles, and the page, where the layout puts them ──
+            SetRow(_frame, 1);
+            Children.Add(_frame);
+            // The page: the rows, and the preview beside them (no preview for a wide page).
             _body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
             _body.ColumnDefinitions.Add(_previewColumn);
-            int menuColumn = hub ? 0 : 1;
 
             var menu = new Grid();
             menu.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -196,7 +195,6 @@ namespace Scarlett.Controls
             if (!hub) menu.Children.Add(_breadcrumb);
             SetRow(_pages, 1);
             menu.Children.Add(_pages);
-            SetColumn(menu, menuColumn);
             _body.Children.Add(menu);
 
             var extraContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { PadPanel.Glyph("Y"), _extraLabel } };
@@ -220,13 +218,31 @@ namespace Scarlett.Controls
                     HorizontalScrollMode = ScrollMode.Disabled,
                 },
             };
-            SetColumn(_previewPane, menuColumn + 1);
+            SetColumn(_previewPane, 1);
             _body.Children.Add(_previewPane);
+
+            // The rail shows only in the rail layout and the tiles only in the hub layout: the other one's place holds an
+            // empty element, which shows nothing.
+            FrameworkElement rail = hub ? new Border { Visibility = Visibility.Collapsed } : new Border
+            {
+                BorderBrush = Divider,
+                BorderThickness = new Thickness(0, 0, 1, 0),
+                Padding = new Thickness(0, 0, 12, 0),
+                Child = _rail,
+            };
+            var drawn = SettingsArrangement.Draw(layout, _frame, new SurfaceBinding
+            {
+                Parts = new Dictionary<string, FrameworkElement>
+                {
+                    [SettingsLayout.Rail] = rail, [SettingsLayout.Page] = _body,
+                    [SettingsLayout.Hub] = _tiles != null ? _tiles : new Border { Visibility = Visibility.Collapsed },
+                },
+                Dispatcher = DispatcherQueue,
+            });
+            _focus = SettingsLayout.Focus(drawn, hub, () => Enterable(ActivePage));
 
             if (_tiles != null)
             {
-                SetRow(_tiles, 1);
-                Children.Add(_tiles);
                 SetTiles(first);
                 _tiles.TileInvoked += OpenTile;
                 _onRail = false;
@@ -426,10 +442,9 @@ namespace Scarlett.Controls
             if (button == PadButton.B || (button == PadButton.Left && !_onRail))
             {
                 if (_history.Count > 1) ActivePage.Back?.Invoke();
-                // A hub page's first level: B goes back to the tiles; ← does nothing (there is no rail to go to).
-                else if (_tiles != null) { if (button == PadButton.B) ShowHub(true); }
-                else if (!_onRail) SetRailFocus(true);
-                else return false;
+                // A category's page: B and ← go where the layout says (the rail; on the hub, B to the tiles and ← nowhere).
+                // B on the rail is left to the panels, which close Settings.
+                else if (!MoveCursor(button == PadButton.B ? FocusManager.Back : FocusManager.Left) && _onRail) return false;
                 return true;
             }
 
@@ -445,11 +460,30 @@ namespace Scarlett.Controls
             }
             if (button is PadButton.A or PadButton.Right)
             {
-                // A category whose rows can't be used now (all blocked or facts) keeps the focus on the rail.
-                if (Enterable(ActivePage)) SetRailFocus(false);
+                // A goes into the category as → does. One whose rows can't be used now (all blocked or facts) keeps the
+                // focus on the rail: its page doesn't take the cursor (SettingsLayout.Focus).
+                MoveCursor(FocusManager.Right);
                 return true;
             }
             return _rail.Handle(button);
+        }
+
+        /// <summary>The region the cursor is on: the hub's tiles, the rail or the page.</summary>
+        private string CursorRegion => _hubShown ? SettingsLayout.HubId : _onRail ? SettingsLayout.RailId : SettingsLayout.PageId;
+
+        /// <summary>
+        /// Moves the cursor to where the layout's named <paramref name="move"/> goes from the region it is on: onto the
+        /// rail, into the page, or back to the hub's tiles. False when the move names nowhere that can take it now.
+        /// </summary>
+        private bool MoveCursor(string move)
+        {
+            switch (SettingsLayout.Move(_focus, CursorRegion, move))
+            {
+                case SettingsLayout.RailId: SetRailFocus(true); return true;
+                case SettingsLayout.PageId: SetRailFocus(false); return true;
+                case SettingsLayout.HubId: ShowHub(true); return true;
+                default: return false;
+            }
         }
 
         /// <summary>The hub's tiles: D-pad moves, A opens, B closes Settings (not handled here).</summary>

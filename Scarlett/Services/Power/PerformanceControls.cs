@@ -83,7 +83,7 @@ namespace Scarlett.Services.Power
         /// <summary>
         /// The limit Scarlett writes to the driver (0 = off), or null to leave the driver alone: nothing has been chosen
         /// in Scarlett yet (<paramref name="defaultLimit"/> is null). <paramref name="gameLimit"/> is the running game's
-        /// own limit, null for a game without one, with Game profile off, or with no game running.
+        /// own limit, null for a game without one, with Game preset off, or with no game running.
         /// </summary>
         public static int? Target(int? gameLimit, int? defaultLimit) => defaultLimit == null ? null : gameLimit ?? defaultLimit;
 

@@ -7,8 +7,13 @@ namespace Scarlett.Services.Library
     internal static class FrontPicks
     {
         internal sealed record Pick<T>(T Game, string Shelf);
-        internal sealed record Store<T>(Pick<T>? Feature, Pick<T>? TopSpot, Pick<T>? BottomSpot, List<T> Deals) where T : class
+        /// <summary>The Store's featured block. It is also its games in order (<see cref="Games"/>), which a layout's list draws.</summary>
+        internal sealed record Store<T>(Pick<T>? Feature, Pick<T>? TopSpot, Pick<T>? BottomSpot, List<T> Deals) : IEnumerable<T> where T : class
         {
+            public IEnumerator<T> GetEnumerator() => Games.GetEnumerator();
+
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
             internal IEnumerable<T> Games
             {
                 get
@@ -21,7 +26,18 @@ namespace Scarlett.Services.Library
             }
         }
 
-        internal sealed record GamePass<T>(Pick<T>? Feature, List<T> Leaving, List<T> Coming) where T : class;
+        /// <summary>Game Pass's featured block. It is also its games in order: the feature, then leaving, then coming.</summary>
+        internal sealed record GamePass<T>(Pick<T>? Feature, List<T> Leaving, List<T> Coming) : IEnumerable<T> where T : class
+        {
+            public IEnumerator<T> GetEnumerator()
+            {
+                if (Feature != null) yield return Feature.Game;
+                foreach (var game in Leaving) yield return game;
+                foreach (var game in Coming) yield return game;
+            }
+
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
 
         internal static Store<T> ForStore<T>(IReadOnlyList<(string Title, List<T> Games)> shelves, Func<T, string> key) where T : class
         {

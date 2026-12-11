@@ -21,10 +21,11 @@ namespace Scarlett.Controls
         private static double Edge => Metrics.AchievementPopup.Edge;
         private static double Side => Metrics.AchievementPopup.Side;
 
-        // The achievement pop-ups' colours. The accent is the shared brush, so it follows the user's choice.
-        private static SolidColorBrush Green => Palette.AccentBrush;
-        private static readonly Windows.UI.Color Glass = Palette.Alpha(Palette.Surface, 0xF0), Well = Palette.SurfaceRaised,
-            Edging = Palette.LightAt(Opacity.Fill), Grey = Palette.TextTertiary;
+        /// <summary>
+        /// The countdown came up (true) or went (false). Scarlett's other notifications (<see cref="ShellNotice"/>) share
+        /// its spot and wait hidden under it.
+        /// </summary>
+        public static event Action<bool>? CoverChanged;
 
         private GameSurfaceWindow? _window;
         private TextBlock? _title;
@@ -50,6 +51,7 @@ namespace Scarlett.Controls
                 var front = LaunchMonitor.Foreground;
                 _window.ShowPopup(front != IntPtr.Zero ? front : App.MainHwnd, NoticeWidth, NoticeHeight, AchievementPopupLook.Top, Edge, Side);
                 Showing = true;
+                CoverChanged?.Invoke(true);
                 return true;
             }
             catch (Exception ex)
@@ -63,6 +65,7 @@ namespace Scarlett.Controls
         {
             if (!Showing) return;
             Showing = false;
+            CoverChanged?.Invoke(false);
             _shownSeconds = -1;
             try
             {
@@ -75,35 +78,13 @@ namespace Scarlett.Controls
 
         private UIElement Build(int seconds)
         {
-            _title = new TextBlock
-            {
-                Text = L10n.Format("IdleSleepNotice0", seconds), FontSize = TypeRamp.Subtitle, FontWeight = TypeRamp.SemiBold,
-                Foreground = Palette.Paint(Palette.Text), TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-            var hint = new TextBlock
-            {
-                Text = L10n.Get("IdleSleepNoticeHint"), FontSize = TypeRamp.Body, Foreground = new SolidColorBrush(Grey),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-            var lines = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { _title, hint } };
-
-            var moon = new Grid { Width = 44, Height = 44, VerticalAlignment = VerticalAlignment.Center };
-            moon.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Fill = new SolidColorBrush(Well) });
-            moon.Children.Add(new FontIcon { Glyph = "", FontSize = TypeRamp.TitleSmall, Foreground = Green });
-
-            var row = new Grid { ColumnSpacing = 14, Margin = new Thickness(16, 0, 18, 0) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(lines, 1);
-            row.Children.Add(moon);
-            row.Children.Add(lines);
-
-            var body = new Border
-            {
-                Width = NoticeWidth, Height = NoticeHeight, CornerRadius = Theming.Shape.CornerXXL,
-                Background = new SolidColorBrush(Glass), BorderBrush = new SolidColorBrush(Edging), BorderThickness = new Thickness(1),
-                RequestedTheme = ElementTheme.Dark, Child = row,
-            };
+            _title = NoticeCard.Title(L10n.Format("IdleSleepNotice0", seconds), NoticeKind.Info);
+            _title.TextWrapping = TextWrapping.NoWrap;
+            _title.MaxLines = 1;
+            var lines = new StackPanel { Spacing = 2, Children = { _title, NoticeCard.Hint(L10n.Get("IdleSleepNoticeHint")) } };
+            var body = NoticeCard.Build(NoticeKind.Info, lines, "\uE708"); // a moon
+            body.Width = NoticeWidth;
+            body.Height = NoticeHeight;
             // On a transparent ground, so only its own shape shows.
             var strip = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
             strip.Children.Add(body);

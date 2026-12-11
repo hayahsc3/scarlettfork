@@ -1,6 +1,7 @@
 using Scarlett.Services;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Scarlett.Surfaces
 {
@@ -16,7 +17,10 @@ namespace Scarlett.Surfaces
     /// relays with the button picked on it, whether a launcher's window is offered (Y shows it) or shown above the loading
     /// screen (Y comes back), and what each button does meanwhile. The game page it turns into, the windows, the hand-over
     /// to the game and its timing are the view's (LaunchSurface), which also says what the prompt is and which window is
-    /// offered or shown: they are other programs' windows, known by their handles.
+    /// offered or shown: they are other programs' windows, known by their handles. After every action and every call that
+    /// changes it, it announces each feed that changed (<see cref="SurfaceModel.FeedChanged"/>); the view brackets its own
+    /// changes to the prompt and the window with <see cref="Note"/> and <see cref="Tell"/> so they are announced too. With
+    /// nothing listening nothing is noted.
     /// </summary>
     internal sealed class LaunchViewModel : SurfaceModel
     {
@@ -57,22 +61,22 @@ namespace Scarlett.Surfaces
             AddFeed(PromptButtonFeed, () => Prompt != null ? PromptIndex : null);
             AddFeed(WindowFeed, () => _windowShown() ? WindowShown : _windowOffered() ? WindowOffered : null);
 
-            AddAction(PreviousButton, _ =>
+            Act(PreviousButton, _ =>
             {
                 if (Prompt == null || PromptIndex <= 0) return false;
                 PromptIndex--;
                 return _press(PreviousButton);
             });
-            AddAction(NextButton, _ =>
+            Act(NextButton, _ =>
             {
                 if (Prompt is not { } prompt || PromptIndex >= prompt.Buttons.Count - 1) return false;
                 PromptIndex++;
                 return _press(NextButton);
             });
-            AddAction(Answer, _ => Prompt is { Native: true } && _press(Answer));
-            AddAction(ShowWindow, _ => (Prompt is { Native: false } || _windowOffered()) && _press(ShowWindow));
-            AddAction(BackToLoading, _ => _windowShown() && _press(BackToLoading));
-            AddAction(Cancel, _ => _press(Cancel));
+            Act(Answer, _ => Prompt is { Native: true } && _press(Answer));
+            Act(ShowWindow, _ => (Prompt is { Native: false } || _windowOffered()) && _press(ShowWindow));
+            Act(BackToLoading, _ => _windowShown() && _press(BackToLoading));
+            Act(Cancel, _ => _press(Cancel));
         }
 
         /// <summary>The stage the launch is at ("Starting", "Waiting for Steam", …).</summary>
@@ -92,19 +96,28 @@ namespace Scarlett.Surfaces
         /// <summary>A launch starts: its first stage, the bar a little way along.</summary>
         public void Start(string stage)
         {
+            var before = Note();
             Stage = stage;
             Progress = StartProgress;
+            Tell(before);
         }
 
         /// <summary>The launch moved on: the stage it's at now, the bar never going back.</summary>
         public void Advance(string stage, double progress)
         {
+            var before = Note();
             Stage = stage;
             Progress = Math.Max(Progress, progress);
+            Tell(before);
         }
 
         /// <summary>Another prompt is relayed: its first button is picked.</summary>
-        public void NewPrompt() => PromptIndex = 0;
+        public void NewPrompt()
+        {
+            var before = Note();
+            PromptIndex = 0;
+            Tell(before);
+        }
 
         /// <summary>
         /// The action a press on the loading screen runs, null for none. While a launcher's window is shown above the
@@ -130,5 +143,59 @@ namespace Scarlett.Surfaces
 
         /// <summary>A press on the loading screen: runs what it does. True when it did something.</summary>
         public bool Press(PadButton button) => ActionFor(button) is { } action && Run(action);
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>An action that announces the feeds it changed once it has run (what the view did for it included).</summary>
+        private void Act(string id, Func<object?, bool> run) => AddAction(id, arg =>
+        {
+            var before = Note();
+            try { return run(arg); }
+            finally { Tell(before); }
+        });
+
+        /// <summary>The feeds' values before a change, to compare with after it.</summary>
+        internal sealed record Values(string Stage, double Progress, LaunchPromptInfo? Prompt, int? PromptButton, string? Window);
+
+        /// <summary>A change is being noted: a call made inside it is part of it, and announces nothing itself.</summary>
+        private bool _noting;
+
+        /// <summary>
+        /// The feeds' values before a change; null when nothing listens (so nothing is noted) or when the change is part of
+        /// one already being noted. The view calls it before it changes the prompt or the window, and <see cref="Tell"/> after.
+        /// </summary>
+        internal Values? Note()
+        {
+            if (!HasFeedListeners || _noting) return null;
+            _noting = true;
+            return Now();
+        }
+
+        private Values Now()
+        {
+            var prompt = Prompt;
+            return new Values(Stage, Progress, prompt, prompt != null ? PromptIndex : null,
+                _windowShown() ? WindowShown : _windowOffered() ? WindowOffered : null);
+        }
+
+        /// <summary>
+        /// Announces each feed whose value differs from <paramref name="before"/>, once, now that the change is made. The
+        /// prompt is compared by what it says and its buttons' labels, as the view describes it afresh each time.
+        /// </summary>
+        internal void Tell(Values? before)
+        {
+            if (before == null) return;
+            _noting = false;
+            var now = Now();
+            if (before.Stage != now.Stage) Announce(StageFeed);
+            if (before.Progress != now.Progress) Announce(ProgressFeed);
+            if (!SamePrompt(before.Prompt, now.Prompt)) Announce(PromptFeed);
+            if (before.PromptButton != now.PromptButton) Announce(PromptButtonFeed);
+            if (before.Window != now.Window) Announce(WindowFeed);
+        }
+
+        private static bool SamePrompt(LaunchPromptInfo? a, LaunchPromptInfo? b) =>
+            a == null || b == null ? a == b
+                : a.Native == b.Native && a.Owner == b.Owner && a.Title == b.Title && a.Text == b.Text && a.Buttons.SequenceEqual(b.Buttons);
     }
 }

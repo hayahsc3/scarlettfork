@@ -1,0 +1,14 @@
+{
+  "surface": "game-menu",
+  "variants": {
+    "default": {
+      "type": "grid",
+      "rows": ["auto", "*"],
+      "focus": { "start": "page" },
+      "children": [
+        { "type": "part", "name": "gamemenu.tabs" },
+        { "type": "part", "name": "gamemenu.page", "id": "page", "row": 1 }
+      ]
+    }
+  }
+}

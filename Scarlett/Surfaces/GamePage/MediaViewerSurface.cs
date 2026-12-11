@@ -97,7 +97,7 @@ namespace Scarlett.Surfaces
                 _image.Source = null;
                 video.Visibility = Visibility.Visible;
                 try { video.Source = MediaSource.CreateFromUri(new Uri(m.Url)); }
-                catch (Exception ex) { DebugLogger.Log($"[Media] can't play trailer: {ex.Message}"); _host.ShowToast(L10n.Get("ThisTrailerCanTBePlayed")); }
+                catch (Exception ex) { DebugLogger.Log($"[Media] can't play trailer: {ex.Message}"); _host.ShowToast(L10n.Get("ThisTrailerCanTBePlayed"), NoticeKind.Error); }
             }
             else
             {

@@ -57,7 +57,8 @@ namespace Scarlett.Tests
                 GamePageViewModel.AddBuiltInButtons(Registry, Point, Button(GamePageViewModel.ChooseStore), Button(GamePageViewModel.Options),
                     Button(GamePageViewModel.PauseDownload), Button(GamePageViewModel.CancelDownload));
                 Model = new GamePageViewModel(() => Entries, game => Suspended.Contains(game.Key), item => Downloading.Contains(item),
-                    () => Launching, () => Pressed.Add(GamePageViewModel.Primary), GamePageViewModel.Buttons(Registry, Point));
+                    () => Launching, () => Pressed.Add(GamePageViewModel.Primary), GamePageViewModel.Buttons(Registry, Point),
+                    GamePageLayoutTests.DefaultGamePage());
             }
 
             /// <summary>A button whose element is its ID and whose press is noted.</summary>
@@ -424,6 +425,85 @@ namespace Scarlett.Tests
             h.Model.Renamed(Entry("DOOM (1993)", new[] { game }));
             Assert.Equal("DOOM (1993)", h.Model.Title);
             Assert.Same(game, h.Model.LaunchGame);
+        }
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>The feeds announced while <paramref name="change"/> runs, in order.</summary>
+        private static List<string> Announced(GamePageViewModel model, Action change)
+        {
+            var told = new List<string>();
+            model.FeedChanged += told.Add;
+            change();
+            model.FeedChanged -= told.Add;
+            return told;
+        }
+
+        private static StoreGame WithMedia(string title, int shots)
+        {
+            var product = Product(title);
+            for (int i = 0; i < shots; i++) product.Screenshots.Add(new MetadataMedia($"{title}{i}.jpg", $"{title}{i}.big.jpg"));
+            return product;
+        }
+
+        [Fact]
+        public void OpeningAPageAnnouncesWhatItShowsOnce()
+        {
+            var h = new Harness();
+            // Open rebuilds the copies inside it: still one notice per feed, after the page is consistent.
+            var told = Announced(h.Model, () => h.Model.Open(Entry("Hades", new[] { Game("Hades") }), null, null));
+            Assert.Equal(new[] { GamePageViewModel.TitleFeed, GamePageViewModel.CopiesFeed, GamePageViewModel.MainButtonFeed, GamePageViewModel.ActionsFeed }, told);
+            Assert.Equal(told.Distinct(), told);
+
+            // Opening the same title again changes nothing that is shown.
+            Assert.Empty(Announced(h.Model, () => h.Model.Open(Entry("Hades", new[] { h.Model.Copies[0].Game! }), null, null)));
+        }
+
+        [Fact]
+        public void EachActionAnnouncesOnlyTheFeedsItChanged()
+        {
+            var h = new Harness();
+            h.Model.Open(Entry("Hades", new[] { Game("Hades") }), WithMedia("Hades", 2), null);
+            h.Model.BuildMedia();
+
+            Assert.Equal(new[] { GamePageViewModel.ActionFeed }, Announced(h.Model, () => h.Model.Run(GamePageViewModel.Next)));
+            Assert.Equal(new[] { GamePageViewModel.ZoneFeed }, Announced(h.Model, () => h.Model.Run(GamePageViewModel.Down)));
+            Assert.Equal(new[] { GamePageViewModel.MediaSelectedFeed }, Announced(h.Model, () => h.Model.Run(GamePageViewModel.Next)));
+            Assert.Equal(new[] { GamePageViewModel.MediaSelectedFeed }, Announced(h.Model, () => h.Model.Run(GamePageViewModel.PreviousMedia)));
+            // Nothing to do, nothing said.
+            Assert.Empty(Announced(h.Model, () => h.Model.Run(GamePageViewModel.PreviousMedia)));
+            Assert.Equal(new[] { GamePageViewModel.ZoneFeed }, Announced(h.Model, () => h.Model.Run(GamePageViewModel.Up)));
+            Assert.Equal(GamePageZone.Actions, h.Model.Zone);
+            Assert.Empty(Announced(h.Model, () => h.Model.Run(GamePageViewModel.Up)));
+            // Pressing a button is the view's to show: it changes no feed here.
+            Assert.Empty(Announced(h.Model, () => h.Model.Run(GamePageViewModel.Options)));
+            Assert.Empty(Announced(h.Model, () => h.Model.KeepColumnInRange()));
+        }
+
+        [Fact]
+        public void TheMediaTheRenameAndClosingAreAnnounced()
+        {
+            var h = new Harness();
+            var game = Game("Doom");
+            h.Model.Open(Entry("Doom", new[] { game }), WithMedia("Doom", 3), null);
+            h.Model.BuildMedia();
+            h.Model.Run(GamePageViewModel.SelectMedia, 2);
+
+            // Fewer shots: the list and, kept in range, the one picked.
+            h.Model.Open(Entry("Doom", new[] { game }), WithMedia("Doom", 1), null);
+            Assert.Equal(new[] { GamePageViewModel.MediaFeed, GamePageViewModel.MediaSelectedFeed }, Announced(h.Model, () => h.Model.BuildMedia()));
+            Assert.Equal(new[] { GamePageViewModel.TitleFeed }, Announced(h.Model, () => h.Model.Renamed(Entry("DOOM (1993)", new[] { game }))));
+            Assert.Equal(new[] { GamePageViewModel.TitleFeed }, Announced(h.Model, () => h.Model.Close()));
+        }
+
+        [Fact]
+        public void NothingIsNotedWithoutAListener()
+        {
+            // With no listener a change notes nothing: a press costs what it did. Listening afterwards hears only what follows.
+            var h = new Harness();
+            h.Model.Open(Entry("Hades", new[] { Game("Hades") }), null, null);
+            h.Model.Run(GamePageViewModel.Next);
+            Assert.Equal(new[] { GamePageViewModel.ActionFeed }, Announced(h.Model, () => h.Model.Run(GamePageViewModel.Previous)));
         }
     }
 }

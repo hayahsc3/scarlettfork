@@ -10,8 +10,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Windows.Devices.Bluetooth;
-using Windows.Devices.Enumeration;
 using Windows.Devices.WiFi;
 using Windows.Networking.Connectivity;
 using Windows.Security.Credentials;
@@ -24,8 +22,10 @@ namespace Scarlett.Surfaces
     /// with a code to open the checkout on a phone. The view for <see cref="LivingRoomViewModel"/>. They're panels, so they
     /// open on the shell's panel stack (as a page of Settings when Settings is open) through <see cref="IShellHost"/>, over
     /// every screen (<see cref="PanelStack"/>). The game menu's living-room Home menu, Settings and the game page open them.
+    /// The Wi-Fi and Bluetooth pages are every device's: Settings → Connections and Quick access's Connections tiles open
+    /// them too (Connections switches the radios and reads what they show).
     /// </summary>
-    internal sealed class LivingRoomPanels
+    internal sealed partial class LivingRoomPanels
     {
         private readonly IShellHost _host;
         private readonly HomeFeed _home;
@@ -54,6 +54,40 @@ namespace Scarlett.Surfaces
         /// <summary>Buying in the living room: the checkout as a code to open on the phone (or on this PC when a phone can't).</summary>
         public void OpenPhoneCheckout(string checkout) => _model.Run(LivingRoomViewModel.OpenCheckout, checkout);
 
+        /// <summary>The Wi-Fi page, on any device: Settings → Connections opens it too.</summary>
+        public void OpenWiFiPage() => _model.Run(LivingRoomViewModel.WiFi);
+
+        /// <summary>
+        /// Pair a new device, on any device: Settings → Connections opens it under its list of paired devices, so it lists
+        /// only the devices nearby (the living room's Bluetooth page lists both).
+        /// </summary>
+        public void OpenBluetoothPage() => OpenBluetooth(pairedList: false);
+
+        /// <summary>
+        /// Opens Settings at Connections and then the page given over it; set by Settings → Connections
+        /// (ConnectionsSettingsRows), which knows Settings. Until it is, Settings opens at the top.
+        /// </summary>
+        internal Action<Action>? OpenInConnections { get; set; }
+
+        /// <summary>
+        /// Settings → Connections → Wi-Fi, from the menu: with <paramref name="network"/>, its password page as soon as the
+        /// scan finds it (Quick access's Wi-Fi list has no room to type one).
+        /// </summary>
+        public void OpenWiFiInSettings(string? network = null) => InConnections(() => OpenWiFi(network));
+
+        /// <summary>Settings → Connections → Pair a new device, from the menu (Pair a new device in Quick access's Bluetooth list).</summary>
+        public void OpenBluetoothInSettings() => InConnections(OpenBluetoothPage);
+
+        private void InConnections(Action page)
+        {
+            if (OpenInConnections is { } open) open(page);
+            else
+            {
+                _host.OpenSettings();
+                page();
+            }
+        }
+
         /// <summary>What the model's actions do, by ID.</summary>
         private void Open(string id, object? argument)
         {
@@ -62,7 +96,7 @@ namespace Scarlett.Surfaces
                 case LivingRoomViewModel.OpenQuickSettings: ShowQuickSettings(); break;
                 case LivingRoomViewModel.AudioOutput: OpenAudioOutputs(); break;
                 case LivingRoomViewModel.LauncherDisplay: ShowLauncherDisplays(); break;
-                case LivingRoomViewModel.WiFi: OpenWiFi(); break;
+                case LivingRoomViewModel.WiFi: OpenWiFi(null); break;
                 case LivingRoomViewModel.Bluetooth: OpenBluetooth(); break;
                 case LivingRoomViewModel.Controllers: OpenConnectedPads(); break;
                 case LivingRoomViewModel.OpenRunningGames: ShowRunningGames(); break;
@@ -126,7 +160,7 @@ namespace Scarlett.Surfaces
             });
             _host.OpenSettingsPage(panel, L10n.Get("Checkout"));
             try { await PhoneCode.ShowAsync(code, phone); }
-            catch (Exception ex) { DebugLogger.Log($"[Store] QR code: {ex.GetType().Name}"); _host.ShowToast(L10n.Get("CouldnTCreateAPhoneLink")); }
+            catch (Exception ex) { DebugLogger.Log($"[Store] QR code: {ex.GetType().Name}"); _host.ShowToast(L10n.Get("CouldnTCreateAPhoneLink"), NoticeKind.Error); }
         }
 
         private void ShowQuickSettings()
@@ -149,9 +183,8 @@ namespace Scarlett.Surfaces
         {
             try
             {
-                var profile = NetworkInformation.GetInternetConnectionProfile();
-                return profile?.WlanConnectionProfileDetails?.GetConnectedSsid()
-                    ?? (profile == null ? L10n.Get("Offline") : L10n.Get("Connected"));
+                if (Connections.ConnectedNetwork() is { } network) return network;
+                return NetworkInformation.GetInternetConnectionProfile() == null ? L10n.Get("Offline") : L10n.Get("Connected");
             }
             catch { return L10n.Get("Unavailable"); }
         }
@@ -209,7 +242,7 @@ namespace Scarlett.Surfaces
                     Invoke = () =>
                     {
                         try { AudioOutput.Select(output.Id); panel.List.RefreshValues(); }
-                        catch (Exception ex) { DebugLogger.Log($"[Audio] {ex.Message}"); _host.ShowToast(L10n.Get("CouldnTSwitchAudioTrySoundSettings")); }
+                        catch (Exception ex) { DebugLogger.Log($"[Audio] {ex.Message}"); _host.ShowToast(L10n.Get("CouldnTSwitchAudioTrySoundSettings"), NoticeKind.Error); }
                     },
                 }));
             }
@@ -224,45 +257,70 @@ namespace Scarlett.Surfaces
             }
         }
 
-        private async void OpenWiFi()
+        /// <summary>
+        /// The Wi-Fi page (Quick settings' and Settings → Connections'): the Wi-Fi switch, then the networks nearby, strongest
+        /// first; picking one joins it (a saved or open one at once, otherwise after its password, typed with the on-screen
+        /// keyboard: ConnectWiFi). Scan again scans in place.
+        /// </summary>
+        /// <param name="join">A network to ask the password for once the scan finds it (Quick access's Wi-Fi list sends one here).</param>
+        private void OpenWiFi(string? join)
         {
             var panel = ManagedPanel(L10n.Get("WiFi"));
-            var rows = new List<PadRow>();
-            try
-            {
-                var adapters = await DeviceInformation.FindAllAsync(WiFiAdapter.GetDeviceSelector());
-                if (adapters.Count == 0) rows.Add(PadRow.Section(L10n.Get("WindowsHasNoWiFiAdapter")));
-                else if (await WiFiAdapter.RequestAccessAsync() != WiFiAccessStatus.Allowed)
-                    rows.Add(WindowsSettingsRow(L10n.Get("AllowWiFiScanningInLocationSettings"), "ms-settings:privacy-location"));
-                else
-                {
-                    var adapter = await WiFiAdapter.FromIdAsync(adapters[0].Id);
-                    await adapter.ScanAsync();
-                    foreach (var network in LivingRoomViewModel.NetworksToList(adapter.NetworkReport.AvailableNetworks,
-                        network => network.Ssid, network => network.SignalBars, network => network.SecuritySettings.NetworkAuthenticationType))
-                    {
-                        rows.Add(new PadRow
-                        {
-                            Label = network.Ssid, Detail = L10n.Format("Signal0Of5", network.SignalBars),
-                            Value = () => NetworkStatus() == network.Ssid ? L10n.Get("Connected") : "",
-                            Invoke = () => ConnectWiFi(panel, adapter, network),
-                        });
-                    }
-                    if (rows.Count == 0) rows.Add(PadRow.Section(L10n.Get("NoNetworksFound")));
-                }
-            }
-            catch (Exception ex) { DebugLogger.Log($"[WiFi] {ex.GetType().Name}"); rows.Add(PadRow.Section(L10n.Get("CouldnTScanForNetworks"))); }
-            rows.Add(new PadRow { Label = L10n.Get("ScanAgain"), Invoke = () => { panel.Back?.Invoke(); OpenWiFi(); } });
-            rows.Add(WindowsSettingsRow(L10n.Get("WindowsNetworkSettings"), "ms-settings:network-wifi"));
-            panel.List.SetRows(rows);
+            _ = FillWiFiAsync(panel, join);
         }
 
-        private void ConnectWiFi(PadPanel list, WiFiAdapter adapter, WiFiAvailableNetwork network)
+        private async Task FillWiFiAsync(PadPanel panel, string? join = null)
         {
-            if (NetworkStatus() == network.Ssid) return;
-            if (network.SecuritySettings.NetworkAuthenticationType == NetworkAuthenticationType.Open80211)
+            int at = Math.Max(0, panel.List.Index);
+            panel.List.SetRows(new[] { PadRow.Section(L10n.Get("Checking")) });
+            await Connections.RefreshAsync();
+            bool? on = Connections.Status.WiFi;
+            var rows = new List<PadRow>();
+            if (on != null) rows.Add(RadioSwitchRow(ConnectionRadio.WiFi, () => FillWiFiAsync(panel)));
+            WifiNetworks? scan = null;
+            if (on == false) rows.Add(PadRow.Section(L10n.Get("WiFiIsOff")));
+            else
             {
-                _ = Connect(null);
+                scan = await Connections.ReadNetworksAsync(scan: true);
+                switch (scan.Problem)
+                {
+                    case WifiProblem.NoAdapter: rows.Add(PadRow.Section(L10n.Get("WindowsHasNoWiFiAdapter"))); break;
+                    case WifiProblem.NoAccess: rows.Add(WindowsSettingsRow(L10n.Get("AllowWiFiScanningInLocationSettings"), "ms-settings:privacy-location")); break;
+                    case WifiProblem.Failed: rows.Add(PadRow.Section(L10n.Get("CouldnTScanForNetworks"))); break;
+                    default:
+                        var adapter = scan.Adapter!;
+                        foreach (var network in scan.Networks)
+                        {
+                            rows.Add(new PadRow
+                            {
+                                Label = network.Ssid, Detail = L10n.Format("Signal0Of5", network.SignalBars),
+                                Value = () => Connections.ConnectedNetwork() == network.Ssid ? L10n.Get("Connected") : "",
+                                Invoke = () => ConnectWiFi(panel, adapter, network),
+                            });
+                        }
+                        if (scan.Networks.Count == 0) rows.Add(PadRow.Section(L10n.Get("NoNetworksFound")));
+                        break;
+                }
+                rows.Add(new PadRow { Label = L10n.Get("ScanAgain"), Invoke = () => _ = FillWiFiAsync(panel) });
+            }
+            rows.Add(WindowsSettingsRow(L10n.Get("WindowsNetworkSettings"), "ms-settings:network-wifi"));
+            panel.List.SetRows(rows, at);
+
+            if (join != null && scan?.Adapter is { } joinAdapter && scan.Networks.FirstOrDefault(network => network.Ssid == join) is { } wanted)
+                ConnectWiFi(panel, joinAdapter, wanted, askPassword: true);
+        }
+
+        /// <summary>
+        /// Join a network from the Wi-Fi page. An open network, or one Windows has the password saved for, joins at once;
+        /// otherwise (or with <paramref name="askPassword"/>, when that was found out already) a page asks for the password,
+        /// typed with the on-screen keyboard.
+        /// </summary>
+        private void ConnectWiFi(PadPanel list, WiFiAdapter adapter, WiFiAvailableNetwork network, bool askPassword = false)
+        {
+            if (Connections.ConnectedNetwork() == network.Ssid) return;
+            if (!askPassword)
+            {
+                _ = Join(null);
                 return;
             }
 
@@ -274,7 +332,7 @@ namespace Scarlett.Surfaces
                 var credential = new PasswordCredential { Password = password.Password };
                 password.Password = "";
                 panel.Back?.Invoke();
-                _ = Connect(credential);
+                _ = Join(credential);
             }
             password.KeyDown += (_, e) =>
             {
@@ -288,57 +346,40 @@ namespace Scarlett.Surfaces
             });
             _host.OpenSettingsPage(panel, L10n.Get("WiFiPassword"));
 
-            async Task Connect(PasswordCredential? credential)
+            async Task Join(PasswordCredential? credential)
             {
-                try
+                _host.ShowToast(L10n.Format("ConnectingTo0", network.Ssid), NoticeKind.Working);
+                switch (await Connections.JoinAsync(adapter, network, credential))
                 {
-                    _host.ShowToast(L10n.Format("ConnectingTo0", network.Ssid), spinner: true);
-                    var result = credential == null
-                        ? await adapter.ConnectAsync(network, WiFiReconnectionKind.Automatic)
-                        : await adapter.ConnectAsync(network, WiFiReconnectionKind.Automatic, credential);
-                    _host.ShowToast(result.ConnectionStatus == WiFiConnectionStatus.Success
-                        ? L10n.Format("ConnectedTo0", network.Ssid) : L10n.Get("CouldnTConnectCheckPasswordOrWindowsSettings"));
-                    list.List.RefreshValues();
+                    case WifiJoinOutcome.Joined: _host.ShowToast(L10n.Format("ConnectedTo0", network.Ssid)); break;
+                    case WifiJoinOutcome.NeedsPassword:
+                        _host.HideToast();
+                        ConnectWiFi(list, adapter, network, askPassword: true);
+                        break;
+                    default:
+                        _host.ShowToast(credential != null ? L10n.Get("CouldnTConnectCheckPasswordOrWindowsSettings") : L10n.Get("WiFiConnectionFailed"), NoticeKind.Error);
+                        break;
                 }
-                catch (Exception ex) { DebugLogger.Log($"[WiFi] {ex.GetType().Name}"); _host.ShowToast(L10n.Get("WiFiConnectionFailed")); }
+                list.List.RefreshValues();
             }
         }
 
-        private async void OpenBluetooth()
+        /// <summary>
+        /// The Wi-Fi or Bluetooth switch at the top of its page: the page fills again once Windows has switched the radio
+        /// (on, it lists the networks or devices; off, it says so).
+        /// </summary>
+        private PadRow RadioSwitchRow(ConnectionRadio kind, Func<Task> refill) => new()
         {
-            var panel = ManagedPanel(L10n.Get("Bluetooth"), L10n.Get("PutYourControllerOrHeadsetInPairingMode"));
-            var rows = new List<PadRow>
-            {
-                new() { Label = L10n.Get("ScanAgain"), Invoke = () => { panel.Back?.Invoke(); OpenBluetooth(); } },
-                WindowsSettingsRow(L10n.Get("WindowsBluetoothSettings"), "ms-settings:bluetooth"),
-            };
-            try
-            {
-                var selectors = new[] { BluetoothDevice.GetDeviceSelectorFromPairingState(false),
-                    BluetoothLEDevice.GetDeviceSelectorFromPairingState(false) };
-                var nearby = await Task.WhenAll(selectors.Select(async selector =>
-                    await DeviceInformation.FindAllAsync(selector, null, DeviceInformationKind.AssociationEndpoint)));
-                rows.InsertRange(0, LivingRoomViewModel.DevicesToList(nearby.SelectMany(devices => devices),
-                        device => device.Pairing.CanPair, device => device.Name, device => device.Id).Select(device => new PadRow
-                    {
-                        Label = device.Name, Value = () => device.Pairing.IsPaired ? L10n.Get("Paired") : "",
-                        Invoke = async () =>
-                        {
-                            if (device.Pairing.IsPaired) return;
-                            try
-                            {
-                                var result = await device.Pairing.PairAsync();
-                                _host.ShowToast(result.Status is DevicePairingResultStatus.Paired or DevicePairingResultStatus.AlreadyPaired
-                                    ? L10n.Format("0IsPaired", device.Name) : L10n.Format("PairingEnded0TryScanningAgain", result.Status));
-                                panel.List.RefreshValues();
-                            }
-                            catch (Exception ex) { DebugLogger.Log($"[Bluetooth] {ex.GetType().Name}"); _host.ShowToast(L10n.Get("BluetoothPairingFailed")); }
-                        },
-                    }));
-                if (rows.Count == 2) rows.Insert(0, PadRow.Section(L10n.Get("NoDevicesInPairingMode")));
-            }
-            catch (Exception ex) { DebugLogger.Log($"[Bluetooth] {ex.GetType().Name}"); rows.Insert(0, PadRow.Section(L10n.Get("BluetoothScanningUnavailable"))); }
-            panel.List.SetRows(rows);
+            Label = L10n.Get(kind == ConnectionRadio.WiFi ? "WiFi" : "Bluetooth"),
+            IsOn = () => Connections.IsOn(kind) == true,
+            Adjust = step => { _ = SwitchRadio(kind, refill); },
+        };
+
+        private async Task SwitchRadio(ConnectionRadio kind, Func<Task> refill)
+        {
+            if (!await Connections.SetAsync(kind, Connections.IsOn(kind) != true))
+                _host.ShowToast(L10n.Format("CouldntChange0", L10n.Get(kind == ConnectionRadio.WiFi ? "WiFi" : "Bluetooth")), NoticeKind.Error);
+            await refill();
         }
 
         private void OpenConnectedPads()

@@ -3,8 +3,11 @@ using Microsoft.UI.Xaml.Controls;
 using Scarlett.Controls;
 using Scarlett.Services;
 using Scarlett.Services.Downloads;
+using Scarlett.Services.Library;
+using Scarlett.Theming;
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Step = Scarlett.Services.SetupFlow.Step;
 
@@ -12,7 +15,7 @@ namespace Scarlett.Pages
 {
     public sealed partial class OnboardingPage
     {
-        private enum AccountPage { List, Steam, Epic, EpicWeb, EpicCode }
+        private enum AccountPage { List, Steam, Epic, EpicWeb, EpicCode, Xbox }
         private AccountPage _accountPage;
         private bool _epicLinked;
         internal bool EpicLinked => _epicLinked;
@@ -23,6 +26,7 @@ namespace Scarlett.Pages
             AccountPage.Epic => RenderEpicAccount(),
             AccountPage.EpicWeb => RenderEpicWeb(),
             AccountPage.EpicCode => RenderEpicCode(),
+            AccountPage.Xbox => RenderXboxAccount(),
             _ => RenderAccountList(),
         };
 
@@ -43,6 +47,10 @@ namespace Scarlett.Pages
 
             page.Children.Add(DetailRow(L10n.Get("XboxAndGamePass"), L10n.Get("UsesTheAccountSignedInToTheXboxApp"), "\uE713",
                 Text(DetectXboxApp() ? L10n.Get("XboxAppDetected") : L10n.Get("XboxAppNotDetected"), 14, Muted)));
+            // The Xbox account itself (friends and achievements), as Settings → Accounts signs in to it.
+            if (XboxFriends.Available)
+                page.Children.Add(DetailRow(L10n.Get("XboxFriends"), L10n.Get("SetupXboxAccountDetail"), "\uE77B",
+                    XboxFriends.SignedIn ? Text(L10n.Get("Linked"), 14, Muted) : MakeButton(L10n.Get("SignInToXbox"), () => ShowAccount(AccountPage.Xbox))));
             AddAction(L10n.Get("Continue"), Next, primary: true);
             AddBack();
             return page;
@@ -211,11 +219,101 @@ namespace Scarlett.Pages
             }
         }
 
+        // Xbox: a code entered on another device (or the QR code scanned), so it works with a controller. The sign-in runs
+        // while the page is open and stops when it is left; the page's texts are kept so a fresh render shows the same state.
+        private CancellationTokenSource? _xboxSignIn;
+        private string _xboxStep = "", _xboxCode = "";
+        private Uri? _xboxLink;
+        private TextBlock? _xboxStepText, _xboxCodeText;
+        private Image? _xboxPhone;
+
+        private UIElement RenderXboxAccount()
+        {
+            var page = Heading(L10n.Get("SignInToXbox"), L10n.Get("ScarlettUsesXboxSignOnlyShow"));
+            var body = new StackPanel { Spacing = 14, Margin = new Thickness(0, 14, 0, 0), MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left };
+            _xboxStepText = Text(_xboxStep, TypeRamp.Subtitle);
+            _xboxPhone = new Image { Width = 180, Height = 180, HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
+            _xboxCodeText = new TextBlock
+            {
+                Text = _xboxCode, FontSize = TypeRamp.Hero, FontWeight = TypeRamp.Bold, IsTextSelectionEnabled = true, CharacterSpacing = 200,
+            };
+            body.Children.Add(_xboxStepText);
+            body.Children.Add(_xboxCodeText);
+            body.Children.Add(_xboxPhone);
+            page.Children.Add(body);
+            if (_xboxLink != null) ShowXboxPhoneCode(_xboxLink);
+            AddAction(L10n.Get("BackToAccounts"), Back);
+            if (_xboxSignIn == null) StartXboxSignIn();
+            return page;
+        }
+
+        private async void StartXboxSignIn()
+        {
+            var cts = _xboxSignIn = new CancellationTokenSource();
+            SetXboxStep(L10n.Get("GettingASignInCode"), "");
+            _xboxLink = null;
+            try
+            {
+                var device = await XboxFriends.StartSignInAsync();
+                if (cts.IsCancellationRequested) return;
+                SetXboxStep(L10n.Format("OnYourPhoneOrAnotherDeviceGoTo0", device.VerificationUri.Replace("https://", "")), device.UserCode);
+                if (Uri.TryCreate(device.VerificationUri, UriKind.Absolute, out var link) && link.Scheme == "https")
+                {
+                    _xboxLink = link;
+                    ShowXboxPhoneCode(link);
+                }
+                bool ok = await XboxFriends.FinishSignInAsync(device, cts.Token);
+                if (cts.IsCancellationRequested || !IsShowingAccount(AccountPage.Xbox)) return;
+                EndXboxSignIn();
+                ShowAccount(AccountPage.List);
+                Hint.Text = !ok ? L10n.Get("XboxSignInDidntFinishTryAgain")
+                    : XboxFriends.Gamertag is string tag ? L10n.Format("SignedInToXboxAs0", tag) : L10n.Get("SignedInToXbox");
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Xbox] onboarding sign-in failed: {ex.GetType().Name} {ex.Message}");
+                if (cts.IsCancellationRequested) return;
+                // As Settings says it: a refusal from Microsoft isn't a connection problem.
+                SetXboxStep(L10n.Get(ex is System.Net.Http.HttpRequestException { StatusCode: not null }
+                    ? "MicrosoftRefusedXboxSignIn" : "CouldnReachMicrosoftSignCheckConnection"), "");
+                _xboxLink = null;
+                if (_xboxPhone != null) _xboxPhone.Visibility = Visibility.Collapsed;
+                // Left as it is: going back to the accounts and in again asks for a new code.
+                if (ReferenceEquals(_xboxSignIn, cts)) _xboxSignIn = null;
+            }
+        }
+
+        private void SetXboxStep(string step, string code)
+        {
+            _xboxStep = step;
+            _xboxCode = code;
+            if (_xboxStepText != null) _xboxStepText.Text = step;
+            if (_xboxCodeText != null) _xboxCodeText.Text = code;
+        }
+
+        private async void ShowXboxPhoneCode(Uri link)
+        {
+            if (_xboxPhone is not { } phone) return;
+            try { await PhoneCode.ShowAsync(phone, link); phone.Visibility = Visibility.Visible; }
+            catch (Exception ex) { DebugLogger.Log($"[Xbox] QR code: {ex.GetType().Name}"); }
+        }
+
+        /// <summary>Stops a sign-in that is waiting for its code to be entered (leaving the page, or setup).</summary>
+        private void EndXboxSignIn()
+        {
+            _xboxSignIn?.Cancel();
+            _xboxSignIn = null;
+            _xboxStep = _xboxCode = "";
+            _xboxLink = null;
+        }
+
         private bool IsShowingAccount(AccountPage account) => Visibility == Visibility.Visible
             && _step == Step.Accounts && _accountPage == account;
 
         private void ShowAccount(AccountPage account)
         {
+            if (account != AccountPage.Xbox) EndXboxSignIn();
             _accountPage = account;
             Render();
         }

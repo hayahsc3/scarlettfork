@@ -54,7 +54,7 @@ namespace Scarlett.Tests
             // A theme's layout binds to these (phase 4): a renamed ID would break every theme that uses it.
             var model = new Harness().Model;
             Assert.Equal(
-                new[] { "store.front", "store.loading", "store.search.status", "store.sections" },
+                new[] { "store.front", "store.games", "store.loading", "store.search.status", "store.sections" },
                 model.FeedIds.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal(
                 new[] { "store.open", "store.search", "store.search.typed" },
@@ -221,6 +221,111 @@ namespace Scarlett.Tests
             Assert.Null(h.Model.GameFor(new StoreTile("top1", Front: true)));
             Assert.False(h.Model.Run(StoreViewModel.Open, new StoreTile(StoreViewModel.ViewAllId(0), Front: false)));
             Assert.Equal(new StoreSearchState(StoreSearchStatus.None), h.Model.Read(StoreViewModel.SearchStatusFeed));
+        }
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>Every feed's value now, as a test compares it: the front and the rows by the games they show.</summary>
+        private static Dictionary<string, object?> Snapshot(StoreViewModel model)
+        {
+            var values = new Dictionary<string, object?>();
+            foreach (var id in model.FeedIds) values[id] = model.Read(id);
+            return values;
+        }
+
+        private static string Picked(FrontPicks.Pick<StoreGame>? pick) => pick == null ? "" : pick.Game.Key + "@" + pick.Shelf;
+
+        private static bool SameValue(object? a, object? b) => (a, b) switch
+        {
+            (FrontPicks.Store<StoreGame> x, FrontPicks.Store<StoreGame> y) =>
+                (Picked(x.Feature), Picked(x.TopSpot), Picked(x.BottomSpot)) == (Picked(y.Feature), Picked(y.TopSpot), Picked(y.BottomSpot))
+                && x.Deals.Select(g => g.Key).SequenceEqual(y.Deals.Select(g => g.Key)),
+            (IReadOnlyList<StoreSection> x, IReadOnlyList<StoreSection> y) =>
+                x.Select(r => (r.Title, r.Index, r.ViewAll, r.Games.Count, string.Join(",", r.Shown.Select(g => g.Key))))
+                    .SequenceEqual(y.Select(r => (r.Title, r.Index, r.ViewAll, r.Games.Count, string.Join(",", r.Shown.Select(g => g.Key))))),
+            (List<StoreGame> x, List<StoreGame> y) => x.Select(g => g.Key).SequenceEqual(y.Select(g => g.Key)),
+            _ => Equals(a, b),
+        };
+
+        [Fact]
+        public async Task FeedChangedNamesEachChangedFeedOnceAndNothingElse()
+        {
+            var h = Store();
+            var told = new List<string>();
+            h.Model.FeedChanged += told.Add;
+
+            void Check(string what, Action call)
+            {
+                var before = Snapshot(h.Model);
+                told.Clear();
+                call();
+                var after = Snapshot(h.Model);
+                var changed = h.Model.FeedIds.Where(id => !SameValue(before[id], after[id])).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+                Assert.True(told.Count == told.Distinct().Count(), $"{what}: a feed was announced twice: {string.Join(", ", told)}");
+                Assert.True(changed.SequenceEqual(told.OrderBy(id => id, StringComparer.Ordinal)),
+                    $"{what}: changed {string.Join(", ", changed)}; announced {string.Join(", ", told)}");
+            }
+
+            Check("the same front again", () => h.Model.PickFront());
+            Check("the shelves start loading", () => { h.Loading = true; h.Model.ShelvesChanged(); });
+            Check("told again with nothing changed", () => h.Model.ShelvesChanged());
+            Check("they finish with a new top seller", () =>
+            {
+                h.Shelves[0].Games.Insert(0, Game("Zelda"));
+                h.Loading = false;
+                h.Model.ShelvesChanged();
+            });
+            Check("the front picked from them", () => h.Model.PickFront());
+            Check("the front picked again", () => h.Model.PickFront());
+            Check("open a tile", () => h.Model.Run(StoreViewModel.Open, new StoreTile("top2", Front: false)));
+            Assert.NotEmpty(h.Opened);
+
+            // A search says what it is doing as it goes, and the rows change when it finds: each announced when it happens.
+            h.Search = _ => new() { Game("Hades") };
+            told.Clear();
+            await h.Model.SearchAsync("hades", 0);
+            Assert.Equal(new[] { StoreViewModel.SearchStatusFeed, StoreViewModel.SectionsFeed, StoreViewModel.GamesFeed, StoreViewModel.SearchStatusFeed }, told);
+            told.Clear();
+            await h.Model.SearchAsync("hades", 0); // already showing
+            Assert.Empty(told);
+            told.Clear();
+            await h.Model.SearchAsync("", 0);
+            Assert.Equal(new[] { StoreViewModel.SearchStatusFeed, StoreViewModel.SectionsFeed, StoreViewModel.GamesFeed }, told);
+            told.Clear();
+            await h.Model.SearchAsync("", 0); // already empty
+            Assert.Empty(told);
+        }
+
+        [Fact]
+        public void WithNothingNotedYetTheShelvesChangingAnnouncesEveryFeed()
+        {
+            // Something started listening after the last change: what the shelves changed can't be compared, so every feed
+            // is announced once; from then on only what differs.
+            var h = Store();
+            var told = new List<string>();
+            h.Model.FeedChanged += told.Add;
+            h.Model.ShelvesChanged();
+            Assert.Equal(h.Model.FeedIds.OrderBy(id => id, StringComparer.Ordinal), told.OrderBy(id => id, StringComparer.Ordinal));
+            told.Clear();
+            h.Model.ShelvesChanged();
+            Assert.Empty(told);
+        }
+
+        [Fact]
+        public async Task NothingIsNotedWithoutAListener()
+        {
+            // No subscriber: the calls behave as before and nothing is announced to anyone.
+            var h = Store();
+            h.Loading = true;
+            h.Model.ShelvesChanged();
+            h.Loading = false;
+            h.Model.ShelvesChanged();
+            h.Model.PickFront();
+            h.Search = _ => new() { Game("Hades") };
+            await h.Model.SearchAsync("hades", 0);
+            Assert.Equal("hades", h.Model.Results?.Query);
+            Assert.Equal(1, h.ResultsChanged);
+            Assert.Equal(2, h.StatusChanged);
         }
     }
 }

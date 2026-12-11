@@ -28,8 +28,8 @@ namespace Scarlett.Services.Sleep
     /// </summary>
     internal static class PanelOff
     {
-        private const string OnTask = "ScarlettVirtualDisplayOn", OffTask = "ScarlettVirtualDisplayOff";
-        private const string HardwareId = @"Root\MttVDD";
+        private const string OnTask = PanelOffRules.OnTask, OffTask = PanelOffRules.OffTask;
+        private const string HardwareId = PanelOffRules.HardwareId;
 
         private static readonly TimeSpan TaskLimit = TimeSpan.FromSeconds(5);
         /// <summary>The experiment saw the virtual monitor within a few seconds of the On task; 20 s is its limit too.</summary>
@@ -49,25 +49,48 @@ namespace Scarlett.Services.Sleep
 
         private static string? _folder;
         private static Task<bool>? _installed;
+        private static int _loggedUsable;
         private static readonly object Gate = new();
         // Turning the virtual display off runs after the picture is back, one attempt after another.
         private static Task _turningOff = Task.CompletedTask;
         private static int _switching;
         private static long _quietUntil, _onStartedTicks;
 
-        /// <summary>At startup (any thread): where the marker lives, and whether the two tasks exist (checked in the background).</summary>
+        /// <summary>
+        /// At startup (any thread): where the marker lives. Whether the virtual display may be used comes from the
+        /// set-up's reading (<see cref="UseSetup"/>, which <see cref="PanelOffSetup.Refresh"/> calls right after this).
+        /// </summary>
         public static void Init(string stateFolder)
         {
             if (_folder != null) return;
             _folder = stateFolder;
-            _installed = Task.Run(() =>
-            {
-                bool found = TaskExists(OnTask) && TaskExists(OffTask);
-                DebugLogger.Log(found ? $"[Sleep] panel: virtual display tasks found; download mode can switch the built-in panel off"
-                                      : "[Sleep] panel: no virtual display tasks; download mode dims to brightness 0 only");
-                return found;
-            });
         }
+
+        /// <summary>
+        /// The set-up's reading of what is installed, fresh at startup and after every set-up or removal, so one done
+        /// while Scarlett runs counts at once. The tasks are used only when <see cref="PanelOffSetupRules.Usable"/> says
+        /// so: Scarlett's own set-up, or the one done by hand for the experiment (which needs an update but works).
+        /// </summary>
+        internal static void UseSetup(Task<PanelOffSetupState> reading)
+        {
+            _installed = reading.ContinueWith(t =>
+            {
+                bool usable = t.IsCompletedSuccessfully && PanelOffSetupRules.Usable(t.Result);
+                if (Interlocked.Exchange(ref _loggedUsable, usable ? 1 : 2) != (usable ? 1 : 2))
+                    DebugLogger.Log(usable ? "[Sleep] panel: the virtual display is set up; download mode can switch the built-in panel off"
+                                           : "[Sleep] panel: no usable virtual display; download mode dims to brightness 0 only");
+                return usable;
+            }, TaskScheduler.Default);
+        }
+
+        /// <summary>Both scheduled tasks exist (schtasks, bounded). For the set-up's reading, off the UI thread.</summary>
+        internal static bool TasksExist() => TaskExists(OnTask) && TaskExists(OffTask);
+
+        /// <summary>
+        /// A switch of Scarlett's isn't cleaned up yet (its marker is there): the virtual display may be on, or the
+        /// desktop on it. Nothing may install or remove the device meanwhile.
+        /// </summary>
+        internal static bool SwitchLeft => MarkerExists;
 
         /// <summary>A display switch is under way or just ended: screen on/off notices may be the switch, not sleep and wake.</summary>
         public static bool IgnoringDisplayNotices =>
@@ -101,6 +124,8 @@ namespace Scarlett.Services.Sleep
         {
             var clock = Stopwatch.StartNew();
             if (!Installed()) return;
+            // A set-up or removal switches the device itself and may be halfway: never in its way.
+            if (PanelOffSetup.Running) { DebugLogger.Log("[Sleep] panel: the screen-off set-up is running; brightness 0 only"); return; }
             if (!WaitForEarlierOff(cancel)) return;
             if (cancel.IsCancellationRequested) { DebugLogger.Log("[Sleep] panel: download mode ended before the switch began"); return; }
             // An earlier attempt that couldn't confirm the virtual display off (e.g. slept meanwhile): finish it first.
@@ -399,9 +424,35 @@ namespace Scarlett.Services.Sleep
         /// </summary>
         private static VirtualDisplayState VirtualState()
         {
+            try
+            {
+                if (FindVirtual(presentOnly: true) is not { } found) return VirtualDisplayState.Unknown;
+                if (!found.Exists) return VirtualDisplayState.Off;
+                if (CM_Get_DevNode_Status(out uint status, out uint problem, found.DevInst, 0) != 0) return VirtualDisplayState.Unknown;
+                return (status & 0x400 /*DN_HAS_PROBLEM*/) != 0 && problem == 22 /*CM_PROB_DISABLED*/ ? VirtualDisplayState.Off : VirtualDisplayState.On;
+            }
+            catch { return VirtualDisplayState.Unknown; }
+        }
+
+        /// <summary>
+        /// Whether a virtual display device exists at all: on, disabled, or without a device node since boot (which only
+        /// a listing of the devices that aren't present shows). Null when the devices can't be listed.
+        /// </summary>
+        internal static bool? VirtualDeviceExists()
+        {
+            try { return FindVirtual(presentOnly: false)?.Exists; }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// The first Root\MttVDD device of the Display class: present ones only (with a device node), or every one
+        /// Windows has a record of. Null when the list can't be read.
+        /// </summary>
+        private static (bool Exists, uint DevInst)? FindVirtual(bool presentOnly)
+        {
             var displayClass = new Guid("4D36E968-E325-11CE-BFC1-08002BE10318");
-            IntPtr set = SetupDiGetClassDevsW(ref displayClass, null, IntPtr.Zero, 0x2 /*DIGCF_PRESENT*/);
-            if (set == new IntPtr(-1)) return VirtualDisplayState.Unknown;
+            IntPtr set = SetupDiGetClassDevsW(ref displayClass, null, IntPtr.Zero, presentOnly ? 0x2u /*DIGCF_PRESENT*/ : 0u);
+            if (set == new IntPtr(-1)) return null;
             try
             {
                 var data = new SP_DEVINFO_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVINFO_DATA>() };
@@ -409,15 +460,12 @@ namespace Scarlett.Services.Sleep
                 for (uint i = 0; ; i++)
                 {
                     if (!SetupDiEnumDeviceInfo(set, i, ref data))
-                        return Marshal.GetLastWin32Error() == 259 /*ERROR_NO_MORE_ITEMS*/ ? VirtualDisplayState.Off : VirtualDisplayState.Unknown;
+                        return Marshal.GetLastWin32Error() == 259 /*ERROR_NO_MORE_ITEMS*/ ? (false, 0u) : null;
                     if (!SetupDiGetDeviceRegistryPropertyW(set, ref data, 1 /*SPDRP_HARDWAREID*/, out _, buffer, (uint)buffer.Length, out uint needed)) continue;
                     var ids = Encoding.Unicode.GetString(buffer, 0, (int)Math.Min(needed, (uint)buffer.Length)).Split('\0', StringSplitOptions.RemoveEmptyEntries);
-                    if (!ids.Any(id => id.Equals(HardwareId, StringComparison.OrdinalIgnoreCase))) continue;
-                    if (CM_Get_DevNode_Status(out uint status, out uint problem, data.DevInst, 0) != 0) return VirtualDisplayState.Unknown;
-                    return (status & 0x400 /*DN_HAS_PROBLEM*/) != 0 && problem == 22 /*CM_PROB_DISABLED*/ ? VirtualDisplayState.Off : VirtualDisplayState.On;
+                    if (ids.Any(id => id.Equals(HardwareId, StringComparison.OrdinalIgnoreCase))) return (true, data.DevInst);
                 }
             }
-            catch { return VirtualDisplayState.Unknown; }
             finally { SetupDiDestroyDeviceInfoList(set); }
         }
 

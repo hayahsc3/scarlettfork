@@ -1,0 +1,13 @@
+{
+  "name": "store-game-tile",
+  "root": { "type": "layer", "width": 240, "height": 135, "children": [
+    { "type": "image", "field": "art.wide", "radius": "radiusMedium" },
+    { "type": "shape", "id": "shade", "fill": "#99000000", "radius": "radiusMedium", "opacity": 0.6 },
+    { "type": "stack", "alignY": "bottom", "margin": [12, 0, 12, 10], "children": [
+      { "type": "text", "id": "title", "field": "title", "size": "label", "weight": "semiBold", "color": "textSecondary", "wrap": "none" },
+      { "type": "text", "field": "price", "size": "caption", "weight": "bold", "color": "accent", "when": { "field": "price" } } ] } ] },
+  "states": {
+    "selected": { "duration": "durationFast", "set": { "shade": { "opacity": 0.25 }, "title": { "color": "text" } } },
+    "focused": { "duration": "durationFast", "set": { "title": { "color": "textStrong" } } }
+  }
+}

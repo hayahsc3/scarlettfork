@@ -1,0 +1,17 @@
+{
+  "surface": "friends",
+  "variants": {
+    "default": {
+      "type": "grid",
+      "columns": [430, "*"],
+      "columnSpacing": 28,
+      "focus": { "start": "main" },
+      "children": [
+        { "type": "grid", "rows": ["auto", "*"], "rowSpacing": 12, "children": [
+          { "type": "part", "name": "friends.filters", "alignY": "center" },
+          { "type": "part", "name": "friends.list", "id": "main", "row": 1 } ] },
+        { "type": "part", "name": "friends.spotlight", "column": 1 }
+      ]
+    }
+  }
+}

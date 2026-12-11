@@ -24,13 +24,16 @@ namespace Scarlett.Surfaces
     /// <summary>
     /// The Friends page's model: Steam, Epic and Xbox friends in one list, grouped into playing, online and offline,
     /// with one selected. Offline friends with a known last game come first, so the page opens on a game even when
-    /// nobody is online. A filter by service narrows the list.
+    /// nobody is online. A filter by service narrows the list. After every action and <see cref="Refresh"/> it announces
+    /// each feed that changed (<see cref="SurfaceModel.FeedChanged"/>), as Home's and the Library's models do; with nothing
+    /// listening nothing is noted.
     /// </summary>
     internal sealed class FriendsViewModel : SurfaceModel
     {
         // Data feeds
         public const string PeopleFeed = "friends.people", PlayingFeed = "friends.playing", OnlineFeed = "friends.online",
-            OfflineFeed = "friends.offline", FiltersFeed = "friends.filters", FilterFeed = "friends.filter", SelectedFeed = "friends.selected";
+            OfflineFeed = "friends.offline", FiltersFeed = "friends.filters", FilterFeed = "friends.filter", SelectedFeed = "friends.selected",
+            PlaceFeed = "friends.selected.place";
 
         // Actions
         public const string FilterPrevious = "friends.filter.previous", FilterNext = "friends.filter.next", FilterSet = "friends.filter.set",
@@ -58,6 +61,7 @@ namespace Scarlett.Surfaces
             AddFeed(FiltersFeed, () => FilterOptions());
             AddFeed(FilterFeed, () => Filter);
             AddFeed(SelectedFeed, () => Selected);
+            AddFeed(PlaceFeed, () => Index);
 
             AddAction(FilterPrevious, _ => StepFilter(-1));
             AddAction(FilterNext, _ => StepFilter(+1));
@@ -98,6 +102,13 @@ namespace Scarlett.Surfaces
 
         /// <summary>Regroups from the friends as they are now, keeping the same friend selected.</summary>
         public void Refresh()
+        {
+            var before = Note();
+            Regroup();
+            Tell(before);
+        }
+
+        private void Regroup()
         {
             (Playing, Online, Offline) = Arrange();
             List = Playing.Concat(Online).Concat(Offline).ToList();
@@ -152,10 +163,12 @@ namespace Scarlett.Surfaces
         private bool SetFilter(FriendService? filter)
         {
             if (Filter == filter) return false;
+            var before = Note();
             Filter = filter;
             Index = 0;
             SelectedKey = null;
-            Refresh();
+            Regroup();
+            Tell(before);
             return true;
         }
 
@@ -170,9 +183,38 @@ namespace Scarlett.Surfaces
         private bool Select(int index)
         {
             if (index < 0 || index >= List.Count) return false;
+            var before = Note();
             Index = index;
             Remember();
+            Tell(before);
             return true;
+        }
+
+        // ── Change notice ───────────────────────────────────────────────
+
+        /// <summary>The feeds' values before a change, to compare with after it; null when nothing listens, so nothing is noted.</summary>
+        private sealed record Values(IReadOnlyList<Person> People, IReadOnlyList<Person> Playing, IReadOnlyList<Person> Online,
+            IReadOnlyList<Person> Offline, IReadOnlyList<(FriendService? Filter, int Count)> Filters, FriendService? Filter, Person? Selected, int Index);
+
+        private Values? Note() => HasFeedListeners ? new Values(List, Playing, Online, Offline, FilterOptions(), Filter, Selected, Index) : null;
+
+        /// <summary>
+        /// Announces each feed whose value differs from <paramref name="before"/>, once, now that the model is consistent.
+        /// The lists are made again on every regroup, so they are compared by the friends in them (a friend is a record,
+        /// so one whose name, status or game changed counts as changed). The filters read the friends as they are, so they
+        /// are announced when an action finds them changed.
+        /// </summary>
+        private void Tell(Values? before)
+        {
+            if (before == null) return;
+            if (!before.People.SequenceEqual(List)) Announce(PeopleFeed);
+            if (!before.Playing.SequenceEqual(Playing)) Announce(PlayingFeed);
+            if (!before.Online.SequenceEqual(Online)) Announce(OnlineFeed);
+            if (!before.Offline.SequenceEqual(Offline)) Announce(OfflineFeed);
+            if (!before.Filters.SequenceEqual(FilterOptions())) Announce(FiltersFeed);
+            if (before.Filter != Filter) Announce(FilterFeed);
+            if (before.Selected != Selected) Announce(SelectedFeed);
+            if (before.Index != Index) Announce(PlaceFeed);
         }
 
         private void Remember() => SelectedKey = List.Count == 0 ? null : List[Math.Clamp(Index, 0, List.Count - 1)].Key;

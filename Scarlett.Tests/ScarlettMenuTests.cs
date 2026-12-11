@@ -1,3 +1,4 @@
+using System.Linq;
 using Scarlett.Services;
 using Scarlett.Surfaces;
 using Xunit;
@@ -18,7 +19,8 @@ namespace Scarlett.Tests
         {
             // Quick access's card over Home: the same tabs as beside a game, opening on the Game tab's lists.
             Assert.Equal(new[] { MenuTab.Game, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, GameMenuEntries.TabsIn(GameMenuViewModel.OverHomeContext));
-            Assert.Equal(GameMenuEntries.TabsIn(GameMenuViewModel.QuickContext), GameMenuEntries.TabsIn(GameMenuViewModel.OverHomeContext));
+            // Beside a game the card also has the game's Achievements; over Home no game is in front.
+            Assert.Equal(GameMenuEntries.TabsIn(GameMenuViewModel.QuickContext).Where(t => t != MenuTab.Achievements), GameMenuEntries.TabsIn(GameMenuViewModel.OverHomeContext));
             Assert.Equal(MenuTab.Game, ScarlettMenu.Opening(home: true));
         }
 

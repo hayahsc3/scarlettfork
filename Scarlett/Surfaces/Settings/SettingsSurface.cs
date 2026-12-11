@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Scarlett.Controls;
 using Scarlett.HostApi;
+using Scarlett.Layout;
 using Scarlett.Models;
 using Scarlett.Services;
 using Scarlett.Services.Power;
@@ -26,15 +27,21 @@ namespace Scarlett.Surfaces
         private readonly PanelStack _panels;
         private readonly ContributionRegistry _contributions;
         private readonly SettingsViewModel _model = new();
+        /// <summary>Where the next Settings opened at the top opens instead (<see cref="OpenNextAt"/>).</summary>
+        private SettingsView.Position? _nextStart;
+
+        private readonly LayoutPlan _layout;
 
         /// <param name="host">The shell, which gets the keyboard focus back when a page closes.</param>
         /// <param name="panels">The panels Settings opens on.</param>
         /// <param name="contributions">The registry the Settings categories and their rows are on.</param>
-        public SettingsSurface(IShellHost host, PanelStack panels, ContributionRegistry contributions)
+        /// <param name="layout">Settings' layout, resolved once when the shell is built, which every Settings view is drawn from.</param>
+        public SettingsSurface(IShellHost host, PanelStack panels, ContributionRegistry contributions, LayoutPlan layout)
         {
             _host = host;
             _panels = panels;
             _contributions = contributions;
+            _layout = layout;
         }
 
         /// <summary>Settings' view while Settings is the top panel (with a page of its own open or not), otherwise null.</summary>
@@ -62,6 +69,8 @@ namespace Scarlett.Surfaces
         /// </summary>
         public PadPanel Create(SettingsView.Position? start)
         {
+            start ??= _nextStart;
+            _nextStart = null;
             var panel = new PadPanel(PanelSide.Full, "", L10n.Get("Settings"))
             {
                 Background = new SolidColorBrush(Palette.SurfaceSunken),
@@ -72,6 +81,13 @@ namespace Scarlett.Surfaces
             ShowView(panel, start);
             return panel;
         }
+
+        /// <summary>
+        /// The next Settings opened at the top (IShellHost.OpenSettings) opens at <paramref name="start"/> instead: a page
+        /// opened over Settings from elsewhere (Quick access's Connections tiles) then has its category under it, for B to go
+        /// back to. Null takes it back, for when Settings didn't open.
+        /// </summary>
+        public void OpenNextAt(SettingsView.Position? start) => _nextStart = start;
 
         /// <summary>
         /// A page over the screen: inside Settings when Settings is open (B goes back to the page before), otherwise a panel
@@ -117,7 +133,7 @@ namespace Scarlett.Surfaces
         private void ShowView(PadPanel panel, SettingsView.Position? start)
         {
             bool hub = HubLayout;
-            var view = new SettingsView(panel, () => Build(hub), _model, hub, start)
+            var view = new SettingsView(panel, () => Build(hub), _model, _layout, hub, start)
             {
                 Device = Device,
             };

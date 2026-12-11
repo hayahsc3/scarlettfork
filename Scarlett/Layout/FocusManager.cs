@@ -18,13 +18,101 @@ namespace Scarlett.Layout
     /// <summary>A region the cursor can be on: its ID, the part it is (when it is a part) and its named moves.</summary>
     internal sealed record FocusRegion(string Id, string? Name, IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> Moves);
 
+    /// <summary>A region's rectangle on screen, in pixels, in one coordinate space shared by every region of a graph.</summary>
+    internal readonly record struct FocusRect(double X, double Y, double Width, double Height)
+    {
+        public double Right => X + Width;
+        public double Bottom => Y + Height;
+
+        /// <summary>Nothing to see or point at: no width or no height.</summary>
+        public bool IsEmpty => !(Width > 0) || !(Height > 0);
+
+        /// <summary>Whether <paramref name="inner"/> lies inside this rectangle, allowing half a pixel for rounding.</summary>
+        public bool Contains(FocusRect inner) =>
+            inner.X >= X - 0.5 && inner.Y >= Y - 0.5 && inner.Right <= Right + 0.5 && inner.Bottom <= Bottom + 0.5;
+    }
+
+    /// <summary>
+    /// The spatial rule (docs/layout-renderer.md, section 7, "Spatial moves"), on plain rectangles: where a move a region
+    /// doesn't name goes in a variant that asks for it. A region lies in a direction when it reaches further that way
+    /// than the cursor's region does and starts beyond its near edge; of those, one that overlaps the cursor's row (for
+    /// Left and Right) or its column (for Up and Down) comes first, then the nearest by the gap between the two, then the
+    /// one whose middle is closest across the move. <c>back</c> is never spatial.
+    /// </summary>
+    internal static class SpatialMove
+    {
+        /// <summary>Whether <paramref name="to"/> lies in the direction <paramref name="move"/> from <paramref name="from"/>.</summary>
+        public static bool InDirection(FocusRect from, FocusRect to, string move) => move switch
+        {
+            FocusManager.Right => (from.X < to.X || from.Right <= to.X) && from.Right < to.Right,
+            FocusManager.Left => (from.Right > to.Right || from.X >= to.Right) && from.X > to.X,
+            FocusManager.Down => (from.Y < to.Y || from.Bottom <= to.Y) && from.Bottom < to.Bottom,
+            FocusManager.Up => (from.Bottom > to.Bottom || from.Y >= to.Bottom) && from.Y > to.Y,
+            _ => false,
+        };
+
+        /// <summary>Whether <paramref name="to"/> shares the cursor's row (a move Left or Right) or column (Up or Down).</summary>
+        public static bool Overlaps(FocusRect from, FocusRect to, string move) => move is FocusManager.Left or FocusManager.Right
+            ? to.Y < from.Bottom && to.Bottom > from.Y
+            : to.X < from.Right && to.Right > from.X;
+
+        /// <summary>The squared gap between two rectangles (zero when they touch or overlap).</summary>
+        public static double Gap(FocusRect from, FocusRect to)
+        {
+            double dx = Math.Max(0, Math.Max(from.X - to.Right, to.X - from.Right));
+            double dy = Math.Max(0, Math.Max(from.Y - to.Bottom, to.Y - from.Bottom));
+            return dx * dx + dy * dy;
+        }
+
+        /// <summary>How far apart the two middles are across the move: down for Left and Right, along for Up and Down.</summary>
+        public static double Across(FocusRect from, FocusRect to, string move) => move is FocusManager.Left or FocusManager.Right
+            ? Math.Abs(from.Y + from.Height / 2 - (to.Y + to.Height / 2))
+            : Math.Abs(from.X + from.Width / 2 - (to.X + to.Width / 2));
+
+        /// <summary>
+        /// The nearest of <paramref name="candidates"/> (each an ID and its rectangle, the cursor's own region and empty
+        /// rectangles left out) in the direction <paramref name="move"/> from <paramref name="from"/>, or null when none
+        /// lies that way. Ties go to the first in the list.
+        /// </summary>
+        public static string? Pick(FocusRect from, string move, IEnumerable<(string Id, FocusRect Rect)> candidates)
+        {
+            var best = new Choice();
+            foreach (var (id, rect) in candidates) best.Offer(from, move, id, rect);
+            return best.Id;
+        }
+
+        /// <summary>The best candidate so far, compared without allocating.</summary>
+        internal struct Choice
+        {
+            private bool _overlaps;
+            private double _gap, _across;
+
+            public string? Id { get; private set; }
+
+            public void Offer(FocusRect from, string move, string id, FocusRect rect)
+            {
+                if (rect.IsEmpty || !InDirection(from, rect, move)) return;
+                bool overlaps = Overlaps(from, rect, move);
+                double gap = Gap(from, rect), across = Across(from, rect, move);
+                if (Id != null)
+                {
+                    if (_overlaps && !overlaps) return;
+                    if (_overlaps == overlaps && (gap > _gap || gap == _gap && across >= _across)) return;
+                }
+                (Id, _overlaps, _gap, _across) = (id, overlaps, gap, across);
+            }
+        }
+    }
+
     /// <summary>
     /// One set of regions the cursor moves between: the frame's (from <c>shell.json</c>) or one screen's (from its
     /// layout, or written in code for a screen without one yet, <see cref="ScreenRegions"/>). It holds the regions and
     /// their moves, the region the screen starts on, where the cursor lands coming in from the frame, and three
     /// questions only the screen can answer, asked when a move looks for its target: whether a region is showing,
     /// whether a move's <c>when</c> holds (read from the screen's feeds), and how many places a region has. A region
-    /// without an ID can't be named by a move, so it isn't one here.
+    /// without an ID can't be named by a move, so it isn't one here. In a variant that asks for spatial moves
+    /// (<see cref="Spatial"/>) a fourth question, where each region is on screen, is asked only when a move the region
+    /// doesn't name is made (<see cref="Nearest"/>).
     /// </summary>
     internal sealed class FocusGraph
     {
@@ -32,6 +120,7 @@ namespace Scarlett.Layout
         private readonly Func<string, bool>? _showing;
         private readonly Func<LayoutWhen, bool>? _holds;
         private readonly Func<string, int>? _places;
+        private readonly Func<string, FocusRect?>? _bounds;
 
         /// <param name="regions">The regions, by their IDs (the first of two with one ID is kept).</param>
         /// <param name="start">The region the screen starts on: where showing a tab, and a move into it that names no entry, put the cursor.</param>
@@ -39,8 +128,11 @@ namespace Scarlett.Layout
         /// <param name="showing">Whether a region is on screen now; without it every region is.</param>
         /// <param name="holds">Whether a move's <c>when</c> holds now; without it every one does.</param>
         /// <param name="places">How many places a region has (the hero's buttons: 2 while Options shows); without it, one each.</param>
+        /// <param name="spatial">Whether a move a region doesn't name goes to the nearest region on screen that way.</param>
+        /// <param name="bounds">Where a region is on screen now (null when it can't be told); asked only for a spatial move.</param>
         public FocusGraph(IEnumerable<FocusRegion> regions, string? start, IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>>? enter = null,
-            Func<string, bool>? showing = null, Func<LayoutWhen, bool>? holds = null, Func<string, int>? places = null)
+            Func<string, bool>? showing = null, Func<LayoutWhen, bool>? holds = null, Func<string, int>? places = null,
+            bool spatial = false, Func<string, FocusRect?>? bounds = null)
         {
             foreach (var region in regions) _regions.TryAdd(region.Id, region);
             Start = start;
@@ -48,19 +140,27 @@ namespace Scarlett.Layout
             _showing = showing;
             _holds = holds;
             _places = places;
+            Spatial = spatial;
+            _bounds = bounds;
         }
 
-        /// <summary>The regions of a resolved layout, its start (or <paramref name="start"/> when the layout names none) and its entries.</summary>
+        /// <summary>
+        /// The regions of a resolved layout, its start (or <paramref name="start"/> when the layout names none), its
+        /// entries and whether it asks for spatial moves; <paramref name="bounds"/> tells where a region is on screen.
+        /// </summary>
         public static FocusGraph FromPlan(LayoutPlan plan, string? start = null, Func<string, bool>? showing = null, Func<LayoutWhen, bool>? holds = null,
-            Func<string, int>? places = null)
+            Func<string, int>? places = null, Func<string, FocusRect?>? bounds = null)
         {
             var regions = new List<FocusRegion>();
             foreach (var region in plan.Regions)
                 if (region.Id != null) regions.Add(new FocusRegion(region.Id, region.Name, region.Moves));
-            return new FocusGraph(regions, plan.FocusStart ?? start, plan.FocusEnter, showing, holds, places);
+            return new FocusGraph(regions, plan.FocusStart ?? start, plan.FocusEnter, showing, holds, places, plan.FocusSpatial, bounds);
         }
 
         public string? Start { get; }
+
+        /// <summary>Whether a move a region doesn't name goes to the nearest showing region on screen in that direction.</summary>
+        public bool Spatial { get; }
 
         public IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> Enter { get; }
 
@@ -82,7 +182,26 @@ namespace Scarlett.Layout
 
         /// <summary>Whether a move can go to this target now: the region is here, is showing, and the move's <c>when</c> holds.</summary>
         public bool Takes(MoveTarget target) =>
-            _regions.ContainsKey(target.Id) && (_showing == null || _showing(target.Id)) && (target.When == null || _holds == null || _holds(target.When));
+            _regions.ContainsKey(target.Id) && Showing(target.Id) && (target.When == null || _holds == null || _holds(target.When));
+
+        private bool Showing(string id) => _showing == null || _showing(id);
+
+        /// <summary>
+        /// Where a spatial <paramref name="move"/> goes from <paramref name="from"/>: the nearest other showing region on
+        /// screen in that direction (<see cref="SpatialMove"/>), or null when the graph isn't spatial, the move is
+        /// <c>back</c>, the region names the move itself, or nothing lies that way. Each region's rectangle is asked for
+        /// once, now; nothing is kept.
+        /// </summary>
+        public string? Nearest(string from, string move)
+        {
+            if (!Spatial || _bounds == null || move == FocusManager.Back) return null;
+            if (!_regions.TryGetValue(from, out var region) || region.Moves.ContainsKey(move)) return null;
+            if (_bounds(from) is not { IsEmpty: false } origin) return null;
+            var best = new SpatialMove.Choice();
+            foreach (var other in _regions.Values)
+                if (other.Id != from && Showing(other.Id) && _bounds(other.Id) is { } rect) best.Offer(origin, move, other.Id, rect);
+            return best.Id;
+        }
     }
 
     /// <summary>
@@ -92,21 +211,23 @@ namespace Scarlett.Layout
     /// own axis itself and asks the manager only when it can't use a press. The manager answers from the named moves:
     /// <list type="bullet">
     /// <item>From a screen's region, the move as the screen names it: the first target that is showing and whose
-    /// <c>when</c> holds. When the screen names none (or none of its targets can be taken), the same move is tried out of
-    /// the frame's content region, where the screen sits (Up from Home's buttons goes to the header that way).</item>
-    /// <item>From a frame's region, the frame's move; a move to the content lands in the showing screen, where the
-    /// screen's <c>focus.enter</c> says for that move, otherwise on the region it starts on.</item>
+    /// <c>when</c> holds. When the region doesn't name the move and the screen's variant is spatial, the nearest region
+    /// on screen that way. When neither gives a region, the same move is tried out of the frame's content region, where
+    /// the screen sits (Up from Home's buttons goes to the header that way), by the frame's named moves.</item>
+    /// <item>From a frame's region, the frame's move, or in a spatial frame the nearest of its regions that way when the
+    /// region doesn't name it; a move to the content lands in the showing screen, where the screen's
+    /// <c>focus.enter</c> says for that move, otherwise on the region it starts on.</item>
     /// <item>A move that names nothing the cursor can take leaves it where it is.</item>
     /// </list>
     /// Landing on a region by Left puts the cursor on its last place (Options, coming to the hero's buttons from the
     /// panel), any other move on its first. Nothing here runs per frame: a press is a few dictionary lookups and the
-    /// screen's own answers, with nothing allocated.
+    /// screen's own answers, with nothing allocated; only a spatial move asks where regions are on screen.
     /// </summary>
     internal sealed class FocusManager
     {
         public const string Up = "up", Down = "down", Left = "left", Right = "right", Back = "back";
 
-        private readonly string? _content;
+        private string? _content;
 
         public FocusManager(FocusGraph frame)
         {
@@ -115,7 +236,7 @@ namespace Scarlett.Layout
         }
 
         /// <summary>The frame's regions: the header's buttons and the content, where the showing screen is.</summary>
-        public FocusGraph Frame { get; }
+        public FocusGraph Frame { get; private set; }
 
         /// <summary>The showing screen's regions; null until the shell shows its first tab.</summary>
         public FocusGraph? Screen { get; private set; }
@@ -145,31 +266,54 @@ namespace Scarlett.Layout
         /// <summary>The showing screen was drawn again from another layout: its regions change, the cursor isn't moved.</summary>
         public void Redraw(FocusGraph screen) => Screen = screen;
 
+        /// <summary>
+        /// The frame was drawn again from another layout (a development switch): its regions change. A cursor on the
+        /// frame stays on the region with the same ID when the new frame has it showing, otherwise it goes to where the
+        /// showing screen starts; a cursor on the screen isn't moved.
+        /// </summary>
+        public void Reframe(FocusGraph frame)
+        {
+            Frame = frame;
+            _content = frame.Named(ShellLayout.Content);
+            if (Cursor.InFrame && !frame.Takes(new MoveTarget(Cursor.Region)) && Start is { } start) Cursor = start;
+        }
+
         /// <summary>Where <paramref name="move"/> takes the cursor from where it is, or null when it stays.</summary>
         public FocusSpot? Find(string move) => Find(Cursor, move);
 
         /// <summary>Where <paramref name="move"/> takes the cursor from <paramref name="from"/>, or null when it stays.</summary>
         public FocusSpot? Find(FocusSpot from, string move)
         {
-            if (!from.InFrame && Screen != null && Screen.Region(from.Region) is { } region
-                && region.Moves.TryGetValue(move, out var named) && First(Screen, named) is string target)
-                return new FocusSpot(false, target, Land(Screen, target, move));
+            if (!from.InFrame && Screen != null && Screen.Region(from.Region) is { } region)
+            {
+                if (region.Moves.TryGetValue(move, out var named) && First(Screen, named) is string target)
+                    return new FocusSpot(false, target, Land(Screen, target, move));
+                // A direction the region doesn't name, in a spatial variant: the nearest region on screen that way.
+                if (Screen.Nearest(from.Region, move) is string near)
+                    return new FocusSpot(false, near, Land(Screen, near, move));
+            }
 
             // A move the screen doesn't name goes on as the same move out of the frame's content, where the screen is.
             string? frameFrom = from.InFrame ? from.Region : _content;
-            if (frameFrom == null || Frame.Region(frameFrom) is not { } frameRegion || !frameRegion.Moves.TryGetValue(move, out var targets))
-                return null;
-            for (int i = 0; i < targets.Count; i++)
+            if (frameFrom == null || Frame.Region(frameFrom) is not { } frameRegion) return null;
+            if (frameRegion.Moves.TryGetValue(move, out var targets))
             {
-                var next = targets[i];
-                if (next.Id == _content)
+                for (int i = 0; i < targets.Count; i++)
                 {
-                    // Into the content: the showing screen. From the content itself that would go nowhere.
-                    if (from.InFrame) return Enter(move);
-                    continue;
+                    var next = targets[i];
+                    if (next.Id == _content)
+                    {
+                        // Into the content: the showing screen. From the content itself that would go nowhere.
+                        if (from.InFrame) return Enter(move);
+                        continue;
+                    }
+                    if (Frame.Takes(next)) return new FocusSpot(true, next.Id, Land(Frame, next.Id, move));
                 }
-                if (Frame.Takes(next)) return new FocusSpot(true, next.Id, Land(Frame, next.Id, move));
+                return null;
             }
+            // Between the frame's own regions a spatial frame finds the nearest one; the content is entered as by a move.
+            if (from.InFrame && Frame.Nearest(from.Region, move) is string nearest)
+                return nearest == _content ? Enter(move) : new FocusSpot(true, nearest, Land(Frame, nearest, move));
             return null;
         }
 

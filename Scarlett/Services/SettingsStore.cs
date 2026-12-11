@@ -50,6 +50,14 @@ namespace Scarlett.Services
                     Write(_data);
                     DebugLogger.Log("[Settings] moved button shortcuts to the device buttons' maps");
                 }
+                // Device button maps from before the Global map (and, on a Legion Go, before Legion L and R swapped slots).
+                if (_data.DeviceButtons is { Version: < DeviceButtons.CurrentVersion } oldMaps)
+                {
+                    bool legionGo = LegionModel.Current != null;
+                    _data.DeviceButtons = DeviceButtons.Upgrade(oldMaps, legionGo);
+                    Write(_data);
+                    DebugLogger.Log($"[Settings] device button maps read as Global, In games and per game{(legionGo ? ", Legion L and R swapped" : "")}");
+                }
                 return _data;
             }
         }

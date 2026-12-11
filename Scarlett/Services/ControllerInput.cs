@@ -30,6 +30,25 @@ namespace Scarlett.Services
         /// <summary>The left stick moved the focus at the last poll (see <see cref="StickNavigation"/>).</summary>
         private bool _sticksNavigated = true;
 
+        // In front, Windows.Gaming.Input is the reading. It has listed a controller and read nothing from it while the
+        // controller's own reports showed presses (a Legion Go 2, after a sleep): the raw reports are watched next to it,
+        // and stand in for it from the moment they show a press it doesn't, until it reads the controller again.
+        private static int _frontWatchers;
+        private bool _frontWatch, _rawStandsIn;
+        private long _rawAloneSince;
+        private BackgroundGamepad.Reading _rawAloneShowed;
+        // The reports at the last poll, so a press is told from a button that was down all along.
+        private bool _ownSeen, _ownPressing;
+        private GamepadButtons _ownButtons;
+        /// <summary>A press only the raw reports show for this long is one Windows.Gaming.Input isn't going to deliver.</summary>
+        private const long RawAloneMs = 60;
+        // What the log says when presses stop arriving, once each time: still waiting for a held button to be let go,
+        // a press handler that never returned, the first press after a start.
+        private long _startedAt, _pollingSince;
+        private bool _saidPriming, _saidPolling, _saidFirstPress;
+        private PadButton? _delivering;
+        private const long StuckMs = 3000;
+
         public event Action<PadButton>? Pressed;
 
         public ControllerInput(DispatcherQueue dispatcher)
@@ -45,15 +64,33 @@ namespace Scarlett.Services
             if (_timer.IsRunning) return;
             // Ignore whatever is held at the moment we start (e.g. the A that opened this screen).
             _priming = true;
+            _startedAt = Environment.TickCount64;
+            _saidPriming = _saidFirstPress = false;
+            _rawAloneSince = 0;
+            _ownSeen = false;
+            WatchFront(true);
             _timer.Start();
         }
 
-        public void Stop() => _timer.Stop();
+        public void Stop()
+        {
+            _timer.Stop();
+            WatchFront(false);
+        }
+
+        /// <summary>The raw reports are decoded while any reader runs (BackgroundGamepad.SetFrontWatch).</summary>
+        private void WatchFront(bool on)
+        {
+            if (_frontWatch == on) return;
+            _frontWatch = on;
+            if (!on && _rawStandsIn) { _rawStandsIn = false; _rawAloneSince = 0; }
+            BackgroundGamepad.SetFrontWatch((on ? System.Threading.Interlocked.Increment(ref _frontWatchers) : System.Threading.Interlocked.Decrement(ref _frontWatchers)) > 0);
+        }
 
         /// <summary>True while the button is down (as of the last poll).</summary>
         public bool IsHeld(PadButton button) => _prev.Contains(button);
 
-        public void Dispose() => _timer.Stop();
+        public void Dispose() => Stop();
 
         internal void UseBackgroundController(bool enabled)
         {
@@ -74,8 +111,19 @@ namespace Scarlett.Services
         /// </summary>
         private void Poll()
         {
-            if (_polling) return;
+            if (_polling)
+            {
+                // A handler that never comes back holds every later press: say so, once.
+                if (!_saidPolling && Environment.TickCount64 - _pollingSince > StuckMs)
+                {
+                    _saidPolling = true;
+                    DebugLogger.Log($"[Input] the handler of {_delivering?.ToString() ?? "a press"} hasn't returned for {(Environment.TickCount64 - _pollingSince) / 1000.0:F1} s: no press is read until it does");
+                }
+                return;
+            }
             _polling = true;
+            _pollingSince = Environment.TickCount64;
+            _saidPolling = false;
             try { PollOnce(); }
             catch (Exception ex)
             {
@@ -107,21 +155,68 @@ namespace Scarlett.Services
                     used |= InUse(b, state.LeftX / 32768.0, state.LeftY / 32768.0, state.RightX / 32768.0, state.RightY / 32768.0,
                         state.LeftTrigger / 255.0, state.RightTrigger / 255.0);
                     AddReading(b, state.LeftX / 32768.0, state.LeftY / 32768.0, state.LeftTrigger / 255.0, state.RightTrigger / 255.0);
+                    NoteUsed(false, b, state.LeftX / 32768.0, state.LeftY / 32768.0, state.RightX / 32768.0, state.RightY / 32768.0, state.LeftTrigger / 255.0, state.RightTrigger / 255.0);
                 }
                 // XInput only reaches the app in front, and the game is in front: the controller's raw HID reports do reach us.
                 // (BackgroundGamepad tells UserActivity about them itself.)
                 var raw = BackgroundGamepad.Current;
                 AddReading(raw.Buttons, raw.X, raw.Y, raw.LeftTrigger, raw.RightTrigger);
+                NoteUsed(false, raw.Buttons, raw.X, raw.Y, raw.RightX, raw.RightY, raw.LeftTrigger, raw.RightTrigger);
             }
             else
             {
+                int listed = 0;
+                bool pressed = false;
                 foreach (var pad in Gamepad.Gamepads)
                 {
                     var r = pad.GetCurrentReading();
+                    listed++;
+                    pressed |= Pressing(r.Buttons, r.LeftThumbstickX, r.LeftThumbstickY, r.LeftTrigger, r.RightTrigger);
                     used |= InUse(r.Buttons, r.LeftThumbstickX, r.LeftThumbstickY, r.RightThumbstickX, r.RightThumbstickY, r.LeftTrigger, r.RightTrigger);
                     AddReading(r.Buttons, r.LeftThumbstickX, r.LeftThumbstickY, r.LeftTrigger, r.RightTrigger);
+                    NoteUsed(false, r.Buttons, r.LeftThumbstickX, r.LeftThumbstickY, r.RightThumbstickX, r.RightThumbstickY, r.LeftTrigger, r.RightTrigger);
+                }
+                // The controller's own reports, next to it (see _rawStandsIn). Only a press that begins while this
+                // watches counts: a switch left on (a wheel, a flight stick) never does.
+                var own = BackgroundGamepad.Current;
+                bool ownPressing = Pressing(GamepadButtons.None, own.X, own.Y, own.LeftTrigger, own.RightTrigger);
+                bool began = _ownSeen && ((own.Buttons & ~_ownButtons) != 0 || (ownPressing && !_ownPressing));
+                _ownSeen = true;
+                _ownButtons = own.Buttons;
+                _ownPressing = ownPressing;
+                long tick = Environment.TickCount64;
+                if (pressed)
+                {
+                    _rawAloneSince = 0;
+                    if (_rawStandsIn)
+                    {
+                        _rawStandsIn = false;
+                        DebugLogger.Log("[Input] Windows.Gaming.Input reads the controller again");
+                    }
+                }
+                else if (!_rawStandsIn)
+                {
+                    if (_rawAloneSince == 0 && began) { _rawAloneSince = tick; _rawAloneShowed = own; }
+                    else if (_rawAloneSince != 0 && tick - _rawAloneSince >= RawAloneMs)
+                    {
+                        // A tap already over counts too: Windows.Gaming.Input had its time to show it.
+                        _rawStandsIn = true;
+                        _rawAloneSince = 0;
+                        var showed = _rawAloneShowed;
+                        DebugLogger.Log($"[Input] the controller's own reports showed {showed.Buttons} (stick {showed.X:F2},{showed.Y:F2}, triggers {showed.LeftTrigger:F2},{showed.RightTrigger:F2}) and Windows.Gaming.Input read nothing from its {listed} gamepad(s): reading the reports until it does");
+                    }
+                }
+                if (_rawStandsIn)
+                {
+                    used |= InUse(own.Buttons, own.X, own.Y, own.RightX, own.RightY, own.LeftTrigger, own.RightTrigger);
+                    AddReading(own.Buttons, own.X, own.Y, own.LeftTrigger, own.RightTrigger);
+                    NoteUsed(false, own.Buttons, own.X, own.Y, own.RightX, own.RightY, own.LeftTrigger, own.RightTrigger);
                 }
             }
+            // A PlayStation pad (DualSenseInput's raw HID reports, whatever is in front; it tells UserActivity itself).
+            var dualsense = DualSenseInput.Current;
+            AddReading(dualsense.Buttons, dualsense.X, dualsense.Y, dualsense.LeftTrigger, dualsense.RightTrigger);
+            NoteUsed(true, dualsense.Buttons, dualsense.X, dualsense.Y, dualsense.RightX, dualsense.RightY, dualsense.LeftTrigger, dualsense.RightTrigger);
             // Sleep when idle: any use of the controller counts, the right stick and small movements too.
             if (used) UserActivity.Note();
 
@@ -147,6 +242,12 @@ namespace Scarlett.Services
             if (_priming)
             {
                 if (now.Count == 0) _priming = false;
+                else if (!_saidPriming && Environment.TickCount64 - _startedAt > StuckMs)
+                {
+                    // Held since the reader started, or a reading stuck down: nothing is a press until it is let go.
+                    _saidPriming = true;
+                    DebugLogger.Log($"[Input] {string.Join(", ", now)} held since the reader started {(Environment.TickCount64 - _startedAt) / 1000.0:F1} s ago: no press counts until let go (PlayStation pad shows {dualsense.Buttons}, background {_background})");
+                }
                 _prev.Clear();
                 _prev.UnionWith(now);
                 return;
@@ -166,19 +267,35 @@ namespace Scarlett.Services
                     _held[btn] = t + RepeatDelay;
                     _heldSince[btn] = t;
                     PointerHider.ControllerUsed(); // controller first: no mouse pointer over Scarlett
-                    Pressed?.Invoke(btn);
+                    Deliver(btn);
                 }
                 else if (IsDirection(btn) && _held.TryGetValue(btn, out var next) && t >= next)
                 {
                     bool fast = btn is PadButton.Left or PadButton.Right && _heldSince.TryGetValue(btn, out var since) && t - since > FastAfter;
                     _held[btn] = t + (fast ? RepeatRateFast : RepeatRate);
                     PointerHider.ControllerUsed();
-                    Pressed?.Invoke(btn);
+                    Deliver(btn);
                 }
             }
             _prev.Clear();
             _prev.UnionWith(now);
         }
+
+        private void Deliver(PadButton button)
+        {
+            if (!_saidFirstPress)
+            {
+                // Dates when the controller last worked in Scarlett's screens: one line per start.
+                _saidFirstPress = true;
+                DebugLogger.Log($"[Input] first press since the reader started: {button}{(_rawStandsIn ? " (from the controller's own reports)" : "")}");
+            }
+            _delivering = button;
+            Pressed?.Invoke(button);
+        }
+
+        /// <summary>A button down, a trigger pulled past the press, or the left stick past where it moves the focus.</summary>
+        private static bool Pressing(GamepadButtons b, double x, double y, double lt, double rt) =>
+            b != GamepadButtons.None || lt > TriggerThreshold || rt > TriggerThreshold || Math.Abs(x) > StickThreshold || Math.Abs(y) > StickThreshold;
 
         /// <summary>Past these a stick or trigger is being used, not resting (a stick's drift stays under them).</summary>
         private const double ActivityStick = 0.15, ActivityTrigger = 0.2;
@@ -188,14 +305,28 @@ namespace Scarlett.Services
             b != GamepadButtons.None || lt > ActivityTrigger || rt > ActivityTrigger
             || Math.Abs(lx) > ActivityStick || Math.Abs(ly) > ActivityStick || Math.Abs(rx) > ActivityStick || Math.Abs(ry) > ActivityStick;
 
+        /// <summary>
+        /// A controller showed a button, a trigger pulled past the press, or a stick pushed past the point
+        /// where it moves the focus: the button faces become that pad's (PadFace), whichever kind it is —
+        /// the prompts follow the pad being used, not whichever is connected. A pad at rest can drift, but
+        /// drift stays far under the navigation threshold, so it can never take the faces from the pad in use.
+        /// </summary>
+        private static void NoteUsed(bool playStation, GamepadButtons b, double lx, double ly, double rx, double ry, double lt, double rt)
+        {
+            if (b != GamepadButtons.None || lt > TriggerThreshold || rt > TriggerThreshold
+                || Math.Abs(lx) > StickThreshold || Math.Abs(ly) > StickThreshold
+                || Math.Abs(rx) > StickThreshold || Math.Abs(ry) > StickThreshold)
+                PadFace.Used(playStation);
+        }
+
         private static bool IsDirection(PadButton b) =>
             b is PadButton.Up or PadButton.Down or PadButton.Left or PadButton.Right;
 
-        /// <summary>View and Menu are pressed together, or were since the last call.</summary>
+        /// <summary>View and Menu are pressed together, or were since the last call (a DualSense's Create + Options).</summary>
         internal static bool IsMenuChordDown()
         {
             const ushort viewAndMenu = 0x0030;
-            bool down = BackgroundGamepad.TakeMenuChord();
+            bool down = BackgroundGamepad.TakeMenuChord() || DualSenseInput.TakeMenuChord();
             for (uint slot = 0; slot < 4; slot++)
                 if (XInputGetState(slot, out var state) == 0 && (state.Buttons & viewAndMenu) == viewAndMenu) down = true;
             return down;
@@ -209,7 +340,7 @@ namespace Scarlett.Services
         {
             for (uint slot = 0; slot < 4; slot++)
                 if (XInputGetState(slot, out var state) == 0 && state.Buttons != 0) return true;
-            return false;
+            return DualSenseInput.AnyButtonDown;
         }
 
         /// <summary>

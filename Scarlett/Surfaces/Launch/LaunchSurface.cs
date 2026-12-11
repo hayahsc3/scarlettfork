@@ -114,6 +114,7 @@ namespace Scarlett.Surfaces
                 DebugLogger.Log($"[Launch] {g.Name} has no window left: starting it");
             }
             _homeFeed.SuspendRunningOtherThan(g); // another game in the background is suspended first
+            var starting = _model.Note();
             _launching = true;
             _relayed = null;
             _surfaced = IntPtr.Zero;
@@ -124,6 +125,7 @@ namespace Scarlett.Surfaces
             _model.Start(L10n.Get("Starting"));
             GpStageText.Text = _model.Stage;
             GpStageBar.Value = _model.Progress;
+            _model.Tell(starting);
             _gamePage.Refresh();
             var hwnd = App.MainHwnd;
             KeepLoadingWindowOnTop(hwnd);
@@ -200,9 +202,15 @@ namespace Scarlett.Surfaces
                         continue;
                     }
 
-                    if (_surfaced != IntPtr.Zero) KeepSurfacedInFront(g, hwnd);
+                    // What a launcher shows changes the prompt and the window the model reports.
+                    var prompting = _model.Note();
+                    try
+                    {
+                        if (_surfaced != IntPtr.Zero) KeepSurfacedInFront(g, hwnd);
 
-                    HandlePrompt(stage.Prompt);
+                        HandlePrompt(stage.Prompt);
+                    }
+                    finally { _model.Tell(prompting); }
 
                     if (_surfaced == IntPtr.Zero)
                     {
@@ -240,21 +248,23 @@ namespace Scarlett.Surfaces
             {
                 if (launchId == _launchId)
                 {
+                    var ending = _model.Note();
                     ReleaseSurfaced();
                     ReleaseLoadingWindow();
                     bool wasLaunching = _launching;
                     _launching = false;
                     _relayed = null;
+                    _model.Tell(ending);
                     if (handedOver && _gamePage.LaunchGame?.Key == g.Key) _gamePage.Close();
                     else if (_gamePage.IsOpen)
                     {
                         // Gave up or cancelled: return to the game page.
                         _gamePage.ShowPageAgain();
-                        if (failure != null) _host.ShowToast(failure, ms: 7000);
+                        if (failure != null) _host.ShowToast(failure, NoticeKind.Error);
                         else if (wasLaunching)
                         {
                             DebugLogger.Log($"[Launch] {g.Name}: no game window after {monitor?.Elapsed.TotalSeconds:0} s; back to the game page");
-                            _host.ShowToast(L10n.Format("Message0DidnOpenWindowCheckApp", g.Name), ms: 6000);
+                            _host.ShowToast(L10n.Format("Message0DidnOpenWindowCheckApp", g.Name), NoticeKind.Error);
                         }
                     }
                 }
@@ -508,7 +518,12 @@ namespace Scarlett.Surfaces
                     BorderThickness = Shape.FocusRingThickness, BorderBrush = NoRing,
                     Child = new TextBlock { Text = button.Label, FontSize = TypeRamp.BodyLarge, FontWeight = TypeRamp.SemiBold, VerticalAlignment = VerticalAlignment.Center },
                 };
-                b.Tapped += (_, _) => { if (p.Native) AnswerPrompt(button); else ShowPendingWindow(); };
+                b.Tapped += (_, _) =>
+                {
+                    var before = _model.Note();
+                    if (p.Native) AnswerPrompt(button); else ShowPendingWindow();
+                    _model.Tell(before);
+                };
                 _promptButtons.Add(b);
                 GpPromptButtons.Children.Add(b);
             }

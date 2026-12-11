@@ -4,6 +4,6 @@ namespace Scarlett.Pages
     public sealed partial class ShellPage
     {
         /// <summary>Scarlett's own toast, for an unlock while Scarlett is in front (the pop-up shows over games only).</summary>
-        internal void ShowAchievementToast(string text) => ShowToast(text, ms: 4000);
+        internal void ShowAchievementToast(string text) => ShowToast(text);
     }
 }

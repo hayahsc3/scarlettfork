@@ -1,0 +1,15 @@
+{
+  "surface": "settings",
+  "variants": {
+    "default": {
+      "type": "grid",
+      "columns": ["auto", "*"],
+      "focus": { "start": "rail" },
+      "children": [
+        { "type": "part", "name": "settings.rail", "id": "rail", "width": 236, "margin": [0, 0, 18, 0], "right": "page" },
+        { "type": "part", "name": "settings.page", "id": "page", "column": 1, "left": "rail", "back": ["rail", "hub"] },
+        { "type": "part", "name": "settings.hub", "id": "hub", "column": 1 }
+      ]
+    }
+  }
+}

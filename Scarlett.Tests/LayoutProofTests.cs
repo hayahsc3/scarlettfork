@@ -53,14 +53,16 @@ namespace Scarlett.Tests
             Assert.Equal(DevId, theme.Id);
             Assert.Equal(new[] { DevId, ThemeLoader.DefaultId }, theme.Packages.Select(p => p.Manifest.Id));
             Assert.False(HomeLayout.IsScarlettDefaults(result.Plan!, theme));
-            Assert.Equal(new[] { "game-details-pane", "game-list-row" }, result.Plan!.Templates.Keys.OrderBy(k => k, StringComparer.Ordinal));
+            Assert.Equal(new[] { "game-carousel-tile", "game-details-pane", "game-list-row" }, result.Plan!.Templates.Keys.OrderBy(k => k, StringComparer.Ordinal));
             // Everything else is inherited: Scarlett Default's built-in templates are still built in.
             Assert.Equal(LayoutCatalog.BuiltInTemplates.OrderBy(n => n), theme.BuiltInTemplates.OrderBy(n => n));
 
-            // A different accent, through the tokens applied now; no token it sets waits for a later step.
+            // A different accent, applied live; its other values (ThemeTokenValuesTests) apply at start-up, over the
+            // ones it inherits from Scarlett Default.
             var tokens = TokenValues.From(theme.Tokens);
             Assert.Equal(0xFFFFB547u, tokens.Color("accent"));
-            Assert.Empty(tokens.NotAppliedYet());
+            Assert.Equal(0xFF120E1Au, tokens.Color("background"));
+            Assert.Equal(0xFF0A0A0Au, TokenValues.From(theme.Packages[1].Definition.Tokens).Color("background"));
         }
 
         [Fact]
@@ -81,11 +83,12 @@ namespace Scarlett.Tests
             Assert.Equal("home.hero", pane.When!.Feed);
             Assert.Single(nodes, n => n.When is { Feed: "home.hero", Not: true });
 
-            // The parts it places, once each; the row, the hero's title lines and the jump label are left out.
+            // The parts it places, once each; the row, the hero's title lines and the jump label are left out, and so is
+            // Quick Resume's strip, whose place is a carousel of Quick Resume's games drawn from a template (LayoutCarouselTests).
             var placed = HomeLayout.Placed(plan);
-            foreach (var part in new[] { HomeLayout.Buttons, HomeLayout.Stats, HomeLayout.Strip, HomeLayout.Dock, HomeLayout.Empty })
+            foreach (var part in new[] { HomeLayout.Buttons, HomeLayout.Stats, HomeLayout.Dock, HomeLayout.Empty })
                 Assert.Equal(1, placed[part]);
-            foreach (var part in new[] { "carousel", HomeLayout.Source, HomeLayout.Title, HomeLayout.Meta, HomeLayout.Friends, HomeLayout.JumpLabel })
+            foreach (var part in new[] { "carousel", HomeLayout.Strip, HomeLayout.Source, HomeLayout.Title, HomeLayout.Meta, HomeLayout.Friends, HomeLayout.JumpLabel })
                 Assert.Equal(0, placed[part]);
             // Home's code fits only Scarlett Default's hero stack.
             Assert.Null(plan.Find(HomeLayout.HeroStack));
@@ -178,11 +181,19 @@ namespace Scarlett.Tests
         [InlineData(false)]
         public void TheLibrarysRegionsAndTheHeaderAreInTheCursorsReach(bool downloads)
         {
-            var reached = Walk(FocusManagerTests.Cursor(ScreenRegions.Library(() => true), downloads));
+            var plan = FocusManagerTests.DefaultLibrary();
+            var reached = Walk(FocusManagerTests.Cursor(LibraryLayout.Focus(plan, () => true), downloads));
             Assert.Equal(
                 (downloads ? new[] { "downloads", "power", "settings" } : new[] { "power", "settings" })
                     .Concat(new[] { ScreenRegions.Main, ScreenRegions.Rail, ScreenRegions.Search }),
                 reached.OrderBy(s => !s.InFrame).ThenBy(s => s.Region, StringComparer.Ordinal).Select(s => s.Region));
+
+            // Every Required action of the Library is on a region the walk reaches, through the frame and the Library together.
+            var regions = plan.Regions.ToDictionary(r => r.Id!);
+            var carried = reached.Where(s => !s.InFrame).SelectMany(s => regions[s.Region].Carries).ToHashSet(StringComparer.Ordinal);
+            var required = LayoutCatalog.Surfaces["library"].Actions.Where(a => a.Required).Select(a => a.Id).ToList();
+            Assert.Equal(4, required.Count);
+            Assert.All(required, action => Assert.True(carried.Contains(action), $"{action} is out of reach."));
         }
 
         // ── The walk ─────────────────────────────────────────────────────────
