@@ -142,6 +142,7 @@ namespace Scarlett.Surfaces
             var limit = app ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(10);
             IntPtr otherFront = IntPtr.Zero;
             var lastSteamTidy = DateTime.MinValue;
+            DateTime? surfaceHiddenSince = null;
             try
             {
                 UiSound.Play(ElementSoundKind.Invoke);
@@ -227,9 +228,16 @@ namespace Scarlett.Surfaces
                         {
                             if (_loadingSurface?.IsOnScreen == true)
                             {
+                                surfaceHiddenSince = null;
                                 LaunchMonitor.KeepLoadingAboveCover(_loadingSurface.Handle);
                                 continue;
                             }
+                            // Xbox mode hides (cloaks) the loading surface while a launcher's window has the front, such as
+                            // Steam's the first time it starts. Moving the loading page back into the main window at once
+                            // showed Home for a moment between the two, so it takes a hiding that lasts.
+                            surfaceHiddenSince ??= DateTime.UtcNow;
+                            if (DateTime.UtcNow - surfaceHiddenSince < SurfaceHiddenGrace) continue;
+                            surfaceHiddenSince = null;
                             RestoreLoadingPage();
                             SetMainLoadingTopmost(hwnd);
                         }
@@ -304,6 +312,7 @@ namespace Scarlett.Surfaces
 
         private static readonly TimeSpan SteamTidyEvery = TimeSpan.FromSeconds(2);
         private const int SteamRecoveries = 3;
+        private static readonly TimeSpan SurfaceHiddenGrace = TimeSpan.FromSeconds(2);
 
         private static void SetMainLoadingTopmost(IntPtr hwnd)
         {
