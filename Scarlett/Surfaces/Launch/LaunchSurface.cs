@@ -141,8 +141,6 @@ namespace Scarlett.Surfaces
             bool app = g.IsApp;
             var limit = app ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(10);
             IntPtr otherFront = IntPtr.Zero;
-            var lastSteamTidy = DateTime.MinValue;
-            DateTime? surfaceHiddenSince = null;
             try
             {
                 UiSound.Play(ElementSoundKind.Invoke);
@@ -216,34 +214,20 @@ namespace Scarlett.Surfaces
 
                     if (_surfaced == IntPtr.Zero)
                     {
-                        // Steam prepares the game with windows of its own (its overlay, "preparing to launch") that ask for the
-                        // front over and over until the game is up. Answering each ask every poll made the two windows trade
-                        // places many times a second, so while Steam is at it the loading screen is tended calmly: at most once
-                        // in SteamTidyEvery, and the full recovery below at most SteamRecoveries times for the whole launch.
-                        bool steamBusy = g.Source == GameSource.Steam;
-                        if (steamBusy && DateTime.UtcNow - lastSteamTidy < SteamTidyEvery) continue;
-                        lastSteamTidy = DateTime.UtcNow;
                         LaunchMonitor.PushBehind(monitor.OtherWindows);
                         if (_loadingPageIndex >= 0)
                         {
                             if (_loadingSurface?.IsOnScreen == true)
                             {
-                                surfaceHiddenSince = null;
                                 LaunchMonitor.KeepLoadingAboveCover(_loadingSurface.Handle);
                                 continue;
                             }
-                            // Xbox mode hides (cloaks) the loading surface while a launcher's window has the front, such as
-                            // Steam's the first time it starts. Moving the loading page back into the main window at once
-                            // showed Home for a moment between the two, so it takes a hiding that lasts.
-                            surfaceHiddenSince ??= DateTime.UtcNow;
-                            if (DateTime.UtcNow - surfaceHiddenSince < SurfaceHiddenGrace) continue;
-                            surfaceHiddenSince = null;
                             RestoreLoadingPage();
                             SetMainLoadingTopmost(hwnd);
                         }
                         LaunchMonitor.KeepLoadingAboveCover(hwnd);
                         var foreground = LaunchMonitor.Foreground;
-                        if (LaunchMonitor.IsCloaked(hwnd) && monitor.OtherWindows.Contains(foreground) && (!steamBusy || coveredBy.Count < SteamRecoveries) && coveredBy.Add(foreground))
+                        if (LaunchMonitor.IsCloaked(hwnd) && monitor.OtherWindows.Contains(foreground) && coveredBy.Add(foreground))
                         {
                             // Xbox mode hides inactive apps even when they are topmost. Recover once
                             // for each launcher that actually covered us, then keep focus during startup.
@@ -309,10 +293,6 @@ namespace Scarlett.Surfaces
             }
             SetMainLoadingTopmost(hwnd);
         }
-
-        private static readonly TimeSpan SteamTidyEvery = TimeSpan.FromSeconds(2);
-        private const int SteamRecoveries = 3;
-        private static readonly TimeSpan SurfaceHiddenGrace = TimeSpan.FromSeconds(2);
 
         private static void SetMainLoadingTopmost(IntPtr hwnd)
         {
