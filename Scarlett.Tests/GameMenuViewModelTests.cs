@@ -360,7 +360,7 @@ namespace Scarlett.Tests
             model.Preview("steam:a");
             Assert.False(model.OverHome);
             Assert.Equal(MenuTab.Game, model.Tab);
-            Assert.Equal(4, model.Tabs.Count);
+            Assert.Equal(5, model.Tabs.Count);
         }
 
         [Fact]
@@ -373,7 +373,7 @@ namespace Scarlett.Tests
             Assert.True(model.Run(GameMenuViewModel.NextTab));
             Assert.Equal(MenuTab.Game, model.Tab);
             Assert.True(model.Run(GameMenuViewModel.NextTab));
-            Assert.Equal(MenuTab.Performance, model.Tab);
+            Assert.Equal(MenuTab.Achievements, model.Tab);
 
             model.OpenOverHome(null);
             Assert.Equal(MenuTab.Game, model.Tab);
