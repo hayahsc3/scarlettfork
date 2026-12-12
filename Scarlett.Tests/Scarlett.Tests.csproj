@@ -14,6 +14,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <!-- Checks the bundled themes against the generated theme schemas (ThemeSchemaTests). Tests only. -->
     <PackageReference Include="JsonSchema.Net" Version="7.4.0" />
+    <!-- The plugin runtime's engine, as the app has it (PluginRuntimeTests). -->
+    <PackageReference Include="Jint" Version="4.18.2" />
   </ItemGroup>
 
   <!-- Compile the launcher's platform-independent sources without loading WinUI. -->
@@ -25,6 +27,7 @@
     <Compile Include="../Scarlett/Services/WindowsControllerShortcuts.cs" Link="Services/WindowsControllerShortcuts.cs" />
     <Compile Include="../Scarlett/Services/InterfaceScale.cs" Link="Services/InterfaceScale.cs" />
     <Compile Include="../Scarlett/Services/BannerFit.cs" Link="Services/BannerFit.cs" />
+    <Compile Include="../Scarlett/Services/HomeFramedArt.cs" Link="Services/HomeFramedArt.cs" />
     <Compile Include="../Scarlett/Services/ArtToneMath.cs" Link="Services/ArtToneMath.cs" />
     <Compile Include="../Scarlett/Services/Library/IconTileMath.cs" Link="Library/IconTileMath.cs" />
     <Compile Include="../Scarlett/Services/Library/AppIconCorrections.cs" Link="Library/AppIconCorrections.cs" />
@@ -33,6 +36,13 @@
     <Compile Include="../Scarlett/Models/StoreItem.cs" Link="Models/StoreItem.cs" />
     <Compile Include="../Scarlett/Services/Library/FrontPicks.cs" Link="Library/FrontPicks.cs" />
     <Compile Include="../Scarlett/Controls/FrontNavigation.cs" Link="Controls/FrontNavigation.cs" />
+    <Compile Include="../Scarlett/Controls/RecentCache.cs" Link="Controls/RecentCache.cs" />
+    <Compile Include="../Scarlett/Controls/GridFit.cs" Link="Controls/GridFit.cs" />
+    <Compile Include="../Scarlett/Controls/RingGlide.cs" Link="Controls/RingGlide.cs" />
+    <Compile Include="../Scarlett/Controls/ListEdits.cs" Link="Controls/ListEdits.cs" />
+    <Compile Include="../Scarlett/Controls/HintPool.cs" Link="Controls/HintPool.cs" />
+    <Compile Include="../Scarlett/Controls/ShelfWindow.cs" Link="Controls/ShelfWindow.cs" />
+    <Compile Include="../Scarlett/Controls/ArtDecode.cs" Link="Controls/ArtDecode.cs" />
     <Compile Include="../Scarlett/Services/Library/LibraryCatalog.cs" Link="Library/LibraryCatalog.cs" />
     <Compile Include="../Scarlett/Services/Library/StorageCatalog.cs" Link="Library/StorageCatalog.cs" />
     <Compile Include="../Scarlett/Services/LaunchIdentity.cs" Link="Services/LaunchIdentity.cs" />
@@ -51,6 +61,7 @@
     <Compile Include="../Scarlett/Services/WidgetPress.cs" Link="Services/WidgetPress.cs" />
     <Compile Include="../Scarlett/Services/ScarlettMenu.cs" Link="Services/ScarlettMenu.cs" />
     <Compile Include="../Scarlett/Services/QuickMenu.cs" Link="Services/QuickMenu.cs" />
+    <Compile Include="../Scarlett/Services/MenuFrontRules.cs" Link="Services/MenuFrontRules.cs" />
     <Compile Include="../Scarlett/Services/QuickStatus.cs" Link="Services/QuickStatus.cs" />
     <Compile Include="../Scarlett/Services/EdgeSwipe.cs" Link="Services/EdgeSwipe.cs" />
     <Compile Include="../Scarlett/Services/DesktopModeRules.cs" Link="Services/DesktopModeRules.cs" />
@@ -60,6 +71,7 @@
     <Compile Include="../Scarlett/Services/KeyCombo.cs" Link="Services/KeyCombo.cs" />
     <Compile Include="../Scarlett/Services/HeldModifiers.cs" Link="Services/HeldModifiers.cs" />
     <Compile Include="../Scarlett/Services/SecondaryLayer.cs" Link="Services/SecondaryLayer.cs" />
+    <Compile Include="../Scarlett/Services/SecondarySilence.cs" Link="Services/SecondarySilence.cs" />
     <Compile Include="../Scarlett/Services/StickLightingReports.cs" Link="Services/StickLightingReports.cs" />
     <Compile Include="../Scarlett/Services/StickLightingLamps.cs" Link="Services/StickLightingLamps.cs" />
     <Compile Include="../Scarlett/Services/DynamicLightingSwitch.cs" Link="Services/DynamicLightingSwitch.cs" />
@@ -68,6 +80,9 @@
     <Compile Include="../Scarlett/Services/GyroAim.cs" Link="Services/GyroAim.cs" />
     <Compile Include="../Scarlett/Models/GyroSettings.cs" Link="Models/GyroSettings.cs" />
     <Compile Include="../Scarlett/Services/Power/AllyModel.cs" Link="Power/AllyModel.cs" />
+    <Compile Include="../Scarlett/Services/Power/AsusVideoMemory.cs" Link="Power/AsusVideoMemory.cs" />
+    <Compile Include="../Scarlett/Services/Power/AsusAcpi.cs" Link="Power/AsusAcpi.cs" />
+    <Compile Include="../Scarlett/Services/VideoMemoryRules.cs" Link="Services/VideoMemoryRules.cs" />
     <Compile Include="../Scarlett/Services/ControllerFeel.cs" Link="Services/ControllerFeel.cs" />
     <Compile Include="../Scarlett/Services/StickNavigation.cs" Link="Services/StickNavigation.cs" />
     <Compile Include="../Scarlett/Services/Power/LegionModel.cs" Link="Power/LegionModel.cs" />
@@ -87,6 +102,7 @@
     <Compile Include="../Scarlett/Services/Devices/Legion/LegionHelperBacklog.cs" Link="Devices/LegionHelperBacklog.cs" />
     <Compile Include="../Scarlett/Services/Power/ControlSoftware.cs" Link="Power/ControlSoftware.cs" />
     <Compile Include="../Scarlett/Services/Power/ArmouryCrateScripts.cs" Link="Power/ArmouryCrateScripts.cs" />
+    <Compile Include="../Scarlett/Services/Power/ArmouryCrateApp.cs" Link="Power/ArmouryCrateApp.cs" />
     <Compile Include="../Scarlett/Services/FpsSetup.cs" Link="Services/FpsSetup.cs" />
     <Compile Include="../Scarlett/Services/ElevatedCommand.cs" Link="Services/ElevatedCommand.cs" />
     <Compile Include="../Scarlett/Services/FrameTally.cs" Link="Services/FrameTally.cs" />
@@ -135,6 +151,7 @@
     <Compile Include="../Scarlett/Services/Library/EpicNewLauncher.cs" Link="Library/EpicNewLauncher.cs" />
     <Compile Include="../Scarlett/Services/Library/GameMetadata.cs" Link="Library/GameMetadata.cs" />
     <Compile Include="../Scarlett/Services/Library/LaunchBoxMetadataIndex.cs" Link="Library/LaunchBoxMetadataIndex.cs" />
+    <Compile Include="../Scarlett/Services/Library/GogGalaxy.cs" Link="Library/GogGalaxy.cs" />
     <Compile Include="../Scarlett/Surfaces/Store/StoreViewModel.cs" Link="Surfaces/StoreViewModel.cs" />
     <Compile Include="../Scarlett/Surfaces/GamePass/GamePassViewModel.cs" Link="Surfaces/GamePassViewModel.cs" />
     <Compile Include="../Scarlett/Surfaces/Library/LibraryViewModel.cs" Link="Surfaces/LibraryViewModel.cs" />
@@ -173,13 +190,40 @@
     <Compile Include="../Scarlett/Layout/PackageFiles.cs" Link="Layout/PackageFiles.cs" />
     <Compile Include="../Scarlett/Layout/PackageLimits.cs" Link="Layout/PackageLimits.cs" />
     <Compile Include="../Scarlett/Layout/PackageArchive.cs" Link="Layout/PackageArchive.cs" />
+    <Compile Include="../Scarlett/Extensions/PackageFolders.cs" Link="Extensions/PackageFolders.cs" />
     <Compile Include="../Scarlett/Extensions/ThemeIndex.cs" Link="Extensions/ThemeIndex.cs" />
     <Compile Include="../Scarlett/Extensions/ThemeStore.cs" Link="Extensions/ThemeStore.cs" />
     <Compile Include="../Scarlett/Extensions/OfficialThemes.cs" Link="Extensions/OfficialThemes.cs" />
+    <Compile Include="../Scarlett/Extensions/ThemePage.cs" Link="Extensions/ThemePage.cs" />
+    <Compile Include="../Scarlett/Theming/ThemeColorChoice.cs" Link="Theming/ThemeColorChoice.cs" />
+    <Compile Include="../Scarlett/Theming/ThemeColorPicks.cs" Link="Theming/ThemeColorPicks.cs" />
+    <Compile Include="../Scarlett/Theming/BackgroundChoice.cs" Link="Theming/BackgroundChoice.cs" />
+    <Compile Include="../Scarlett/Extensions/ThemeStart.cs" Link="Extensions/ThemeStart.cs" />
+    <Compile Include="../Scarlett/Extensions/StartArguments.cs" Link="Extensions/StartArguments.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginPermissions.cs" Link="Plugins/PluginPermissions.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginDomains.cs" Link="Plugins/PluginDomains.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginManifest.cs" Link="Plugins/PluginManifest.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginLimits.cs" Link="Plugins/PluginLimits.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginPackage.cs" Link="Plugins/PluginPackage.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginIndex.cs" Link="Plugins/PluginIndex.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginStore.cs" Link="Plugins/PluginStore.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginStorage.cs" Link="Plugins/PluginStorage.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginStrikes.cs" Link="Plugins/PluginStrikes.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginRows.cs" Link="Plugins/PluginRows.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginFetch.cs" Link="Plugins/PluginFetch.cs" />
+    <Compile Include="../Scarlett/Plugins/QuickAccessTabs.cs" Link="Plugins/QuickAccessTabs.cs" />
+    <Compile Include="../Scarlett/Plugins/PluginRuntime.cs" Link="Plugins/PluginRuntime.cs" />
+    <EmbeddedResource Include="../Scarlett/Plugins/PluginApi.js" LogicalName="Scarlett.PluginApi.js" Link="Plugins/PluginApi.js" />
+    <Compile Include="../Scarlett/Surfaces/Recovery/RecoveryHold.cs" Link="Surfaces/RecoveryHold.cs" />
+    <Compile Include="../Scarlett/Surfaces/ShellLifetime.cs" Link="Surfaces/ShellLifetime.cs" />
+    <Compile Include="../Scarlett/Surfaces/ShellState.cs" Link="Surfaces/ShellState.cs" />
+    <Compile Include="../Scarlett/Surfaces/ShellRebuildRules.cs" Link="Surfaces/ShellRebuildRules.cs" />
+    <Compile Include="../Scarlett/Surfaces/Recovery/RecoveryLook.cs" Link="Surfaces/RecoveryLook.cs" />
     <Compile Include="../Scarlett/Layout/ThemeLoader.cs" Link="Layout/ThemeLoader.cs" />
     <Compile Include="../Scarlett/Layout/LayoutResolver.cs" Link="Layout/LayoutResolver.cs" />
     <Compile Include="../Scarlett/Layout/HomeLayout.cs" Link="Layout/HomeLayout.cs" />
     <Compile Include="../Scarlett/Layout/ShellLayout.cs" Link="Layout/ShellLayout.cs" />
+    <Compile Include="../Scarlett/Layout/TabBladeLayout.cs" Link="Layout/TabBladeLayout.cs" />
     <Compile Include="../Scarlett/Layout/LibraryLayout.cs" Link="Layout/LibraryLayout.cs" />
     <Compile Include="../Scarlett/Layout/FriendsLayout.cs" Link="Layout/FriendsLayout.cs" />
     <Compile Include="../Scarlett/Layout/GameMenuLayout.cs" Link="Layout/GameMenuLayout.cs" />
@@ -204,5 +248,6 @@
     <Compile Include="../Scarlett/Layout/CarouselWindow.cs" Link="Layout/CarouselWindow.cs" />
     <Compile Include="../tools/theme-check/ThemeSchemas.cs" Link="ThemeCheck/ThemeSchemas.cs" />
     <Compile Include="../tools/theme-check/ThemeCheck.cs" Link="ThemeCheck/ThemeCheck.cs" />
+    <Compile Include="../tools/theme-check/PluginTool.cs" Link="ThemeCheck/PluginTool.cs" />
   </ItemGroup>
 </Project>

@@ -26,11 +26,25 @@ namespace Scarlett.Models
         public int InterfaceSize { get; set; } = 100;
         /// <summary>How Settings presents its categories: "rail" (a sidebar beside the rows) or "hub" (a grid of tiles). Anything else = rail.</summary>
         public string SettingsLayout { get; set; } = "rail";
-        /// <summary>The accent color (Settings → System → Colors): "windows" follows the accent picked in Windows; otherwise
-        /// an id from Theming.Palette.AccentSwatches. Anything else counts as "windows" (Palette.ApplyChoices).</summary>
+        /// <summary>
+        /// The accent color (Settings → System → Colors), one pick for every theme: "windows" follows the accent picked
+        /// in Windows; otherwise an id from Theming.Palette.AccentSwatches, or "theme" (Theming.ThemeColorChoice.Id), the
+        /// accent of the theme in use where it gives one. Anything else, and Theme under a theme without an accent, counts
+        /// as "windows" (Palette.ApplyChoices). Applying or leaving a theme never changes it.
+        /// </summary>
         public string? AccentColor { get; set; } = Theming.Palette.WindowsAccentChoice;
-        /// <summary>The highlight, the ring around what has focus: "white", "accent" or a swatch id. Anything else = white.</summary>
-        public string? HighlightColor { get; set; } = Theming.Palette.WhiteHighlight;
+        /// <summary>
+        /// The highlight and background picks of each theme (Settings → System → Colors), by theme id (Scarlett Default's
+        /// is "scarlett.default"): each theme shows its own, and one without picks its own colours (Theming.ThemeColorPicks).
+        /// </summary>
+        public Dictionary<string, Theming.ColorPicks> ThemeColors { get; set; } = new();
+        /// <summary>
+        /// Before each theme kept its own: the highlight ("white", "accent" or a swatch id) of every theme. Read only to
+        /// move it into Scarlett Default's <see cref="ThemeColors"/> on load (SettingsStore,
+        /// Theming.ThemeColorPicks.MigrateHighlight), then dropped.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? HighlightColor { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool X20DeviceProfileMigrated { get; set; }
         public bool AutoSuspendOnSwitch { get; set; } = true;
@@ -99,6 +113,9 @@ namespace Scarlett.Models
         /// <summary>The Ally's stick lighting (AllyLighting). Null until the user changes it: Scarlett leaves the lights alone till then.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public StickLighting? StickLighting { get; set; }
+        /// <summary>The Xbox button's light on the ROG Xbox Ally X20 (XboxButtonLight). Null: on, as the device comes.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? XboxButtonLight { get; set; }
         /// <summary>
         /// On an Ally whose stick lights are a Windows Dynamic Lighting device: how Scarlett sets them, an id from
         /// StickLightingLamps (ModeController, ModeWindows). Null: the default, on the controller.
@@ -119,12 +136,30 @@ namespace Scarlett.Models
         public Scarlett.Services.Devices.LegionControllerSettings? LegionController { get; set; }
         /// <summary>
         /// Back paddles set to "Secondary function" (BackLeft / BackRight): while one is held, the other buttons perform
-        /// their <see cref="SecondaryFunctions"/>. One layer for every game and outside games. A paddle in the role keeps
-        /// its own primary stored but paused. Empty: the secondary layer is off (secondaries are kept but do nothing).
+        /// their secondary function in the map in front (<see cref="SecondaryFunctions"/>, or a game's own in
+        /// <see cref="GameSecondaryFunctions"/>). The role is one for every game and outside games. A paddle in the role
+        /// keeps its own primary stored but paused. Empty: the secondary layer is off (secondaries are kept but do nothing).
         /// </summary>
         public List<GamepadInputId> SecondaryPaddles { get; set; } = new();
-        /// <summary>A button's secondary function (see <see cref="SecondaryFunction"/>), global. Buttons without one have no entry.</summary>
+        /// <summary>
+        /// A button's secondary function (see <see cref="SecondaryFunction"/>) in the Global map: what it does outside
+        /// games and in every game without its own. Buttons without one have no entry. Values saved before secondaries
+        /// were per map are these.
+        /// </summary>
         public Dictionary<GamepadInputId, SecondaryFunction> SecondaryFunctions { get; set; } = new();
+        /// <summary>
+        /// While a Secondary-function paddle is held, the buttons with a secondary function in the map in front send
+        /// nothing to the game (SecondarySilence). Experimental; on unless turned off, and settings saved before it
+        /// existed read as on.
+        /// </summary>
+        public bool SecondaryHidesOwnPress { get; set; } = true;
+        /// <summary>
+        /// Games' own secondary functions, by game key, each over <see cref="SecondaryFunctions"/> per button (as
+        /// <see cref="GameControllerMaps"/> is over <see cref="DefaultControllerMap"/>). An entry with the action "none"
+        /// (SecondaryLayer.NothingHere) is the game's own nothing, which hides the Global map's; a button without an
+        /// entry follows the Global map. A game with no entries has no map here.
+        /// </summary>
+        public Dictionary<string, Dictionary<GamepadInputId, SecondaryFunction>> GameSecondaryFunctions { get; set; } = new();
         /// <summary>
         /// Read-only: back button shortcuts as an unreleased build saved them (back → other button → key value). Moved
         /// into <see cref="SecondaryPaddles"/> / <see cref="SecondaryFunctions"/> on load (SecondaryLayer.Migrate) and
@@ -175,6 +210,12 @@ namespace Scarlett.Models
         public int DefaultWatts { get; set; }
         /// <summary>Where Epic games are installed by Scarlett (Legendary). Null = C:\Games\Epic.</summary>
         public string? EpicInstallPath { get; set; }
+        /// <summary>
+        /// GOG games start through GOG Galaxy (Settings → Library → GOG): Galaxy starts them, syncs their cloud saves
+        /// and checks their updates first. Off (the default): the game's own program starts, as it always did. Needs
+        /// Galaxy installed; without it games start directly either way (GogGalaxy).
+        /// </summary>
+        public bool LaunchGogViaGalaxy { get; set; }
         /// <summary>Battery charge limit (%) set from the Command Center widget.</summary>
         public int? ChargeLimit { get; set; }
         /// <summary>
@@ -268,7 +309,7 @@ namespace Scarlett.Models
         public bool QuickAccessReplacesGameBar { get; set; }
         /// <summary>
         /// What the device buttons do (the Ally's Command Center / Armoury Crate / Library, the Legion Go's Legion L and
-        /// R): press and hold per map, one secondary per button (see <see cref="Scarlett.Services.DeviceButtons"/>).
+        /// R): press, hold and secondary function per map (see <see cref="Scarlett.Services.DeviceButtons"/>).
         /// Null: everything at its default. Replaced as a whole, never changed in place.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

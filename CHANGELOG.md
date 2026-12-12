@@ -5,15 +5,175 @@ release tags are `v<version>` (for example `v0.1.0`), which the in-app update ch
 
 ## Unreleased
 
+- **The Library in Blades.** Between Blades' blades the Library is narrower than its six columns of covers need, so
+  it drew four while the cursor counted six: Down went to the wrong cover, and after a few rows the Library could
+  stop answering. Its grid now shows the columns that fit (five on a 16:10 handheld), and the cursor moves by them.
+  Game Pass's grid gets the same fix. Scarlett Default's Library is unchanged.
+- **Video memory on the ROG Ally.** The memory set aside for the graphics can now be changed without opening Armoury
+  Crate: **Settings → Performance → Video memory** lists Auto and the sizes the device itself offers, with what is in
+  use now. A new size applies after a restart, so Scarlett offers to restart the device right away and says which
+  running or Quick Resume games would close. Requested by King26 on Discord.
+- **Desktop controls in the Start menu.** Desktop controls switched fully off the moment Start opened (Windows drives
+  Start with the controller itself), so the pointer froze. Over Start, Search and the notification centre the
+  pointer and the mouse buttons now keep working, while the D-pad, A, B and the left stick are left to Windows, so
+  nothing acts twice. Quick settings keeps full desktop controls. Reported by Don_Mystery [LOFT] on Discord.
+- **Opening Armoury Crate while Scarlett controls performance.** Scarlett switches Armoury Crate's services off when
+  it takes over, so Armoury Crate kept asking for administrator approval and asking again each time it was reopened.
+  Now, when Armoury Crate opens, Scarlett offers to hand performance control to it (one approval, which turns its
+  services back on) or to keep control and close Armoury Crate. In desktop mode a Windows notification says where to
+  switch. Reported by Don_Mystery [LOFT] on Discord.
+- **The Xbox button lights up on the ROG Xbox Ally X20 with Scarlett in control.** Its light is switched on by
+  Armoury Crate each time the handheld starts or wakes, so with Scarlett in control of the device it stayed dark.
+  Scarlett now switches it on at those moments itself, and turns it off with the screen in download mode. To keep it
+  off, turn off **Settings → System → Xbox button light**. Reported by Callum on Discord.
+- **Typing in search with the controller.** Docked with a controller, the touch keyboard came up on a search bar
+  but went away as soon as you started typing. While the keyboard is up, Scarlett now leaves the controller to it
+  (B finishes the search), keeps the search box from losing its place, and, docked, brings the keyboard back if
+  Windows closes it while you type. On the device's own screen, Scarlett now also opens the keyboard itself when
+  Windows says it will show it and then doesn't. If the keyboard is closed while you're still in the search box, A
+  brings it back. Reported by JuJoAr on Discord.
+- **Themes, first part: Settings → Extensions.** A Themes page lists Scarlett Default and any theme you import from a
+  `.scarlett-theme` file (through Scarlett's own file browser, so it works with a controller, or by opening the file).
+  Each theme shows its version, who made it and any problems it has, with **Apply**,
+  **Go back to version** and **Remove**. A theme that sets its own accent adds a **Theme** choice to Settings → System →
+  Accent colour; your own pick still wins.
+  - **Getting back from a broken theme.** If Scarlett fails to start properly twice in a row with a theme, it goes back
+    to Scarlett Default and says so. **Restart in safe mode** starts with Scarlett Default to reset or remove a theme,
+    and holding View and ≡ for three seconds anywhere in Scarlett opens a recovery panel with **Reset theme**.
+  - **Apply** and **Reset theme** now take effect without restarting Scarlett: the screen changes in place and you stay
+    where you were. Going back to a version of the theme in use, or removing it, works the same way.
+  - **Each theme keeps its own colours.** Highlight colour and a new **Background** choice in Settings → System are
+    saved for the theme in use, and a theme shows its own until you pick others. Accent colour is one pick for every
+    theme, and applying a theme no longer changes it: set it to **Theme** and each theme that has an accent of its own
+    shows it. Background offers Scarlett's own dark greys and five dark tints: Slate, Midnight, Plum, Forest and Cocoa.
+  - **Blades, a second official theme.** Every tab but the open one folds into a tall blade at the edge of the
+    screen, those before it at the left and those after it at the right; LB and RB slide the next one open, and
+    tapping a blade opens its tab. Home sits in the middle (Friends, Library, Home, Game Pass, Store) and is still
+    where Scarlett opens. Its Home shows each game's art whole, as a rounded card across the top with the game's
+    logo on it, over a background tinted with the art's colour, so no part of the art is lost under the blades. It
+    keeps your accent, highlight and Background choice. Like Scarlett Default, it can't be removed and updates with
+    Scarlett.
+  - Themes can't be previewed yet.
+- **Plugins, first part: Settings → Extensions → Plugins.** Import a `.scarlett-plugin` the same way as a theme; a
+  plugin comes in off and runs only once you approve exactly what it asks for (its permissions and the sites it may
+  reach). Plugins run sandboxed, each on its own thread with time and memory limits, and are turned off after three
+  limit breaks. The first thing they can add is a tab in Quick access, drawn by Scarlett with its own rows; a sample
+  Session Timer plugin and `theme-check plugin` / `pack-plugin` for authors come with it.
+- **Themes can move the tab bar.** Two new measures, `shell.contentTop` and `shell.contentBottom`, set the room the
+  Library, Game Pass, Store and Friends leave for the shell's header and hints, so a theme with its tab bar at the bottom
+  no longer has those tabs running under it. Nothing changes with Scarlett Default.
+- **A tab bar at the bottom can have its dot on top.** The `tabStrip` takes `dot: above` to put the current tab's dot
+  over its icons.
+- **Themes can fold the tabs into blades.** The `tabStrip` takes `style: blades`, a new `tabPanel` holds the open tab
+  and moves beside the blades, and two new measures, `shell.bladeWidth` and `shell.bladeCurve`, set a blade's width and
+  how far its edge bows. Its `order` sets the order of the tabs, which LB and RB follow. Nothing changes with Scarlett
+  Default.
+- **A theme's background reaches every tab.** The wash over Game Pass and the Store's game art is a colour token,
+  `artWash`, and with `backgroundPlain` (the Library and Friends) it follows a theme's `background` when the theme
+  doesn't set it, so a theme that only gives its background no longer leaves those tabs grey.
+- **Search results stay under the search bar.** Scrolled a little, the top row of Game Pass search results or of
+  the Library could reach up into the search bar; the covers now stop at the top of the grid.
+- **The installer calls the driver upscaler RSR too.** Its tip about pinning the Command Center still said "FSR" for
+  Radeon Super Resolution, which the app has called RSR since 0.2.5.
+- **Xbox games start even when Xbox sends them to the Xbox app.** On some setups (seen on an Xbox Ally X with the newer
+  Xbox app), starting an Xbox game opens its page in the Xbox app, behind Scarlett, instead of the game, and Scarlett
+  waited on "Starting the game…" forever. Scarlett now notices, presses **Play** on that page for you, and hands over
+  to the game when it comes up. If it can't, the loading screen says the Xbox app opened the game's page and offers to
+  show it. Scarlett also recognises the newer Xbox app, which runs under a new program name. Reported by Justin on
+  Discord.
+- **Device button changes made in Settings → Controller now reach games.** A Command Center or Library press or
+  hold set in the **In games** map before 0.2.5 (where the Controller page used to open) kept winning in games
+  over anything set later on the Global page, which is where the page opens now, so a new choice there seemed to be
+  ignored. A change on the Global page now applies in games too, and until then the Global page shows what In games
+  does differently. A game's own map still comes first. Reported by KingMonke90 on Discord.
+- **The ROG Xbox Ally X20's buttons, if laid out differently.** On an Ally whose controller doesn't list its
+  buttons where the Xbox Ally X does, Scarlett still listens for their presses and holds, and its log now shows what
+  each press and hold did and which map it followed.
+- **Built-in controls no longer keep switching off on their own.** On some Allys, Windows shows the built-in gamepad
+  as an Xbox 360 controller, and Scarlett took it for another controller: it switched the built-in controls off, they
+  came back, and went off again, and the **Built-in controls** tile vanished when pressed. A pad shown as an Xbox 360
+  controller now counts only when it is plugged in from outside, and if a "controller" ever disappears together with
+  the built-in controls, Scarlett switches them back on at once and doesn't count it again. The "Built-in controls
+  off" message now waits a few seconds, until the switch has held. Reported by King26 on Discord.
+- **Setup works with a controller.** Scarlett Setup took only touch, mouse and keyboard, so with the handheld docked
+  nothing could press **Open Scarlett** once an update had installed. The D-pad or left stick now moves between
+  setup's buttons, A presses the highlighted one and B goes back. This already works on the update that brings it,
+  since each update runs the new version's setup. Reported by JuJoAr on Discord.
 - **An Achievements tab in Quick access.** Beside a game, the card has a new tab after Game with the game's
   achievements: how many are unlocked, then the unlocked ones (newest first) and the locked ones, with their
   icons, dates and progress. In Xbox mode Scarlett isn't in front when one is unlocked, so there is no pop-up;
-  now you can look at the list from the card. The full-screen in-game menu (Menu no jogo) has the tab too, filling
-  the screen in as many columns as fit. Hidden achievements stay hidden until you unlock them.
+  now you can look at the list from the card. The full-screen in-game menu has the tab too, filling the screen in
+  as many columns as fit. Hidden achievements stay hidden until you unlock them. Contributed by
+  [hayahsc3](https://github.com/hayahsc3).
+- **Quick access opens at every press in Scarlett.** Over Home and a game's page, it often failed to open and
+  only came up after pressing again.
+- **Quick access opens over everything, as Game Bar does.** The full in-game menu is only for games in your library;
+  anything else gets Quick access:
+  - **Over windows that won't give up the focus** (a program running as administrator, or one that takes the focus
+    back), Quick access now stays open beside it instead of closing and opening Game Bar. The controller and touch
+    work on it as usual, and it closes when you move on to another window.
+  - **It opens over what you see.** With Game Bar's closed frame, Start, Search or the taskbar in front, it opens
+    over the app or game showing under them, and a library game there gets the full menu. Before, Scarlett's Home
+    came to the front, even over a running game.
+  - **With "Open Quick access instead of Game Bar" on**, a press while Game Bar is on screen closes Game Bar and
+    opens Quick access, and Scarlett never opens Game Bar as a fallback.
+  - **Nothing opens on the lock screen or behind a UAC prompt**, where Quick access used to open hidden under the
+    lock screen or Game Bar opened behind the prompt.
+  - **An emulator opened on its own gets Quick access**, not the full menu named after the last game you played in
+    it.
+  - Windows keeps a few windows above anything Scarlett can show: Task Manager set to Always on top, the
+    On-Screen Keyboard and Magnifier.
 - **Epic achievements in your language.** Their names and descriptions follow Scarlett's language, where Epic
-  has the game in it.
+  has the game in it. Contributed by [hayahsc3](https://github.com/hayahsc3).
 - **The power line follows your language.** "on battery", "plugged in" and the Silent / Performance / Turbo
-  names on Home and the game page were always English.
+  names on Home and the game page were always English. Contributed by [hayahsc3](https://github.com/hayahsc3).
+- **GOG games can start through GOG Galaxy.** The GOG switch under **Settings → Library → Sources** has a new
+  **Launch via GOG** option: when it's on, GOG games start through GOG Galaxy, which syncs their cloud saves and
+  checks their updates first. Games start through their own program, as before, when GOG Galaxy isn't installed;
+  options set under **Game options** don't apply when a game starts through Galaxy. Contributed by
+  [ibanezbass](https://github.com/ibanezbass).
+- **A game that minimizes itself while it starts comes back to the front.** Cyberpunk 2077 minimizes its own window
+  while it switches to full screen; the loading screen then waited for a window it could never see, and covering the
+  window it did restore sent the game back to the taskbar in a loop. Scarlett now restores the window and steps the
+  loading screen out from over the game, so the switch finishes and the hand-over comes as usual. Contributed by
+  [ibanezbass](https://github.com/ibanezbass).
+- **Games that hand over to their own launcher no longer sit at Starting.** When a game's launcher in its folder
+  (REDprelauncher) waits for Play, the loading screen brings it to the front, and a launcher it hands over to outside
+  the game's folder (REDlauncher, also when GOG Galaxy starts it) is followed and named on the loading screen until
+  the game itself starts. Contributed by [ibanezbass](https://github.com/ibanezbass).
+- **Scarlett is fully in Simplified Chinese.** Every remaining string now has a Simplified Chinese translation, and
+  some earlier ones read better. Contributed by [TigerBeanst](https://github.com/tigerbeanst).
+- **Scarlett is fully in Italian.** Every remaining string now has an Italian translation, and some earlier ones
+  read better. Contributed by [MontAle](https://github.com/MontAle).
+- **The touch keyboard opens from a controller wherever you type.** Choosing **Type a name** when renaming a game,
+  or **Type with the keyboard** in other text boxes (such as launch options), now brings up the touch keyboard, and
+  it goes away again on Save or Cancel. Contributed by [trubus155-bit](https://github.com/trubus155-bit).
+- **The on-screen keyboard stays open when a back paddle shortcut opens it.** Windows closes the touch keyboard the
+  moment a key on a real keyboard is let go, and a back paddle set to Secondary function is such a key to Windows, so
+  a shortcut like M1 + D-pad up (or a paddle + Armoury Crate / Library) opened the keyboard and letting the paddle go
+  closed it again. The keyboard now opens once the paddle is released. Scarlett also tells more reliably whether the
+  keyboard is up, which desktop controls use to keep their own keys out of the way while you type. Reported by
+  KingMonke90 and Oye.5ive on Discord.
+- **A back paddle + a device button is no longer missed.** The Armoury Crate, Command Center and Library buttons
+  report a press when they are let go, so their secondary function only ran if the paddle was still held at that
+  instant; let go together, the button's ordinary press ran instead. The paddle now counts for a moment after it is
+  released. Reported by KingMonke90 on Discord.
+- **Secondary function can be set from the Desktop map.** A back paddle's page in the Desktop map now offers
+  **Secondary function**, as the other maps do, and the picture shows a paddle that has the role. Suggested by
+  Oye.5ive on Discord.
+- **Secondary functions are per map, like the buttons' own functions.** Changing a button's secondary function in a
+  game's map changed it in the Global map and in every other game. Now a secondary function set in a game's map
+  applies to that game only, and can also be set to nothing there; the Global map's applies everywhere else. The
+  device buttons' secondary functions follow Global, In games and a game's or app's map, as their press and hold do.
+  Which back button holds the secondary layer is still one setting for every map. Secondary functions set before
+  this version are kept as the Global map's. Reported by TigerBeanst on Discord.
+- **A button's own press no longer reaches the game while the secondary layer is held (experimental).** On the ROG
+  Ally, Ally X, ROG Xbox Ally and ROG Xbox Ally X, pressing a button with a secondary function while a paddle set to
+  **Secondary function** is held also sent the button itself to the game. Now Scarlett changes those buttons on the
+  controller while the paddle is held and changes them back when it is let go, so only the secondary function runs.
+  The triggers, View and Menu still reach the game. It can be turned off with **Hide the buttons' own press from
+  the game** on the paddle's page. On a Legion Go the button still reaches the game as well, which the Controller
+  panel now says more plainly. Reported by TigerBeanst on Discord.
 
 ## 0.2.5 (2026-12-11)
 

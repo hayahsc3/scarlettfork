@@ -1437,7 +1437,6 @@
   <data name="SecondaryNeedsAPress" xml:space="preserve"><value>Este botón no envía nada aquí, así que Scarlett no puede ver que se pulsa: su función secundaria solo funciona donde envía un botón del mando.</value></data>
   <data name="SecondaryControllerButtonUnavailable" xml:space="preserve"><value>Aún no disponible: Scarlett no puede enviar otro botón del mando como función secundaria.</value></data>
   <data name="SecondaryFunctionIsForPaddles" xml:space="preserve"><value>Solo un botón trasero se puede poner en Función secundaria.</value></data>
-  <data name="SecondaryIsGlobal" xml:space="preserve"><value>Las funciones secundarias son iguales en todos los juegos.</value></data>
   <data name="NeedsChipRemapping" xml:space="preserve"><value>Scarlett no puede reasignar el mando de este dispositivo. Una tecla del teclado sigue funcionando, escrita en los juegos.</value></data>
   <data name="WindowsActionsAreSecondaryOnly" xml:space="preserve"><value>Las acciones de Windows pueden ser funciones secundarias.</value></data>
   <data name="UseDefaultIsForGameMaps" xml:space="preserve"><value>Solo el mapa de un juego puede seguir al mapa predeterminado.</value></data>
@@ -1447,7 +1446,6 @@
   <data name="PrimaryFunction" xml:space="preserve"><value>Función principal</value></data>
   <data name="0PrimaryFunction" xml:space="preserve"><value>{0} · Función principal</value></data>
   <data name="0SecondaryFunction" xml:space="preserve"><value>{0} · Función secundaria</value></data>
-  <data name="SecondaryFunctionEveryGame" xml:space="preserve"><value>Función secundaria · todos los juegos</value></data>
   <data name="SetABackPaddleToSecondaryFunction" xml:space="preserve"><value>Pon un botón trasero en Función secundaria para usarla</value></data>
   <data name="SecondaryFunctionHold0" xml:space="preserve"><value>Función secundaria: mantén {0}</value></data>
   <data name="SecondaryFunctionHoldEither" xml:space="preserve"><value>Función secundaria: mantén M1 o M2</value></data>
@@ -1504,8 +1502,8 @@
   <data name="Reset0" xml:space="preserve"><value>¿Restablecer {0}?</value></data>
   <data name="ResetThisButton" xml:space="preserve"><value>Restablecer este botón</value></data>
   <data name="ResetThisButtonDescription" xml:space="preserve"><value>Vuelve a lo que hace por defecto. Su función secundaria también se borra.</value></data>
-  <data name="ResetThisButtonInGameDescription" xml:space="preserve"><value>Este juego vuelve a seguir el mapa En juegos para este botón. Las funciones secundarias son iguales en todos los juegos y se mantienen.</value></data>
-  <data name="ResetThisButtonInGamesMapDescription" xml:space="preserve"><value>El mapa En juegos vuelve a seguir el mapa Global para este botón. Su función secundaria también se borra.</value></data>
+  <data name="ResetThisButtonInGameDescription" xml:space="preserve"><value>Este juego vuelve a seguir el mapa En juegos para este botón, también en su función secundaria.</value></data>
+  <data name="ResetThisButtonInGamesMapDescription" xml:space="preserve"><value>El mapa En juegos vuelve a seguir el mapa Global para este botón, también en su función secundaria.</value></data>
   <data name="ResetTheseButtons" xml:space="preserve"><value>Restablecer estos botones</value></data>
   <data name="PausedFunction0" xml:space="preserve"><value>Guardado para más tarde: {0}</value></data>
   <data name="SetLeftPaddleToSecondaryFunction" xml:space="preserve"><value>Poner M2 en Función secundaria</value></data>
@@ -2083,7 +2081,7 @@
     <value>Mientras mantienes este botón, los demás botones hacen su función secundaria. Se aplica a todos los juegos.</value>
   </data>
   <data name="SecondaryBackButtonNote" xml:space="preserve">
-    <value>Experimental: en una Legion Go, los botones del mando conservan su propia pulsación, así que el juego la sigue recibiendo junto a la función secundaria.</value>
+    <value>Experimental: en una Legion Go, un botón pulsado mientras mantienes el botón trasero sigue llegando al juego como él mismo, y además se ejecuta su función secundaria.</value>
   </data>
   <data name="SecondaryFunctionHoldAnyOf0" xml:space="preserve">
     <value>Función secundaria: mantén cualquiera de {0}</value>
@@ -2540,5 +2538,255 @@
   </data>
   <data name="LegionSleepPressNow" xml:space="preserve">
     <value>Pulsa el botón de encendido y espera 10 segundos. Solo esta vez, tu Legion Go entra en reposo como en Windows. Después vuelve a pulsarlo para despertarla y Scarlett terminará la configuración aquí.</value>
+  </data>
+  <data name="Extensions" xml:space="preserve"><value>Extensiones</value></data>
+  <data name="ThemeInUse0" xml:space="preserve"><value>Tema: {0}</value></data>
+  <data name="Themes" xml:space="preserve"><value>Temas</value></data>
+  <data name="ThemeColorChoice" xml:space="preserve"><value>Tema</value></data>
+  <data name="ImportATheme" xml:space="preserve"><value>Importar un tema</value></data>
+  <data name="ImportAThemeDescription" xml:space="preserve"><value>Desde un archivo .scarlett-theme</value></data>
+  <data name="ChooseAThemeFile" xml:space="preserve"><value>Elige un archivo .scarlett-theme</value></data>
+  <data name="OpenImport" xml:space="preserve"><value>Abrir / importar</value></data>
+  <data name="ResetTheme" xml:space="preserve"><value>Restablecer tema</value></data>
+  <data name="ResetThemeDescription0" xml:space="preserve"><value>Volver a {0}</value></data>
+  <data name="OfficialTheme" xml:space="preserve"><value>Oficial</value></data>
+  <data name="PublisherNotVerified" xml:space="preserve"><value>Editor no verificado</value></data>
+  <data name="ThemeBy0" xml:space="preserve"><value>De {0}</value></data>
+  <data name="NeedsANewerScarlett" xml:space="preserve"><value>Necesita un Scarlett más reciente</value></data>
+  <data name="CantBeUsedOneProblem" xml:space="preserve"><value>No se puede usar: 1 problema</value></data>
+  <data name="CantBeUsed0Problems" xml:space="preserve"><value>No se puede usar: {0} problemas</value></data>
+  <data name="ThemeVersion" xml:space="preserve"><value>Versión</value></data>
+  <data name="ThemeAuthor" xml:space="preserve"><value>Creado por</value></data>
+  <data name="ThemePublisher" xml:space="preserve"><value>Editor</value></data>
+  <data name="ThemeStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="ApplyTheme" xml:space="preserve"><value>Aplicar</value></data>
+  <data name="GoBackToVersion0" xml:space="preserve"><value>Volver a la versión {0}</value></data>
+  <data name="GoBackToVersion0Of1" xml:space="preserve"><value>¿Volver a la versión {0} de {1}?</value></data>
+  <data name="RemoveTheme0" xml:space="preserve"><value>¿Quitar {0}? No se puede deshacer.</value></data>
+  <data name="ThemeProblems" xml:space="preserve"><value>Problemas</value></data>
+  <data name="ThemeErrorIn0" xml:space="preserve"><value>Error en {0}</value></data>
+  <data name="ThemeWarningIn0" xml:space="preserve"><value>Aviso en {0}</value></data>
+  <data name="AndMoreProblems0" xml:space="preserve"><value>Y {0} más</value></data>
+  <data name="RestartToUse0" xml:space="preserve"><value>¿Reiniciar Scarlett para usar {0}?</value></data>
+  <data name="ThemeNotApplied" xml:space="preserve"><value>No se pudo aplicar el tema. Inténtalo de nuevo.</value></data>
+  <data name="ThemeVersionNotChanged" xml:space="preserve"><value>No se pudo cambiar la versión del tema. Inténtalo de nuevo.</value></data>
+  <data name="ThemeBackToVersion01" xml:space="preserve"><value>{0} ha vuelto a la versión {1}</value></data>
+  <data name="ThemeNotRemoved" xml:space="preserve"><value>No se pudo quitar el tema. Inténtalo de nuevo.</value></data>
+  <data name="CheckingTheTheme" xml:space="preserve"><value>Comprobando el tema…</value></data>
+  <data name="ThemeFileUnreadable" xml:space="preserve"><value>No se pudo leer ese archivo.</value></data>
+  <data name="ThemeCantBeImported" xml:space="preserve"><value>Este tema no se puede importar</value></data>
+  <data name="ThemeNeedsNewerScarlett" xml:space="preserve"><value>Este tema necesita un Scarlett más reciente</value></data>
+  <data name="ThemeAlreadyInstalled" xml:space="preserve"><value>Este tema ya está instalado</value></data>
+  <data name="ThemeReadyToInstall" xml:space="preserve"><value>Listo para instalar</value></data>
+  <data name="ThemeOtherVersion" xml:space="preserve"><value>Otra versión de un tema que ya tienes</value></data>
+  <data name="ThemeOlderVersion" xml:space="preserve"><value>Es más antigua que la versión que tienes</value></data>
+  <data name="InstalledVersion" xml:space="preserve"><value>Versión instalada</value></data>
+  <data name="ThemeChanges" xml:space="preserve"><value>Cambios</value></data>
+  <data name="ThemeChanges012" xml:space="preserve"><value>Pantallas: {0} · Plantillas: {1} · Colores y tamaños: {2}</value></data>
+  <data name="InstallTheme" xml:space="preserve"><value>Instalar</value></data>
+  <data name="ReplaceVersion0With1" xml:space="preserve"><value>Sustituir la versión {0} por la {1}</value></data>
+  <data name="Installing0" xml:space="preserve"><value>Instalando {0}…</value></data>
+  <data name="ThemeInstalled0" xml:space="preserve"><value>{0} instalado</value></data>
+  <data name="ThemesChangedTryAgain" xml:space="preserve"><value>Tus temas cambiaron mientras se comprobaba este. Vuelve a importarlo.</value></data>
+  <data name="ThemeNotInstalled" xml:space="preserve"><value>No se pudo instalar el tema. Comprueba que hay espacio en la unidad e inténtalo de nuevo.</value></data>
+  <data name="ThemeFellBackToast" xml:space="preserve">
+    <value>{0} no se inició bien dos veces seguidas, así que ahora se usa {1}.</value>
+  </data>
+  <data name="ThemeCantBeUsedToast" xml:space="preserve">
+    <value>{0} no se puede usar, así que por ahora se usa Scarlett Default.</value>
+  </data>
+  <data name="ThemeNeedsNewerToast" xml:space="preserve">
+    <value>{0} necesita una versión más reciente de Scarlett, así que por ahora se usa Scarlett Default.</value>
+  </data>
+  <data name="SafeModeTitle" xml:space="preserve">
+    <value>Scarlett se inició en modo seguro</value>
+  </data>
+  <data name="SafeModeBodyTheme" xml:space="preserve">
+    <value>Se está usando Scarlett Default. {0} sigue instalado y seleccionado.</value>
+  </data>
+  <data name="SafeModeBodyNoTheme" xml:space="preserve">
+    <value>Se está usando Scarlett Default y no hay otro tema seleccionado.</value>
+  </data>
+  <data name="RecoveryResetTheme" xml:space="preserve">
+    <value>Restablecer tema</value>
+  </data>
+  <data name="SafeModeResetDetail" xml:space="preserve">
+    <value>Usar Scarlett Default a partir de ahora. {0} seguirá instalado.</value>
+  </data>
+  <data name="SafeModeRemoveTheme" xml:space="preserve">
+    <value>Quitar el tema</value>
+  </data>
+  <data name="SafeModeRemoveDetail" xml:space="preserve">
+    <value>Eliminar {0} y usar Scarlett Default.</value>
+  </data>
+  <data name="SafeModeRemoveConfirmBody" xml:space="preserve">
+    <value>No se puede deshacer. A partir de ahora se usará Scarlett Default.</value>
+  </data>
+  <data name="SafeModeContinue" xml:space="preserve">
+    <value>Continuar en modo seguro</value>
+  </data>
+  <data name="SafeModeContinueDetail" xml:space="preserve">
+    <value>Hasta que se cierre Scarlett. No se cambia nada.</value>
+  </data>
+  <data name="SafeModeRestart" xml:space="preserve">
+    <value>Reiniciar normalmente</value>
+  </data>
+  <data name="SafeModeRestartDetail" xml:space="preserve">
+    <value>Vuelve a iniciar Scarlett con el tema seleccionado.</value>
+  </data>
+  <data name="ThemeResetDone" xml:space="preserve">
+    <value>Se está usando Scarlett Default.</value>
+  </data>
+  <data name="ThemeResetFailed" xml:space="preserve">
+    <value>No se pudo restablecer el tema. Inténtalo de nuevo.</value>
+  </data>
+  <data name="ThemeRemovedToast" xml:space="preserve">
+    <value>Se quitó {0}. Se está usando Scarlett Default.</value>
+  </data>
+  <data name="ThemeRemoveFailed" xml:space="preserve">
+    <value>No se pudo quitar el tema. Inténtalo de nuevo.</value>
+  </data>
+  <data name="RecoveryTitle" xml:space="preserve">
+    <value>Recuperación del tema</value>
+  </data>
+  <data name="RecoveryBody" xml:space="preserve">
+    <value>Si {0} no se ve o no funciona bien, vuelve a Scarlett Default. Scarlett se reiniciará y {0} seguirá instalado.</value>
+  </data>
+  <data name="RecoveryBodyNotDrawn" xml:space="preserve">
+    <value>{0} está seleccionado pero no se pudo usar, así que se muestra Scarlett Default. Restablecer tema selecciona Scarlett Default de forma permanente.</value>
+  </data>
+  <data name="RecoveryBodyDefault" xml:space="preserve">
+    <value>Se está usando Scarlett Default, así que no hay ningún tema que restablecer.</value>
+  </data>
+  <data name="ThemeSelectedNotInUse" xml:space="preserve">
+    <value>Seleccionado, sin usar</value>
+  </data>
+  <data name="ThemeDidntStartTwice" xml:space="preserve">
+    <value>No se inició bien dos veces seguidas</value>
+  </data>
+  <data name="RestartInSafeMode" xml:space="preserve">
+    <value>Reiniciar en modo seguro</value>
+  </data>
+  <data name="RestartInSafeModeDetail" xml:space="preserve">
+    <value>Iniciar con Scarlett Default, para restablecer o quitar un tema</value>
+  </data>
+  <data name="RestartInSafeModeQuestion" xml:space="preserve">
+    <value>¿Reiniciar Scarlett en modo seguro?</value>
+  </data>
+  <data name="ThemeApplyWaitGame" xml:space="preserve">
+    <value>Espera a que el juego se haya iniciado y aplica el tema después.</value>
+  </data>
+  <data name="ThemeApplyCloseMenu" xml:space="preserve">
+    <value>Cierra el menú que está sobre el juego y aplica el tema después.</value>
+  </data>
+  <data name="ThemeApplyWaitSwitch" xml:space="preserve">
+    <value>Espera a que termine el cambio de control y aplica el tema después.</value>
+  </data>
+  <data name="ThemeApplyWaitSignIn" xml:space="preserve">
+    <value>Termina de iniciar sesión y aplica el tema después.</value>
+  </data>
+  <data name="ThemeApplyNotNow" xml:space="preserve">
+    <value>Ahora no se puede aplicar el tema. Vuelve a intentarlo en un momento.</value>
+  </data>
+  <data name="ThemeAppliedAfterRestart" xml:space="preserve">
+    <value>Scarlett se reinició para terminar de aplicar el tema.</value>
+  </data>
+  <data name="RestartKeepsGames0" xml:space="preserve">
+    <value>{0} no se cierra: sigue en ejecución, o congelado en Reanudación rápida, y podrás volver a él cuando Scarlett se haya iniciado de nuevo.</value>
+  </data>
+  <data name="GoBackToVersion0Of1InUse" xml:space="preserve">
+    <value>¿Volver a la versión {0} de {1}? Scarlett cambiará a ella al momento.</value>
+  </data>
+  <data name="RemoveThemeInUseLive01" xml:space="preserve">
+    <value>¿Quitar {0}? No se puede deshacer. Scarlett cambiará a {1} al momento.</value>
+  </data>
+  <data name="BackgroundColor" xml:space="preserve"><value>Fondo</value></data>
+  <data name="BackgroundColorDescription" xml:space="preserve"><value>El color detrás de cada pantalla y el de los paneles y tarjetas que hay en ella. Cada tema guarda su propio fondo y color de resaltado; el color de énfasis es el mismo en todos los temas.</value></data>
+  <data name="BackgroundScarlett" xml:space="preserve"><value>Oscuro de Scarlett</value></data>
+  <data name="BackgroundSlate" xml:space="preserve"><value>Pizarra</value></data>
+  <data name="BackgroundMidnight" xml:space="preserve"><value>Medianoche</value></data>
+  <data name="BackgroundPlum" xml:space="preserve"><value>Ciruela</value></data>
+  <data name="BackgroundForest" xml:space="preserve"><value>Bosque</value></data>
+  <data name="BackgroundCocoa" xml:space="preserve"><value>Cacao</value></data>
+  <data name="XboxAppOpened0Page" xml:space="preserve">
+    <value>La aplicación Xbox abrió la página de {0}</value>
+    <comment>LaunchMonitor.cs — {0} is the game's name</comment>
+  </data>
+  <data name="XboxAppInsteadOfGame" xml:space="preserve">
+    <value>Xbox no inició el juego por sí mismo y abrió su página en la aplicación Xbox. Muéstrala para iniciar el juego desde ahí.</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="SecondaryHideOwnPress" xml:space="preserve">
+    <value>Ocultar al juego la pulsación propia de los botones (experimental)</value>
+  </data>
+  <data name="SecondaryHideOwnPressDescription" xml:space="preserve">
+    <value>Mientras mantienes el botón trasero, un botón con función secundaria no envía nada al juego, así que solo se ejecuta su función secundaria. Los gatillos, View y Menu siguen llegando al juego. Igual en todos los mapas.</value>
+  </data>
+  <data name="SecondaryOwnPressHidden" xml:space="preserve">
+    <value>Mientras mantienes el botón trasero, los botones con función secundaria no envían nada al juego. Solo se ejecutan sus funciones secundarias.</value>
+  </data>
+  <data name="ArmouryCrateIsOff" xml:space="preserve">
+    <value>Armoury Crate está desactivado</value>
+    <comment>ControlSwitchFlow.OfferArmouryCrateHandover</comment>
+  </data>
+  <data name="ArmouryCrateOpenedWhileOff" xml:space="preserve">
+    <value>Armoury Crate no puede iniciarse mientras Scarlett controla el rendimiento</value>
+    <comment>ControlSwitchFlow.OfferArmouryCrateHandover</comment>
+  </data>
+  <data name="ArmouryCrateOpenedWhileOffDescription" xml:space="preserve">
+    <value>Scarlett desactivó sus servicios al tomar el control, por eso Armoury Crate sigue pidiendo permiso de administrador.</value>
+    <comment>ControlSwitchFlow.OfferArmouryCrateHandover</comment>
+  </data>
+  <data name="ArmouryCrateOpenedHandOverDescription" xml:space="preserve">
+    <value>Vuelve a activar los servicios de Armoury Crate. Windows pide permiso de administrador una vez; después abre Armoury Crate de nuevo.</value>
+    <comment>ControlSwitchFlow.OfferArmouryCrateHandover</comment>
+  </data>
+  <data name="KeepScarlett" xml:space="preserve">
+    <value>Mantener el control en Scarlett</value>
+    <comment>ControlSwitchFlow.OfferArmouryCrateHandover</comment>
+  </data>
+  <data name="KeepScarlettDescription" xml:space="preserve">
+    <value>Armoury Crate se cierra. Puedes cederle el control más tarde en Ajustes → Rendimiento → Control del rendimiento.</value>
+    <comment>ControlSwitchFlow.OfferArmouryCrateHandover</comment>
+  </data>
+  <data name="ArmouryCrateOpenedWhileOffNotice" xml:space="preserve">
+    <value>Armoury Crate no puede iniciarse mientras Scarlett controla el rendimiento. Para usarlo, elige Armoury Crate en Ajustes → Rendimiento → Control del rendimiento de Scarlett.</value>
+    <comment>ControlSwitchFlow.OfferArmouryCrateHandover</comment>
+  </data>
+  <data name="VideoMemory" xml:space="preserve">
+    <value>Memoria de vídeo</value>
+    <comment>Settings → Performance — row label, and the section heading where Scarlett can't set power (memory set aside for the graphics)</comment>
+  </data>
+  <data name="VideoMemoryDescription" xml:space="preserve">
+    <value>Memoria reservada para los gráficos. Más ayuda a los juegos que necesitan mucha memoria de vídeo; menos deja más para Windows y tus aplicaciones. Los cambios se aplican tras reiniciar.</value>
+    <comment>Settings → Performance — under VideoMemory</comment>
+  </data>
+  <data name="VideoMemoryAuto" xml:space="preserve">
+    <value>Auto</value>
+    <comment>Settings → Performance — the video memory option where the device chooses the size itself</comment>
+  </data>
+  <data name="VideoMemoryInUseNow0" xml:space="preserve">
+    <value>En uso ahora: {0}</value>
+    <comment>Settings → Performance — quiet line under VideoMemory; {0} is a size such as "4 GB"</comment>
+  </data>
+  <data name="VideoMemoryAppliesAfterRestart" xml:space="preserve">
+    <value>Se aplica tras reiniciar</value>
+    <comment>Settings → Performance — quiet line under VideoMemory when the size chosen isn't the one in use yet</comment>
+  </data>
+  <data name="VideoMemoryNotChanged" xml:space="preserve">
+    <value>El dispositivo no aceptó el nuevo tamaño de memoria de vídeo.</value>
+    <comment>Settings → Performance — error notification when the firmware refused the size</comment>
+  </data>
+  <data name="VideoMemoryRestartQuestion0" xml:space="preserve">
+    <value>¿Reiniciar ahora para usar {0} de memoria de vídeo?</value>
+    <comment>Settings → Performance — asked after a size was set; {0} is a size such as "6 GB"</comment>
+  </data>
+  <data name="VideoMemoryRestartAutoQuestion" xml:space="preserve">
+    <value>¿Reiniciar ahora para que el dispositivo elija su memoria de vídeo (Auto)?</value>
+    <comment>Settings → Performance — asked after Auto was set</comment>
+  </data>
+  <data name="GamesCloseWithoutSaving0" xml:space="preserve">
+    <value>{0} se cierran sin guardar. Se pierde todo lo hecho desde tu último guardado.</value>
+    <comment>Added to a device restart question when several games run or are frozen; {0} is their names, comma separated</comment>
   </data>
 </root>
