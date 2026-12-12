@@ -56,6 +56,13 @@ namespace Scarlett.Services
         /// <summary>How long after a wake a Bluetooth controller gets to connect again before the built-in controls come back on.</summary>
         public static readonly TimeSpan WakeGrace = TimeSpan.FromSeconds(5);
 
+        /// <summary>
+        /// How long after a wake a controller that shows up is left alone before the built-in controls go off for it. Steam
+        /// (and pad-emulation drivers) bring their virtual Xbox 360 pads back as the device wakes, and for a moment one can
+        /// pass for a real controller; a real one is still there when this is over.
+        /// </summary>
+        public static readonly TimeSpan WakeSettle = TimeSpan.FromSeconds(15);
+
         /// <summary>How long a game that left Quick Resume runs before the built-in controls go off under it.</summary>
         public static readonly TimeSpan ResumeSettle = TimeSpan.FromSeconds(3);
 
@@ -108,6 +115,7 @@ namespace Scarlett.Services
 
             if (f.Held && !f.BuiltInBack) return BuiltInDecision.Do(BuiltInStep.Nothing, "held off");
             if (f.OffFailed && !f.Held) return BuiltInDecision.Do(BuiltInStep.Nothing, "switching off failed for this connection");
+            if (f.SinceWake < WakeSettle) return BuiltInDecision.WaitFor(WakeSettle - f.SinceWake, "the device just woke: virtual pads come back first");
             if (f.GameFrozen) return BuiltInDecision.WaitFor(FrozenRecheck, "a game is frozen in Quick Resume and Scarlett is in front: switching off waits for a game to run");
             if (f.SinceQuickResume < ResumeSettle) return BuiltInDecision.WaitFor(ResumeSettle - f.SinceQuickResume, "a game just left Quick Resume");
             return BuiltInDecision.Do(BuiltInStep.TurnOff, f.Held ? "the built-in gamepad came back while held" : "another controller is connected");

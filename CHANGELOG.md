@@ -19,6 +19,9 @@ release tags are `v<version>` (for example `v0.1.0`), which the in-app update ch
   taking the front from each other. Scarlett now answers Steam's windows at most every two seconds and gives up
   its full recovery after three tries.
 
+- **Controllers after a wake.** A controller that shows up in the first 15 seconds after the device wakes (Steam
+  brings its virtual Xbox 360 pads back then) no longer switches the built-in controls off at once.
+
 ## 0.2.5 (2026-12-11)
 
 - **Scarlett speaks Indonesian.** The rest of the interface is now translated into Indonesian. Contributed by

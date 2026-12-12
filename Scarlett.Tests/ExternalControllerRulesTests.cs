@@ -26,6 +26,15 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void AControllerThatShowsUpRightAfterAWakeWaitsForTheDeviceToSettle()
+        {
+            var justWoke = Connected() with { SinceWake = TimeSpan.FromSeconds(2) };
+            Assert.Equal(BuiltInStep.Wait, Step(justWoke));
+            Assert.Equal(ExternalControllerRules.WakeSettle - TimeSpan.FromSeconds(2), ExternalControllerRules.Decide(justWoke).After);
+            Assert.Equal(BuiltInStep.TurnOff, Step(Connected() with { SinceWake = ExternalControllerRules.WakeSettle }));
+        }
+
+        [Fact]
         public void GenericControllersAreToldApart()
         {
             Assert.True(ExternalControllerRules.IsGenericController(0x2DC8, builtIn: false, gamepad: false)); // 8BitDo over Bluetooth, plain HID
