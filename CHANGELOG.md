@@ -22,6 +22,11 @@ release tags are `v<version>` (for example `v0.1.0`), which the in-app update ch
 - **Controllers after a wake.** A controller that shows up in the first 15 seconds after the device wakes (Steam
   brings its virtual Xbox 360 pads back then) no longer switches the built-in controls off at once.
 
+- **A pad that comes and goes with the built-in controls.** A virtual controller that Steam or a driver makes from
+  the built-in pad (it disappears when the controls go off and returns when they come on) switched them off again
+  and again, with the "built-in controls off" notice repeating and the controls dead in between. When a pad goes
+  away soon after the controls were switched off for it, Scarlett stops counting it for the rest of the run.
+
 ## 0.2.5 (2026-12-11)
 
 - **Scarlett speaks Indonesian.** The rest of the interface is now translated into Indonesian. Contributed by

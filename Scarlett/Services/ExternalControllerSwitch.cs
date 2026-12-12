@@ -61,6 +61,14 @@ namespace Scarlett.Services
         // Stopwatch timestamps; 0: not in this run.
         private static long _removedAt, _wokeAt, _quickResumeAt;
         private static string? _otherName, _lastWhy;
+        // A "controller" that went away within ShadowWindow of the built-in controls going off for it was the built-in
+        // pad's own shadow (a virtual pad Steam or a driver makes from it: it goes when the built-in pad does, comes back
+        // with it, and would switch the controls off again and again). Its USB ids are no longer counted in this run.
+        // _lastOtherIds: the ids counted at the last look that found one; _offAt: when the controls last went off for it.
+        private static readonly TimeSpan ShadowWindow = TimeSpan.FromSeconds(60);
+        private static readonly HashSet<string> _shadows = new();
+        private static HashSet<string> _lastOtherIds = new();
+        private static long _offAt;
         // Generic game controllers (USB ids) the player has been told about in this run. Under Gate.
         private static readonly HashSet<string> _hinted = new();
 
@@ -220,9 +228,9 @@ namespace Scarlett.Services
             if (!_started || _stopping || _power is not { } power) return;
             try
             {
-                var others = OtherControllers();
+                var others = OtherControllers(out var otherIds);
                 _otherConnected = others.Count > 0;
-                if (others.Count > 0) _otherName = others[0];
+                if (others.Count > 0) { _otherName = others[0]; lock (Gate) _lastOtherIds = otherIds; }
                 bool held = ControllerPowerHold.Active;
                 bool chosen, wanted, offFailed;
                 int offAgain;
@@ -258,6 +266,7 @@ namespace Scarlett.Services
                         TurnOff(power, again: held, announce: !chosen);
                         break;
                     case BuiltInStep.TurnOn:
+                        LearnShadow(decision.Why);
                         TurnOn(power, decision.Why);
                         if (!_otherConnected)
                         {
@@ -319,8 +328,24 @@ namespace Scarlett.Services
                 DebugLogger.Log("[ExternalController] the built-in controls stay on; not trying again while this controller is connected");
                 return;
             }
+            if (!again) Interlocked.Exchange(ref _offAt, Stopwatch.GetTimestamp());
             DebugLogger.Log(again ? "[ExternalController] built-in controls off again" : "[ExternalController] built-in controls off");
             if (!again && announce) SayOff();
+        }
+
+        /// <summary>
+        /// The other controller is gone and the built-in controls are about to come back: if it went soon after they were
+        /// switched off for it, it was their shadow, and its ids stop counting (see <c>_shadows</c>).
+        /// </summary>
+        private static void LearnShadow(string why)
+        {
+            if (!why.Contains("gone")) return;
+            long off = Interlocked.Read(ref _offAt);
+            if (off == 0 || Stopwatch.GetElapsedTime(off) > ShadowWindow) return;
+            lock (Gate)
+            {
+                foreach (var id in _lastOtherIds) if (_shadows.Add(id)) DebugLogger.Log($"[ExternalController] {id} went away with the built-in controls: a virtual pad of theirs, no longer counted");
+            }
         }
 
         /// <summary>Switch the built-in controls on (the device's own switch) and let go of the hold, whether or not that worked.</summary>
@@ -357,9 +382,12 @@ namespace Scarlett.Services
         }
 
         /// <summary>The names of the other controllers Windows lists now (see <see cref="ExternalControllerRules.IsOtherController"/>).</summary>
-        private static List<string> OtherControllers()
+        private static List<string> OtherControllers() => OtherControllers(out _);
+
+        private static List<string> OtherControllers(out HashSet<string> ids)
         {
             var names = new List<string>();
+            ids = new HashSet<string>();
             try
             {
                 bool? real360 = null;
@@ -370,7 +398,9 @@ namespace Scarlett.Services
                     ushort vid = raw.HardwareVendorId, pid = raw.HardwareProductId;
                     // 045E:028E is a real pad's or a virtual one's: the devices say which (asked once per look).
                     if (vid == 0x045E && pid == 0x028E) real360 ??= Xbox360Pads.RealPresent();
-                    if (ExternalControllerRules.IsOtherController(vid, pid, IsBuiltIn(vid, pid), real360 == true)) names.Add(raw.DisplayName ?? "");
+                    string id = $"{vid:X4}:{pid:X4}";
+                    lock (Gate) if (_shadows.Contains(id)) continue;
+                    if (ExternalControllerRules.IsOtherController(vid, pid, IsBuiltIn(vid, pid), real360 == true)) { names.Add(raw.DisplayName ?? ""); ids.Add(id); }
                 }
             }
             catch (Exception ex) { DebugLogger.Log($"[ExternalController] couldn't list the gamepads: {ex.Message}"); }
