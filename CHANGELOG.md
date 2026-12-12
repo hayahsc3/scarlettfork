@@ -8,9 +8,16 @@ release tags are `v<version>` (for example `v0.1.0`), which the in-app update ch
 - **An Achievements tab in Quick access.** Beside a game, the card has a new tab after Game with the game's
   achievements: how many are unlocked, then the unlocked ones (newest first) and the locked ones, with their
   icons, dates and progress. In Xbox mode Scarlett isn't in front when one is unlocked, so there is no pop-up;
-  now you can look at the list from the card. Hidden achievements stay hidden until you unlock them.
+  now you can look at the list from the card. The full-screen in-game menu (Menu no jogo) has the tab too, filling
+  the screen in as many columns as fit. Hidden achievements stay hidden until you unlock them.
 - **Epic achievements in your language.** Their names and descriptions follow Scarlett's language, where Epic
   has the game in it.
+- **The power line follows your language.** "on battery", "plugged in" and the Silent / Performance / Turbo
+  names on Home and the game page were always English.
+
+- **Calmer launch of Steam games.** While Steam prepared a game, its windows and Scarlett's loading screen kept
+  taking the front from each other. Scarlett now answers Steam's windows at most every two seconds and gives up
+  its full recovery after three tries.
 
 ## 0.2.5 (2026-12-11)
 

@@ -3031,7 +3031,8 @@ namespace Scarlett.Surfaces
             if (!_menuHome && !_menuInQuickWindow) OverlayService.HideForMenu(_menuOpen && _model.Tab != MenuTab.Performance);
             if (_model.Tab == MenuTab.Game && _menuCard) BuildQuickGameTab();
             else if (_model.Tab == MenuTab.Game) BuildMenuGameTab();
-            else if (_model.Tab == MenuTab.Achievements) BuildQuickAchievementsTab();
+            else if (_model.Tab == MenuTab.Achievements && _menuCard) BuildQuickAchievementsTab();
+            else if (_model.Tab == MenuTab.Achievements) BuildFullAchievementsTab();
             else if (CardTilesShown) BuildQuickPerformanceTab();
             else BuildMenuSettings(_model.Tab);
             if (_menuInQuickWindow) AddQuickFullMenuRow();

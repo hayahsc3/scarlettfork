@@ -10,7 +10,7 @@ namespace Scarlett.Tests
         [Fact]
         public void OverAGameTheMenuHasEveryTabAndOpensOnTheGame()
         {
-            Assert.Equal(new[] { MenuTab.Game, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, GameMenuEntries.TabsIn(GameMenuViewModel.OverGameContext));
+            Assert.Equal(new[] { MenuTab.Game, MenuTab.Achievements, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, GameMenuEntries.TabsIn(GameMenuViewModel.OverGameContext));
             Assert.Equal(MenuTab.Game, ScarlettMenu.Opening(home: false));
         }
 

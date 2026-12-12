@@ -38,7 +38,29 @@ namespace Scarlett.Surfaces
             _menuBody!.Children.Add(new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
         }
 
-        private IEnumerable<FrameworkElement> QuickAchievementParts(Game? game)
+        /// <summary>
+        /// The same tab in the full menu (Menu no jogo): the page fills the screen, the summary across the top and the
+        /// achievements in as many columns as the width allows, bigger icons and text. Cursor moves spatially.
+        /// </summary>
+        private void BuildFullAchievementsTab()
+        {
+            double width = Root.ActualWidth;
+            int columns = width >= 1700 ? 3 : width >= 1000 ? 2 : 1;
+            var page = new StackPanel
+            {
+                Spacing = 18, HorizontalAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(MenuPad + 16, 12, MenuPad, 24),
+            };
+            _menuCloseHintLabel = null;
+            foreach (var part in QuickAchievementParts(_menuGame, columns, large: true)) page.Children.Add(part);
+            _menuBody!.Children.Add(new ScrollViewer
+            {
+                Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            });
+        }
+
+        private IEnumerable<FrameworkElement> QuickAchievementParts(Game? game, int columns = 1, bool large = false)
         {
             if (game == null) { yield return AchievementNote(L10n.Get("NoAchievementsForThisGame")); yield break; }
             var all = PlayStats.Achievements(game);
@@ -56,10 +78,10 @@ namespace Scarlett.Surfaces
             yield return AchievementSummary(game, unlocked.Count, all.Count);
             if (unlocked.Count > 0)
             {
-                yield return AchievementSection(L10n.Format("Unlocked0", unlocked.Count), unlocked, isUnlocked: true);
+                yield return AchievementSection(L10n.Format("Unlocked0", unlocked.Count), unlocked, isUnlocked: true, columns, large);
             }
             if (locked.Count > 0)
-                yield return AchievementSection(L10n.Format("Locked0", locked.Count), locked, isUnlocked: false);
+                yield return AchievementSection(L10n.Format("Locked0", locked.Count), locked, isUnlocked: false, columns, large);
         }
 
         /// <summary>A line of muted text for a tab with no list to show.</summary>
@@ -93,19 +115,36 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>A heading and a row for each achievement; each row takes the cursor, so the list scrolls with it.</summary>
-        private FrameworkElement AchievementSection(string title, List<Achievement> items, bool isUnlocked)
+        private FrameworkElement AchievementSection(string title, List<Achievement> items, bool isUnlocked, int columns = 1, bool large = false)
         {
-            var list = new StackPanel { Spacing = QuickTileGap, Children = { QuickListHeading(title, closeHint: false) } };
-            foreach (var a in items)
+            var heading = QuickListHeading(title, closeHint: false);
+            if (columns <= 1)
             {
-                var el = AchievementRow(a, isUnlocked);
-                list.Children.Add(el);
-                AddItem(el, _menuItems.Count, 0).Idle = Paint(MenuTileEdge);
+                var list = new StackPanel { Spacing = QuickTileGap, Children = { heading } };
+                foreach (var a in items)
+                {
+                    var el = AchievementRow(a, isUnlocked, large);
+                    list.Children.Add(el);
+                    AddItem(el, _menuItems.Count, 0).Idle = Paint(MenuTileEdge);
+                }
+                return list;
             }
-            return list;
+            // Several columns, filled row by row: each takes an equal share of the width.
+            var grid = new Grid { ColumnSpacing = QuickTileGap, RowSpacing = QuickTileGap };
+            for (int c = 0; c < columns; c++) grid.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (i % columns == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var el = AchievementRow(items[i], isUnlocked, large);
+                Grid.SetRow(el, i / columns);
+                Grid.SetColumn(el, i % columns);
+                grid.Children.Add(el);
+                AddItem(el, i / columns, i % columns).Idle = Paint(MenuTileEdge);
+            }
+            return new StackPanel { Spacing = QuickTileGap, Children = { heading, grid } };
         }
 
-        private static Border AchievementRow(Achievement a, bool isUnlocked)
+        private static Border AchievementRow(Achievement a, bool isUnlocked, bool large = false)
         {
             bool secret = !isUnlocked && a.Hidden;
             string name = secret ? L10n.Get("HiddenAchievement") : a.Name;
@@ -115,25 +154,26 @@ namespace Scarlett.Surfaces
                 ? a.UnlockedAt is DateTimeOffset at ? at.LocalDateTime.ToString("d MMM yyyy", CultureInfo.CurrentCulture) : ""
                 : a.ShowsProgress && !secret ? AchievementProgressText(a) : "";
 
-            var icon = new Grid { Width = AchievementIconSize, Height = AchievementIconSize, VerticalAlignment = VerticalAlignment.Center };
+            double iconSize = large ? AchievementIconSize * 1.4 : AchievementIconSize;
+            var icon = new Grid { Width = iconSize, Height = iconSize, VerticalAlignment = VerticalAlignment.Center };
             icon.Children.Add(new FontIcon { Glyph = isUnlocked ? "" : "", FontSize = TypeRamp.Title, Foreground = Paint(MenuMuted) });
             if (url != null && Uri.TryCreate(url, UriKind.Absolute, out var picture))
                 icon.Children.Add(new Border
                 {
                     CornerRadius = Shape.CornerMedium,
-                    Child = new Image { Source = new BitmapImage(picture) { DecodePixelWidth = (int)(AchievementIconSize * 2) }, Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill },
+                    Child = new Image { Source = new BitmapImage(picture) { DecodePixelWidth = (int)(iconSize * 2) }, Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill },
                 });
 
             var words = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            words.Children.Add(new TextBlock { Text = name, FontSize = TypeRamp.Body, FontWeight = TypeRamp.Bold, TextTrimming = TextTrimming.CharacterEllipsis });
+            words.Children.Add(new TextBlock { Text = name, FontSize = large ? TypeRamp.BodyLarge : TypeRamp.Body, FontWeight = TypeRamp.Bold, TextTrimming = TextTrimming.CharacterEllipsis });
             if (detail != null)
                 words.Children.Add(new TextBlock
                 {
-                    Text = detail, FontSize = TypeRamp.Label, Foreground = Paint(MenuMuted), TextWrapping = TextWrapping.WrapWholeWords, MaxLines = 3,
+                    Text = detail, FontSize = large ? TypeRamp.Body : TypeRamp.Label, Foreground = Paint(MenuMuted), TextWrapping = TextWrapping.WrapWholeWords, MaxLines = 3,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 });
             if (value.Length > 0)
-                words.Children.Add(new TextBlock { Text = value, FontSize = TypeRamp.Label, Foreground = isUnlocked ? Palette.AccentBrush : Paint(MenuMuted) });
+                words.Children.Add(new TextBlock { Text = value, FontSize = large ? TypeRamp.Body : TypeRamp.Label, Foreground = isUnlocked ? Palette.AccentBrush : Paint(MenuMuted) });
 
             var g = new Grid { ColumnSpacing = QuickTileGap, Opacity = isUnlocked ? 1 : 0.8 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -163,7 +203,7 @@ namespace Scarlett.Surfaces
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     _achievementsWaiting = false;
-                    if (_menuOpen && _menuCard && _model.Tab == MenuTab.Achievements) FillMenuBody();
+                    if (_menuOpen && _model.Tab == MenuTab.Achievements) FillMenuBody();
                 });
             };
             PlayStats.Changed += once;

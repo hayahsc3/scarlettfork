@@ -298,7 +298,7 @@ namespace Scarlett.Tests
             model.OpenOverGame("steam:a");
             Assert.False(model.OverHome);
             Assert.Equal("game", model.Read(GameMenuViewModel.ContextFeed));
-            Assert.Equal(new[] { MenuTab.Game, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, model.Tabs);
+            Assert.Equal(new[] { MenuTab.Game, MenuTab.Achievements, MenuTab.Performance, MenuTab.Controller, MenuTab.System }, model.Tabs);
             Assert.Equal(MenuTab.Game, model.Read(GameMenuViewModel.TabFeed));
             Assert.Equal(0, model.TabIndex);
             Assert.Equal(new[] { "gamemenu.resume", "gamemenu.home", "gamemenu.suspend", "gamemenu.close-game" },

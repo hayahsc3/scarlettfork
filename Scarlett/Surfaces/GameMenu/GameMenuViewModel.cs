@@ -607,7 +607,7 @@ namespace Scarlett.Surfaces
         public static readonly IReadOnlyList<GameMenuEntry<MenuTab, GameMenuWhere>> Tabs = new GameMenuEntry<MenuTab, GameMenuWhere>[]
         {
             new("game", MenuTab.Game, 0),
-            new("achievements", MenuTab.Achievements, 100, w => w.Context == GameMenuViewModel.QuickContext && w.HasGame),
+            new("achievements", MenuTab.Achievements, 100, w => w.Context != GameMenuViewModel.OverHomeContext && w.HasGame),
             new("performance", MenuTab.Performance, 200),
             new("controller", MenuTab.Controller, 300),
             new("system", MenuTab.System, 400),
