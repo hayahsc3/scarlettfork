@@ -60,7 +60,7 @@ namespace Scarlett.Surfaces
         /// (which A turns on or off). Game profile's tile ("profile") is gone: Game preset is a switch above the board
         /// (<see cref="GameMenuEntries.ShowsPresetSwitch"/>), and a board saved with the tile loads without it.
         /// </summary>
-        public const string FrameLimitTile = "fps", DesktopControlsTile = "desk", RefreshRateTile = "hz";
+        public const string FrameLimitTile = "fps", DesktopControlsTile = "desk", RefreshRateTile = "hz", DisplayLookTile = "look";
         /// <summary>
         /// The player's own Lossless Scaling beside a library game, where it is installed: its frame generation (Off, 2×,
         /// 3×, 4×: A holds the tile, ‹ › picks, A applies), or where Scarlett can't change its settings, its scale shortcut.
@@ -846,6 +846,8 @@ namespace Scarlett.Surfaces
             Tile(GameMenuViewModel.RefreshRateTile, TileCategory.Display, 1000, c => c.Card),
             // The card's board only, when added: each a settings row of the full menu's Performance or System tab, where
             // the device has it.
+            // Settings → Display's looks (Default, AMOLED, Vivid, Cinema, the player's own): A tries the next, to compare in the game.
+            Tile(GameMenuViewModel.DisplayLookTile, TileCategory.Display, 1050, c => c.Card && !c.Device.LivingRoom),
             Tile(GameMenuViewModel.ResolutionTile, TileCategory.Display, 1100, c => c.Card),
             Tile(GameMenuViewModel.RsrSharpnessTile, TileCategory.Graphics, 1200, c => c.Card && c.Device.Rsr && !c.Device.LivingRoom, slider: true),
             Tile(GameMenuViewModel.PowerDrawTile, TileCategory.Performance, 1300, c => c.Card && c.Device.Power),

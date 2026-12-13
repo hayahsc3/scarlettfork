@@ -24,7 +24,7 @@ namespace Scarlett.Tests
         public void TheDefaultBoardHasEachSettingOnceWithPowerWide()
         {
             var board = CommandCenterBoard.Default;
-            Assert.Equal(new[] { "power", "bright", "vol", "ov", "fps", "hz", "rsr", "fsr4", "afmf", "lossless", "wifi", "bt", "desk" }, Ids(board));
+            Assert.Equal(new[] { "power", "bright", "vol", "ov", "fps", "hz", "look", "rsr", "fsr4", "afmf", "lossless", "wifi", "bt", "desk" }, Ids(board));
             Assert.Equal(board.Count, board.Select(t => t.Id).Distinct().Count());
             // Power and Lossless Scaling wide, each a row of its own; the rest one column each.
             Assert.Equal(new[] { "power", "lossless" }, Ids(board.Where(t => t.Wide)));
@@ -241,7 +241,7 @@ namespace Scarlett.Tests
             {
                 ["power"] = TileCategory.Performance, ["draw"] = TileCategory.Performance, ["boost"] = TileCategory.Performance,
                 ["fan"] = TileCategory.Performance, ["fps"] = TileCategory.Performance,
-                ["bright"] = TileCategory.Display, ["hz"] = TileCategory.Display, ["res"] = TileCategory.Display,
+                ["bright"] = TileCategory.Display, ["hz"] = TileCategory.Display, ["look"] = TileCategory.Display, ["res"] = TileCategory.Display,
                 ["rsr"] = TileCategory.Graphics, ["sharp"] = TileCategory.Graphics, ["fsr4"] = TileCategory.Graphics,
                 ["afmf"] = TileCategory.Graphics, ["lossless"] = TileCategory.Graphics,
                 ["ov"] = TileCategory.Overlay, ["ovpos"] = TileCategory.Overlay,

@@ -1,5 +1,6 @@
 using Scarlett.Models;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 
@@ -28,6 +29,38 @@ namespace Scarlett.Services
         private static bool _started;
         private static bool _failedNoted;
         private static Microsoft.UI.Dispatching.DispatcherQueue? _ui;
+
+        /// <summary>What <c>DisplayProfileInUse</c> can hold, in the order they are listed and cycled: the default, the ready-made looks, then the player's own.</summary>
+        public static List<string> Choices(ScarlettSettingsData d)
+        {
+            var all = new List<string> { "" };
+            all.AddRange(Presets.Select(p => PresetKey(p.Id)));
+            all.AddRange(d.DisplayProfiles.Select(p => p.Name));
+            return all;
+        }
+
+        /// <summary>The name shown for what <c>DisplayProfileInUse</c> holds.</summary>
+        public static string NameOf(string use)
+        {
+            if (use.Length == 0) return L10n.Get("DisplayOriginal");
+            var preset = Presets.FirstOrDefault(p => PresetKey(p.Id) == use);
+            return preset.Key != null ? L10n.Get(preset.Key) : use;
+        }
+
+        /// <summary>Puts a look on the screen now and keeps it (the menu's tile and row). UI thread.</summary>
+        public static void Choose(string use)
+        {
+            SettingsStore.Data.DisplayProfileInUse = use;
+            Apply();
+            Scarlett.Surfaces.SettingsRowsBase.Saved(nameof(ScarlettSettingsData.DisplayProfiles));
+        }
+
+        /// <summary>The next look in <see cref="Choices"/>, back to the default after the last.</summary>
+        public static void Cycle()
+        {
+            var all = Choices(SettingsStore.Data);
+            Choose(all[ScarlettMenu.NextInCycle(all.Count, all.IndexOf(SettingsStore.Data.DisplayProfileInUse))]);
+        }
 
         /// <summary>Once, at start (UI thread: Magnification belongs to the thread that starts it): applies the saved look.</summary>
         public static void Start(Microsoft.UI.Dispatching.DispatcherQueue ui)

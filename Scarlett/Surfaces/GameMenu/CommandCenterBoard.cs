@@ -61,6 +61,7 @@ namespace Scarlett.Surfaces
             new(GameMenuViewModel.OverlayTile, TileSize.Normal),
             new(GameMenuViewModel.FrameLimitTile, TileSize.Normal),
             new(GameMenuViewModel.RefreshRateTile, TileSize.Normal),
+            new(GameMenuViewModel.DisplayLookTile, TileSize.Normal),
             new(GameMenuViewModel.RsrTile, TileSize.Normal),
             new(GameMenuViewModel.Fsr4Tile, TileSize.Normal),
             new(GameMenuViewModel.FrameGenTile, TileSize.Normal),

@@ -23,15 +23,7 @@ namespace Scarlett.Surfaces
             AddRows("display", SettingsViewModel.DisplayId, 0, Rows);
         }
 
-        private static string Summary() => NameOf(SettingsStore.Data.DisplayProfileInUse);
-
-        /// <summary>The name shown for what <c>DisplayProfileInUse</c> holds.</summary>
-        private static string NameOf(string use)
-        {
-            if (use.Length == 0) return L10n.Get("DisplayOriginal");
-            var preset = DisplayColor.Presets.FirstOrDefault(p => DisplayColor.PresetKey(p.Id) == use);
-            return preset.Key != null ? L10n.Get(preset.Key) : use;
-        }
+        private static string Summary() => DisplayColor.NameOf(SettingsStore.Data.DisplayProfileInUse);
 
         /// <summary>A look changed: shown now, saved, and Settings follows.</summary>
         private void Changed(bool rebuild)
@@ -46,9 +38,7 @@ namespace Scarlett.Surfaces
             var d = SettingsStore.Data;
             var profiles = d.DisplayProfiles;
             // The choices: the default picture, the ready-made looks, then the player's profiles.
-            var choices = new List<string> { "" };
-            choices.AddRange(DisplayColor.Presets.Select(p => DisplayColor.PresetKey(p.Id)));
-            choices.AddRange(profiles.Select(p => p.Name));
+            var choices = DisplayColor.Choices(d);
             DisplayProfile Look() => DisplayColor.InUse(d);
             DisplayProfile? Own() => profiles.FirstOrDefault(p => p.Name == d.DisplayProfileInUse);
 
@@ -57,7 +47,7 @@ namespace Scarlett.Surfaces
                 PadRow.Section(L10n.Get("DisplayProfiles")),
                 new() { Label = L10n.Get("Profile"), Glyph = "",
                     Detail = L10n.Get("DisplayProfileDescription"),
-                    Options = choices.Select(NameOf).ToList(),
+                    Options = choices.Select(DisplayColor.NameOf).ToList(),
                     Selected = () => Math.Max(0, choices.IndexOf(d.DisplayProfileInUse)),
                     Choose = i => { d.DisplayProfileInUse = choices[i]; Changed(rebuild: true); } },
                 PadRow.Section(L10n.Get("DisplayAdjust")),

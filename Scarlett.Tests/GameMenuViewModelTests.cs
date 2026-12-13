@@ -185,7 +185,7 @@ namespace Scarlett.Tests
                 FrameLimit: true, GamePreset: true, DesktopControls: true);
             // Every tile the card can have, the ones only added to its board last (it draws its board, PickBoard).
             // Game preset is not among them: it is the switch above the board (GameMenuEntries.ShowsPresetSwitch).
-            Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "desk", "hz", "res", "sharp", "draw", "charge", "ovpos", "winset" },
+            Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "desk", "hz", "look", "res", "sharp", "draw", "charge", "ovpos", "winset" },
                 model.PickTiles(device, GameMenuViewModel.QuickContext));
             // With the radios: Wi-Fi, Bluetooth and airplane mode before Windows Settings.
             Assert.Equal(new[] { "ovpos", "wifi", "bt", "plane", "winset" },
@@ -198,11 +198,11 @@ namespace Scarlett.Tests
         public void CommandCenterLeavesOutWhatDoesNotApply()
         {
             // No power control: no frame rate limit (the Performance tab's rows are in its power card).
-            Assert.Equal(new[] { "vol", "ov", "desk", "hz", "res", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
+            Assert.Equal(new[] { "vol", "ov", "desk", "hz", "look", "res", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
                 new GameMenuDevice(Power: false, LivingRoom: false, Brightness: false, Rsr: false, Fsr4: false, FrameGen: false,
                     FrameLimit: true, GamePreset: true, DesktopControls: true, CpuBoost: true, FanMode: true), GameMenuViewModel.QuickContext));
             // No game in front, no frame rate limit in the driver, nothing for desktop controls.
-            Assert.Equal(new[] { "power", "vol", "ov", "hz", "res", "draw", "charge", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
+            Assert.Equal(new[] { "power", "vol", "ov", "hz", "look", "res", "draw", "charge", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
                 new GameMenuDevice(Power: true, LivingRoom: false, Brightness: false, Rsr: false, Fsr4: false, FrameGen: false), GameMenuViewModel.QuickContext));
         }
 
@@ -213,11 +213,11 @@ namespace Scarlett.Tests
             var device = new GameMenuDevice(Power: true, LivingRoom: false, Brightness: true, Rsr: true, Fsr4: true, FrameGen: true,
                 FrameLimit: true, GamePreset: true, DesktopControls: true);
             // No desktop controls: nothing is in front. The frame rate limit and the refresh rate stay.
-            var all = new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "hz", "res", "sharp", "draw", "charge", "ovpos", "winset" };
+            var all = new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf", "fps", "hz", "look", "res", "sharp", "draw", "charge", "ovpos", "winset" };
             Assert.Equal(all, model.PickTiles(device, GameMenuViewModel.OverHomeContext));
             Assert.Equal(all, (IReadOnlyList<string>)model.Read(GameMenuViewModel.TilesFeed)!);
             // No frame rate limit in the driver: no fps tile; no power control: none either (it is a power row).
-            Assert.Equal(new[] { "power", "vol", "ov", "hz", "res", "draw", "charge", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
+            Assert.Equal(new[] { "power", "vol", "ov", "hz", "look", "res", "draw", "charge", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
                 new GameMenuDevice(Power: true, LivingRoom: false, Brightness: false, Rsr: false, Fsr4: false, FrameGen: false), GameMenuViewModel.OverHomeContext));
             Assert.Equal(new[] { "vol", "ov", "hz", "res", "ovpos", "winset" }, GameMenuViewModel.TilesFor(
                 new GameMenuDevice(Power: false, LivingRoom: true, Brightness: true, Rsr: true, Fsr4: true, FrameGen: true, FrameLimit: true), GameMenuViewModel.OverHomeContext));

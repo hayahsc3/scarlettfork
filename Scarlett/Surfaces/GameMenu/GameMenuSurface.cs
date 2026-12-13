@@ -3549,6 +3549,21 @@ namespace Scarlett.Surfaces
             return tiles;
         }
 
+        /// <summary>The next of Settings → Display's looks, on the screen now.</summary>
+        private void MenuCycleDisplayLook()
+        {
+            DisplayColor.Cycle();
+            ApplyMenuState();
+        }
+
+        /// <summary>The looks in a list over the menu (the Screen card's Look row).</summary>
+        private void MenuPickDisplayLook()
+        {
+            var d = SettingsStore.Data;
+            OpenPicker(L10n.Get("Display"), DisplayColor.Choices(d).Select(use => (DisplayColor.NameOf(use), use == d.DisplayProfileInUse,
+                (Action)(() => { DisplayColor.Choose(use); ApplyMenuState(); }))).ToList());
+        }
+
         /// <summary>The display's refresh rates in a list over the menu (the Screen card's Refresh rate row, as a tile's A).</summary>
         private void MenuPickRefreshRate()
         {
@@ -4410,8 +4425,11 @@ namespace Scarlett.Surfaces
                             }))).ToList());
                         }, null);
                     if (!DeviceProfile.IsLivingRoom)
+                    {
                         Row(body, RowKind.Slider, L10n.Get("Brightness"), st => MenuBrightness(st) is double b ? $"{b:0}%" : "—", null, MenuStepBrightness,
                             enabled: st => MenuBrightness(st) != null, fraction: st => MenuBrightness(st) / 100);
+                        Row(body, RowKind.Dropdown, L10n.Get("Display"), _ => DisplayColor.NameOf(SettingsStore.Data.DisplayProfileInUse), MenuPickDisplayLook, null);
+                    }
                 });
                 // A living-room PC may have any graphics card.
                 if (!DeviceProfile.IsLivingRoom)

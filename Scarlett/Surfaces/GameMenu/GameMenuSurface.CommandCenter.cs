@@ -201,6 +201,7 @@ namespace Scarlett.Surfaces
                 GameMenuViewModel.FrameLimitTile => new("", L10n.Get("FrameRateLimit"), st => MenuFrameLimitLabel(MenuFrameLimit(st)), ("60 FPS", null), Toggle: MenuPickFrameLimit),
                 GameMenuViewModel.DesktopControlsTile => new("", L10n.Get("DesktopControls"), st => OnOff(Bool(Obj(st, "desk"), "on") == true), (OnOff(false), null), Toggle: MenuToggleDesktopControls),
                 GameMenuViewModel.RefreshRateTile => new("", L10n.Get("RefreshRate"), st => Num(Obj(st, "disp"), "hz") is double hz ? $"{hz:0} Hz" : "—", ("120 Hz", null), Toggle: MenuPickRefreshRate),
+                GameMenuViewModel.DisplayLookTile => new("", L10n.Get("Display"), _ => DisplayColor.NameOf(SettingsStore.Data.DisplayProfileInUse), ("AMOLED", null), Toggle: MenuCycleDisplayLook),
                 GameMenuViewModel.ResolutionTile => new("", L10n.Get("Resolution"), MenuResolutionLabel, ("1920 × 1080", null), Toggle: MenuPickResolution),
                 GameMenuViewModel.RsrSharpnessTile => new("", L10n.Get("RSRSharpness"), _ => MenuRsrSharpnessLabel(), ("80%", 0.8),
                     Fraction: _ => MenuRsrSharpness() ?? 0, Enabled: _ => AmdGraphics.Read().Rsr.On, Grab: MenuStepRsrSharpness),
