@@ -1,5 +1,6 @@
 using Scarlett.Models;
 using Scarlett.Services;
+using System.Collections.Generic;
 using Xunit;
 
 namespace Scarlett.Tests
@@ -73,27 +74,22 @@ namespace Scarlett.Tests
         [Fact]
         public void TheLookInUseIsTheSavedOneNamedSoElseTheOriginal()
         {
-            var d = new ScarlettSettingsData();
-            d.DisplayProfiles.Add(new DisplayProfile { Name = "Vivid", Saturation = 40 });
-            Assert.True(DisplayColor.InUse(d).IsNeutral);
-            d.DisplayProfileInUse = "Vivid";
-            Assert.Equal(40, DisplayColor.InUse(d).Saturation);
-            d.DisplayProfileInUse = "Gone";
-            Assert.True(DisplayColor.InUse(d).IsNeutral);
+            var saved = new List<DisplayProfile> { new() { Name = "Vivid", Saturation = 40 } };
+            Assert.True(DisplayColor.Find("", saved).IsNeutral);
+            Assert.Equal(40, DisplayColor.Find("Vivid", saved).Saturation);
+            Assert.True(DisplayColor.Find("Gone", saved).IsNeutral);
         }
 
         [Fact]
         public void TheReadyMadeLooksAreFoundByTheirKeyAndNoneIsNeutral()
         {
-            var d = new ScarlettSettingsData();
+            var none = new List<DisplayProfile>();
             foreach (var (id, _, look) in DisplayColor.Presets)
             {
-                d.DisplayProfileInUse = DisplayColor.PresetKey(id);
-                Assert.Same(look, DisplayColor.InUse(d));
+                Assert.Same(look, DisplayColor.Find(DisplayColor.PresetKey(id), none));
                 Assert.False(look.IsNeutral);
             }
-            d.DisplayProfileInUse = "@nope";
-            Assert.True(DisplayColor.InUse(d).IsNeutral);
+            Assert.True(DisplayColor.Find("@nope", none).IsNeutral);
         }
 
         private sealed class FloatComparer : System.Collections.Generic.IEqualityComparer<float>
