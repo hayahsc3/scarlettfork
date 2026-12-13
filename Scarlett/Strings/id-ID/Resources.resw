@@ -1131,14 +1131,6 @@
     <value>Buka catatan rilis di GitHub.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
-  <data name="WindowsAndAsusDriverUpdates" xml:space="preserve">
-    <value>Pembaruan Windows dan Driver ASUS</value>
-    <comment>ShellPage.SettingsRows.cs</comment>
-  </data>
-  <data name="WindowsAndAsusDriverUpdatesDescription" xml:space="preserve">
-    <value>Periksa dan instal pembaruan Windows serta driver dan firmware ASUS langsung di Scarlett. Sebelum ini tersedia, gunakan Windows Update dan Armoury Crate atau MyASUS.</value>
-    <comment>ShellPage.SettingsRows.cs</comment>
-  </data>
   <data name="OpenXboxApp" xml:space="preserve">
     <value>Buka Aplikasi Xbox</value>
     <comment>ShellPage.Settings.cs</comment>
@@ -1280,7 +1272,7 @@
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="PowerDrawNow" xml:space="preserve">
-    <value>Konsumsi Daya Saat Ini</value>
+    <value>Konsumsi seluruh perangkat</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="PowerDrawNowDescription" xml:space="preserve">
@@ -5101,6 +5093,10 @@
     <value>Masuk ke Epic Games di Pengaturan terlebih dahulu</value>
     <comment>Uninstaller.cs</comment>
   </data>
+  <data name="UninstallItInTheEpicGamesLauncher" xml:space="preserve">
+    <value>Copot pemasangannya dari Epic Games Launcher</value>
+    <comment>Uninstaller.cs: after "Couldn't uninstall {game}: ". The new Epic launcher installed the game, so only it can uninstall it.</comment>
+  </data>
   <data name="TheGameSPackageWasnTFound" xml:space="preserve">
     <value>Paket pemasangan game tidak ditemukan</value>
     <comment>Uninstaller.cs</comment>
@@ -5958,7 +5954,7 @@
     <value>Sesuaikan</value>
   </data>
   <data name="NowDrawing0" xml:space="preserve">
-    <value>Konsumsi saat ini {0} W</value>
+    <value>Seluruh perangkat memakai {0} W</value>
   </data>
   <data name="PerformanceShort" xml:space="preserve">
     <value>Performa</value>
@@ -6344,7 +6340,7 @@
     <value>ASUS</value>
   </data>
   <data name="LegionPowerLevelsDescription" xml:space="preserve">
-    <value>Eksperimental. Yang dipakai Senyap, Performa, dan Turbo. Lenovo: mode Quiet, Balanced, dan Performance milik Lenovo sendiri, dengan kipasnya. ASUS: 13, 17, dan 25 W, seperti di ROG Ally. Ubah level di bawah untuk mengatur watt-nya. Level Lenovo juga mengatur warna tombol daya; level ASUS dan level yang diubah menampilkan ungu.</value>
+    <value>Eksperimental. Yang dipakai Senyap, Performa, dan Turbo. Lenovo: watt dari mode Quiet, Balanced, dan Performance milik Lenovo sendiri. ASUS: 13, 17, dan 25 W, seperti di ROG Ally. Setiap level tetap tepat di watt-nya, tanpa lonjakan di atasnya, di mode Custom Lenovo dengan mode kipas pilihanmu. Ubah level di bawah untuk mengatur watt-nya. Tombol daya menyala ungu.</value>
   </data>
   <data name="PowerLevelsChanged0" xml:space="preserve">
     <value>{0} (diubah)</value>
@@ -6354,24 +6350,6 @@
   </data>
   <data name="ResetPowerLevelsDescription" xml:space="preserve">
     <value>Mengembalikan semua level ke watt preset</value>
-  </data>
-  <data name="LegionLevelLenovoQuiet" xml:space="preserve">
-    <value>Memakai mode Quiet Lenovo</value>
-  </data>
-  <data name="LegionLevelLenovoBalanced" xml:space="preserve">
-    <value>Memakai mode Balanced Lenovo</value>
-  </data>
-  <data name="LegionLevelLenovoPerformance" xml:space="preserve">
-    <value>Memakai mode Performance Lenovo</value>
-  </data>
-  <data name="LegionLevelCustom" xml:space="preserve">
-    <value>Memakai mode Custom Lenovo dengan watt ini</value>
-  </data>
-  <data name="LegionFanSetByLenovo" xml:space="preserve">
-    <value>Diatur Lenovo</value>
-  </data>
-  <data name="LegionFanSetByLenovoNote" xml:space="preserve">
-    <value>Mode Lenovo untuk level daya ini mengatur kipas. Mode kipas Anda kembali saat level memakai watt-nya sendiri.</value>
   </data>
   <data name="PowerButtonLight" xml:space="preserve">
     <value>Lampu tombol daya</value>
@@ -8082,16 +8060,13 @@
     <value>Yang dipakai Senyap, Performa, dan Turbo di menu dalam game, Command Center, dan dengan LT / RT. Eksperimental.</value>
   </data>
   <data name="LegionPowerLevelsLenovoChoice" xml:space="preserve">
-    <value>Mode Quiet, Balanced, dan Performance milik Lenovo sendiri, seperti di Legion Space.</value>
+    <value>Watt dari mode Quiet, Balanced, dan Performance milik Lenovo sendiri.</value>
   </data>
   <data name="LegionPowerLevelsAsusChoice" xml:space="preserve">
     <value>13, 17, dan 25 W, seperti di ROG Ally.</value>
   </data>
-  <data name="LegionPowerLevelsLenovoPreview" xml:space="preserve">
-    <value>Firmware Lenovo mengatur kipas untuk setiap mode, dan warna tombol daya menunjukkan modenya, seperti dengan Legion Space.</value>
-  </data>
-  <data name="LegionPowerLevelsAsusPreview" xml:space="preserve">
-    <value>Level ini berjalan di mode Custom Lenovo dengan watt dari Scarlett. Tombol daya menyala ungu.</value>
+  <data name="LegionPowerLevelsPreview" xml:space="preserve">
+    <value>Setiap level tetap tepat di watt ini, tanpa lonjakan di atasnya, di mode Custom Lenovo dengan mode kipas pilihanmu. Tombol daya menyala ungu.</value>
   </data>
   <data name="LegionPowerLevelsLater" xml:space="preserve">
     <value>Anda dapat mengubahnya nanti, dan mengatur watt tiap level, di {0}.</value>
@@ -8470,5 +8445,62 @@
   <data name="GamesCloseWithoutSaving0" xml:space="preserve">
     <value>{0} akan ditutup tanpa menyimpan. Semua progres sejak penyimpanan terakhir akan hilang.</value>
     <comment>Added to a device restart question when several games run or are frozen; {0} is their names, comma separated</comment>
+  </data>
+  <data name="Limit0Device1" xml:space="preserve">
+    <value>Batas {0} W · perangkat {1} W</value>
+  </data>
+  <data name="LimitNotHoldingApu01" xml:space="preserve">
+    <value>Firmware tidak menahan batas {0} W: APU memakai rata-rata {1} W selama 30 detik terakhir.</value>
+  </data>
+  <data name="LimitNotHoldingDevice01" xml:space="preserve">
+    <value>Firmware tidak menahan batas {0} W: seluruh perangkat memakai rata-rata {1} W selama 30 detik terakhir.</value>
+  </data>
+  <data name="ArrangeTabs" xml:space="preserve">
+    <value>Atur Tab</value>
+    <comment>Settings → In game — row that opens the tab order page, its title, and the row at the foot of the menu's System tab</comment>
+  </data>
+  <data name="ArrangeTabsDescription" xml:space="preserve">
+    <value>Susun tab Quick access sesuai urutan yang kamu suka, dan sembunyikan yang tidak kamu pakai. Menu penuh mengikuti urutan yang sama.</value>
+    <comment>Settings → In game — under ArrangeTabs, and the page's description</comment>
+  </data>
+  <data name="TabAlwaysShown" xml:space="preserve">
+    <value>Selalu ditampilkan.</value>
+    <comment>Settings → In game → Arrange tabs — under the Game and System tabs, which can't be hidden</comment>
+  </data>
+  <data name="TabFromPlugin0" xml:space="preserve">
+    <value>Dari {0}</value>
+    <comment>Settings → In game → Arrange tabs — under a plugin's tab; {0} is the plugin's name</comment>
+  </data>
+  <data name="TabPluginNotRunning" xml:space="preserve">
+    <value>Plugin-nya nonaktif atau belum terpasang. Tab ini tetap di tempatnya dan kembali saat plugin aktif lagi.</value>
+    <comment>Settings → In game → Arrange tabs — under a remembered plugin tab whose plugin is off or removed</comment>
+  </data>
+  <data name="AtLeast0TabsStayShown" xml:space="preserve">
+    <value>Setidaknya {0} tab tetap ditampilkan.</value>
+    <comment>Settings → In game → Arrange tabs — notification when X would hide one tab too many; {0} is the number (4)</comment>
+  </data>
+  <data name="ResetOrder" xml:space="preserve">
+    <value>Atur Ulang Urutan</value>
+    <comment>Settings → In game → Arrange tabs — Y hint and touch button: Scarlett's own tab order, every tab shown</comment>
+  </data>
+  <data name="ResetTabOrderQuestion" xml:space="preserve">
+    <value>Atur ulang urutan tab?</value>
+    <comment>Settings → In game → Arrange tabs — asked before ResetOrder</comment>
+  </data>
+  <data name="PickUp" xml:space="preserve">
+    <value>Ambil</value>
+    <comment>Settings → In game → Arrange tabs — A hint: pick the tab up to move it</comment>
+  </data>
+  <data name="PutDown" xml:space="preserve">
+    <value>Letakkan</value>
+    <comment>Settings → In game → Arrange tabs — A hint while a tab is picked up: leave it where it is now</comment>
+  </data>
+  <data name="TabPutBack" xml:space="preserve">
+    <value>Kembalikan</value>
+    <comment>Settings → In game → Arrange tabs — B hint while a tab is picked up: return it where it was</comment>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>Tampilkan</value>
+    <comment>Settings → In game → Arrange tabs — X hint on a hidden tab (Hide on a shown one)</comment>
   </data>
 </root>

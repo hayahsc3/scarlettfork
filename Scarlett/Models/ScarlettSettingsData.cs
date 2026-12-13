@@ -201,6 +201,10 @@ namespace Scarlett.Models
         public bool UpdateNotify { get; set; } = true;
         /// <summary>Opt-in: install new versions without asking, once you're back on Home with no game running.</summary>
         public bool AutoUpdate { get; set; }
+        /// <summary>When Settings → Updates and about → Drivers last checked the maker's catalog and Windows Update (UTC); once a day.</summary>
+        public System.DateTime? DriversCheckedAt { get; set; }
+        /// <summary>Drivers already announced with a toast (DriverPackage.Key), so each is mentioned once.</summary>
+        public List<string> DriversAnnounced { get; set; } = new();
         public bool Sounds { get; set; } = true;
         public int RecentCount { get; set; } = 10;
         public List<string> DisabledSources { get; set; } = new();
@@ -308,6 +312,17 @@ namespace Scarlett.Models
         /// </summary>
         public bool QuickAccessReplacesGameBar { get; set; }
         /// <summary>
+        /// The order of the menu's tabs as the player arranged it (Settings → In game → Arrange tabs), by key: a built-in
+        /// tab's entry ID ("game", "system") or a plugin tab's ("pluginid/tabid"). A plugin tab's key stays while its
+        /// plugin is off or removed, so it comes back in its place. Null: Scarlett's own order, plugin tabs after
+        /// (QuickTabOrder.Arrange).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? QuickTabOrder { get; set; }
+        /// <summary>The tabs the player hid, by key as <see cref="QuickTabOrder"/> has them (never Game or System). Null: none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? QuickTabsHidden { get; set; }
+        /// <summary>
         /// What the device buttons do (the Ally's Command Center / Armoury Crate / Library, the Legion Go's Legion L and
         /// R): press, hold and secondary function per map (see <see cref="Scarlett.Services.DeviceButtons"/>).
         /// Null: everything at its default. Replaced as a whole, never changed in place.
@@ -357,7 +372,7 @@ namespace Scarlett.Models
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, string>? PowerLevelOf { get; set; }
-        /// <summary>A Legion Go's power levels: "lenovo" (Lenovo's own modes; also when missing) or "asus" (13 / 17 / 25 W).</summary>
+        /// <summary>A Legion Go's power levels: "lenovo" (the watts of Lenovo's own modes; also when missing) or "asus" (13 / 17 / 25 W).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? PowerLevelPreset { get; set; }
         /// <summary>A Legion Go's power levels set apart from their preset (level id → watts); a level missing follows the preset.</summary>

@@ -59,9 +59,9 @@ namespace Scarlett.Controls
             public double ScrollOffset { get; set; }
         }
 
-        private static readonly SolidColorBrush Surface = new(Palette.Surface);
-        private static readonly SolidColorBrush Divider = new(Palette.Divider);
-        private static readonly SolidColorBrush Dim = new(Palette.LightAt(Theming.Opacity.Half));
+        private static SolidColorBrush Surface => Palette.SharedPaint(Palette.Surface);
+        private static SolidColorBrush Divider => Palette.SharedPaint(Palette.Divider);
+        private static SolidColorBrush Dim => Palette.SharedPaint(Palette.LightAt(Theming.Opacity.Half));
         private readonly PadList _rail = new() { DetailOnlyWhenFocused = true };
         /// <summary>The rail entries' (or tiles') summary lines, by category index (null: the category has none).</summary>
         private Func<string>?[] _summaries = Array.Empty<Func<string>?>();
@@ -415,6 +415,14 @@ namespace Scarlett.Controls
         {
             if (_detached) return false;
             if (_tiles != null && _hubShown) return HandleHub(_tiles, button);
+
+            // A row picked up to be moved (PadList.MoveRow) has every press until it is put down: Up / Down move it, A puts
+            // it down, B puts it back. Nothing else (another category, the row's other actions) acts meanwhile.
+            if (!_onRail && ActivePage.List.RowHeld)
+            {
+                ActivePage.List.Handle(button);
+                return true;
+            }
 
             if (button is PadButton.LB or PadButton.RB)
             {

@@ -5,14 +5,98 @@ release tags are `v<version>` (for example `v0.1.0`), which the in-app update ch
 
 ## Unreleased
 
+## 0.2.6 (2026-12-13)
+
+- **Uninstalling an Epic game no longer says it worked when it didn't.** A game installed by Epic's new launcher
+  can't be uninstalled through Scarlett's Epic downloader (Legendary), which doesn't know that launcher's games: it
+  answered "not installed" as if all was well, so **Settings → Storage** and the game's options said the game was
+  uninstalled while it stayed on the device and in the library. Scarlett now says it couldn't, and to uninstall it
+  from the Epic Games Launcher. Games from the old launcher, or installed through Scarlett, uninstall as before. The
+  Italian message for a failed uninstall also said "install". Reported by MontAle on Discord.
+- **AMD frame generation on the Legion Go 2.** Its graphics driver only changes AFMF (and may only change the other
+  AMD settings) while AMD Software runs in the background, which it doesn't after a restart. When the driver turns
+  a change down and AMD Software isn't running, Scarlett now starts it in the background, with no window and without
+  taking focus from the game, and tries the change once more. A notice says when it's starting and how it went.
+  Devices where the driver takes the change straight away, such as the ROG Ally, are unchanged.
+- **Turning on a plugin just installed.** After installing a plugin, Turn on did turn it on, but the page stayed as it
+  was until you went back. The plugin's own page now opens straight after Install, and Turn on, Turn off, Go back to
+  version and Remove each show their result on it at once, with the focus kept on Turn on / Turn off.
+- **Home's game art is centred.** Where a game's art is wider than the space behind Home, Scarlett Default kept its
+  left side and cut off the right, so on a 16:10 or 16:9 screen the figure in the middle of the art often ended at the
+  screen's edge. The art is now cut evenly from both sides, so its middle stays in view. Its top still lines up with the
+  top of the screen.
+- **X closes a game on Home, Y suspends it.** Y used to close a game on Home; it now suspends it. On a game running in
+  the background, in the row, on its Play and Options buttons or in the Quick Resume strip or panel, X closes it, with
+  the same warning as before, and Y suspends it into Quick Resume, as Quick access's Suspend does. A game already
+  suspended can only be closed. The hints at the bottom show X Close game and Y Suspend only while each one applies.
+  Themes that draw Home's row bind X to `home.close` and Y to the new `home.suspend` (and `home.quick-resume.suspend`
+  for Quick Resume's cards); a theme that still binds Y to `home.close` on the row no longer passes the theme check.
+
+- **Quick access on the loading screen.** Pressing the Quick access button while a game was loading did nothing
+  until the game's window was up. Quick access now opens over the loading screen, with Home's tabs; the game goes on
+  starting underneath, and the card gets out of the way when the game takes over. The full in-game menu still waits
+  for the game's window.
+- **Quicker Quick access.** The card slides in and fades in faster (150 ms rather than 220 ms), and so do LB and
+  RB: the next tab's rows fade in over 150 ms and the tab indicator moves faster. Beside a game, the card's slide and a
+  new tab's rows no longer wait behind Scarlett's other queued work, which made them late at low power limits. Over
+  Home, the Game tab stops trying to reuse its last build after one failure; before, it retried and failed at every
+  opening. Quick access's log now says where each opening and tab switch spends its time.
+- **Quick access shows four tabs at a time.** With more tabs than that (plugin tabs after the built-in ones), the tab
+  bar moves along as LB and RB go past its edge, and a chevron on each side shows there are more tabs that way; a tap
+  on a chevron moves one tab. Plugins can now add up to six tabs in all.
+- **Arrange Quick access's tabs.** **Settings → In game → Arrange tabs** (or the row at the foot of the System tab)
+  lists every tab, Scarlett's and the plugins': A picks one up, Up and Down move it, A puts it down; X hides or shows a
+  tab, and Y resets the order. Game and System always stay, and at least four tabs stay shown. Quick access and the
+  full menu's top bar and side rail all follow the same order.
+
+- **Faster tab switches and Library.** A tab switch now only touches the two tabs involved, and Scarlett gets the
+  other tabs ready ahead in small steps, so a press no longer lands behind one long one. The Library keeps its rows
+  and covers between visits and moves its cursor without laying the page out again. Friends, Game Pass, the Store and
+  game pages keep what they have built between visits, and Game Pass works out its first page away from the screen.
+- **Docked to an ultrawide or other external display.** A handheld docked to an external display now fits Scarlett
+  to that display, as a living-room PC does. Before, at 3440×1440 every page but Home came out at half size and the
+  Library's covers were cut to strips. The Library's and Game Pass's grids gain columns on a wider screen (nine
+  covers a row at 21:9). On the device's own screen nothing changes.
+
+- **Scrolling under the search bar.** Scrolled, Game Pass's and the Store's shelves drew the games' names a little
+  way into the search bar above them, and the Library's covers stopped at the right line while their glow went on up
+  to the search bar. Names, covers and glows now all stop at the same line, in every theme; at the top of the page the
+  first row's glow still shows above it.
+- **Blades' game art cross-fades.** Moving to another game in Blades flickered: the last game's art went at once and
+  Home's background showed until the new picture opened. The last game's art now stays until the new one has faded in
+  over it, with its tint, and the card keeps its size until the new picture is open.
+- **List Home removed.** The list-style Home theme, offered only in development builds, is gone. It survives only as
+  a test fixture, so the tests that use it keep their coverage.
+- **Switching themes back leaves no old colours behind.** Settings' tiles, the game page's buttons, the controller
+  pages and a few others kept the colours of the theme in use when they were first drawn (a theme's purple stayed after
+  going back to Scarlett Default); they now take the colours in use each time a screen is built.
+
+- **SteamGridDB banners for games without an official one.** With a SteamGridDB key (**Settings → Accounts**), a
+  game with no official banner (from Steam or the Microsoft Store) now gets the most popular SteamGridDB hero, on
+  Home and on its game page. Animated heroes, blurred ones, ones smaller than 1920 pixels wide, and ones marked
+  adult, joke or flashing are left out. A game from another store or added by hand is matched by its title, and only
+  when exactly one SteamGridDB game has that name. Scarlett looks for every game's banner in the background a minute
+  after it starts, one game at a time, and pauses while a game is in front. A banner never changes by itself: once a
+  game has one, it only changes when you pick new art for it or use **Re-download artwork**.
 - **The Library in Blades.** Between Blades' blades the Library is narrower than its six columns of covers need, so
-  it drew four while the cursor counted six: Down went to the wrong cover, and after a few rows the Library could
-  stop answering. Its grid now shows the columns that fit (five on a 16:10 handheld), and the cursor moves by them.
-  Game Pass's grid gets the same fix. Scarlett Default's Library is unchanged.
+  it drew fewer columns than the cursor counted: Down went to the wrong cover, and after a few rows the Library could
+  stop answering. Its grid now shows the columns that fit (five on a 16:10 handheld), with a little room to spare so
+  the layout can't drop one, and the cursor moves by the columns drawn. Game Pass's grid gets the same fix.
 - **Video memory on the ROG Ally.** The memory set aside for the graphics can now be changed without opening Armoury
   Crate: **Settings → Performance → Video memory** lists Auto and the sizes the device itself offers, with what is in
   use now. A new size applies after a restart, so Scarlett offers to restart the device right away and says which
   running or Quick Resume games would close. Requested by King26 on Discord.
+- **Driver updates on the ROG Ally and Legion Go.** Settings → Updates and about → Drivers replaces the "Coming soon"
+  row. Once a day Scarlett compares the handheld's drivers with its maker's own list (ASUS for an Ally, Lenovo for a
+  Legion Go: graphics, chipset, Wi-Fi, Bluetooth and audio) and with the drivers Windows Update offers, and tells you
+  about each newer one with a message and the dot on Settings. Nothing installs until you choose it: **Install** on one
+  driver or **Install all**, with one administrator approval either way, and only while no game is running or frozen
+  in Quick Resume and the handheld is on the charger with at least 30% battery. Installs run in the background, so you
+  can leave the page and keep using Scarlett: each driver's row shows its progress, and a message says when they're
+  done. If a game starts meanwhile, the driver installing finishes and the rest wait. Each driver must come from the maker's own site, match the maker's checksum and
+  carry its signature, checked once when it downloads and again just before it runs. Before installing, Scarlett makes
+  a restore point and keeps the driver it replaces, which **Put back** reinstalls. Scarlett never restarts by itself:
+  it asks, and you can restart later. A newer BIOS is listed with a link to the maker's site, never installed.
 - **Desktop controls in the Start menu.** Desktop controls switched fully off the moment Start opened (Windows drives
   Start with the controller itself), so the pointer froze. Over Start, Search and the notification centre the
   pointer and the mouse buttons now keep working, while the D-pad, A, B and the left stick are left to Windows, so
@@ -174,6 +258,18 @@ release tags are `v<version>` (for example `v0.1.0`), which the in-app update ch
   The triggers, View and Menu still reach the game. It can be turned off with **Hide the buttons' own press from
   the game** on the paddle's page. On a Legion Go the button still reaches the game as well, which the Controller
   panel now says more plainly. Reported by TigerBeanst on Discord.
+- **Scarlett says when the power limit isn't holding.** On the ROG Allys, while Scarlett controls performance and a
+  game runs, it now checks that the device stays near the limit it sets: when the APU (or, on battery without an APU
+  reading, the whole device) stays well above it for 30 seconds, the Power card in the game menu says so and the log
+  records the firmware's answers. The power draw rows are now named **Whole device draw** and show the limit beside
+  it, so the device's draw is no longer read as the limit. Reported by Callum on Discord.
+- **Legion Go: power levels hold their watts.** Silent, Performance and Turbo ran in Lenovo's own Quiet, Balanced and
+  Performance modes, which let the APU boost well past the watts shown: "Silent 7 W" could draw 15 W, with spikes to
+  20 W, on a Legion Go 2. Every level now runs in Lenovo's Custom mode with its watts as the limit and no boost above
+  it, as on the ROG Ally; the Lenovo preset keeps the watts of Lenovo's modes (7, 15 and 20 W on the Legion Go 2).
+  Your fan mode now applies at every level, and the power button shows purple (its colour can't be set directly).
+  The check that says when the limit isn't holding now runs on the Legion Go line-up too, and plugged in as well as
+  on battery wherever Windows reads the APU's power. Reported by Callum on Discord.
 
 ## 0.2.5 (2026-12-11)
 
