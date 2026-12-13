@@ -190,6 +190,7 @@ namespace Scarlett
             Services.Sleep.SleepCoordinator.Init(DispatcherQueue);
             // After the sleep's start-up check, which leaves the built-in controls alone while they are held off for another controller.
             ExternalControllerSwitch.Start(DispatcherQueue, text => ShellPageControl.ShowShellToast(text));
+            DisplayColor.Start(DispatcherQueue);
             Services.Sleep.Hibernation.Init();
             Services.Sleep.PowerButtonService.Start(DispatcherQueue);
             Services.Sleep.IdleSleep.Start(DispatcherQueue);
@@ -765,6 +766,7 @@ namespace Scarlett
             // The built-in controls back on if they were off for another controller: before the controller mapping's exit
             // write, which then goes to the controller as it is left.
             ExternalControllerSwitch.ShutDown();
+            DisplayColor.ShutDown();
             _controllerMapping.Dispose();
             _gyroAim.Dispose();
             // After the controller mapping: its exit write already puts the paddles back from desktop controls' stand-in keys.

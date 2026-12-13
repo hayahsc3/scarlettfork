@@ -101,6 +101,7 @@ namespace Scarlett.Pages
             _performanceSettings = new PerformanceSettingsRows(context, _controlSwitchFlow);
             _performanceSettings.Register();
             new OverlaySettingsRows(context).Register();
+            new DisplaySettingsRows(context).Register();
             new LibrarySettingsRows(context).Register();
             _storageSettings = new StorageSettingsRows(context, _gameOptions);
             _storageSettings.Register();

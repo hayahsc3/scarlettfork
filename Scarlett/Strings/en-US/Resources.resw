@@ -9303,4 +9303,80 @@
     <value>Changed {0} through AMD Software.</value>
     <comment>ShellPage.xaml.cs: toast when the change took on the second try, with AMD Software running; {0} is the setting, such as "frame generation"</comment>
   </data>
+  <data name="DisplayOriginal" xml:space="preserve">
+    <value>Default</value>
+    <comment>Settings → Display — the screen as it is, without a saved look</comment>
+  </data>
+  <data name="DisplayProfiles" xml:space="preserve">
+    <value>Profiles</value>
+    <comment>Settings → Display — section heading</comment>
+  </data>
+  <data name="DisplayProfileDescription" xml:space="preserve">
+    <value>The look in use over the whole screen.</value>
+    <comment>Settings → Display — the profile row</comment>
+  </data>
+  <data name="DisplayAdjust" xml:space="preserve">
+    <value>Adjust</value>
+    <comment>Settings → Display — section heading of the sliders</comment>
+  </data>
+  <data name="Contrast" xml:space="preserve">
+    <value>Contrast</value>
+    <comment>Settings → Display — slider</comment>
+  </data>
+  <data name="Saturation" xml:space="preserve">
+    <value>Saturation</value>
+    <comment>Settings → Display — slider</comment>
+  </data>
+  <data name="ColorTemperature" xml:space="preserve">
+    <value>Color temperature</value>
+    <comment>Settings → Display — slider (cooler to warmer)</comment>
+  </data>
+  <data name="DisplayManage" xml:space="preserve">
+    <value>Manage</value>
+    <comment>Settings → Display — section heading</comment>
+  </data>
+  <data name="NewDisplayProfile" xml:space="preserve">
+    <value>New profile</value>
+    <comment>Settings → Display — action</comment>
+  </data>
+  <data name="NewDisplayProfileDescription" xml:space="preserve">
+    <value>Saves the current look as a new profile.</value>
+    <comment>Settings → Display — the new profile action</comment>
+  </data>
+  <data name="DeleteDisplayProfile" xml:space="preserve">
+    <value>Delete profile</value>
+    <comment>Settings → Display — action</comment>
+  </data>
+  <data name="DeleteDisplayProfileDescription0" xml:space="preserve">
+    <value>Removes {0} and goes back to the original picture.</value>
+    <comment>Settings → Display — the delete action ({0} the profile's name)</comment>
+  </data>
+  <data name="DisplayProfile0" xml:space="preserve">
+    <value>Profile {0}</value>
+    <comment>Settings → Display — a new profile's name ({0} a number)</comment>
+  </data>
+  <data name="DisplayHowItWorks" xml:space="preserve">
+    <value>Scarlett applies this over the whole screen while it is running. Games in exclusive full screen may ignore it.</value>
+    <comment>Settings → Display — how it works</comment>
+  </data>
+  <data name="DisplayPresetAmoled" xml:space="preserve">
+    <value>AMOLED</value>
+    <comment>Settings → Display — ready-made look: deep blacks, punchy colour</comment>
+  </data>
+  <data name="DisplayPresetVivid" xml:space="preserve">
+    <value>Vivid</value>
+    <comment>Settings → Display — ready-made look: stronger colour</comment>
+  </data>
+  <data name="DisplayPresetCinema" xml:space="preserve">
+    <value>Cinema</value>
+    <comment>Settings → Display — ready-made look: darker, warm, softer colour</comment>
+  </data>
+  <data name="DisplayRestoreDefault" xml:space="preserve">
+    <value>Restore default</value>
+    <comment>Settings → Display — action: back to the default picture</comment>
+  </data>
+  <data name="DisplayRestoreDefaultDescription" xml:space="preserve">
+    <value>Goes back to the screen as it is, without changing your profiles.</value>
+    <comment>Settings → Display — the restore default action</comment>
+  </data>
 </root>

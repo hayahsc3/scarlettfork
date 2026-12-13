@@ -185,6 +185,7 @@ namespace Scarlett.Services
                     {
                         QuickResume.OnSystemWake();
                         ExternalControllerSwitch.OnSystemWake();
+                        DisplayColor.OnSystemWake();
                         // The chip may have been powered down while asleep; a few seconds for it to come back first.
                         AllyLighting.Reapply("wake", 3000);
                         return (IntPtr)1;

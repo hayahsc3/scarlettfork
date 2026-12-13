@@ -5,6 +5,10 @@ release tags are `v<version>` (for example `v0.1.0`), which the in-app update ch
 
 ## Unreleased
 
+- **Settings → Display.** Brightness, contrast, saturation and colour temperature for the whole screen, with ready-made looks
+  (AMOLED, Vivid, Cinema) and profiles of your own to add, switch between and delete. Scarlett puts the look over the desktop through Windows' own colour effect, so
+  it works on any GPU and for games Windows composes; a game in exclusive full screen may skip it.
+
 ## 0.2.6 (2026-12-13)
 
 - **Uninstalling an Epic game no longer says it worked when it didn't.** A game installed by Epic's new launcher

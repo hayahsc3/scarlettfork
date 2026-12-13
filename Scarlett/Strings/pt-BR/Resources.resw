@@ -8614,4 +8614,80 @@ Menu · M    Exibir · V</value>
     <value>Mostrar</value>
     <comment>Settings → In game → Arrange tabs — X hint on a hidden tab (Hide on a shown one)</comment>
   </data>
+  <data name="DisplayOriginal" xml:space="preserve">
+    <value>Padrão</value>
+    <comment>Settings → Display — the screen as it is, without a saved look</comment>
+  </data>
+  <data name="DisplayProfiles" xml:space="preserve">
+    <value>Perfis</value>
+    <comment>Settings → Display — section heading</comment>
+  </data>
+  <data name="DisplayProfileDescription" xml:space="preserve">
+    <value>A aparência em uso em toda a tela.</value>
+    <comment>Settings → Display — the profile row</comment>
+  </data>
+  <data name="DisplayAdjust" xml:space="preserve">
+    <value>Ajustar</value>
+    <comment>Settings → Display — section heading of the sliders</comment>
+  </data>
+  <data name="Contrast" xml:space="preserve">
+    <value>Contraste</value>
+    <comment>Settings → Display — slider</comment>
+  </data>
+  <data name="Saturation" xml:space="preserve">
+    <value>Saturação</value>
+    <comment>Settings → Display — slider</comment>
+  </data>
+  <data name="ColorTemperature" xml:space="preserve">
+    <value>Temperatura de cor</value>
+    <comment>Settings → Display — slider (cooler to warmer)</comment>
+  </data>
+  <data name="DisplayManage" xml:space="preserve">
+    <value>Gerenciar</value>
+    <comment>Settings → Display — section heading</comment>
+  </data>
+  <data name="NewDisplayProfile" xml:space="preserve">
+    <value>Novo perfil</value>
+    <comment>Settings → Display — action</comment>
+  </data>
+  <data name="NewDisplayProfileDescription" xml:space="preserve">
+    <value>Salva a aparência atual como um novo perfil.</value>
+    <comment>Settings → Display — the new profile action</comment>
+  </data>
+  <data name="DeleteDisplayProfile" xml:space="preserve">
+    <value>Excluir perfil</value>
+    <comment>Settings → Display — action</comment>
+  </data>
+  <data name="DeleteDisplayProfileDescription0" xml:space="preserve">
+    <value>Remove {0} e volta à imagem original.</value>
+    <comment>Settings → Display — the delete action ({0} the profile's name)</comment>
+  </data>
+  <data name="DisplayProfile0" xml:space="preserve">
+    <value>Perfil {0}</value>
+    <comment>Settings → Display — a new profile's name ({0} a number)</comment>
+  </data>
+  <data name="DisplayHowItWorks" xml:space="preserve">
+    <value>O Scarlett aplica isto sobre toda a tela enquanto está aberto. Jogos em tela cheia exclusiva podem ignorar.</value>
+    <comment>Settings → Display — how it works</comment>
+  </data>
+  <data name="DisplayPresetAmoled" xml:space="preserve">
+    <value>AMOLED</value>
+    <comment>Settings → Display — ready-made look: deep blacks, punchy colour</comment>
+  </data>
+  <data name="DisplayPresetVivid" xml:space="preserve">
+    <value>Vívido</value>
+    <comment>Settings → Display — ready-made look: stronger colour</comment>
+  </data>
+  <data name="DisplayPresetCinema" xml:space="preserve">
+    <value>Cinema</value>
+    <comment>Settings → Display — ready-made look: darker, warm, softer colour</comment>
+  </data>
+  <data name="DisplayRestoreDefault" xml:space="preserve">
+    <value>Restaurar padrão</value>
+    <comment>Settings → Display — action: back to the default picture</comment>
+  </data>
+  <data name="DisplayRestoreDefaultDescription" xml:space="preserve">
+    <value>Volta à tela como ela é, sem alterar os seus perfis.</value>
+    <comment>Settings → Display — the restore default action</comment>
+  </data>
 </root>

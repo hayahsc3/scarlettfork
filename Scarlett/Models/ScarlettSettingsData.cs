@@ -173,6 +173,9 @@ namespace Scarlett.Models
         /// saved before it existed read as on.
         /// </summary>
         public bool BuiltInControlsOffForOtherController { get; set; } = true;
+        /// <summary>The screen looks the player saved (Settings → Display) and the one in use; empty: the original picture.</summary>
+        public List<DisplayProfile> DisplayProfiles { get; set; } = new();
+        public string DisplayProfileInUse { get; set; } = "";
         /// <summary>Gyro aiming (see <see cref="GyroSettings"/>): the default, off until turned on, and games with their own.</summary>
         public GyroSettings DefaultGyro { get; set; } = new();
         public Dictionary<string, GyroSettings> GameGyro { get; set; } = new();
