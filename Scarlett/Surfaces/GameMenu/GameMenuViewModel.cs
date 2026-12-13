@@ -846,8 +846,6 @@ namespace Scarlett.Surfaces
             Tile(GameMenuViewModel.RefreshRateTile, TileCategory.Display, 1000, c => c.Card),
             // The card's board only, when added: each a settings row of the full menu's Performance or System tab, where
             // the device has it.
-            // Settings → Display's looks (Default, AMOLED, Vivid, Cinema, the player's own): A tries the next, to compare in the game.
-            Tile(GameMenuViewModel.DisplayLookTile, TileCategory.Display, 1050, c => c.Card && !c.Device.LivingRoom),
             Tile(GameMenuViewModel.ResolutionTile, TileCategory.Display, 1100, c => c.Card),
             Tile(GameMenuViewModel.RsrSharpnessTile, TileCategory.Graphics, 1200, c => c.Card && c.Device.Rsr && !c.Device.LivingRoom, slider: true),
             Tile(GameMenuViewModel.PowerDrawTile, TileCategory.Performance, 1300, c => c.Card && c.Device.Power),
@@ -863,6 +861,8 @@ namespace Scarlett.Surfaces
             Tile(GameMenuViewModel.WindowsSettingsTile, TileCategory.Connections, 2100, c => c.Card),
             // On the card only, while another controller is connected and the device has built-in controls to switch.
             Tile(GameMenuViewModel.BuiltInControlsTile, TileCategory.System, 2200, c => c.Card && c.Device.OtherController),
+            // Settings → Display's looks (Default, AMOLED, Vivid, Cinema, the player's own): A tries the next, to compare in the game.
+            Tile(GameMenuViewModel.DisplayLookTile, TileCategory.Display, 2300, c => c.Card && !c.Device.LivingRoom),
         };
 
         private static GameMenuEntry<GameMenuTile, GameMenuTileContext> Tile(string id, TileCategory category, int order, Func<GameMenuTileContext, bool>? visible = null,

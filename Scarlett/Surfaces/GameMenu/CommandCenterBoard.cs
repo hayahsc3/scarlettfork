@@ -61,7 +61,6 @@ namespace Scarlett.Surfaces
             new(GameMenuViewModel.OverlayTile, TileSize.Normal),
             new(GameMenuViewModel.FrameLimitTile, TileSize.Normal),
             new(GameMenuViewModel.RefreshRateTile, TileSize.Normal),
-            new(GameMenuViewModel.DisplayLookTile, TileSize.Normal),
             new(GameMenuViewModel.RsrTile, TileSize.Normal),
             new(GameMenuViewModel.Fsr4Tile, TileSize.Normal),
             new(GameMenuViewModel.FrameGenTile, TileSize.Normal),
@@ -69,6 +68,7 @@ namespace Scarlett.Surfaces
             new(GameMenuViewModel.WifiTile, TileSize.Normal),
             new(GameMenuViewModel.BluetoothTile, TileSize.Normal),
             new(GameMenuViewModel.DesktopControlsTile, TileSize.Normal),
+            new(GameMenuViewModel.DisplayLookTile, TileSize.Normal),
         };
 
         /// <summary>The catalogue's tile with this ID, or null (a tile a later version removed).</summary>

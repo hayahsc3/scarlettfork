@@ -24,7 +24,7 @@ namespace Scarlett.Tests
         public void TheDefaultBoardHasEachSettingOnceWithPowerWide()
         {
             var board = CommandCenterBoard.Default;
-            Assert.Equal(new[] { "power", "bright", "vol", "ov", "fps", "hz", "look", "rsr", "fsr4", "afmf", "lossless", "wifi", "bt", "desk" }, Ids(board));
+            Assert.Equal(new[] { "power", "bright", "vol", "ov", "fps", "hz", "rsr", "fsr4", "afmf", "lossless", "wifi", "bt", "desk", "look" }, Ids(board));
             Assert.Equal(board.Count, board.Select(t => t.Id).Distinct().Count());
             // Power and Lossless Scaling wide, each a row of its own; the rest one column each.
             Assert.Equal(new[] { "power", "lossless" }, Ids(board.Where(t => t.Wide)));
@@ -44,7 +44,7 @@ namespace Scarlett.Tests
             Assert.Equal(TileSize.Wide, CommandCenterBoard.Find("lossless")!.Size);
             Assert.Null(CommandCenterBoard.Find("gone"));
             // The new tiles come after the old ones, a hundred apart, and never show on the full menu's Game tab.
-            Assert.Equal(new[] { 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200 }, GameMenuEntries.Tiles.Skip(11).Select(e => e.Order));
+            Assert.Equal(new[] { 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300 }, GameMenuEntries.Tiles.Skip(11).Select(e => e.Order));
             Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf" }, GameMenuViewModel.TilesFor(Ally, GameMenuViewModel.OverGameContext));
         }
 
@@ -118,7 +118,8 @@ namespace Scarlett.Tests
             // board (Game preset is the switch above it).
             var standard = CommandCenterBoard.Layout(CommandCenterBoard.Default);
             Assert.Equal(8, CommandCenterBoard.Rows(standard));
-            Assert.Equal(("desk", 7, 0), (standard[^1].Tile.Id, standard[^1].Row, standard[^1].Column));
+            Assert.Equal(("look", 7, 1), (standard[^1].Tile.Id, standard[^1].Row, standard[^1].Column));
+            Assert.Equal(("desk", 7, 0), standard.Where(c => c.Tile.Id == "desk").Select(c => (c.Tile.Id, c.Row, c.Column)).Single());
             Assert.Equal((5, 0, 2), standard.Where(c => c.Tile.Id == "lossless").Select(c => (c.Row, c.Column, c.Span)).Single());
             Assert.Equal(new[] { ("wifi", 6, 0), ("bt", 6, 1) }, standard.Where(c => c.Row == 6).Select(c => (c.Tile.Id, c.Row, c.Column)));
             Assert.DoesNotContain(standard.SkipLast(1), c => c.Span == 1 && !standard.Any(o => o != c && o.Row == c.Row));
@@ -273,7 +274,7 @@ namespace Scarlett.Tests
             Assert.Equal(new[]
             {
                 "Performance: power fps draw boost fan",
-                "Display: bright hz res",
+                "Display: bright hz res look",
                 "Graphics: rsr fsr4 afmf sharp",
                 "Overlay: ov ovpos",
                 "Connections: wifi bt plane winset",
