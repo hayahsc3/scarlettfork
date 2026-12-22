@@ -1,0 +1,45 @@
+# A test installer of any branch: dist\ScarlettSetup-<version>-x64.exe, signed with a throwaway self-signed CN=ScarlettDev
+# certificate made on the runner (not the release one), kept as a workflow artifact for 14 days. Run it by hand from the
+# Actions tab, or it runs on every push to a branch named test-*. It is for trying a branch on a device, not for releasing.
+# The installer shares Scarlett's package identity: an installed release has to be uninstalled first, and the release
+# can't update over this build (different certificate).
+name: Test installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['test-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    # windows-2022 still ships Visual Studio's UWP workload, which the widget (.NET Native) needs.
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build the installer
+        shell: powershell
+        run: |
+          # package.ps1 refuses to make a certificate under CI (releases import theirs); a test build makes its own.
+          Remove-Item Env:CI -ErrorAction SilentlyContinue
+          powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScarlettSetup-test-${{ github.run_number }}
+          path: dist/ScarlettSetup-*-x64.exe
+          retention-days: 14
+          if-no-files-found: error
