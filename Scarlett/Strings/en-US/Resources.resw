@@ -10818,4 +10818,16 @@
     <value>High</value>
     <comment>SystemSettingsRows.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Apps page</value>
+    <comment>AppsSurface.cs</comment>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+    <comment>AppsSurface.cs</comment>
+  </data>
+  <data name="YouTubeExitHint" xml:space="preserve">
+    <value>View to exit</value>
+    <comment>AppsSurface.cs</comment>
+  </data>
 </root>

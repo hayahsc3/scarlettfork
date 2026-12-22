@@ -10046,4 +10046,16 @@ Menu · M    Exibir · V</value>
     <value>Alto</value>
     <comment>SystemSettingsRows.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Página de apps</value>
+    <comment>AppsSurface.cs</comment>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+    <comment>AppsSurface.cs</comment>
+  </data>
+  <data name="YouTubeExitHint" xml:space="preserve">
+    <value>View para sair</value>
+    <comment>AppsSurface.cs</comment>
+  </data>
 </root>

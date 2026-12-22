@@ -396,7 +396,7 @@ namespace Scarlett.Layout
         private static PropertySpec Ws(string name, params string[] words) => new(name, PropertyKind.Words, words);
 
         /// <summary>The built-in tabs' IDs, which a tabStrip's <c>order</c> may name (Surfaces/ShellTabs.cs).</summary>
-        public static readonly string[] TabIds = { "home", "library", "game-pass", "store", "friends" };
+        public static readonly string[] TabIds = { "home", "library", "apps", "game-pass", "store", "friends" };
 
         /// <summary>The buttons a focusable node can bind: A, and optionally X, Y and ≡.</summary>
         private static readonly PropertySpec[] Buttons =

@@ -45,6 +45,8 @@ namespace Scarlett.Pages
 
         /// <summary>The Store tab, which ≡ Options asks for its focused game.</summary>
         private readonly StoreSurface _storeSurface;
+        private YouTubeSurface? _youTube;
+        private AppsSurface? _appsSurface;
 
         /// <summary>The game page, over the tabs; ≡ Options, the launch code and the shell's refreshes reach it here.</summary>
         private readonly GamePageSurface _gamePage;
@@ -133,6 +135,9 @@ namespace Scarlett.Pages
             AddTab(_homeSurface, L10n.Get("Home"), "\uE80F", 0);                                      // Home
             AddTab(_librarySurface, L10n.Get("Library"), "\uE8F1", 100);                              // Library
             // The service's name as the icon, not translated: its own mark (the Xbox sphere) is Microsoft's.
+            _youTube = new YouTubeSurface(this, YouTubeViewer);
+            _appsSurface = new AppsSurface(this, AppsView, () => _youTube.Open());
+            AddTab(_appsSurface, L10n.Get("Apps"), "\uE71D", 150, d => !d.HideApps);                  // All apps
             AddTab(_gamePassSurface, L10n.Get("GamePass"), "\uE7FC", 200, d => !d.HideGamePass, words: "GAME\nPASS");
             AddTab(_storeSurface, L10n.Get("Store"), "\uE719", 300, d => !d.HideStore);               // Shop
             AddTab(new FriendsSurface(this, _friendsFeed, FriendsView, _layouts), L10n.Get("Friends"), "\uE716", 400, d => !d.HideFriends); // People
@@ -378,6 +383,8 @@ namespace Scarlett.Pages
         Task IShellHost.ResumeSuspendedAsync(Game game) => _resume.ResumeSuspendedAsync(game);
 
         void IShellHost.Rebuild() => Rebuild();
+
+        void IShellHost.OpenYouTube(string? search) => _youTube?.Open(search);
 
         void IShellHost.OpenOverlay(ISurface overlay) => _surfaces.Push(overlay);
 

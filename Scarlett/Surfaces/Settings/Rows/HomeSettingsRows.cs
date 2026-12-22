@@ -53,6 +53,8 @@ namespace Scarlett.Surfaces
                     IsOn = () => !d.HideGamePass, Adjust = _ => { d.HideGamePass = !d.HideGamePass; Saved(nameof(d.HideGamePass)); } },
                 new() { Label = L10n.Get("StorePage"), Glyph = "",
                     IsOn = () => !d.HideStore, Adjust = _ => { d.HideStore = !d.HideStore; Saved(nameof(d.HideStore)); } },
+                new() { Label = L10n.Get("AppsPage"), Glyph = "",
+                    IsOn = () => !d.HideApps, Adjust = _ => { d.HideApps = !d.HideApps; Saved(nameof(d.HideApps)); } },
                 new() { Label = L10n.Get("FriendsPage"), Glyph = "",
                     IsOn = () => !d.HideFriends, Adjust = _ => { d.HideFriends = !d.HideFriends; Saved(nameof(d.HideFriends)); } },
             ];
