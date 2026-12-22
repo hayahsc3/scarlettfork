@@ -10022,4 +10022,28 @@ Menu · M    Exibir · V</value>
     <value>Desativa as animações do Scarlett: o realce e a fileira do Início se movem na hora em vez de deslizar, e o texto que não cabe na linha em foco quebra em várias linhas em vez de rolar. É uma configuração do próprio Scarlett; os Efeitos de animação do Windows não a alteram.</value>
     <comment>AppearanceSettingsRows.cs — under Reduce motion. Animation effects is the switch in Windows Settings → Accessibility → Visual effects</comment>
   </data>
+  <data name="SoundBoost" xml:space="preserve">
+    <value>Reforço de som</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
+  <data name="SoundBoostDescription" xml:space="preserve">
+    <value>Deixa os sons de navegação mais altos que os originais. Aumente se os cliques estiverem baixos.</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
+  <data name="SoundBoostOff" xml:space="preserve">
+    <value>Desligado</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
+  <data name="SoundBoostLow" xml:space="preserve">
+    <value>Baixo</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
+  <data name="SoundBoostMedium" xml:space="preserve">
+    <value>Médio</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
+  <data name="SoundBoostHigh" xml:space="preserve">
+    <value>Alto</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
 </root>

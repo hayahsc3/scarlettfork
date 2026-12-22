@@ -150,6 +150,7 @@ namespace Scarlett
         private static MainWindow CreateWindow()
         {
             ElementSoundPlayer.State = SettingsStore.Data.Sounds ? ElementSoundPlayerState.On : ElementSoundPlayerState.Off;
+            UiSound.Boost = SettingsStore.Data.SoundBoost;
             _window = new MainWindow();
             _ui = _window.DispatcherQueue;
             _window.Activate();

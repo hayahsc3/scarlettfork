@@ -95,6 +95,17 @@ namespace Scarlett.Surfaces
                     Invoke = OpenLanguagePage },
                 new() { Label = L10n.Get("NavigationSounds"), Glyph = "", Detail = L10n.Get("NavigationSoundsDescription"),
                     IsOn = () => d.Sounds, Adjust = _ => { d.Sounds = !d.Sounds; Saved(nameof(d.Sounds)); } },
+                new() { Label = L10n.Get("SoundBoost"), Glyph = "", Detail = L10n.Get("SoundBoostDescription"),
+                    Options = [L10n.Get("SoundBoostOff"), L10n.Get("SoundBoostLow"), L10n.Get("SoundBoostMedium"), L10n.Get("SoundBoostHigh")],
+                    Selected = () => Math.Clamp(d.SoundBoost, 0, UiSoundSynth.MaxLevel),
+                    Choose = i =>
+                    {
+                        d.SoundBoost = i;
+                        UiSound.Boost = i;
+                        Saved(nameof(d.SoundBoost));
+                        // A sample of the level, so it can be judged as it is picked.
+                        UiSound.Play(Microsoft.UI.Xaml.ElementSoundKind.Invoke);
+                    } },
             ];
         }
 
