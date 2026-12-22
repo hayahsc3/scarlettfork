@@ -10830,4 +10830,32 @@
     <value>View to exit</value>
     <comment>AppsSurface.cs</comment>
   </data>
+  <data name="AchievementLocked" xml:space="preserve">
+    <value>Locked</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Progress</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>How to get it</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Search YouTube for a guide</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Search YouTube for a guide in the browser</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>achievement guide</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>hidden achievements guide</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
 </root>

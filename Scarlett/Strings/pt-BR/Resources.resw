@@ -10058,4 +10058,32 @@ Menu · M    Exibir · V</value>
     <value>View para sair</value>
     <comment>AppsSurface.cs</comment>
   </data>
+  <data name="AchievementLocked" xml:space="preserve">
+    <value>Bloqueada</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Progresso</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>Como conseguir</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Procura um guia no YouTube</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Procura um guia no YouTube, no navegador</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>conquista guia</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>conquistas secretas guia</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
 </root>

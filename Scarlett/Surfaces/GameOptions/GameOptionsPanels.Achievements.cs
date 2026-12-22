@@ -33,6 +33,7 @@ namespace Scarlett.Surfaces
                     {
                         Label = a.Name, Detail = a.Description.Length > 0 ? a.Description : null, Glyph = "\uE73E", ImageUrl = a.IconUrl,
                         Value = a.UnlockedAt is DateTimeOffset at ? () => at.LocalDateTime.ToString("d MMM yyyy") : null,
+                        Invoke = () => AchievementDetail.Open(_host, g, a, inApp: true),
                     });
             }
             if (locked.Count > 0)
@@ -45,6 +46,7 @@ namespace Scarlett.Surfaces
                         Detail = a.Hidden ? L10n.Get("RevealedWhenYouUnlockIt") : a.Description.Length > 0 ? a.Description : null,
                         Glyph = "\uE72E", ImageUrl = a.Hidden ? null : a.LockedIconUrl,
                         Value = a.ShowsProgress && !a.Hidden ? () => AchievementProgress(a) : null,
+                        Invoke = () => AchievementDetail.Open(_host, g, a, inApp: true),
                     });
             }
             var p = new PadPanel(PanelSide.Right, L10n.Get("Achievements"), L10n.Format("Text01Of2", g.Name, unlocked.Count, all.Count));
