@@ -1,8 +1,8 @@
 # A test installer of any branch: dist\ScarlettSetup-<version>-x64.exe, signed with a throwaway self-signed CN=ScarlettDev
 # certificate made on the runner (not the release one), kept as a workflow artifact for 14 days. Run it by hand from the
 # Actions tab, or it runs on every push to a branch named test-*. It is for trying a branch on a device, not for releasing.
-# The installer shares Scarlett's package identity: an installed release has to be uninstalled first, and the release
-# can't update over this build (different certificate).
+# The installer shares Scarlett's package identity and is numbered 0.x.y.<run number>, so it updates an installed Scarlett
+# in place (settings kept) and the next release updates over it.
 name: Test installer
 
 on:
@@ -29,6 +29,20 @@ jobs:
           dotnet-version: 9.0.x
 
       - uses: microsoft/setup-msbuild@v2
+
+      # Windows refuses to reinstall the same version over itself (0x80073CFB), so a test build is numbered one step above
+      # the manifest's version: 0.2.8.0 becomes 0.2.8.<run number>. The package identity and publisher are unchanged, so it
+      # updates over an installed Scarlett in place (settings kept), and the next release is higher than every test build.
+      - name: Number the test build
+        shell: pwsh
+        run: |
+          foreach ($f in 'Scarlett\Package.appxmanifest', 'ScarlettWidget\Package.appxmanifest') {
+            $text = Get-Content $f -Raw
+            $new = [regex]::Replace($text, '(<Identity [^>]*Version=")(\d+\.\d+\.\d+)\.\d+(")', "`${1}`$2.${{ github.run_number }}`${3}")
+            if ($new -eq $text) { throw "No version to change in $f" }
+            Set-Content $f $new -NoNewline -Encoding utf8
+          }
+          Select-String -Path Scarlett\Package.appxmanifest -Pattern '<Identity'
 
       - name: Build the installer
         shell: powershell
