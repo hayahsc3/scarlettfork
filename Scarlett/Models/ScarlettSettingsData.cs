@@ -245,8 +245,8 @@ namespace Scarlett.Models
         /// </summary>
         public List<string> ThemeNoticesAnnounced { get; set; } = new();
         public bool Sounds { get; set; } = true;
-        /// <summary>Navigation sound boost: 0 the stock sounds, 1..3 louder synthesized ones (UiSound.Boost).</summary>
-        public int SoundBoost { get; set; }
+        /// <summary>Navigation sound gain in dB, in steps of 2 (0 the sounds as they are; UiSound.GainDb).</summary>
+        public int SoundGainDb { get; set; }
         public int RecentCount { get; set; } = 10;
         public List<string> DisabledSources { get; set; } = new();
         /// <summary>Use the locally downloaded LaunchBox database for game descriptions and artwork.</summary>

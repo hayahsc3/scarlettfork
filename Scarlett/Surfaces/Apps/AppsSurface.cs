@@ -1,96 +1,57 @@
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
+using Scarlett.Controls;
+using Scarlett.Models;
 using Scarlett.Services;
+using Scarlett.Services.Library;
 using Scarlett.Theming;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Scarlett.Surfaces
 {
     /// <summary>
-    /// The Apps tab, between Library and Game Pass (LB / RB reach it like the others): a row of apps Scarlett runs itself,
-    /// each opened over the shell. For now the one app is YouTube (<see cref="YouTubeSurface"/>). Left and right move
-    /// along the row, A opens, Up goes to the header, B goes Home.
+    /// The Apps tab, between Library and Game Pass (LB / RB reach it like the others): the same icon grid as the Library's
+    /// Apps page, with the apps added there, and Scarlett's own apps first (YouTube, see <see cref="YouTubeSurface"/>) and
+    /// "Add an app" last. A opens an app's page like it does in the Library, or YouTube over the shell; B goes Home.
     /// </summary>
     internal sealed class AppsSurface : ISurface
     {
-        /// <summary>One app in the row.</summary>
-        private sealed record AppTile(string Key, string Name, string Glyph, Windows.UI.Color Color, Action Open);
+        /// <summary>The tags of the tiles that aren't an app of the library's.</summary>
+        private const string YouTubeTag = "builtin:youtube", AddTag = "builtin:add";
 
         private readonly IShellHost _host;
         private readonly Grid _view;
-        private readonly List<AppTile> _tiles = new();
-        private readonly List<Border> _frames = new();
-        private int _selected;
+        private readonly CoverGrid _grid = new() { WidensWithScreen = true };
+        private IReadOnlyList<Game>? _shownApps;
 
-        public AppsSurface(IShellHost host, Grid view, Action openYouTube)
+        public AppsSurface(IShellHost host, Grid view)
         {
             _host = host;
             _view = view;
-            // YouTube's red as the tile's colour, with a plain play mark: no logo is drawn.
-            _tiles.Add(new AppTile("youtube", L10n.Get("YouTubeApp"), "\uE768", Windows.UI.Color.FromArgb(0xFF, 0xCC, 0x00, 0x00), openYouTube));
-            Build();
+            _grid.LogName = "apps";
+            _view.Children.Add(_grid);
+            _grid.Activated += item => Open(item.Tag);
         }
 
         public string Id => "apps";
         public FrameworkElement View => _view;
-        public string? FocusId => _tiles.Count > 0 ? _tiles[_selected].Key : null;
+        public string? FocusId => LibraryViewModel.TileKey(_grid.Current?.Tag);
 
-        private void Build()
+        public void Activate()
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 24, 0, 0) };
-            for (int i = 0; i < _tiles.Count; i++)
-            {
-                int index = i;
-                var tile = _tiles[i];
-                var icon = new TextBlock
-                {
-                    Text = tile.Glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 56,
-                    Foreground = Palette.Paint(Colors.White), HorizontalAlignment = HorizontalAlignment.Center,
-                };
-                var badge = new Border
-                {
-                    Width = 120, Height = 84, CornerRadius = new CornerRadius(16), Background = Palette.Paint(tile.Color),
-                    HorizontalAlignment = HorizontalAlignment.Center, Child = icon,
-                };
-                var name = new TextBlock
-                {
-                    Text = tile.Name, FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center,
-                    Foreground = Palette.Paint(Palette.Text),
-                };
-                var frame = new Border
-                {
-                    Width = 220, Height = 180, CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(3),
-                    BorderBrush = Palette.Paint(Colors.Transparent), Background = Palette.Paint(Palette.SurfaceRaised),
-                    Child = new StackPanel { Spacing = 14, VerticalAlignment = VerticalAlignment.Center, Children = { badge, name } },
-                };
-                frame.Tapped += (_, _) => { _selected = index; RefreshFocus(); tile.Open(); };
-                _frames.Add(frame);
-                row.Children.Add(frame);
-            }
-            _view.Children.Add(row);
+            Build();
+            _grid.SetActive(true);
+            RefreshFocus();
         }
 
-        public void Activate() => RefreshFocus();
-        public void Deactivate() { }
+        public void Deactivate() => _grid.SetActive(false, keepArtwork: true);
 
-        public bool HandleInput(PadButton button)
+        public bool HandleInput(PadButton b)
         {
-            switch (button)
-            {
-                case PadButton.Left when _selected > 0: _selected--; break;
-                case PadButton.Right when _selected < _tiles.Count - 1: _selected++; break;
-                case PadButton.Left or PadButton.Right: return true;
-                case PadButton.Up: _host.Leave(button); return true;
-                case PadButton.Down: return true;
-                case PadButton.A: _tiles[_selected].Open(); return true;
-                case PadButton.B: _host.GoHome(); return true;
-                default: return false;
-            }
-            UiSound.Play(ElementSoundKind.Focus);
-            RefreshFocus();
+            if (b == PadButton.B) { _host.GoHome(); return true; }
+            if (!_grid.Handle(b)) _host.Leave(b);
             return true;
         }
 
@@ -100,12 +61,37 @@ namespace Scarlett.Surfaces
             hints.Add(("B", L10n.Get("Home")));
         }
 
-        /// <summary>The ring on the selected app while the cursor is in the tab.</summary>
-        public void RefreshFocus()
+        public void RefreshFocus() => _grid.SetRingVisible(_host.CursorInContent);
+
+        private void Open(object? tag)
         {
-            bool focused = _host.HasFocus(this);
-            for (int i = 0; i < _frames.Count; i++)
-                _frames[i].BorderBrush = Palette.Paint(focused && i == _selected ? Palette.FocusRing : Colors.Transparent);
+            switch (tag)
+            {
+                case YouTubeTag: _host.OpenYouTube(); break;
+                case AddTag: _host.OpenAddProgram(true); break;
+                case Game g: _host.OpenGame(g); break;
+            }
+        }
+
+        /// <summary>The tiles: YouTube, the library's apps that aren't hidden, and Add an app. Only made again when the apps changed.</summary>
+        private void Build()
+        {
+            var apps = LibraryService.Apps.Where(a => !LibraryService.IsHidden(a)).ToList();
+            if (_shownApps != null && _shownApps.SequenceEqual(apps)) return;
+            _shownApps = apps;
+            int pixels = (int)Math.Ceiling(Metrics.CoverGrid.IconSize * 2);
+            var items = new List<CoverItem>
+            {
+                new() { Shape = CoverTileShape.Icon, Title = L10n.Get("YouTubeApp"), Icon = "\uE714", Tag = YouTubeTag, DecodeWidth = pixels },
+            };
+            items.AddRange(apps.Select(g => new CoverItem
+            {
+                Shape = CoverTileShape.Icon, Title = g.Name, Tag = g, Icon = "\uECAA", DecodeWidth = pixels,
+                Artwork = () => LibraryFeed.IconArtAsync(g),
+            }));
+            items.Add(new CoverItem { Shape = CoverTileShape.Icon, Title = L10n.Get("AddAnApp"), Icon = "\uE710", Tag = AddTag, DecodeWidth = pixels });
+            _grid.SetColumns(6, Metrics.CoverGrid.TileMinWidth, Metrics.CoverGrid.IconTileHeight);
+            _grid.SetItems(items, L10n.Get("NoAppsYet"), _grid.Current?.Tag);
         }
     }
 }

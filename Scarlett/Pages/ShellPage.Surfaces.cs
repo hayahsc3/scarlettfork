@@ -136,7 +136,7 @@ namespace Scarlett.Pages
             AddTab(_librarySurface, L10n.Get("Library"), "\uE8F1", 100);                              // Library
             // The service's name as the icon, not translated: its own mark (the Xbox sphere) is Microsoft's.
             _youTube = new YouTubeSurface(this, YouTubeViewer);
-            _appsSurface = new AppsSurface(this, AppsView, () => _youTube.Open());
+            _appsSurface = new AppsSurface(this, AppsView);
             AddTab(_appsSurface, L10n.Get("Apps"), "\uE71D", 150, d => !d.HideApps);                  // All apps
             AddTab(_gamePassSurface, L10n.Get("GamePass"), "\uE7FC", 200, d => !d.HideGamePass, words: "GAME\nPASS");
             AddTab(_storeSurface, L10n.Get("Store"), "\uE719", 300, d => !d.HideStore);               // Shop

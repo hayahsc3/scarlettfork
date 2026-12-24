@@ -747,7 +747,7 @@ namespace Scarlett.Pages
         private void ApplySettings()
         {
             ElementSoundPlayer.State = SettingsStore.Data.Sounds ? ElementSoundPlayerState.On : ElementSoundPlayerState.Off;
-            UiSound.Boost = SettingsStore.Data.SoundBoost;
+            UiSound.GainDb = SettingsStore.Data.SoundGainDb;
             UpdateStatus();
         }
 

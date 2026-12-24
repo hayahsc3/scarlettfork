@@ -95,15 +95,17 @@ namespace Scarlett.Surfaces
                     Invoke = OpenLanguagePage },
                 new() { Label = L10n.Get("NavigationSounds"), Glyph = "", Detail = L10n.Get("NavigationSoundsDescription"),
                     IsOn = () => d.Sounds, Adjust = _ => { d.Sounds = !d.Sounds; Saved(nameof(d.Sounds)); } },
-                new() { Label = L10n.Get("SoundBoost"), Glyph = "", Detail = L10n.Get("SoundBoostDescription"),
-                    Options = [L10n.Get("SoundBoostOff"), L10n.Get("SoundBoostLow"), L10n.Get("SoundBoostMedium"), L10n.Get("SoundBoostHigh")],
-                    Selected = () => Math.Clamp(d.SoundBoost, 0, UiSoundSynth.MaxLevel),
-                    Choose = i =>
+                new() { Label = L10n.Get("SoundGain"), Glyph = "\uE767", Detail = L10n.Get("SoundGainDescription"), Stepper = true,
+                    Value = () => d.SoundGainDb <= 0 ? L10n.Get("SoundGainOff") : L10n.Format("SoundGainValue", d.SoundGainDb),
+                    Fraction = () => Math.Clamp(d.SoundGainDb, 0, UiSoundGain.MaxDb) / (double)UiSoundGain.MaxDb,
+                    Adjust = step =>
                     {
-                        d.SoundBoost = i;
-                        UiSound.Boost = i;
-                        Saved(nameof(d.SoundBoost));
-                        // A sample of the level, so it can be judged as it is picked.
+                        int db = Math.Clamp(d.SoundGainDb + step * UiSoundGain.StepDb, 0, UiSoundGain.MaxDb);
+                        if (db == d.SoundGainDb) return;
+                        d.SoundGainDb = db;
+                        UiSound.GainDb = db;
+                        Saved(nameof(d.SoundGainDb));
+                        // A sample at the new gain, so it can be judged as it is set.
                         UiSound.Play(Microsoft.UI.Xaml.ElementSoundKind.Invoke);
                     } },
             ];

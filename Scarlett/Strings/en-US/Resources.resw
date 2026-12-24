@@ -10794,30 +10794,6 @@
     <value>Turns off Scarlett's animations: the highlight and Home's row move at once instead of gliding, and words that don't fit on a focused row wrap instead of scrolling. This is Scarlett's own setting; Windows' Animation effects doesn't change it.</value>
     <comment>AppearanceSettingsRows.cs — under Reduce motion. Animation effects is the switch in Windows Settings → Accessibility → Visual effects</comment>
   </data>
-  <data name="SoundBoost" xml:space="preserve">
-    <value>Sound boost</value>
-    <comment>SystemSettingsRows.cs</comment>
-  </data>
-  <data name="SoundBoostDescription" xml:space="preserve">
-    <value>Makes the navigation sounds louder than the stock ones. Raise it if the clicks are too quiet.</value>
-    <comment>SystemSettingsRows.cs</comment>
-  </data>
-  <data name="SoundBoostOff" xml:space="preserve">
-    <value>Off</value>
-    <comment>SystemSettingsRows.cs</comment>
-  </data>
-  <data name="SoundBoostLow" xml:space="preserve">
-    <value>Low</value>
-    <comment>SystemSettingsRows.cs</comment>
-  </data>
-  <data name="SoundBoostMedium" xml:space="preserve">
-    <value>Medium</value>
-    <comment>SystemSettingsRows.cs</comment>
-  </data>
-  <data name="SoundBoostHigh" xml:space="preserve">
-    <value>High</value>
-    <comment>SystemSettingsRows.cs</comment>
-  </data>
   <data name="AppsPage" xml:space="preserve">
     <value>Apps page</value>
     <comment>AppsSurface.cs</comment>
@@ -10857,5 +10833,21 @@
   <data name="HiddenAchievementsGuideWords" xml:space="preserve">
     <value>hidden achievements guide</value>
     <comment>AchievementDetail.cs</comment>
+  </data>
+  <data name="SoundGain" xml:space="preserve">
+    <value>Sound gain</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
+  <data name="SoundGainDescription" xml:space="preserve">
+    <value>Makes the interface sounds louder, 2 dB at a time. The sounds stay the same.</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
+  <data name="SoundGainOff" xml:space="preserve">
+    <value>Off</value>
+    <comment>SystemSettingsRows.cs</comment>
+  </data>
+  <data name="SoundGainValue" xml:space="preserve">
+    <value>+{0} dB</value>
+    <comment>SystemSettingsRows.cs</comment>
   </data>
 </root>
