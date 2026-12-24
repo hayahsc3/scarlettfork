@@ -20,6 +20,7 @@ namespace Scarlett.Surfaces
     {
         /// <summary>The tags of the tiles that aren't an app of the library's.</summary>
         private const string YouTubeTag = "builtin:youtube", AddTag = "builtin:add";
+        private const string YouTubeIconUrl = "https://www.google.com/s2/favicons?domain=youtube.com&sz=128";
 
         private readonly IShellHost _host;
         private readonly Grid _view;
@@ -82,7 +83,12 @@ namespace Scarlett.Surfaces
             int pixels = (int)Math.Ceiling(Metrics.CoverGrid.IconSize * 2);
             var items = new List<CoverItem>
             {
-                new() { Shape = CoverTileShape.Icon, Title = L10n.Get("YouTubeApp"), Icon = "\uE714", Tag = YouTubeTag, DecodeWidth = pixels },
+                new()
+                {
+                    Shape = CoverTileShape.Icon, Title = L10n.Get("YouTubeApp"), Icon = "\uE714", Tag = YouTubeTag, DecodeWidth = pixels,
+                    // YouTube's own icon, fetched once and kept (as the stores' icons are); the glyph stands in until it is there or offline.
+                    Artwork = () => ArtworkService.GetUrlAsync(YouTubeIconUrl, "app_youtube_icon"),
+                },
             };
             items.AddRange(apps.Select(g => new CoverItem
             {
