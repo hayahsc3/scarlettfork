@@ -12105,4 +12105,49 @@
     <value>Windows tidak menerima perubahan itu.</value>
     <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Halaman aplikasi</value>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+  </data>
+  <data name="YouTubeExitHint" xml:space="preserve">
+    <value>View untuk keluar</value>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>Terkunci</value>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>Terbuka</value>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Kemajuan</value>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>Cara mendapatkannya</value>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Cari panduan di YouTube</value>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Cari panduan di YouTube di browser</value>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>panduan pencapaian</value>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>panduan pencapaian tersembunyi</value>
+  </data>
+  <data name="SoundGain" xml:space="preserve">
+    <value>Penguatan suara</value>
+  </data>
+  <data name="SoundGainDescription" xml:space="preserve">
+    <value>Membuat suara antarmuka lebih keras, per 2 dB. Suaranya tetap sama.</value>
+  </data>
+  <data name="SoundGainOff" xml:space="preserve">
+    <value>Mati</value>
+  </data>
+  <data name="SoundGainValue" xml:space="preserve">
+    <value>+{0} dB</value>
+  </data>
 </root>

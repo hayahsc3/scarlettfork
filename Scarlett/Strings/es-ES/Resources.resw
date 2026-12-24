@@ -6377,4 +6377,49 @@
     <value>Windows no aceptó el cambio.</value>
     <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Página de apps</value>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+  </data>
+  <data name="YouTubeExitHint" xml:space="preserve">
+    <value>View para salir</value>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>Bloqueado</value>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>Desbloqueado</value>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Progreso</value>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>Cómo conseguirlo</value>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Busca una guía en YouTube</value>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Busca una guía en YouTube en el navegador</value>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>guía de logro</value>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>guía de logros secretos</value>
+  </data>
+  <data name="SoundGain" xml:space="preserve">
+    <value>Ganancia de sonido</value>
+  </data>
+  <data name="SoundGainDescription" xml:space="preserve">
+    <value>Hace más fuertes los sonidos de la interfaz, de 2 en 2 dB. Los sonidos siguen siendo los mismos.</value>
+  </data>
+  <data name="SoundGainOff" xml:space="preserve">
+    <value>Desactivada</value>
+  </data>
+  <data name="SoundGainValue" xml:space="preserve">
+    <value>+{0} dB</value>
+  </data>
 </root>
