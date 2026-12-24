@@ -134,7 +134,11 @@ namespace Scarlett.Surfaces
             host.Lifetime.Defer(search.Release, "the search bar");
 
             railIndicator.TranslationTransition = new Vector3Transition { Duration = Motion.Normal };
-            grid.Activated += item => _model.Run(LibraryViewModel.Open, item.Tag);
+            grid.Activated += item =>
+            {
+                if (item.Tag as string == LibraryViewModel.YouTubeTag) host.OpenYouTube();
+                else _model.Run(LibraryViewModel.Open, item.Tag);
+            };
             search.Placeholder = L10n.Get("SearchLibrary");
             search.QueryChanged += () =>
             {
@@ -897,7 +901,8 @@ namespace Scarlett.Surfaces
             {
                 Shape = CoverTileShape.Icon, Title = cover.Title, Tag = cover.Tag, Opacity = cover.Opacity,
                 Icon = cover.Icon.Length > 0 ? cover.Icon : "\uECAA" /* AppIconDefault */, DecodeWidth = IconPixels,
-                Artwork = game != null ? () => LibraryFeed.IconArtAsync(game) : null,
+                Artwork = game != null ? () => LibraryFeed.IconArtAsync(game)
+                    : tile.Tag as string == LibraryViewModel.YouTubeTag ? () => ArtworkService.GetUrlAsync(AppsSurface.YouTubeIconUrl, "app_youtube_icon") : null,
             };
         }
 
@@ -927,6 +932,7 @@ namespace Scarlett.Surfaces
                     ? () => ArtworkService.StoreArtAsync(owned.CoverUrl, e.MatchName, ArtKind.Cover, $"store_{owned.Source}_{owned.Id}_cover") : null,
             },
             LibraryViewModel.RecentUnlocksTag => new CoverItem { Title = L10n.Get("RecentUnlocks"), Icon = "", Tag = tile.Tag },
+            LibraryViewModel.YouTubeTag => new CoverItem { Title = L10n.Get("YouTubeApp"), Icon = "\uE714", Tag = tile.Tag },
             LibraryViewModel.AddAppTag => new CoverItem { Title = L10n.Get("AddAnApp"), Icon = "", Tag = tile.Tag },
             LibraryViewModel.AddEmulatedTag => new CoverItem { Title = L10n.Get("AddEmulatedGames"), Icon = "", Tag = tile.Tag },
             _ => new CoverItem { Title = L10n.Get("AddAGame"), Icon = "", Tag = tile.Tag },

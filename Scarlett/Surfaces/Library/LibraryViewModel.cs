@@ -90,6 +90,9 @@ namespace Scarlett.Surfaces
         public const string RecentUnlocksTag = "achievements:recent", AddGameTag = "add:game", AddAppTag = "add:app",
             AddEmulatedTag = "add:emulated";
 
+        /// <summary>The Apps page's first tile: Scarlett's own YouTube app (the shell opens it; the model has nothing to run).</summary>
+        public const string YouTubeTag = "app:youtube";
+
         /// <summary>What a tile stands for, kept across rebuilds: a title's key, a game's key (an achievement tile's game), or an extra's tag.</summary>
         public static string? TileKey(object? tag) => tag switch
         {

@@ -20,7 +20,7 @@ namespace Scarlett.Surfaces
     {
         /// <summary>The tags of the tiles that aren't an app of the library's.</summary>
         private const string YouTubeTag = "builtin:youtube", AddTag = "builtin:add";
-        private const string YouTubeIconUrl = "https://www.google.com/s2/favicons?domain=youtube.com&sz=128";
+        internal const string YouTubeIconUrl = "https://www.google.com/s2/favicons?domain=youtube.com&sz=128";
 
         private readonly IShellHost _host;
         private readonly Grid _view;
