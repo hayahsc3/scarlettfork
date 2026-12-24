@@ -17,12 +17,12 @@ namespace Scarlett.Tests
         private static readonly short[] Quiet = { 0, 400, -800, 1200, -1600, 800, 0, -400 };
 
         [Fact]
-        public void Six_decibels_double_a_quiet_sample()
+        public void Six_decibels_double_a_quiet_sample_to_the_ear()
         {
-            Assert.Equal(2.0, UiSoundGain.Factor(6), 2);
+            Assert.Equal(1.9953, UiSoundGain.Factor(6), 3); // 6 dB is a factor of 1.995, "double" to the ear
             var loud = Samples(UiSoundGain.Wav(Quiet, 6));
             for (int i = 0; i < Quiet.Length; i++)
-                Assert.InRange(Math.Abs(loud[i] - Quiet[i] * 2.0), 0, 4); // 16-bit full scale is 32767, not 32768
+                Assert.InRange(Math.Abs(loud[i] - Quiet[i] * UiSoundGain.Factor(6)), 0, 2);
         }
 
         [Fact]
