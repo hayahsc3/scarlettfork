@@ -47,6 +47,20 @@ namespace Scarlett.Services
         public static IReadOnlyList<RadioReading> ToTurnOff(IEnumerable<RadioReading> radios) => radios.Where(r => r.On).ToList();
 
         /// <summary>
+        /// What airplane mode still has off, of what it remembers: a radio seen on since was brought back another way (or
+        /// never went off), so it isn't airplane mode's to bring back. One not there now (a dongle pulled out) stays.
+        /// </summary>
+        public static IReadOnlyList<string> StillOff(IEnumerable<string> remembered, IReadOnlyCollection<RadioReading> radios) =>
+            remembered.Where(key => !radios.Any(r => r.On && r.Key == key)).ToList();
+
+        /// <summary>
+        /// What to remember when airplane mode is turned on: the radios it turns off now, and those an earlier try turned
+        /// off that are still off (one radio refused then, so the player presses again).
+        /// </summary>
+        public static IReadOnlyList<string> ToRemember(IEnumerable<string> remembered, IReadOnlyCollection<RadioReading> radios) =>
+            StillOff(remembered, radios).Concat(ToTurnOff(radios).Select(r => r.Key)).Distinct().ToList();
+
+        /// <summary>
         /// What turning airplane mode off turns on: the radios it turned off that are still there; when it remembers none
         /// (Scarlett has restarted since, or airplane mode was turned on in Windows), every radio, as nothing says which
         /// were on.

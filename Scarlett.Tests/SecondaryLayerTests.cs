@@ -251,6 +251,22 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void AMapMadeAgainWithTheSameKeysReadsTheSame()
+        {
+            static string Of(ushort key, ushort paddle, string? action = null) => SecondaryLayer.Signature(
+                new Dictionary<uint, IReadOnlyList<ushort>> { [4096] = new ushort[] { key }, [8192] = new ushort[] { 0x11, 0x43 } },
+                new Dictionary<GamepadInputId, IReadOnlyList<ushort>> { [GamepadInputId.BackLeft] = new ushort[] { paddle } },
+                new[] { new SecondaryLayer.Chord(GamepadInputId.RB, 512, new ushort[] { 0x70 }, action) });
+
+            // New lists each time, as a settings save makes them: a held sprint key stays down.
+            Assert.Equal(Of(0x10, 0x20), Of(0x10, 0x20));
+            // Any other key, paddle key or action: what is held is let go.
+            Assert.NotEqual(Of(0x10, 0x20), Of(0x11, 0x20));
+            Assert.NotEqual(Of(0x10, 0x20), Of(0x10, 0x21));
+            Assert.NotEqual(Of(0x10, 0x20), Of(0x10, 0x20, HoldShortcuts.TaskView));
+        }
+
+        [Fact]
         public void RoundTripsThroughSourceGeneratedJson()
         {
             var json = JsonSerializer.Serialize(Secondaries(), SecondaryJsonContext.Default.DictionaryGamepadInputIdSecondaryFunction);

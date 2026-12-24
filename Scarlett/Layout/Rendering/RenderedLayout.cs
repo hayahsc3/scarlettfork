@@ -261,6 +261,12 @@ namespace Scarlett.Layout.Rendering
             }
         }
 
+        /// <summary>Whether a list or a drawn carousel has no items (nor a trailing node), so the cursor couldn't be seen on it; false for any other region.</summary>
+        public bool IsEmpty => NoItems != null && NoItems();
+
+        /// <summary>For a list or a drawn carousel: whether its items feed is empty now; null for any other region.</summary>
+        internal Func<bool>? NoItems { get; set; }
+
         /// <summary>A list's or a carousel's buttons whose action takes its picked item; null when none does.</summary>
         internal IReadOnlySet<string>? ItemButtons { get; set; }
 

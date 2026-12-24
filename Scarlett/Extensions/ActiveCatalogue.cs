@@ -26,11 +26,18 @@ namespace Scarlett.Extensions
 
         private static ThemeCatalogue Create()
         {
+            var (folder, transport) = Reach();
+            return new ThemeCatalogue(folder, transport);
+        }
+
+        /// <summary>The folder for what comes from the catalogue, and how it is reached: also the times to beat's (GameTimesService).</summary>
+        internal static (string Folder, ICatalogueTransport Transport) Reach()
+        {
             string local = ApplicationData.Current.LocalFolder.Path;
 #if DEBUG
-            if (DevCatalogueTransport.FromFile(local) is { } dev) return new ThemeCatalogue(Path.Combine(local, "Catalogue-dev"), dev);
+            if (DevCatalogueTransport.FromFile(local) is { } dev) return (Path.Combine(local, "Catalogue-dev"), dev);
 #endif
-            return new ThemeCatalogue(Path.Combine(local, "Catalogue"), new HttpCatalogueTransport());
+            return (Path.Combine(local, "Catalogue"), new HttpCatalogueTransport());
         }
     }
 

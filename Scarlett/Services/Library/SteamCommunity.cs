@@ -10,13 +10,8 @@ using System.Threading.Tasks;
 
 namespace Scarlett.Services.Library
 {
-    internal static class SteamCommunity
+    internal static partial class SteamCommunity
     {
-        internal sealed record Friend(string Id, string Name, string Status, string? Game, string? Avatar = null)
-        {
-            public bool Online => Status != "Offline";
-        }
-
         // Holds the steamcommunity.com sign-in from Scarlett's Steam link, when there is one (see UseSession).
         private static readonly CookieContainer Cookies = new();
         private static readonly HttpClient Http = new(new HttpClientHandler { CookieContainer = Cookies, UseCookies = true }) { Timeout = TimeSpan.FromSeconds(15) };
@@ -34,6 +29,45 @@ namespace Scarlett.Services.Library
             Cookies.Add(new Cookie("Steam_Language", "english", "/", "steamcommunity.com"));
             HasSession = Cookies.GetCookies(new Uri("https://steamcommunity.com/")).Any(c => c.Name == "steamLoginSecure");
             _good = null; // the sign-in may have changed: work the token out again
+        }
+
+        // ── Whether the sign-in still holds ───────────────────────────────
+
+        /// <summary>The linked account's web sign-in, as Steam last answered this run (Settings → Accounts shows it).</summary>
+        public static SteamSignInState SignIn { get; private set; }
+
+        /// <summary>Goes up when the player signs in again: an answer asked for before that is about the old sign-in.</summary>
+        public static int SignInCount { get; private set; }
+
+        /// <summary>Takes in what Steam answered (null: nothing usable). True when the state changed.</summary>
+        public static bool NoteSignIn(bool? signedIn)
+        {
+            var before = SignIn;
+            SignIn = SteamSignInCheck.Next(before, signedIn);
+            if (SignIn == before) return false;
+            DebugLogger.Log($"[Steam] web sign-in: {SignIn}");
+            return true;
+        }
+
+        /// <summary>
+        /// Settles whether the linked account is still signed in: a usable token at hand says so; without one the sign-in
+        /// is renewed (<see cref="RenewSession"/>), which notes Steam's answer. An expired sign-in isn't cleared by a token
+        /// that only looks valid: Steam may have ended it early.
+        /// </summary>
+        public static async Task<SteamSignInState> CheckSignInAsync(string linkedId)
+        {
+            if (SignIn != SteamSignInState.Expired && HasUsableToken(linkedId)) NoteSignIn(true);
+            else await RenewAsync();
+            return SignIn;
+        }
+
+        /// <summary>The player has just signed in again: what was known of the old sign-in no longer counts.</summary>
+        public static void SignedInAgain()
+        {
+            SignInCount++;
+            SignIn = SteamSignInState.Unknown;
+            _good = null;
+            lock (RenewGate) { _renewedAt = long.MinValue; _renewedToken = null; }
         }
 
         private static readonly Regex WebApiToken = new(@"(?:loyalty_)?webapi_token(?:&quot;|"")\s*:\s*(?:&quot;|"")(?<token>[A-Za-z0-9._\-]+)", RegexOptions.Compiled);
@@ -58,16 +92,8 @@ namespace Scarlett.Services.Library
                         : $"[Steam] owned games failed: {result.Detail}");
                     return null;
                 }
-                using var doc = System.Text.Json.JsonDocument.Parse(result.Body!);
-                if (!doc.RootElement.TryGetProperty("response", out var response) || !response.TryGetProperty("games", out var games))
-                {
-                    DebugLogger.Log("[Steam] owned games: the Web API returned no games");
-                    return null;
-                }
-                var list = new List<(string, string)>();
-                foreach (var g in games.EnumerateArray())
-                    if (g.TryGetProperty("appid", out var id) && g.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } n)
-                        list.Add((id.GetInt64().ToString(), n));
+                var list = ParseOwnedGames(result.Body!);
+                if (list == null) DebugLogger.Log("[Steam] owned games: the Web API returned no games");
                 return list;
             }
             catch (Exception ex)
@@ -98,6 +124,9 @@ namespace Scarlett.Services.Library
         private static readonly object RenewGate = new();
         private static Task<string?>? _renewing;
         private static long _renewedAt = long.MinValue;
+
+        /// <summary>The token the last renewal gave, for callers that come just after it (see RenewAsync).</summary>
+        private static string? _renewedToken;
 
         /// <summary>The last token Steam accepted. Reused while it is valid, so a call doesn't work the token out again.</summary>
         private sealed record GoodToken(string UserId, string Token);
@@ -135,13 +164,37 @@ namespace Scarlett.Services.Library
         /// Whether a usable Web API token for this account is at hand without asking Steam or renewing the sign-in: the one
         /// Steam last accepted, or the sign-in cookie's. For checks that run every minute, which mustn't load pages.
         /// </summary>
-        public static bool HasUsableToken(string userId)
+        public static bool HasUsableToken(string userId) => TokenAtHand(userId) != null;
+
+        /// <summary>The token <see cref="HasUsableToken"/> speaks of, or null.</summary>
+        internal static string? TokenAtHand(string userId)
         {
             var now = DateTimeOffset.UtcNow;
-            if (_good is { } good && good.UserId == userId && SteamWebToken.Usable(good.Token, now)) return true;
+            if (_good is { } good && good.UserId == userId && SteamWebToken.Usable(good.Token, now)) return good.Token;
             foreach (Cookie c in Cookies.GetCookies(new Uri("https://steamcommunity.com/")))
-                if (c.Name == "steamLoginSecure" && SteamWebToken.FromCookie(c.Value, userId) is string jwt && SteamWebToken.Usable(jwt, now)) return true;
-            return false;
+                if (c.Name == "steamLoginSecure" && SteamWebToken.FromCookie(c.Value, userId) is string jwt && SteamWebToken.Usable(jwt, now)) return jwt;
+            return null;
+        }
+
+        /// <summary>
+        /// What Steam's chat logs on with, for this account: asked with the sign-in cookies, and once more after renewing the
+        /// sign-in when Steam says nobody is signed in. Null when there is no sign-in to use. Never logged, kept or reused.
+        /// </summary>
+        internal static async Task<SteamLogon?> ChatLogonAsync(string userId, CancellationToken ct)
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                if (attempt > 0) await RenewAsync().WaitAsync(ct);
+                else if (!HasSession) continue;
+                using var response = await Http.GetAsync("https://steamcommunity.com/chat/clientjstoken", ct);
+                int status = (int)response.StatusCode;
+                if (status is 401 or 403 or 429) throw new Scarlett.Surfaces.ChatRefusedException(status == 429 ? Scarlett.Surfaces.ChatStop.TooMuch : Scarlett.Surfaces.ChatStop.Refused, $"Steam chat sign-in: {status}");
+                if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Steam chat sign-in: {status}", null, response.StatusCode);
+                var logon = SteamChatData.ParseLogon(await response.Content.ReadAsStringAsync(ct));
+                DebugLogger.Log($"[Steam] chat sign-in: {(logon == null ? "none given" : logon.SteamId == userId ? "given" : "for another account, not used")}");
+                if (logon != null) return logon.SteamId == userId ? logon : null;
+            }
+            return null;
         }
 
         private static async Task<WebApiResult> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -184,25 +237,26 @@ namespace Scarlett.Services.Library
                 if (RenewSession == null) return Task.FromResult<string?>(null);
                 if (_renewing != null) return _renewing;
                 // A renewal loads pages in a browser: when one has just run, another won't change the answer.
-                if (_renewedAt != long.MinValue && Environment.TickCount64 - _renewedAt < 60_000) return Task.FromResult<string?>(null);
+                if (_renewedAt != long.MinValue && Environment.TickCount64 - _renewedAt < 60_000) return Task.FromResult(_renewedToken);
                 return _renewing = RunRenewalAsync(RenewSession);
             }
         }
 
         private static async Task<string?> RunRenewalAsync(Func<Task<string?>> renew)
         {
+            string? token = null;
             await Task.Yield(); // _renewing is set before this can finish
             try
             {
                 DebugLogger.Log("[Steam] renewing the Steam sign-in in Scarlett's browser");
-                return await renew();
+                return token = await renew();
             }
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Steam] renewing the Steam sign-in failed: {ex.GetType().Name}");
                 return null;
             }
-            finally { lock (RenewGate) { _renewing = null; _renewedAt = Environment.TickCount64; } }
+            finally { lock (RenewGate) { _renewing = null; _renewedAt = Environment.TickCount64; _renewedToken = token; } }
         }
 
         private static string Note(string source, string token)
@@ -290,11 +344,11 @@ namespace Scarlett.Services.Library
             }
             return (game, when);
         }
-        private static readonly Regex Cards = new(@"class=""selectable friend_block_v2 persona (?<status>[^""]*)""[^>]*\bdata-steamid=""(?<id>\d{17})""[^>]*>", RegexOptions.Compiled);
-        private static readonly Regex Name = new(@"class=""friend_block_content""\s*>(?<text>[^<]+)", RegexOptions.Compiled);
-        private static readonly Regex Avatar = new(@"class=""player_avatar[^""]*""\s*>\s*<img src=""(?<text>https://[^""]+)""", RegexOptions.Compiled);
-        private static readonly Regex Game = new(@"class=""friend_game_link""\s*>(?<text>[^<]+)", RegexOptions.Compiled);
 
+        /// <summary>The account last read, for a moment the file can't be: Steam writes it anew at each sign-in.</summary>
+        private static volatile string? _localUser;
+
+        /// <summary>The Steam account last used on this PC; null without one, or when its file has never been readable.</summary>
         public static string? LocalUserId()
         {
             if (GameSources.SteamPath() is not string path) return null;
@@ -302,48 +356,17 @@ namespace Scarlett.Services.Library
             if (!File.Exists(file)) return null;
             try
             {
-                var users = VdfNode.Parse(File.ReadAllText(file)).Child("users");
-                var accounts = users?.Children.Where(pair => pair.Key.Length == 17 && pair.Key.All(char.IsAsciiDigit)).ToArray();
-                if (accounts is { Length: 1 }) return accounts[0].Key;
-                return accounts?.FirstOrDefault(pair => pair.Value.Get("MostRecent") == "1").Key;
+                if (!TryLocalUser(File.ReadAllText(file), out string? user)) return _localUser; // caught half written
+                return _localUser = user;
             }
-            catch (IOException) { return null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return _localUser; }
         }
 
         /// <summary>Reads what the account exposes on its public Steam Community friends page.</summary>
         public static async Task<IReadOnlyList<Friend>?> FriendsAsync(string userId)
         {
             var html = await Http.GetStringAsync($"https://steamcommunity.com/profiles/{userId}/friends/");
-            var cards = Cards.Matches(html);
-            if (cards.Count == 0) return html.Contains("id=\"search_results\"", StringComparison.Ordinal) ? Array.Empty<Friend>() : null;
-            var friends = new List<Friend>();
-            for (int i = 0; i < cards.Count; i++)
-            {
-                var card = cards[i];
-                int start = card.Index + card.Length;
-                int end = i + 1 < cards.Count ? cards[i + 1].Index : html.Length;
-                var details = html[start..end];
-                string? name = Text(Name, details);
-                if (name == null) continue;
-                string? game = Text(Game, details);
-                string status = card.Groups["status"].Value.Trim() switch
-                {
-                    "in-game" => game == null ? "In game" : "Playing " + game,
-                    "online" => "Online",
-                    "offline" => "Offline",
-                    _ => "Status unavailable",
-                };
-                // The page links the 64 px picture; Steam serves the same image at 184 px as _full.
-                string? avatar = Text(Avatar, details)?.Replace("_medium.jpg", "_full.jpg", StringComparison.Ordinal);
-                friends.Add(new Friend(card.Groups["id"].Value, name, status, game, avatar));
-            }
-            return friends;
-        }
-
-        private static string? Text(Regex pattern, string content)
-        {
-            var value = WebUtility.HtmlDecode(pattern.Match(content).Groups["text"].Value).Trim();
-            return value.Length > 0 ? value : null;
+            return ParseFriends(html);
         }
     }
 }

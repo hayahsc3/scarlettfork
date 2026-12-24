@@ -301,6 +301,8 @@ namespace Scarlett.Layout.Rendering
                     {
                         rendered.Axis = RegionSteps.AxisOf(node.Type, node.Orientation);
                         rendered.OwnStep = own?.Step;
+                        if (node.Trailing == null && _binding.Model is { } from && node.Binds.TryGetValue("items", out var feed))
+                            rendered.NoItems = () => LayoutValues.CountOf(from.Read(feed)) == 0;
                         Pick(node, rendered, own?.Pick);
                     }
                     _layout.AddRegion(rendered);

@@ -52,7 +52,7 @@ namespace Scarlett.Tests
 
         private PluginLibrary Library() => new(() => _games, game => game.Name == "Hades" ? 3600 : null, () => _version);
 
-        private PluginRuntime Start(string script, string permissions = Contributions, TimeSpan? uiBudget = null)
+        private PluginRuntime Start(string script, string permissions = Contributions, bool realBudget = false)
         {
             var files = new MemoryPackageFiles(new Dictionary<string, string>
             {
@@ -61,7 +61,7 @@ namespace Scarlett.Tests
             });
             var manifest = PluginManifest.Parse(Encoding.UTF8.GetBytes(PluginPackageTests.Manifest(permissions: permissions)), new List<LayoutProblem>())!;
             var runtime = new PluginRuntime(new PluginLoad(manifest, script, new string('a', 64), files), new PluginStorage(_data),
-                new PluginServices(_bus, new HttpClient(), _sink, Library(), uiBudget));
+                TestSink.Services(_bus, _sink, Library(), realBudget));
             _started.Add(runtime);
             runtime.Start();
             return runtime;
@@ -149,6 +149,33 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void APageOpenedAgainGivesFreshRowsOnlyOnceItWasHidden()
+        {
+            Start("""
+                let opened = 0;
+                scarlett.settings.addPage({
+                  title: 'Timer', rows: () => [{ type: 'value', label: 'Opened', value: String(opened) }],
+                  onShow: () => { opened++; scarlett.log('shown'); }, onHide: () => scarlett.log('hidden'),
+                });
+                """);
+            Assert.True(TestSink.Wait(() => _sink.Pages.Count == 1));
+            var page = new QuickAccessTab(_sink.Pages.Single(), _started.Single());
+            page.Shown(true);
+            Assert.True(TestSink.Wait(() => _sink.PageRowSets.Count == 1));
+
+            // What Settings closing as a whole used to leave out: without the hide, opening it again asks for nothing.
+            page.Shown(true);
+            page.Shown(false);
+            Assert.True(TestSink.Wait(() => _sink.Logs.Contains("hidden")));
+            Assert.Single(_sink.PageRowSets);
+
+            page.Shown(true);
+            Assert.True(TestSink.Wait(() => _sink.PageRowSets.Count == 2));
+            Assert.Equal("2", _sink.PageRowSets.Last()[0].Text);
+            Assert.Equal(new[] { "shown", "hidden", "shown" }, _sink.Logs.ToArray());
+        }
+
+        [Fact]
         public void APageDoesntTakeATabsPlace()
         {
             Start("""
@@ -214,13 +241,13 @@ namespace Scarlett.Tests
         [Fact]
         public void AnOnRunThatNeverEndsIsAStrikeAfterTheUiBudget()
         {
-            var runtime = Start("scarlett.gameActions.add({ id: 'spin', label: 'Spin', onRun: () => { while (true) {} } });");
+            var runtime = Start("scarlett.gameActions.add({ id: 'spin', label: 'Spin', onRun: () => { while (true) {} } });", realBudget: true);
             Assert.True(TestSink.Wait(() => _sink.Actions.Count == 1));
             var started = DateTime.UtcNow;
             runtime.RunAction("spin", Info(_games[0]));
             Assert.True(TestSink.Wait(() => _sink.Problems == 1));
-            Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(3));
-            Assert.Contains("onRun", runtime.Account.LastError);
+            Assert.True(DateTime.UtcNow - started < PluginLimits.BackgroundBudget);
+            Assert.Contains("Took too long in onRun", runtime.Account.LastError);
             Assert.Equal(1, runtime.Account.Count);
         }
 
@@ -397,11 +424,11 @@ namespace Scarlett.Tests
             LibraryCollections.Register(registry, LibraryCollections.Point, () => LibraryCatalog.Build(_games, new List<Game>(), new Dictionary<GameSource, List<StoreItem>>()),
                 Array.Empty<Game>, Array.Empty<Game>, _ => null, key => key);
             var model = new LibraryViewModel(registry, LibraryCollections.Point, () => LibraryCatalog.Build(_games, new List<Game>(), new Dictionary<GameSource, List<StoreItem>>()),
-                Array.Empty<Game>, () => new List<(Game, AchievementGameSummary)>(), () => 0, _ => { }, _ => { }, _ => { }, () => { }, _ => { }, () => { });
+                Array.Empty<Game>, () => new List<(Game, AchievementGameSummary)>(), () => 0, () => 0, _ => { }, _ => { }, _ => { }, () => { }, _ => { }, () => { });
             var list = List("example.plugin", PluginListKind.Collection, "picks", Id(2), "g-ffffffffffffffff", Id(0));
             Assert.True(PluginPoints.AddCollection(registry, list, Resolve, place: 0));
             model.LayOut();
-            Assert.Equal(new[] { "installed", "allGames", "emulated", "achievements", "example.plugin/picks", "apps", "downloads" }, model.Sections);
+            Assert.Equal(new[] { "installed", "allGames", "emulated", "achievements", "example.plugin/picks", "apps", "updates", "downloads" }, model.Sections);
             Assert.False(model.IsBuiltIn("example.plugin/picks"));
             Assert.Equal("picks title", model.Collection("example.plugin/picks")!.Label());
             Assert.Equal(2, model.Count("example.plugin/picks"));
@@ -409,7 +436,7 @@ namespace Scarlett.Tests
             Assert.True(model.Run(LibraryViewModel.SelectSection, model.Sections.ToList().IndexOf("example.plugin/picks")));
             Assert.False(model.HasSort);
             Assert.Equal(new[] { "Hollow Knight", "Hades" }, model.List().Tiles.Select(t => ((Game)t.Tag).Name));
-            Assert.True(model.Run(LibraryViewModel.Search, "hol"));
+            Assert.True(model.Run(LibraryViewModel.Search, "hollow"));
             Assert.Equal(new[] { "Hollow Knight" }, model.List().Tiles.Select(t => ((Game)t.Tag).Name));
 
             registry.RemoveOwner("example.plugin");
@@ -445,9 +472,7 @@ namespace Scarlett.Tests
             _games[1].LastPlayed = DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeSeconds();
             _games[2].LastPlayed = DateTimeOffset.UtcNow.AddDays(-2).ToUnixTimeSeconds();
             string folder = Path.Combine(ThemeSchemaTests.RepoRoot(), "samples", "plugins", "recently-played");
-            // What the sample does, not how fast: a loaded runner can starve the plugin's below-normal thread past the
-            // 250 ms a UI callback has, which would be a strike and skip the refresh this waits for.
-            var runtime = Start(File.ReadAllText(Path.Combine(folder, "main.js")), uiBudget: TimeSpan.FromSeconds(5));
+            var runtime = Start(File.ReadAllText(Path.Combine(folder, "main.js")));
             Assert.True(TestSink.Wait(() => _sink.Pages.Count == 1 && _sink.Actions.Count == 1 && _sink.ListSets.Count == 2));
             var shelf = _sink.ListSets.First(l => l.Kind == PluginListKind.Shelf);
             Assert.Equal(new[] { Id(1), Id(2) }, shelf.Ids); // played last first; Hades was never played

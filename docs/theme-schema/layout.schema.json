@@ -865,6 +865,13 @@
               "showFocusTitle": {
                 "type": "boolean"
               },
+              "quickResumeLabels": {
+                "enum": [
+                  "top",
+                  "bottom",
+                  "hidden"
+                ]
+              },
               "spacing": {
                 "$ref": "#/definitions/number"
               },
@@ -920,6 +927,7 @@
                 "tileAlign",
                 "focusAnchor",
                 "showFocusTitle",
+                "quickResumeLabels",
                 "spacing",
                 "previous",
                 "next",
@@ -1564,6 +1572,14 @@
             "properties": {
               "name": {
                 "$ref": "#/definitions/part"
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "showLabel": {
+                "type": "boolean"
               }
             },
             "propertyNames": {
@@ -1591,7 +1607,9 @@
                 "right",
                 "back",
                 "focus",
-                "name"
+                "name",
+                "limit",
+                "showLabel"
               ]
             }
           }
@@ -1913,6 +1931,9 @@
         "home.quick-resume.open",
         "home.quick-resume.close",
         "home.quick-resume.suspend",
+        "home.media.previous",
+        "home.media.next",
+        "home.media.open",
         "library.section.previous",
         "library.section.next",
         "library.section.select",
@@ -1931,12 +1952,14 @@
         "friends.select",
         "friends.play",
         "friends.profile",
+        "friends.chat",
         "friends.filter.previous",
         "friends.filter.next",
         "friends.filter.set",
         "gamepage.primary",
         "gamepage.options",
         "gamepage.store",
+        "gamepage.update",
         "gamepage.download.pause",
         "gamepage.download.cancel",
         "gamepage.activate",
@@ -1954,6 +1977,7 @@
         "launch.prompt.answer",
         "launch.window.show",
         "launch.window.back",
+        "launch.mouse-controls",
         "settings.category.previous",
         "settings.category.next",
         "settings.category.select",
@@ -1976,7 +2000,6 @@
         "livingroom.quick-settings.open",
         "livingroom.running-games.open",
         "livingroom.running-game.open",
-        "livingroom.audio-output",
         "livingroom.launcher-display",
         "livingroom.wifi",
         "livingroom.bluetooth",
@@ -2004,6 +2027,9 @@
         "On home.",
         "On home.",
         "On home.",
+        "On home.",
+        "On home.",
+        "On home.",
         "On library.",
         "On library.",
         "On library.",
@@ -2025,6 +2051,7 @@
         "On friends.",
         "On friends.",
         "On friends.",
+        "On friends.",
         "On game-page, media-viewer.",
         "On game-page, media-viewer.",
         "On game-page, media-viewer.",
@@ -2039,6 +2066,8 @@
         "On game-page, media-viewer.",
         "On game-page, media-viewer.",
         "On game-page, media-viewer.",
+        "On game-page, media-viewer.",
+        "On launch.",
         "On launch.",
         "On launch.",
         "On launch.",
@@ -2064,7 +2093,6 @@
         "On game-menu, quick-access.",
         "On game-menu, quick-access.",
         "On game-menu, quick-access.",
-        "On livingroom.",
         "On livingroom.",
         "On livingroom.",
         "On livingroom.",
@@ -2098,6 +2126,7 @@
         "home.hero.friends",
         "home.hero.buttons",
         "home.hero.stats",
+        "home.hero.media",
         "home.quickResume.strip",
         "home.jumpLabel",
         "home.empty",
@@ -2111,6 +2140,7 @@
         "gamepass.loading",
         "store.title",
         "store.status",
+        "friends.title",
         "friends.filters",
         "friends.list",
         "friends.spotlight",
@@ -2120,6 +2150,7 @@
         "gamepage.buttons",
         "gamepage.download",
         "gamepage.launch",
+        "gamepage.times",
         "gamepage.performance",
         "gamepage.media",
         "gamepage.description",
@@ -2158,6 +2189,7 @@
         "On home.",
         "On home.",
         "On home.",
+        "On home.",
         "On library.",
         "On library.",
         "On library.",
@@ -2171,6 +2203,8 @@
         "On friends.",
         "On friends.",
         "On friends.",
+        "On friends.",
+        "On game-page.",
         "On game-page.",
         "On game-page.",
         "On game-page.",
@@ -2323,6 +2357,8 @@
             "gameMenu.quickPowerTileHeight",
             "gameMenu.quickSliderKnobSize",
             "gameMenu.quickSliderBarHeight",
+            "gameMenu.levelColumnWidth",
+            "gameMenu.levelTrackWidth",
             "achievementPopup.edge",
             "achievementPopup.side",
             "keyPicker.keySize",

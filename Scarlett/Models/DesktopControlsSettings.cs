@@ -11,8 +11,14 @@ namespace Scarlett.Models
     /// </summary>
     public sealed class DesktopControlsSettings
     {
-        /// <summary>On: desktop controls switch themselves on outside games. Off: they never run.</summary>
+        /// <summary>On: desktop controls can run. Off: they never do (until the toggle turns them on, which switches this on too).</summary>
         public bool Enabled { get; set; } = true;
+        /// <summary>
+        /// On: desktop controls switch themselves on on the desktop and in apps that don't take the controller. Off: they
+        /// run only once the player turns them on with the toggle, until it turns them off again. Games turned on in
+        /// <see cref="OnGames"/> keep them either way.
+        /// </summary>
+        public bool SwitchAutomatically { get; set; } = true;
         /// <summary>Pointer speed in percent (one of Services.DesktopMap.SpeedSteps; 50 is the middle).</summary>
         public int PointerSpeed { get; set; } = 50;
         /// <summary>Scroll speed in percent (one of Services.DesktopMap.SpeedSteps).</summary>
@@ -49,7 +55,7 @@ namespace Scarlett.Models
 
         public DesktopControlsSettings Copy() => new()
         {
-            Enabled = Enabled, PointerSpeed = PointerSpeed, ScrollSpeed = ScrollSpeed, LeftStick = LeftStick, RightStick = RightStick,
+            Enabled = Enabled, SwitchAutomatically = SwitchAutomatically, PointerSpeed = PointerSpeed, ScrollSpeed = ScrollSpeed, LeftStick = LeftStick, RightStick = RightStick,
             Map = Copy(Map), OffApps = new List<string>(OffApps ?? new()), OnApps = new List<string>(OnApps ?? new()),
             OnGames = new List<string>(OnGames ?? new()), IntroShown = IntroShown,
             AimAssistStrength = AimAssistStrength, AimAssist = AimAssist, AimAssistOutline = AimAssistOutline,

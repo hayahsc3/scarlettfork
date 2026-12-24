@@ -34,7 +34,7 @@ namespace Scarlett.Services.Power
     /// <summary>
     /// What one tick does with the limit it wants. <see cref="Write"/>: the backend is called (or, for a limit of 0,
     /// power is given back). <see cref="Changed"/>: it differs from what is applied (the watts, the power source, the
-    /// level, or whether a way of control chose it); false is the periodic re-write of the same limit.
+    /// level, the slow or fast limit, or whether a way of control chose it); false is the periodic re-write of the same limit.
     /// <see cref="Move"/>: a way of control moved its own limit, nothing else changed. <see cref="Entering"/>: the first
     /// write of a way, or its first on another power source, which goes the backend's full way once.
     /// </summary>
@@ -48,15 +48,25 @@ namespace Scarlett.Services.Power
         /// way (applied by one, now not) is a change even at the same watts, so the profile's limit goes the full way
         /// (the plan, the fan mode). A move inside a way is written at once: the way itself asks for the next one only
         /// after the last was confirmed and has settled (PowerService.DynamicLimitStands). The same limit is written
-        /// again every <paramref name="enforce"/>.
+        /// again every <paramref name="enforce"/>. <paramref name="sameLimits"/>: the slow and fast limits stay as they are
+        /// too; they can change at the same watts (Stop boosting), and that is written at once.
         /// </summary>
-        internal static ApplyStep Decide(int target, bool sameSource, bool sameLevel, bool dynamic, int applied, bool appliedDynamic,
+        internal static ApplyStep Decide(int target, bool sameSource, bool sameLevel, bool sameLimits, bool dynamic, int applied, bool appliedDynamic,
             TimeSpan sinceApply, TimeSpan enforce)
         {
-            bool changed = target != applied || !sameSource || !sameLevel || dynamic != appliedDynamic;
+            bool changed = target != applied || !sameSource || !sameLevel || !sameLimits || dynamic != appliedDynamic;
             bool move = changed && dynamic && appliedDynamic && sameSource;
             if (!changed && (target <= 0 || sinceApply < enforce)) return default;
             return new ApplyStep(true, changed, move, dynamic && (!appliedDynamic || !sameSource));
         }
+
+        /// <summary>
+        /// Whether power is given back to the firmware or the maker's software: no limit is wanted ("Not set"), and one
+        /// Scarlett wrote is still there (<paramref name="limitGiven"/>). Not judged by the applied watts, which are
+        /// forgotten whenever everything is to be applied again: choosing "Not set" does that too, and left the old limit
+        /// in force. False when Scarlett has written no limit, so a start without one touches nothing, and once it was
+        /// given back.
+        /// </summary>
+        internal static bool GivesBack(int target, bool limitGiven) => target <= 0 && limitGiven;
     }
 }

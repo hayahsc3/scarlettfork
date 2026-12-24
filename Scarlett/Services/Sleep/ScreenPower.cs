@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 
 namespace Scarlett.Services.Sleep
@@ -15,29 +14,15 @@ namespace Scarlett.Services.Sleep
     {
         private const string FileName = "sleep-brightness";
 
-        public static void TurnOff()
-        {
-            if (File.Exists(StateFile)) return; // already off: keep the original brightness
-            if (ScreenBrightness.Get() is not int brightness) { DebugLogger.Log("[Sleep] brightness unknown; screen left on"); return; }
-            try { File.WriteAllText(StateFile, brightness.ToString()); }
-            catch (Exception ex) { DebugLogger.Log($"[Sleep] brightness not saved, screen left on: {ex.Message}"); return; }
-            ScreenBrightness.Set(0);
-            DebugLogger.Log($"[Sleep] screen off (brightness {brightness}% → 0)");
-        }
+        private static readonly DimmedScreen Screen = new(() => StateFile, ScreenBrightness.Get, ScreenBrightness.Set);
+
+        /// <summary>The screen is "off" for download mode (or was when Scarlett ended): its brightness 0 is not the player's.</summary>
+        public static bool IsOff => Screen.IsOff;
+
+        public static void TurnOff() => Screen.TurnOff();
 
         /// <summary>Undo <see cref="TurnOff"/>, from this run or one that crashed. Does nothing if the screen wasn't turned off.</summary>
-        public static void TurnOn()
-        {
-            try
-            {
-                if (!File.Exists(StateFile)) return;
-                bool known = int.TryParse(File.ReadAllText(StateFile).Trim(), out int brightness);
-                if (known) ScreenBrightness.Set(Math.Clamp(brightness, 0, 100));
-                File.Delete(StateFile);
-                DebugLogger.Log($"[Sleep] screen on (brightness {(known ? brightness + "%" : "unknown")})");
-            }
-            catch (Exception ex) { DebugLogger.Log($"[Sleep] screen not turned back on: {ex.Message}"); }
-        }
+        public static void TurnOn() => Screen.TurnOn();
 
         private static string StateFile => Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, FileName);
     }

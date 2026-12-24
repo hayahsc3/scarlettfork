@@ -63,18 +63,21 @@ namespace Scarlett.Tests
             Assert.Equal(PlanPlacement.None, root.Placement);
             Assert.Null(root.Padding);
             Assert.Null(root.When);
-            Assert.Equal(8, root.Children.Count);
+            Assert.Equal(9, root.Children.Count);
 
             Assert.Equal(PlanPlacement.None, Child(root, 0, "part", GamePageLayout.Art).Placement);
             Assert.Equal(TopLeft(56, 26), Child(root, 1, "part", GamePageLayout.Back).Placement);
             Assert.Equal(TopLeft(72, 100, 680), Child(root, 2, "part", GamePageLayout.Title).Placement);
             Assert.Equal(TopLeft(72, 352), Child(root, 3, "part", GamePageLayout.Buttons).Placement);
             Assert.Equal(TopLeft(72, 340, 580), Child(root, 4, "part", GamePageLayout.Download).Placement);
+            // The times to beat came later: at the page's right edge, their foot (86 high) level with the buttons' (54 high).
+            Assert.Equal(new PlanPlacement { AlignX = PlanAlignX.Right, AlignY = PlanAlignY.Top, Margin = new PlanThickness(0, 320, 56, 0), Width = 440 },
+                Child(root, 5, "part", GamePageLayout.Times).Placement);
             Assert.Equal(new PlanPlacement { AlignX = PlanAlignX.Left, AlignY = PlanAlignY.Bottom, Margin = new PlanThickness(72, 0, 72, 76), Width = 660 },
-                Child(root, 5, "part", GamePageLayout.Launch).Placement);
+                Child(root, 6, "part", GamePageLayout.Launch).Placement);
 
             // At the bottom, 72 in, 56 from the right and the bottom: the Performance strip over the old GpDetails grid, 14 apart.
-            var bottom = Child(root, 6, "stack");
+            var bottom = Child(root, 7, "stack");
             Assert.Equal(new PlanPlacement { AlignY = PlanAlignY.Bottom, Margin = new PlanThickness(72, 0, 56, 56) }, bottom.Placement);
             Assert.Equal(14.0, bottom.Spacing);
             Assert.Null(bottom.Orientation);
@@ -91,7 +94,7 @@ namespace Scarlett.Tests
             Assert.Equal(new PlanPlacement { Column = 1, AlignY = PlanAlignY.Bottom }, Child(details, 1, "part", GamePageLayout.Media).Placement);
 
             Assert.Equal(new PlanPlacement { AlignX = PlanAlignX.Right, AlignY = PlanAlignY.Bottom, Margin = new PlanThickness(0, 0, 56, 16) },
-                Child(root, 7, GamePageLayout.Hints).Placement);
+                Child(root, 8, GamePageLayout.Hints).Placement);
 
             // Nothing else sets a stack's values, a padding or a "when": the parts keep their own spacings in the XAML.
             Assert.All(root.DescendantsAndSelf().Where(n => n != bottom),
@@ -245,6 +248,22 @@ namespace Scarlett.Tests
                 """{ "type": "part", "name": "gamepage.art" },{ "type": "part", "name": "gamepage.performance", "id": "tiles" },""", StringComparison.Ordinal));
             Assert.Null(renamed.Plan);
             Assert.Contains(renamed.Problems, p => p.IsError && p.Message.Contains("\"performance\"", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void AGamePageMayLeaveOutTheTimesToBeatButNotPlaceThemTwice()
+        {
+            Assert.True(GamePageLayout.PlacesTimes(DefaultGamePage()));
+            Assert.True(GamePageLayout.PlacesTimes(GamePageLayout.LastResort()));
+            Assert.False(GamePageLayout.PlacesTimes(ThemeGamePage(GamePageWithoutStrip).Plan!));
+
+            const string art = """{ "type": "part", "name": "gamepage.art" },""", times = """{ "type": "part", "name": "gamepage.times" },""";
+            var once = ThemeGamePage(GamePageWithoutStrip.Replace(art, art + times, StringComparison.Ordinal));
+            Assert.Empty(once.Problems.Where(p => p.IsError).Select(p => p.ToString()));
+            Assert.True(GamePageLayout.PlacesTimes(once.Plan!)); // no id: nothing on it takes the cursor
+            var twice = ThemeGamePage(GamePageWithoutStrip.Replace(art, art + times + times, StringComparison.Ordinal));
+            Assert.Null(twice.Plan);
+            Assert.Contains(twice.Problems, p => p.IsError && p.Message.Contains("times", StringComparison.Ordinal));
         }
 
         [Fact]

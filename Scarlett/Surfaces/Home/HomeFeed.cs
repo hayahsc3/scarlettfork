@@ -9,9 +9,6 @@ using System.Threading.Tasks;
 
 namespace Scarlett.Surfaces
 {
-    /// <summary>A game as Home's main button and Quick Resume see it.</summary>
-    internal enum GameRunState { Closed, Running, Suspended }
-
     /// <summary>
     /// What Home shares with the game page, the game menu and the living-room menus: which games are in Quick Resume, a
     /// game's state, the game Scarlett paused before going Home, and going back to a game or suspending the one in the
@@ -96,7 +93,8 @@ namespace Scarlett.Surfaces
         public void SuspendRunningOtherThan(Game g)
         {
             HomeGameHold.ReleaseGame(g.Key, "it is being started"); // held behind Scarlett, and started again all the same
-            if (QuickResumeSwitch.ToSuspend(SettingsStore.Data.AutoSuspendOnSwitch, PowerService.ForegroundGame, g) is not Game running) return;
+            var behind = PowerService.ForegroundGame;
+            if (QuickResumeSwitch.ToSuspend(behind != null && BehindScarlett.SuspendsOnSwitch(behind), behind, g) is not Game running) return;
             var error = QuickResume.Suspend(running, paused: PausedKey == running.Key);
             if (error != null)
             {

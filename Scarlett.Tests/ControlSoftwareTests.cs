@@ -391,6 +391,82 @@ namespace Scarlett.Tests
             Assert.False(ControlSoftware.ThirdPartyHasButtons(ControlSoftware.Status(false, stopped, ControlSoftware.GHelper, null)));
         }
 
+        private static ControlStatus InControl(params ControlAppState[] apps) => ControlSoftware.Status(false, apps, null, null);
+
+        [Fact]
+        public void ArmouryCrateHasTheButtonsOnlyWhenThePlayerChoseIt()
+        {
+            var status = InControl(ArmouryCrate(running: true), GHelper());
+            Assert.False(ControlSoftware.MakerHasButtons(chosen: false, scarlettControl: false, status));
+            Assert.False(ControlSoftware.MakerHasButtons(chosen: false, scarlettControl: false, seen: null));
+            Assert.True(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: false, status));
+        }
+
+        [Fact]
+        public void UnderScarlettsPerformanceControlTheButtonsAreScarlettsWhateverWasChosen()
+        {
+            var status = ControlSoftware.Status(true, new[] { ArmouryCrate(running: true) }, null, null);
+            Assert.False(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: true, status));
+            Assert.False(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: true, seen: null));
+        }
+
+        [Fact]
+        public void ArmouryCrateKeepsTheButtonsBeforeItIsFoundAndBeforeItHasStarted()
+        {
+            // Scarlett has only just started and hasn't looked yet: nothing may be written over Armoury Crate's mapping.
+            Assert.True(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: false, seen: null));
+            Assert.True(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: false, InControl(ArmouryCrate(running: false), GHelper())));
+        }
+
+        [Fact]
+        public void WithoutArmouryCrateTheButtonsAreScarlettsAgain()
+        {
+            Assert.False(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: false, InControl(ArmouryCrate(installed: false), GHelper())));
+            // G-Helper has the device: it isn't Armoury Crate's either.
+            Assert.False(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: false, InControl(ArmouryCrate(), GHelper(running: true))));
+        }
+
+        [Fact]
+        public void AStatusFromUnderScarlettDoesNotGiveArmouryCrateTheButtons()
+        {
+            // Scarlett just handed the device to G-Helper: the last status still names Armoury Crate as the one it was taken from.
+            var before = ControlSoftware.Status(true, new[] { ArmouryCrate(), GHelper(installed: true) }, ControlSoftware.ArmouryCrate, null);
+            Assert.True(before.Owner.Maker);
+            Assert.False(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: false, before));
+        }
+
+        [Fact]
+        public void ASwitchedOffArmouryCrateDoesNotHaveTheButtons()
+        {
+            // Its services are disabled (Handheld Companion had the device and was closed): nothing would map the buttons.
+            var status = InControl(ArmouryCrate() with { Off = true }, GHelper());
+            Assert.False(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: false, status));
+            Assert.Equal(((string?)null, false), ControlSoftware.ButtonsOwner(status, chosen: true));
+            Assert.True(ControlSoftware.MakerHasButtons(chosen: true, scarlettControl: false, InControl(ArmouryCrate(running: true) with { Off = true })));
+        }
+
+        [Fact]
+        public void TheButtonsCanOnlyBeGivenToArmouryCrateWhileItIsInControl()
+        {
+            var maker = InControl(ArmouryCrate(running: true), GHelper());
+            Assert.Equal(((string?)null, true), ControlSoftware.ButtonsOwner(maker, chosen: false));
+            Assert.Equal(("Armoury Crate", true), ControlSoftware.ButtonsOwner(maker, chosen: true));
+            // Scarlett in control: Armoury Crate is off.
+            var scarlett = ControlSoftware.Status(true, new[] { ArmouryCrate(), GHelper() }, null, null);
+            Assert.Equal(((string?)null, false), ControlSoftware.ButtonsOwner(scarlett, chosen: true));
+            // G-Helper runs in its place: it takes the buttons itself.
+            var gHelper = InControl(ArmouryCrate(), GHelper(running: true));
+            Assert.Equal(("G-Helper", false), ControlSoftware.ButtonsOwner(gHelper, chosen: true));
+        }
+
+        [Theory]
+        [InlineData("approved", true)]
+        [InlineData("maker-on", false)]
+        [InlineData("g-helper-off", false)]
+        [InlineData("widget", false)]
+        public void ScarlettsMappingComesOffOnlyBeforeArmouryCrateStarts(string marker, bool before) =>
+            Assert.Equal(before, ControlSoftware.BeforeMakerStarts(marker));
+
         [Theory]
         [InlineData(GHelperScripts.ModeAuto, true)]
         [InlineData(GHelperScripts.ModeGamepad, false)]

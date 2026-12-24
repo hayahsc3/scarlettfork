@@ -23,23 +23,52 @@ namespace Scarlett.Services.Library
         /// </summary>
         internal const string ClientId = "3c222714-dac0-4015-a657-7a9a9d90abbb";
 
-        internal sealed record Friend(string Xuid, string Gamertag, string? Picture, bool Online, string? Playing,
-            string? LastGame, DateTimeOffset? LastSeen);
-
         internal sealed record DeviceCode(string UserCode, string VerificationUri, string Code, int Interval, DateTimeOffset Expires);
 
         private const string RefreshSecret = "xbox-refresh-token";
         /// <summary>The player's Xbox user id, kept so the record of unlocks knows the Xbox account without asking Xbox Live.</summary>
         private const string XuidSecret = "xbox-xuid";
+        /// <summary>When Microsoft ended the sign-in (Unix seconds), so the Friends page can say so; gone once the player signs in.</summary>
+        private const string LostSecret = "xbox-sign-in-lost";
+        private static readonly TimeSpan LostIsSaidFor = TimeSpan.FromDays(7);
         private const string Scope = "XboxLive.signin offline_access";
         private const string TokenUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
         private static readonly SemaphoreSlim Gate = new(1, 1);
-        private static (string Header, DateTimeOffset Expires)? _xsts;
+        /// <summary>The Xbox Live token in use. A class, so that a call on another thread never reads half of it.</summary>
+        private sealed record XstsToken(string Header, DateTimeOffset Expires, long GivenTick);
+        private static XstsToken? _xsts;
+        private static string? _lastFriendsLog;
 
         public static bool Available => ClientId.Length > 0;
         public static bool SignedIn => Available && SecretStore.Get(RefreshSecret) != null;
         public static string? Gamertag { get; private set; }
+
+        /// <summary>Microsoft ended the sign-in, not the player. Said for a week, or until they sign in again.</summary>
+        public static bool SignInLost => !SignedIn && !SignInUnreadable && long.TryParse(SecretStore.Get(LostSecret), out long at)
+            && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - at < LostIsSaidFor.TotalSeconds;
+
+        /// <summary>Windows hasn't said whether there is a sign-in, or couldn't: not the same as being signed out.</summary>
+        public static bool SignInUnreadable => Available && SecretStore.Unreadable(RefreshSecret);
+
+        /// <summary>As <see cref="SignInUnreadable"/>, for <see cref="Xuid"/>: null means "not known", not "nobody".</summary>
+        public static bool XuidUnreadable => SignInUnreadable || (SignedIn && SecretStore.Unreadable(XuidSecret));
+
+        /// <summary>As Scarlett starts. The sign-in itself comes last: once it is answered (<see cref="SignInSecret"/>), the rest is too.</summary>
+        internal static void PreloadSignIn()
+        {
+            if (Available) SecretStore.Preload(LostSecret, XuidSecret, RefreshSecret);
+        }
+
+        /// <summary>The sign-in's name in <see cref="SecretStore.Answered"/>.</summary>
+        internal const string SignInSecret = RefreshSecret;
+
+        /// <summary>Waits a few seconds for Windows to say whether there is a sign-in and whose; for work in the background.</summary>
+        internal static async Task SignInReadAsync()
+        {
+            if (!Available || (await SecretStore.ReadAsync(RefreshSecret)).State == SecretState.NotKnown) return;
+            await SecretStore.ReadAsync(SignedIn ? XuidSecret : LostSecret);
+        }
 
         /// <summary>The signed-in player's Xbox user id (XUID), or null while signed out or not known yet.</summary>
         public static string? Xuid => SignedIn ? SecretStore.Get(XuidSecret) : null;
@@ -133,7 +162,7 @@ namespace Scarlett.Services.Library
                         return;
                     }
                     string? error = doc != null ? Str(doc.RootElement, "error") : null;
-                    if ((int)response.StatusCode >= 500 || (error == null && doc == null))
+                    if (XboxSignInAnswers.SaysNothing((int)response.StatusCode, error, doc != null))
                     {
                         // Microsoft's own trouble (or a page from something between): as a dropped connection.
                         unreachable++;
@@ -157,12 +186,7 @@ namespace Scarlett.Services.Library
                     }
                     string said = XboxSignInAnswers.OAuthError(body) ?? $"HTTP {(int)response.StatusCode}";
                     DebugLogger.Log($"[Xbox] sign-in: ended by Microsoft at check {polls} ({(int)response.StatusCode}): {XboxSignInAnswers.Trim(body)}");
-                    throw new XboxSignInException(error switch
-                    {
-                        "authorization_declined" => XboxSignInProblem.Declined,
-                        "expired_token" => XboxSignInProblem.Expired,
-                        _ => XboxSignInProblem.Refused,
-                    }, said);
+                    throw new XboxSignInException(XboxSignInAnswers.EndProblem(error), said);
                 }
             }
             DebugLogger.Log($"[Xbox] sign-in: the code expired unused after {polls} checks (last answer: {lastAnswer ?? "none"})");
@@ -173,7 +197,7 @@ namespace Scarlett.Services.Library
         private static async Task SignInToXboxLiveAsync(string accessToken, string? refreshToken, CancellationToken ct)
         {
             if (refreshToken == null) throw new XboxSignInException(XboxSignInProblem.Refused, "no refresh token (offline_access) in the answer");
-            SecretStore.Set(XuidSecret, null);
+            _ = SecretStore.SetAsync(XuidSecret, null);
             _xsts = null;
             Gamertag = null;
             try { await XstsAsync(accessToken); }
@@ -188,75 +212,64 @@ namespace Scarlett.Services.Library
                 DebugLogger.Log($"[Xbox] sign-in: Xbox Live's answer couldn't be read: {Describe(ex)}");
                 throw new XboxSignInException(XboxSignInProblem.Refused, ex.Message, ex);
             }
-            SecretStore.Set(RefreshSecret, refreshToken);
+            if (!await SecretStore.SetAsync(RefreshSecret, refreshToken))
+            {
+                DebugLogger.Log("[Xbox] sign-in: accepted, but Windows couldn't save it");
+                throw new XboxSignInException(XboxSignInProblem.NotSaved, null); // null: Microsoft said nothing against it
+            }
+            _ = SecretStore.SetAsync(LostSecret, null);
             DebugLogger.Log($"[Xbox] sign-in: done; gamertag {(Gamertag != null ? "known" : "not given")}, Xbox user id {(SecretStore.Get(XuidSecret) != null ? "known" : "not known yet")}");
         }
 
         public static void SignOut()
         {
-            SecretStore.Set(RefreshSecret, null);
-            SecretStore.Set(XuidSecret, null);
+            // It counts at once; Windows is told in the background.
+            _ = SecretStore.SetAsync(RefreshSecret, null);
+            _ = SecretStore.SetAsync(XuidSecret, null);
+            _ = SecretStore.SetAsync(LostSecret, null);
             _xsts = null;
             Gamertag = null;
         }
 
         // ── Friends ──
 
-        /// <summary>Null when not signed in or Xbox Live refused.</summary>
-        public static async Task<IReadOnlyList<Friend>?> FriendsAsync()
+        /// <summary>
+        /// Null when not signed in, when the sign-in couldn't be renewed, or when Xbox Live refused the token (see
+        /// <see cref="ForgetToken"/>); throws for any other failure. What came of it is logged, as a status and counts only.
+        /// </summary>
+        public static async Task<IReadOnlyList<XboxFriend>?> FriendsAsync()
         {
-            if (!SignedIn || await AuthorizationAsync() is not string auth) return null;
+            await SignInReadAsync();
+            if (!SignedIn) { LogFriends(SignInUnreadable ? "the sign-in couldn't be read from Windows" : SignInLost ? "not asked, the sign-in has ended" : "not asked, signed out"); return null; }
+            if (await AuthorizationAsync() is not string auth) { LogFriends("not asked, no Xbox Live token"); return null; }
             using var request = new HttpRequestMessage(HttpMethod.Get,
                 "https://peoplehub.xboxlive.com/users/me/people/social/decoration/detail,preferredcolor,presencedetail");
             request.Headers.TryAddWithoutValidation("Authorization", auth);
             request.Headers.Add("x-xbl-contract-version", "5");
             request.Headers.Add("Accept-Language", "en-US");
             using var response = await Http.SendAsync(request);
-            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) { _xsts = null; return null; }
-            using var doc = await ReadAsync(response);
-            var friends = new List<Friend>();
-            foreach (var p in doc.RootElement.GetProperty("people").EnumerateArray())
+            int status = (int)response.StatusCode;
+            if (!response.IsSuccessStatusCode)
             {
-                if (p.TryGetProperty("isFollowedByCaller", out var followed) && followed.ValueKind == JsonValueKind.False) continue;
-                string xuid = Str(p, "xuid") ?? "";
-                string name = Str(p, "modernGamertag") ?? Str(p, "gamertag") ?? Str(p, "displayName") ?? "Xbox player";
-                bool online = Str(p, "presenceState") == "Online";
-                string? playing = null, lastGame = null;
-                DateTimeOffset? lastSeen = null;
-                if (p.TryGetProperty("presenceDetails", out var details) && details.ValueKind == JsonValueKind.Array)
-                    foreach (var d in details.EnumerateArray())
-                    {
-                        string? title = Str(d, "TitleName");
-                        if (title == null || IsShell(title)) continue;
-                        if (online && d.TryGetProperty("IsGame", out var game) && game.ValueKind == JsonValueKind.True
-                            && Str(d, "State") == "Active") playing ??= title;
-                        lastGame ??= title;
-                    }
-                // "Last seen 3h ago: Forza Horizon 6" when they're offline.
-                if (Str(p, "presenceText") is string text2 && text2.StartsWith("Last seen", StringComparison.OrdinalIgnoreCase))
-                {
-                    int colon = text2.IndexOf(':');
-                    if (colon > 0 && text2[(colon + 1)..].Trim() is { Length: > 0 } t && !IsShell(t)) lastGame ??= t;
-                    lastSeen = ParseAgo(colon > 0 ? text2[..colon] : text2);
-                }
-                if (p.TryGetProperty("lastSeenDateTimeUtc", out var ls) && ls.ValueKind == JsonValueKind.String
-                    && DateTimeOffset.TryParse(ls.GetString(), out var seen)) lastSeen = seen;
-                friends.Add(new Friend(xuid, name, Str(p, "displayPicRaw"), online, playing, lastGame ?? playing, lastSeen));
+                LogFriends($"{status}{(response.Headers.RetryAfter is { } wait ? $", retry after {wait}" : "")}");
+                if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) { ForgetToken(); return null; }
+                throw new HttpRequestException($"{status}", null, response.StatusCode);
             }
-            return friends;
+            if (XboxFriendsData.Parse(await response.Content.ReadAsStringAsync(), DateTimeOffset.UtcNow) is not { } answer)
+            {
+                LogFriends($"{status}, without a list");
+                throw new System.IO.InvalidDataException("no list in the answer");
+            }
+            LogFriends($"{status}, {answer.Friends.Count} friends of {answer.People} listed");
+            return answer.Friends;
         }
 
-        /// <summary>The dashboard and Xbox app, not games.</summary>
-        private static bool IsShell(string title) =>
-            title is "Home" or "Online" or "Away" or "Xbox App" or "Xbox" or "Xbox 360 Dashboard" || title.StartsWith("Last seen", StringComparison.OrdinalIgnoreCase);
-
-        private static DateTimeOffset? ParseAgo(string text)
+        /// <summary>One line each time the outcome changes: the list is read every 2 minutes.</summary>
+        private static void LogFriends(string outcome)
         {
-            // "Last seen 5m ago", "Last seen 3h ago", "Last seen 2d ago"
-            var m = System.Text.RegularExpressions.Regex.Match(text, @"(\d+)\s*([mhd])");
-            if (!m.Success) return null;
-            int n = int.Parse(m.Groups[1].Value);
-            return DateTimeOffset.UtcNow - (m.Groups[2].Value switch { "m" => TimeSpan.FromMinutes(n), "h" => TimeSpan.FromHours(n), _ => TimeSpan.FromDays(n) });
+            if (outcome == _lastFriendsLog) return;
+            _lastFriendsLog = outcome;
+            DebugLogger.Log($"[Xbox] friends: {outcome}");
         }
 
         // ── Tokens: Microsoft account → Xbox Live user token → XSTS token for xboxlive.com ──
@@ -268,17 +281,29 @@ namespace Scarlett.Services.Library
             try
             {
                 if (_xsts is { } cached && cached.Expires > DateTimeOffset.UtcNow.AddMinutes(5)) return cached.Header;
-                if (SecretStore.Get(RefreshSecret) is not string refresh) return null;
+                if ((await SecretStore.ReadAsync(RefreshSecret)).Value is not string refresh) return null;
                 using var response = await Http.PostAsync(TokenUrl, Form(
                     ("grant_type", "refresh_token"), ("client_id", ClientId), ("refresh_token", refresh), ("scope", Scope)));
                 if (!response.IsSuccessStatusCode)
                 {
-                    DebugLogger.Log($"[Xbox] token refresh refused ({(int)response.StatusCode}: {XboxSignInAnswers.OAuthError(await response.Content.ReadAsStringAsync()) ?? "no reason given"}); sign in again");
-                    if (response.StatusCode == System.Net.HttpStatusCode.BadRequest) SignOut();
+                    string body = await response.Content.ReadAsStringAsync();
+                    // Only when Microsoft says this sign-in is over: another refusal (too many requests, a page from a hotel's
+                    // network) passes, and the sign-in is still good then.
+                    bool over = XboxSignInAnswers.EndsSignIn(body);
+                    bool same = SecretStore.Get(RefreshSecret) == refresh; // not signed in again, or out, meanwhile
+                    DebugLogger.Log($"[Xbox] token refresh refused ({(int)response.StatusCode}: {XboxSignInAnswers.OAuthError(body) ?? "no reason given"}); "
+                        + (!over ? "the sign-in is kept" : same ? "sign in again" : "it was for an earlier sign-in"));
+                    if (over && same)
+                    {
+                        SignOut();
+                        _ = SecretStore.SetAsync(LostSecret, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
+                    }
                     return null;
                 }
                 using var doc = await ReadAsync(response);
-                if (doc.RootElement.TryGetProperty("refresh_token", out var next)) SecretStore.Set(RefreshSecret, next.GetString());
+                // Signed out, or in as someone else, while Microsoft was answering: this answer is the old sign-in's.
+                if (SecretStore.Get(RefreshSecret) != refresh) return null;
+                if (Str(doc.RootElement, "refresh_token") is string next) _ = KeepRenewedAsync(next);
                 return await XstsAsync(doc.RootElement.GetProperty("access_token").GetString()!);
             }
             catch (Exception ex)
@@ -287,6 +312,12 @@ namespace Scarlett.Services.Library
                 return null;
             }
             finally { Gate.Release(); }
+        }
+
+        /// <summary>In the background: the friends don't wait until Windows has stored it.</summary>
+        private static async Task KeepRenewedAsync(string refresh)
+        {
+            if (!await SecretStore.SetAsync(RefreshSecret, refresh)) DebugLogger.Log("[Xbox] the renewed sign-in couldn't be saved; the one before is kept");
         }
 
         /// <summary>
@@ -305,18 +336,25 @@ namespace Scarlett.Services.Library
             var claims = r.GetProperty("DisplayClaims").GetProperty("xui")[0];
             string header = $"XBL3.0 x={claims.GetProperty("uhs").GetString()};{r.GetProperty("Token").GetString()}";
             if (claims.TryGetProperty("gtg", out var gtg)) Gamertag = gtg.GetString();
-            _xsts = (header, DateTimeOffset.TryParse(r.GetProperty("NotAfter").GetString(), out var until) ? until : DateTimeOffset.UtcNow.AddHours(4));
+            _xsts = new(header, DateTimeOffset.TryParse(r.GetProperty("NotAfter").GetString(), out var until) ? until : DateTimeOffset.UtcNow.AddHours(4), Environment.TickCount64);
             if (Str(claims, "xid") is string xid) KeepXuid(xid);
             else if (SecretStore.Get(XuidSecret) == null) await ProfileXuidAsync(header);
             return header;
         }
 
-        /// <summary>A token Xbox Live refused: renew it on the next call.</summary>
-        internal static void ForgetToken() => _xsts = null;
+        /// <summary>
+        /// A token Xbox Live refused: renewed on the next call. Not one given in the last few minutes: that one hasn't run
+        /// out, so another would be refused as well, and one service refusing (messages, achievements) would have the
+        /// friends' sign-in renewed over and over.
+        /// </summary>
+        internal static void ForgetToken()
+        {
+            if (_xsts is { } token && Environment.TickCount64 - token.GivenTick > 5 * 60_000) _xsts = null;
+        }
 
         private static void KeepXuid(string xuid)
         {
-            if (SecretStore.Get(XuidSecret) != xuid) SecretStore.Set(XuidSecret, xuid);
+            if (SecretStore.Get(XuidSecret) != xuid) _ = SecretStore.SetAsync(XuidSecret, xuid);
         }
 
         /// <summary>

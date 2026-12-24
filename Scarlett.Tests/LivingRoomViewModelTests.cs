@@ -37,7 +37,7 @@ namespace Scarlett.Tests
                 new[] { "livingroom.display", "livingroom.quick-settings", "livingroom.running-game.actions", "livingroom.running-games" },
                 model.FeedIds.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal(
-                new[] { "livingroom.audio-output", "livingroom.bluetooth", "livingroom.checkout.open", "livingroom.controllers",
+                new[] { "livingroom.bluetooth", "livingroom.checkout.open", "livingroom.controllers",
                     "livingroom.display.select", "livingroom.game.ask-close", "livingroom.game.force-close", "livingroom.game.return",
                     "livingroom.launcher-display", "livingroom.quick-settings.open", "livingroom.running-game.open",
                     "livingroom.running-games.open", "livingroom.wifi" },
@@ -48,7 +48,7 @@ namespace Scarlett.Tests
         public void QuickSettingsListsItsPagesInOrder()
         {
             var model = new Harness().Model;
-            Assert.Equal(new[] { "livingroom.audio-output", "livingroom.launcher-display", "livingroom.wifi", "livingroom.bluetooth", "livingroom.controllers" },
+            Assert.Equal(new[] { "livingroom.launcher-display", "livingroom.wifi", "livingroom.bluetooth", "livingroom.controllers" },
                 (IReadOnlyList<string>)model.Read(LivingRoomViewModel.QuickSettingsFeed)!);
         }
 

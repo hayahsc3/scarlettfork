@@ -63,7 +63,7 @@ namespace Scarlett.Pages
         private void MakeBlades()
         {
             _blades = new TabBlades(TabBladesHost, index => { if (index < _tabs.Count) ShowTab(_tabs[index].Value.Surface); });
-            _blades.SetTabs(_tabs.Select(tab => new BladeTab(tab.Value.Label, () => TabIcon(tab.Value))).ToList());
+            _blades.SetTabs(_tabs.Select(tab => new BladeTab(tab.Value.Label, () => TabIconWithBadge(tab.Value))).ToList());
             Action repaint = () => DispatcherQueue.TryEnqueue(() => _blades?.Repaint());
             Lifetime.On(() => Palette.Changed += repaint, () => Palette.Changed -= repaint, "Palette.Changed (blades)");
             _blades.Attach(_bladesFrame, _bladesPanel);

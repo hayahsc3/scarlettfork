@@ -399,5 +399,104 @@ namespace Scarlett.Tests
             // A region the screen doesn't have (or a move to one) leaves the cursor where it is.
             Assert.Null(focus.Find(new FocusSpot(false, "nowhere"), FocusManager.Left));
         }
+
+        /// <summary>A tab with "top", a list in the middle and "end" below it, one above the other.</summary>
+        private static FocusGraph Column(Func<bool> empty, Func<bool> showing, bool spatial = false, string start = "top")
+        {
+            static IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> Moves(params (string Move, string To)[] moves) =>
+                moves.ToDictionary(m => m.Move, m => (IReadOnlyList<MoveTarget>)new[] { new MoveTarget(m.To) });
+            var y = new Dictionary<string, double> { ["top"] = 0, ["list"] = 100, ["end"] = 200 };
+            return new FocusGraph(new[]
+            {
+                new FocusRegion("top", null, spatial ? LayoutNode.NoMoves : Moves(("down", "list"))),
+                new FocusRegion("list", null, spatial ? LayoutNode.NoMoves : Moves(("up", "top"), ("down", "end"))),
+                new FocusRegion("end", null, spatial ? LayoutNode.NoMoves : Moves(("up", "list"), ("back", "list"))),
+            }, start, showing: id => id != "list" || showing(), spatial: spatial,
+                bounds: id => new FocusRect(0, y[id], 100, 50), empty: id => id == "list" && empty());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AMoveGoesPastAListWithNoItems(bool spatial)
+        {
+            bool empty = false;
+            var focus = Cursor(Column(() => empty, () => true, spatial));
+            Assert.Equal(OnScreen("list"), focus.Find(FocusManager.Down));
+            empty = true;
+            Assert.Equal(OnScreen("end"), focus.Find(FocusManager.Down));
+            Assert.Equal(OnScreen("top"), focus.Find(OnScreen("end"), FocusManager.Up));
+            // B still lands on it: its own B is what leaves the tab.
+            if (!spatial) Assert.Equal(OnScreen("list"), focus.Find(OnScreen("end"), FocusManager.Back));
+        }
+
+        private static FocusRegion Region(string id, string move, params string[] to) =>
+            new(id, null, new Dictionary<string, IReadOnlyList<MoveTarget>> { [move] = to.Select(t => new MoveTarget(t)).ToArray() });
+
+        [Fact]
+        public void BackTakesTheFirstShowingTargetEvenAnEmptyListSoItNeverBounces()
+        {
+            bool showing = true;
+            var focus = Cursor(new FocusGraph(new[]
+            {
+                new FocusRegion("main", null, LayoutNode.NoMoves), Region("a", "back", "main", "b"), Region("b", "back", "main", "a"),
+            }, "main", showing: id => id != "main" || showing, empty: id => id == "main"));
+            Assert.Equal(OnScreen("main"), focus.Find(OnScreen("a"), FocusManager.Back));
+            Assert.Equal(OnScreen("main"), focus.Find(OnScreen("b"), FocusManager.Back));
+            // One that is hidden is still passed over.
+            showing = false;
+            Assert.Equal(OnScreen("b"), focus.Find(OnScreen("a"), FocusManager.Back));
+        }
+
+        [Fact]
+        public void AMoveTriesTheWayPastEachEmptyListInOrder()
+        {
+            // The first empty list leads nowhere (it names no way down, or only one back to itself); the second leads on.
+            foreach (var first in new[] { new FocusRegion("a", null, LayoutNode.NoMoves), Region("a", "down", "a"), Region("a", "down", "b", "a") })
+            {
+                var focus = Cursor(new FocusGraph(new[]
+                {
+                    Region("top", "down", "a", "b"), first, Region("b", "down", "a", "end"), new FocusRegion("end", null, LayoutNode.NoMoves),
+                }, "top", empty: id => id is "a" or "b"));
+                Assert.Equal(OnScreen("end"), focus.Find(FocusManager.Down));
+            }
+            // A target with something in it comes before any way past an empty one.
+            var direct = Cursor(new FocusGraph(new[]
+            {
+                Region("top", "down", "a", "b"), Region("a", "down", "end"), new FocusRegion("b", null, LayoutNode.NoMoves), new FocusRegion("end", null, LayoutNode.NoMoves),
+            }, "top", empty: id => id == "a"));
+            Assert.Equal(OnScreen("b"), direct.Find(FocusManager.Down));
+        }
+
+        [Fact]
+        public void EmptyListsNamingEachOtherLeaveTheCursorWhereItIs()
+        {
+            static IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> Down(string to) =>
+                new Dictionary<string, IReadOnlyList<MoveTarget>> { ["down"] = new[] { new MoveTarget(to) } };
+            var focus = Cursor(new FocusGraph(new[]
+            {
+                new FocusRegion("top", null, Down("a")), new FocusRegion("a", null, Down("b")), new FocusRegion("b", null, Down("a")),
+            }, "top", empty: id => id != "top"));
+            Assert.Null(focus.Find(FocusManager.Down));
+        }
+
+        [Fact]
+        public void ACursorWhoseRegionHidOrEmptiedGoesBackToTheStart()
+        {
+            bool empty = false, showing = true;
+            var focus = Cursor(Column(() => empty, () => showing));
+            focus.Put(OnScreen("list"));
+            Assert.Null(focus.Lost);
+            showing = false;
+            Assert.Equal(OnScreen("top"), focus.Lost);
+            (showing, empty) = (true, true);
+            Assert.Equal(OnScreen("top"), focus.Lost);
+            focus.Put(OnHeader("power"));
+            Assert.Null(focus.Lost);
+
+            // The start itself is the empty list: nowhere better to go.
+            focus.Show(Column(() => true, () => true, start: "list"));
+            Assert.Null(focus.Lost);
+        }
     }
 }

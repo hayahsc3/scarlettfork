@@ -144,6 +144,19 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void EveryTenPercentOfASpeedOrTheAimStrengthCanBePicked()
+        {
+            for (int percent = 10; percent <= 100; percent += 10)
+            {
+                Assert.Equal(percent, DesktopMap.Speed(percent)); // a saved speed stays what was picked
+                Assert.Equal(percent, DesktopMap.AimStrength(new DesktopControlsSettings { AimAssistStrength = percent }));
+                if (percent == 100) break;
+                Assert.Equal(percent + 10, DesktopMap.StepSpeed(percent, +1));
+                Assert.Equal(percent + 10, DesktopMap.StepAim(percent, +1));
+            }
+        }
+
+        [Fact]
         public void AimStrengthSnapsToItsStepsAndStartsOff()
         {
             Assert.Equal(0, DesktopMap.AimStrength(new DesktopControlsSettings()));

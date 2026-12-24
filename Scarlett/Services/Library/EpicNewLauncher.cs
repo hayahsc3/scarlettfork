@@ -14,8 +14,9 @@ namespace Scarlett.Services.Library
     /// <c>"deleted": true</c> removes it. The file has no game names. They come, in this order, from the old
     /// manifest the launcher kept when it took the game over (<c>import-scan\v1-items</c>), the game's entry in
     /// Windows' installed apps, and the launcher's library and catalog caches.
-    /// A game whose download or update isn't finished has <c>"complete": false</c> and is left out, as the old
-    /// manifests' <c>bIsIncompleteInstall</c> was.
+    /// A game whose download or update isn't finished has <c>"complete": false</c>, as the old manifests'
+    /// <c>bIsIncompleteInstall</c>. Nothing in the file tells a first download from an update, so the caller says which
+    /// games it knew as installed: those are being updated and stay, the others are left out until they are finished.
     /// Epic does not document any of this. The file, the kept manifests, the caches and the installed apps entry
     /// were read on a ROG Xbox Ally X with launcher 0.133; removed installs and add-ons are known only from other
     /// projects' reading of 0.95 to 0.123. So every field is optional and anything unreadable is skipped.
@@ -68,7 +69,9 @@ namespace Scarlett.Services.Library
             InstalledGames(dataDir, installedAppName, out _);
 
         /// <summary>As above; <paramref name="unfinished"/> counts the installs left out because the launcher isn't done with them.</summary>
-        public static List<InstalledGame> InstalledGames(string dataDir, Func<string, string?>? installedAppName, out int unfinished)
+        /// <param name="known">Whether the game (its app name) was installed the last time: an unfinished one stays then, as it is being updated.</param>
+        public static List<InstalledGame> InstalledGames(string dataDir, Func<string, string?>? installedAppName, out int unfinished,
+            Func<string, bool>? known = null)
         {
             unfinished = 0;
             var games = new List<InstalledGame>();
@@ -76,10 +79,11 @@ namespace Scarlett.Services.Library
             if (!File.Exists(log)) return games;
 
             Dictionary<string, CatalogItem>? catalog = null;
-            foreach (var install in Replay(ReadLines(log)))
+            // A finished install before an unfinished record of the same game: the first one is kept.
+            foreach (var install in Replay(ReadLines(log)).OrderByDescending(i => i.Complete))
             {
                 if (install.AddOn || install.Dir.Length == 0 || install.AppName.Length == 0) continue;
-                if (!install.Complete)
+                if (!install.Complete && known?.Invoke(install.AppName) != true)
                 {
                     unfinished++;
                     continue;

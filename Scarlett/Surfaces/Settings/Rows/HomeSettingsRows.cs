@@ -10,7 +10,7 @@ using System.Linq;
 namespace Scarlett.Surfaces
 {
     /// <summary>
-    /// Settings → Home: time played and achievements (with the achievement pop-ups), the tabs along the header and how many
+    /// Settings → Home: time played and achievements (with the achievement pop-ups), what A does on a game, the tabs along the header and how many
     /// games Home's row shows, a group of rows each. Home's look (its tile style, the game logos, the minimal header, the
     /// clock) is under Appearance (<see cref="AppearanceSettingsRows"/>). Home, the Library and the header follow a change
     /// by themselves (setting.changed).
@@ -23,6 +23,7 @@ namespace Scarlett.Surfaces
         {
             AddCategory(SettingsViewModel.HomeId, rail: 0, hub: 0, () => new(L10n.Get("Home"), "\uE80F", HomeSummary));
             AddRows("home.achievements", SettingsViewModel.HomeId, 0, AchievementRows);
+            AddRows("home.open", SettingsViewModel.HomeId, 50, OpenRows);
             AddRows("home.tabs", SettingsViewModel.HomeId, 100, TabRows);
             AddRows("home.jumpBackIn", SettingsViewModel.HomeId, 200, JumpBackInRows);
         }
@@ -39,6 +40,35 @@ namespace Scarlett.Surfaces
                     IsOn = () => !d.HidePlayStats,
                     Adjust = _ => { d.HidePlayStats = !d.HidePlayStats; Saved(nameof(d.HidePlayStats)); Settings.Rebuild(); } },
                 .. AchievementPopupRows(),
+                .. TimesRows(), // after the pop-ups' rows, which stand indented under Time played and achievements
+            ];
+        }
+
+        /// <summary>Times to beat on game pages: only once there are times to show.</summary>
+        private PadRow[] TimesRows()
+        {
+            var d = SettingsStore.Data;
+            if (!GameTimesService.Available) return [];
+            return
+            [
+                new() { Label = L10n.Get("TimeToBeat"), Glyph = "\uE916",
+                    PreviewDetail = L10n.Get("TimeToBeatDescription"),
+                    IsOn = () => !d.HideTimeToBeat,
+                    Adjust = _ => { d.HideTimeToBeat = !d.HideTimeToBeat; Saved(nameof(d.HideTimeToBeat)); GameTimesService.RefreshAsync(); } },
+            ];
+        }
+
+        /// <summary>What A does on a closed game, on Home and in the Library (home.open, GamePress).</summary>
+        private PadRow[] OpenRows()
+        {
+            var d = SettingsStore.Data;
+            return
+            [
+                PadRow.Section(L10n.Get("OpeningGames")),
+                new() { Label = L10n.Get("PressAOnAGame"), Glyph = "\uE768", Detail = L10n.Get("PressAOnAGameDescription"),
+                    Options = [L10n.Get("PressAOpensPage"), L10n.Get("PressAStarts")],
+                    Selected = () => d.StartGamesWithA ? 1 : 0,
+                    Choose = i => { d.StartGamesWithA = i == 1; Saved(nameof(d.StartGamesWithA)); } },
             ];
         }
 
@@ -56,7 +86,23 @@ namespace Scarlett.Surfaces
                 new() { Label = L10n.Get("AppsPage"), Glyph = "",
                     IsOn = () => !d.HideApps, Adjust = _ => { d.HideApps = !d.HideApps; Saved(nameof(d.HideApps)); } },
                 new() { Label = L10n.Get("FriendsPage"), Glyph = "",
-                    IsOn = () => !d.HideFriends, Adjust = _ => { d.HideFriends = !d.HideFriends; Saved(nameof(d.HideFriends)); } },
+                    IsOn = () => !d.HideFriends, Adjust = _ => { d.HideFriends = !d.HideFriends; Saved(nameof(d.HideFriends)); Settings.Rebuild(); } },
+                // Without the Friends tab no messages are read.
+                .. (d.HideFriends ? [] : MessageRows()),
+            ];
+        }
+
+        /// <summary>The notice for a friend's new message, under the Friends tab's switch.</summary>
+        private PadRow[] MessageRows()
+        {
+            var d = SettingsStore.Data;
+            string[] modes = [MessagePopupRule.Off, MessagePopupRule.OutsideGames];
+            return
+            [
+                new() { Label = L10n.Get("MessagePopups"), Glyph = "\uE8BD", Indent = true, Detail = L10n.Get("MessagePopupsDescription"),
+                    Options = [L10n.Get("Off"), L10n.Get("MessagePopupsOutsideGames")],
+                    Selected = () => Array.IndexOf(modes, MessagePopupRule.ModeFor(d.MessagePopups)),
+                    Choose = i => { d.MessagePopups = modes[i]; Saved(nameof(d.MessagePopups)); } },
             ];
         }
 
@@ -89,7 +135,8 @@ namespace Scarlett.Surfaces
                     Detail = L10n.Get("AchievementPopupsDescription"),
                     Options = new[] { L10n.Get("Off"), L10n.Get("AchievementPopupsAuto"), L10n.Get("AchievementPopupsAlways") },
                     Selected = () => Array.IndexOf(modes, AchievementPopupRule.ModeFor(d.AchievementPopups)),
-                    Choose = i => { d.AchievementPopups = modes[i]; Saved(nameof(d.AchievementPopups)); } },
+                    // The style and position rows below come and go with it.
+                    Choose = i => { d.AchievementPopups = modes[i]; Saved(nameof(d.AchievementPopups)); Settings.Rebuild(); } },
                 // Style and position only while there are pop-ups to show.
                 .. (AchievementPopupRule.ModeFor(d.AchievementPopups) == AchievementPopupRule.Off ? [] : AchievementPopupLookRows()),
             ];

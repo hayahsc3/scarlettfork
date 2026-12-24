@@ -763,6 +763,14 @@
           "type": "number",
           "minimum": 0
         },
+        "gameMenu.levelColumnWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gameMenu.levelTrackWidth": {
+          "type": "number",
+          "minimum": 0
+        },
         "achievementPopup.edge": {
           "type": "number",
           "minimum": 0

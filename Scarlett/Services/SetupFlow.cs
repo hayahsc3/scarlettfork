@@ -9,7 +9,7 @@ namespace Scarlett.Services
     {
         internal enum Step
         {
-            Device, DeviceControl, LivingRoom, Colors, HoldShortcuts, QuickResume, EnhancedSleep, Hibernate, SleepAnimation,
+            Device, DeviceControl, Buttons, LivingRoom, Colors, HoldShortcuts, QuickResume, EnhancedSleep, Hibernate, SleepAnimation,
             Home, Theme, Pages, SettingsLayout, AchievementPopups, QuickAccess, Updates, SteamGridDb, Accounts, EmulatedGames, Community,
         }
 
@@ -17,10 +17,20 @@ namespace Scarlett.Services
         /// What decides which pages setup has. A page that depends on an answer not given yet (or a search still
         /// running) is counted as coming, so the page count only ever shrinks as setup goes on.
         /// </summary>
+        /// <param name="Buttons">Armoury Crate keeps performance control on an Ally, so who controls the buttons is a choice.</param>
         /// <param name="QuickAccess">The device has buttons that can open Game Bar, so Quick access can take its place.</param>
         internal readonly record struct Facts(
             bool LivingRoom, bool DeviceControl, bool HoldShortcuts, bool EnhancedSleep, bool Hibernate, bool SleepAnimation, bool EmulatedGames,
-            bool QuickAccess = false);
+            bool QuickAccess = false, bool Buttons = false);
+
+        /// <summary>
+        /// Whether setup asks who controls the buttons (<see cref="Step.Buttons"/>): on an Ally whose controller Scarlett
+        /// writes (<paramref name="writesChip"/>), when Armoury Crate has performance control and isn't switched off
+        /// (<paramref name="makerInControl"/>). Until the Device control page is answered it counts as coming wherever
+        /// Armoury Crate is, or may be: the first look for it (<paramref name="looked"/>) can end after setup has opened.
+        /// </summary>
+        internal static bool AsksButtons(bool writesChip, bool looked, bool makerHere, bool controlAnswered, bool makerInControl) =>
+            writesChip && (controlAnswered ? makerHere && makerInControl : makerHere || !looked);
 
         /// <summary>
         /// Every page in order. <paramref name="keep"/> (the page on screen) stays in even if its condition stopped
@@ -35,6 +45,8 @@ namespace Scarlett.Services
             }
             Add(Step.LivingRoom, facts.LivingRoom);
             Add(Step.DeviceControl, !facts.LivingRoom && facts.DeviceControl);
+            // Who controls the buttons: right after the choice it hangs on, when that left Armoury Crate in control.
+            Add(Step.Buttons, !facts.LivingRoom && facts.Buttons);
             // Colors: every device, right after the pages about the device itself (which decide the rest) and before the
             // other choices, so every page after it already shows the colors chosen.
             steps.Add(Step.Colors);

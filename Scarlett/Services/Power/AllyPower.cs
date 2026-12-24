@@ -55,7 +55,7 @@ namespace Scarlett.Services.Power
         public string DeviceName => _model.Name;
         public string OemSoftware => "Armoury Crate";
         public int MaxWatts => _model.MaxWatts;
-        public int MinWatts => _model.MinWatts;
+        public int MinWatts => _model.LowestWatts;
         /// <summary>
         /// Armoury Crate's modes at this model's own watts (the original Ally's Silent is 10 W, not the Ally X's 13 W): the
         /// plan a limit runs in is the lowest whose cap covers it (<see cref="PowerService.ModeFor(int)"/>).
@@ -73,18 +73,21 @@ namespace Scarlett.Services.Power
         /// </summary>
         public bool LowerDarkLimit => true;
 
-        public void Apply(int watts, PowerSource source, bool changed, int floor)
+        public BoostTable? MakersLimits(PowerSource source) => _model.MakersLimits(source);
+        public bool CanBoost => MakersLimits(PowerSource.Battery) != null || MakersLimits(PowerSource.Plugged) != null;
+
+        public void Apply(BoostLimits limits, PowerSource source, bool changed, int floor, string? level)
         {
-            if (_preview) { if (changed) DebugLogger.Log($"[Power] preview: would switch Armoury Crate's mode and write {watts} W"); }
+            if (_preview) { if (changed) DebugLogger.Log($"[Power] preview: would switch Armoury Crate's mode and write {limits} W"); }
             else if (changed)
             {
                 // Off the UI thread from the start: finding the plan runs powercfg the first time (up to 3 s), and the
                 // switch is a call into Windows' power service, both at every change of game, a resume's too. Busy from
                 // here on, so PowerService.Tick neither starts a second switch nor queues a limit write meanwhile.
                 _switchingPlan = true;
-                _pending = Task.Run(() => SwitchModeThenApplyAsync(watts, source, floor, watts));
+                _pending = Task.Run(() => SwitchModeThenApplyAsync(limits, source, floor, limits.Steady));
             }
-            else _pending = QueueEnforce(watts, floor); // enforce exact limits
+            else _pending = QueueEnforce(limits, floor); // enforce exact limits
         }
 
         /// <summary>
@@ -100,10 +103,10 @@ namespace Scarlett.Services.Power
             {
                 if (_preview) { DebugLogger.Log($"[Power] preview: would switch Armoury Crate's mode for {_model.MaxWatts} W and write {watts} W (a way of control)"); return; }
                 _switchingPlan = true;
-                _pending = Task.Run(() => SwitchModeThenApplyAsync(watts, source, floor, _model.MaxWatts));
+                _pending = Task.Run(() => SwitchModeThenApplyAsync(BoostLimits.Level(watts), source, floor, _model.MaxWatts));
             }
             // Every write a way starts is the pending one too, so closing waits for it (PendingWrite).
-            else if (!_preview) _pending = QueueEnforce(watts, floor);
+            else if (!_preview) _pending = QueueEnforce(BoostLimits.Level(watts), floor);
         }
 
         // The last Apply's work: the mode switch with its limit write after it, or the limit write alone.
@@ -117,10 +120,10 @@ namespace Scarlett.Services.Power
         /// The driver calls take a few milliseconds and the limits are re-applied every few seconds: write them in order
         /// on a pool thread, so the UI thread doesn't drop frames each time.
         /// </summary>
-        private Task QueueWriteLimits(int watts, int floor) =>
+        private Task QueueWriteLimits(BoostLimits limits, int floor) =>
             _writes = _writes.ContinueWith(_ =>
             {
-                try { WriteLimits(watts, floor); }
+                try { WriteLimits(limits, floor); }
                 catch (Exception ex) { DebugLogger.Log($"[Power] writing limits failed: {ex.Message}"); }
             }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
@@ -136,10 +139,10 @@ namespace Scarlett.Services.Power
         /// The limits again, or a way's move, without the full path. The fan mode goes first only when it may have been lost
         /// (<see cref="Woke"/>); Restore and ControlChanged are followed by a full apply, which writes it anyway.
         /// </summary>
-        private Task QueueEnforce(int watts, int floor)
+        private Task QueueEnforce(BoostLimits limits, int floor)
         {
             if (_fanStale && _fanWatts > 0) QueueWriteFanMode(_fanWatts);
-            return QueueWriteLimits(watts, floor);
+            return QueueWriteLimits(limits, floor);
         }
 
         /// <summary>
@@ -214,16 +217,53 @@ namespace Scarlett.Services.Power
             DebugLogger.Log($"[Power] fan mode {what}: wrote policy {policy}, not taken ({answer?.ToString() ?? "no answer"})");
         }
 
-        private void WriteLimits(int watts, int floor)
+        private void WriteLimits(BoostLimits limits, int floor)
         {
-            var model = _model;
-            // Keep boost limits at the sustained target unless the firmware requires a higher minimum.
-            var (sustained, slowBoost, fastBoost) = model.PowerLimits(watts, floor);
-            var a = AsusAcpi.Write(AsusAcpi.SustainedLimit, sustained);
-            var b = AsusAcpi.Write(AsusAcpi.SlowBoostLimit, slowBoost);
-            var c = AsusAcpi.Write(AsusAcpi.FastBoostLimit, fastBoost);
-            PowerService.LimitWritten(new Sleep.LimitWrite(watts, sustained, slowBoost, fastBoost, a, b, c));
+            var fitted = _model.PowerLimits(limits, floor);
+            // Told before it is written; a boost nothing would take off after a crash isn't written.
+            if (!BoostGuard.Tell(fitted)) fitted = BoostLimits.Level(fitted.Steady);
+            int steady = fitted.Steady;
+            _written = fitted;
+            var write = WriteThree(fitted) with { Asked = limits.Steady };
+            PowerService.LimitWritten(write);
+            // The lowest limits are untried on some models. One the firmware refuses would leave the last limit in force, a
+            // Turbo's for all Scarlett knows: the lowest every Ally takes instead.
+            if (write.Accepted || steady >= AllyModel.StandardMinWatts) return;
+            int lowest = AllyModel.StandardMinWatts;
+            WriteThree(_written = BoostLimits.Level(lowest));
+            if (_refused == steady) return;
+            _refused = steady;
+            DebugLogger.Log($"[Power] the firmware refused {steady} W: {lowest} W written instead");
         }
+
+        /// <summary>The three limits to the firmware, and its answers: the only place they are written.</summary>
+        internal static Sleep.LimitWrite WriteThree(BoostLimits limits) => new(limits.Steady, limits.Steady, limits.Slow, limits.Fast,
+            AsusAcpi.Write(AsusAcpi.SustainedLimit, limits.Steady),
+            AsusAcpi.Write(AsusAcpi.SlowBoostLimit, limits.Slow),
+            AsusAcpi.Write(AsusAcpi.FastBoostLimit, limits.Fast));
+
+        /// <summary>The limits last written.</summary>
+        private BoostLimits _written;
+
+        /// <summary>
+        /// The last limit without its boost, now: Scarlett closes, or stops setting limits, and would leave it in the
+        /// firmware. Queued behind any write still under way, so it is the last one.
+        /// </summary>
+        public Task TakeBoostOff() => _writes = _writes.ContinueWith(_ =>
+        {
+            if (!_written.Boosts) return;
+            try
+            {
+                _written = BoostLimits.Level(_written.Steady);
+                var write = WriteThree(_written);
+                BoostGuard.Tell(_written);
+                DebugLogger.Log($"[Power] the boost is taken off: {write.Describe()}");
+            }
+            catch (Exception ex) { DebugLogger.Log($"[Power] taking the boost off failed: {ex.Message}"); }
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+        /// <summary>The limit last found refused, said once (write thread).</summary>
+        private int _refused;
 
         /// <summary>
         /// Low Armoury Crate modes cap power in firmware, so first pick the mode whose ceiling covers the target,
@@ -232,7 +272,7 @@ namespace Scarlett.Services.Power
         /// mode follow <paramref name="planWatts"/>: the target itself, or the model's maximum for a way of control
         /// (<see cref="ApplyDynamic"/>).
         /// </summary>
-        private async Task SwitchModeThenApplyAsync(int watts, PowerSource source, int floor, int planWatts)
+        private async Task SwitchModeThenApplyAsync(BoostLimits wanted, PowerSource source, int floor, int planWatts)
         {
             Task limits;
             try
@@ -251,7 +291,7 @@ namespace Scarlett.Services.Power
                 // The fan mode first (it can reset the limits), then the exact limits on top of that mode's headroom.
                 _fanWatts = planWatts;
                 QueueWriteFanMode(planWatts);
-                limits = QueueWriteLimits(watts, floor);
+                limits = QueueWriteLimits(wanted, floor);
             }
             catch (Exception ex)
             {
@@ -266,16 +306,30 @@ namespace Scarlett.Services.Power
         public void Restore()
         {
             // A limit write still queued must not land after the plan that hands power back (rare, and a few ms at most).
-            try { _writes.Wait(250); } catch { }
+            // Where Armoury Crate is switched off, nothing sets limits of its own after this: no boost is left behind.
+            try { (_preview ? _writes : TakeBoostOff()).Wait(250); } catch { }
             // Whatever takes the power back may set its own mode: the fan mode is written again next time.
             _fanStale = true;
             if (_preview) DebugLogger.Log("[Power] preview: would give power back to Armoury Crate");
-            else if (_planBeforeScarlett is Guid g)
+            else
             {
-                PowerSetActiveScheme(IntPtr.Zero, ref g);
+                // Without a plan of its own to go back to, the active one is made active again: Armoury Crate then re-applies
+                // its own mode limits. Off the UI thread, as keeping the brightness reads the display; busy until it is done.
+                var before = _planBeforeScarlett;
                 _planBeforeScarlett = null;
+                _switchingPlan = true;
+                _pending = Task.Run(() =>
+                {
+                    try
+                    {
+                        // CPU boost turned off stays off in the plan that comes back, as in every plan Scarlett switches to
+                        // (nothing to do once control was handed over: the choice is forgotten then, CpuBoost.Release).
+                        if ((before ?? ActivePlan()) is Guid plan) CpuBoost.FollowAndActivate(plan);
+                    }
+                    catch (Exception ex) { DebugLogger.Log($"[Power] giving the power plan back failed: {ex.Message}"); }
+                    finally { _switchingPlan = false; }
+                });
             }
-            else ReassertArmouryCratePlan();
         }
 
         /// <summary>Power plans by name (Armoury Crate creates Silent / Performance / Turbo and "PD" variants).</summary>
@@ -342,16 +396,6 @@ namespace Scarlett.Services.Power
             var g = Marshal.PtrToStructure<Guid>(ptr);
             LocalFree(ptr);
             return g;
-        }
-
-        /// <summary>Re-activating the current power plan makes Armoury Crate re-apply its own mode limits.</summary>
-        private static void ReassertArmouryCratePlan()
-        {
-            try
-            {
-                if (ActivePlan() is Guid g) PowerSetActiveScheme(IntPtr.Zero, ref g);
-            }
-            catch (Exception ex) { DebugLogger.Log($"[Power] reassert plan failed: {ex.Message}"); }
         }
 
         [DllImport("powrprof.dll")] private static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr guid);

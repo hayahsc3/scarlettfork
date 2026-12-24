@@ -50,6 +50,12 @@ namespace Scarlett.Surfaces
             public FrameworkElement? Drawn { get; set; }
             public ProblemReport? DrawnFor { get; set; }
             public bool Sending { get; set; }
+            /// <summary>The report being built again with a new line: Send waits for it, so what goes is what shows.</summary>
+            public Task Rebuilt { get; set; } = Task.CompletedTask;
+            /// <summary>On its way or sent: a line added now wouldn't be in it.</summary>
+            public bool LineClosed => Sending || SentId != null;
+            /// <summary>The report's ID once it went, for a page still open under the one the player was on then.</summary>
+            public string? SentId { get; set; }
             public PadPanel? CategoryPage { get; set; }
         }
 
@@ -92,7 +98,8 @@ namespace Scarlett.Surfaces
                     d.Report = ProblemReport.Build(category, null, facts, log, scrubber, DateTime.UtcNow);
                     return d;
                 });
-                OpenReportPreview(draft);
+                // Left meanwhile, or a second press while the first one's preview came up: not another one.
+                if (Settings.Active?.ActivePage == categories) OpenReportPreview(draft);
             }
             catch (Exception ex)
             {
@@ -114,7 +121,7 @@ namespace Scarlett.Surfaces
                     Preview = Drawn, Invoke = () => _ = SendReportAsync(draft, panel) },
                 new PadRow { Label = L10n.Get("ReportAddLine"), Glyph = "", Detail = L10n.Get("ReportAddLineDescription"),
                     Value = () => string.IsNullOrEmpty(draft.Report?.Line) ? L10n.Get("ReportOptional") : draft.Report!.Line,
-                    Preview = Drawn, Invoke = () => EditReportLine(draft, panel) },
+                    Dimmed = () => draft.LineClosed, Preview = Drawn, Invoke = () => EditReportLine(draft, panel) },
                 new PadRow { Label = L10n.Get("ReportCopy"), Glyph = "", Detail = L10n.Get("ReportCopyDescription"),
                     Preview = Drawn, Invoke = () => CopyReport(draft) },
                 new PadRow { Label = L10n.Get("ReportProblemKind"), Glyph = "", Detail = L10n.Get("ReportProblemKindDescription"),
@@ -128,7 +135,8 @@ namespace Scarlett.Surfaces
         /// <summary>The player's line, typed with the keyboard; the report is built again with it.</summary>
         private void EditReportLine(ReportDraft draft, PadPanel preview)
         {
-            _textEntry.Edit(L10n.Get("ReportAddLine"), L10n.Get("ReportLineHint"), draft.Line, line => _ = RebuildReportAsync(draft, preview, line));
+            if (draft.LineClosed) return;
+            _textEntry.Edit(L10n.Get("ReportAddLine"), L10n.Get("ReportLineHint"), draft.Line, line => draft.Rebuilt = RebuildReportAsync(draft, preview, line));
         }
 
         private static async Task RebuildReportAsync(ReportDraft draft, PadPanel preview, string? line)
@@ -198,6 +206,13 @@ namespace Scarlett.Surfaces
         private async Task SendReportAsync(ReportDraft draft, PadPanel preview)
         {
             if (draft.Sending || draft.Report == null) return;
+            if (draft.SentId is string sentId) { OpenReportSent(draft, preview, sentId); return; } // not a second time
+            if (!draft.Rebuilt.IsCompleted)
+            {
+                draft.Sending = true; // a second press meanwhile doesn't send it twice
+                await draft.Rebuilt;
+                draft.Sending = false;
+            }
 #if DEBUG
             if (DevPreview.ReportAnswer is { } fake)
             {
@@ -235,17 +250,22 @@ namespace Scarlett.Surfaces
             draft.Sending = false;
             preview.List.RefreshValues();
 
+            // Left while it was going: the answer is said where the player is now, not opened as a page over it.
+            bool left = Settings.Active?.ActivePage != preview;
             if (answer.Sent)
             {
                 d.ProblemReportsSent = ReportLimit.Record(d.ProblemReportsSent, DateTime.UtcNow);
                 SettingsStore.Save();
                 DebugLogger.Log($"[Report] sent as {answer.Id} ({ProblemReport.WireId(draft.Category)}, {draft.Report.LogLines} log lines)");
-                OpenReportSent(draft, preview, answer.Id!);
+                draft.SentId = answer.Id;
+                if (left) Host.ShowToast($"{L10n.Get("ReportSentTitle")}  ·  {answer.Id}");
+                else OpenReportSent(draft, preview, answer.Id!);
             }
             else
             {
                 DebugLogger.Log($"[Report] not sent: {answer.Refusal}");
-                OpenReportNotSent(draft, preview, answer.Refusal);
+                if (left) Host.ShowToast(L10n.Get("ReportNotSentTitle"), NoticeKind.Error);
+                else OpenReportNotSent(draft, preview, answer.Refusal);
             }
         }
 

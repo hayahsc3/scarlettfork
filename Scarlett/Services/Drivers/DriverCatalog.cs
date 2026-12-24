@@ -66,6 +66,10 @@ namespace Scarlett.Services.Drivers
             };
         }
 
+        /// <summary>The day in WMI's date text ("20260624000000.******+***"); null when it has none.</summary>
+        internal static DateTime? WmiDate(string? text) =>
+            text is { Length: >= 8 } && DateTime.TryParseExact(text.Substring(0, 8), "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+
         /// <summary>
         /// Whether <paramref name="offered"/> is newer than <paramref name="installed"/>. Missing parts count as 0, so
         /// 32.0.23033 and 32.0.23033.0 are the same version.

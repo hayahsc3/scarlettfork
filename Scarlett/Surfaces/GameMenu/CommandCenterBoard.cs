@@ -46,8 +46,9 @@ namespace Scarlett.Surfaces
         public const int Columns = 2;
 
         /// <summary>
-        /// The board as it comes, each setting once: Power wide (the mode, and the watts under it), then Brightness, Volume,
-        /// Overlay, Frame rate limit, Refresh rate, RSR, FSR 4.1 and AFMF one column each, Lossless Scaling wide under the
+        /// The board as it comes, each setting once: Power wide (the mode, and the watts under it), then Stop boosting wide too
+        /// (a device whose limits don't boost lacks it, and the pairs below stay whole either way), Windows' power mode and its
+        /// CPU / GPU balance side by side (Experimental channel only: on Stable both hide, and the board is as without them), Overlay, Frame rate limit, Refresh rate, RSR, FSR 4.1 and AFMF one column each, Lossless Scaling wide under the
         /// driver's frame generation (a row of its own, so the pairs above and below stay whole), Wi-Fi and Bluetooth side
         /// by side (each where the device has the radio), then Desktop controls. Game preset is not a tile: it is the switch
         /// above the board (GameMenuEntries.ShowsPresetSwitch). A board the player has edited is saved as it is and keeps
@@ -56,8 +57,9 @@ namespace Scarlett.Surfaces
         public static readonly IReadOnlyList<BoardTile> Default = new BoardTile[]
         {
             new(GameMenuViewModel.PowerTile, TileSize.Wide),
-            new(GameMenuViewModel.BrightnessTile, TileSize.Normal),
-            new(GameMenuViewModel.VolumeTile, TileSize.Normal),
+            new(GameMenuViewModel.StopBoostingTile, TileSize.Wide),
+            new(GameMenuViewModel.WindowsModeTile, TileSize.Normal),
+            new(GameMenuViewModel.CpuGpuBalanceTile, TileSize.Normal),
             new(GameMenuViewModel.OverlayTile, TileSize.Normal),
             new(GameMenuViewModel.FrameLimitTile, TileSize.Normal),
             new(GameMenuViewModel.RefreshRateTile, TileSize.Normal),
@@ -76,7 +78,7 @@ namespace Scarlett.Surfaces
         /// <summary>
         /// The board from what was saved: null (nothing saved) is <see cref="Default"/>; otherwise the saved tiles in their
         /// order, without IDs the catalogue doesn't have (a tile removed in a later version, such as Game profile's
-        /// "profile") and without a second copy of one. Tiles added to the catalogue since are not added: the player adds them.
+        /// "profile", or Brightness's and Volume's, which are the sliders beside the card now) and without a second copy of one. Tiles added to the catalogue since are not added: the player adds them.
         /// </summary>
         public static IReadOnlyList<BoardTile> Load(IEnumerable<BoardTile>? saved)
         {

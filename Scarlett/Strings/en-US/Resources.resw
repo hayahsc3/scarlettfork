@@ -630,7 +630,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="GameLogosDescription" xml:space="preserve">
-    <value>Show the game's logo as its title on Home. Turn off to show the name in plain text.</value>
+    <value>Show the game's logo as its title on Home and on game pages. Turn off to show the name in plain text.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="GameName" xml:space="preserve">
@@ -660,6 +660,34 @@
   <data name="GamesShownDescription" xml:space="preserve">
     <value>Choose how many recent games appear on the Home shelf.</value>
     <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="OpeningGames" xml:space="preserve">
+    <value>Opening games</value>
+    <comment>Settings → Home, section heading</comment>
+  </data>
+  <data name="PressAOnAGame" xml:space="preserve">
+    <value>When you press [A] on a game</value>
+    <comment>Settings → Home; A is the controller button</comment>
+  </data>
+  <data name="PressAOnAGameDescription" xml:space="preserve">
+    <value>On Home and in the Library, for games and apps that are closed. The other choice is always under [≡] Options.</value>
+    <comment>Settings → Home; ≡ is the controller's Menu button, Options the panel it opens</comment>
+  </data>
+  <data name="PressAOpensPage" xml:space="preserve">
+    <value>Open its page</value>
+    <comment>Settings → Home, choice under When you press A on a game</comment>
+  </data>
+  <data name="PressAStarts" xml:space="preserve">
+    <value>Start it</value>
+    <comment>Settings → Home, choice under When you press A on a game</comment>
+  </data>
+  <data name="GamePage" xml:space="preserve">
+    <value>Game page</value>
+    <comment>≡ Options, opens the game's page in Scarlett</comment>
+  </data>
+  <data name="AppPage" xml:space="preserve">
+    <value>App page</value>
+    <comment>≡ Options, opens the app's page in Scarlett</comment>
   </data>
   <data name="GamesWithTheirOwnMap" xml:space="preserve">
     <value>Games with their own map</value>
@@ -774,7 +802,7 @@
     <comment>ShellPage.ControllerMaps.cs</comment>
   </data>
   <data name="HowGamesOnHomeLookCan" xml:space="preserve">
-    <value>How the games on Home look. You can change it later in Settings → Home.</value>
+    <value>How the games on Home look. You can change it later in Settings → Appearance.</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="HowItWorks" xml:space="preserve">
@@ -1045,10 +1073,6 @@
     <value>Move between the options to preview where your suspended games appear on Home.</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
-  <data name="MoveUp" xml:space="preserve">
-    <value>Move up</value>
-    <comment>ShellPage.xaml.cs</comment>
-  </data>
   <data name="NavigationSounds" xml:space="preserve">
     <value>Navigation sounds</value>
     <comment>ShellPage.Settings.cs</comment>
@@ -1110,7 +1134,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="NothingDownloadingPickGameGamePass" xml:space="preserve">
-    <value>Nothing downloading. Pick a game in Game Pass or the Store and press A to install it here.</value>
+    <value>Nothing downloading. Pick a game in Game Pass or the Store and press [A] to install it here.</value>
     <comment>ShellPage.Library.cs</comment>
   </data>
   <data name="NothingHere" xml:space="preserve">
@@ -1455,7 +1479,7 @@
   </data>
   <data name="ResetToDefault" xml:space="preserve">
     <value>Reset to default</value>
-    <comment>ShellPage.Panels.cs</comment>
+    <comment>ShellPage.Panels.cs; PerformanceSettingsRows.cs: Y on a CPU / GPU balance row that isn't at its default</comment>
   </data>
   <data name="Restart" xml:space="preserve">
     <value>Restart</value>
@@ -1550,7 +1574,7 @@
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="ScarlettUsesXboxSignOnlyShow" xml:space="preserve">
-    <value>Scarlett uses your Xbox sign-in only to show your Xbox friends, what they play and your Xbox achievements. This sign-in isn't approved by Microsoft, so it may stop working.</value>
+    <value>Scarlett uses your Xbox sign-in to show your Xbox friends, what they play, your messages with them and your Xbox achievements, and to send the messages you write. This sign-in isn't approved by Microsoft, so it may stop working.</value>
     <comment>ShellPage.XboxSignIn.cs</comment>
   </data>
   <data name="Search" xml:space="preserve">
@@ -2021,6 +2045,50 @@
     <value>Show how long you've played and your achievement progress under the selected game on Home and on game pages. Time comes from Steam and Epic where they record it; Scarlett times the rest. Achievements come from Steam and Epic, and from Xbox once you sign in to Xbox in Settings.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
+  <data name="TimeToBeat" xml:space="preserve">
+    <value>Time to beat</value>
+    <comment>Settings → Home, and a game's Game details: the switch for how long games take</comment>
+  </data>
+  <data name="TimeToBeatDescription" xml:space="preserve">
+    <value>Show how long a game takes on its page: the main story, with extras, and everything. While time played is shown too, the bars fill with your own hours. The times are what players told IGDB. Scarlett downloads one list, the same for everyone, at most once a day, and looks your games up on this device.</value>
+    <comment>Settings → Home, under Time to beat</comment>
+  </data>
+  <data name="TimeToBeatFromIgdb0" xml:space="preserve">
+    <value>Shown on this game's page. From IGDB, {0} players.</value>
+    <comment>Game details, under Time to beat; {0} = how many players told IGDB their times, 3 or more</comment>
+  </data>
+  <data name="GamePageTimesHeading" xml:space="preserve">
+    <value>TIME TO BEAT</value>
+    <comment>game page: the heading over the times to beat (capitals)</comment>
+  </data>
+  <data name="GamePageTimesPlayed0" xml:space="preserve">
+    <value>{0} played</value>
+    <comment>game page: at the right of TIME TO BEAT; {0} = the time played, as in "46 h"</comment>
+  </data>
+  <data name="GamePageTimesStory" xml:space="preserve">
+    <value>Main story</value>
+    <comment>game page: under a time: the main story alone</comment>
+  </data>
+  <data name="GamePageTimesExtras" xml:space="preserve">
+    <value>With extras</value>
+    <comment>game page: under a time: the story and some extras</comment>
+  </data>
+  <data name="GamePageTimesEverything" xml:space="preserve">
+    <value>Everything</value>
+    <comment>game page: under a time: everything there is to do</comment>
+  </data>
+  <data name="GamePageTimesChip0" xml:space="preserve">
+    <value>About {0} to beat</value>
+    <comment>game page: a chip by the title in themes without the strip; {0} = a time, as in "115 h"</comment>
+  </data>
+  <data name="TimesFromIgdb" xml:space="preserve">
+    <value>Times to beat from IGDB</value>
+    <comment>Settings → Updates and about: where the times to beat come from (IGDB is a name)</comment>
+  </data>
+  <data name="TimesFromIgdbDescription" xml:space="preserve">
+    <value>How long games take, as players told IGDB, the games database. Opens its website.</value>
+    <comment>Settings → Updates and about, under Times to beat from IGDB</comment>
+  </data>
   <data name="TitleOnHome" xml:space="preserve">
     <value>Title on Home</value>
     <comment>ShellPage.Panels.cs</comment>
@@ -2046,7 +2114,7 @@
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="TurnOptionalPagesHomeDetailsOn" xml:space="preserve">
-    <value>Turn optional pages and Home details on or off. Use LB and RB to move between the pages you keep.</value>
+    <value>Turn optional pages and Home details on or off. Use [LB] and [RB] to move between the pages you keep.</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="Type" xml:space="preserve">
@@ -2201,6 +2269,10 @@
     <value>Windows couldn’t save the key. Try again, or select Skip for now.</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
+  <data name="WindowsCouldntSaveTheKey" xml:space="preserve">
+    <value>Windows couldn’t save the key. Try again.</value>
+    <comment>TextEntry.cs: saving an API key in Settings</comment>
+  </data>
   <data name="WindowsFullScreenExperienceSetting" xml:space="preserve">
     <value>Windows full screen experience setting.</value>
     <comment>ShellPage.Settings.cs</comment>
@@ -2250,7 +2322,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="XboxFriendsDescription" xml:space="preserve">
-    <value>Sign in to Xbox to see your Xbox friends on the Friends page and your Xbox achievements. This sign-in isn't approved by Microsoft and may stop working. Xbox games still use the Xbox app's account.</value>
+    <value>Sign in to Xbox to see your Xbox friends on the Friends page, message them, and see your Xbox achievements. This sign-in isn't approved by Microsoft and may stop working. Xbox games still use the Xbox app's account.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="XboxModeIsnTTurnedOn" xml:space="preserve">
@@ -2313,6 +2385,22 @@
     <value>Start GOG games through GOG Galaxy, so its cloud saves sync and its updates are checked first. Games start through their own program when Galaxy isn't installed. Options set under Game options don't apply when a game starts through Galaxy.</value>
     <comment>LibrarySettingsRows.cs</comment>
   </data>
+  <data name="LaunchersSection" xml:space="preserve">
+    <value>Launchers</value>
+    <comment>LibrarySettingsRows.cs — section over Preload game launchers</comment>
+  </data>
+  <data name="PreloadLaunchers" xml:space="preserve">
+    <value>Preload game launchers</value>
+    <comment>LibrarySettingsRows.cs — setting: starts Steam, Ubisoft Connect and others ahead</comment>
+  </data>
+  <data name="PreloadLaunchersDescription" xml:space="preserve">
+    <value>Starts them quietly a while after Scarlett, so the first game opens sooner. Uses more memory. Only on the charger.</value>
+    <comment>LibrarySettingsRows.cs — under Preload game launchers</comment>
+  </data>
+  <data name="PreloadOpenedWindow" xml:space="preserve">
+    <value>Opened a window last time. Open it once yourself, and Scarlett starts it ahead again.</value>
+    <comment>LibrarySettingsRows.cs — note on a launcher that showed a window when it was started ahead</comment>
+  </data>
   <data name="LegendaryLaunchOptionsFailed" xml:space="preserve">
     <value>Legendary could not launch this game with its saved options.</value>
     <comment>LibraryService.cs</comment>
@@ -2322,7 +2410,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="MinimalUiDescription" xml:space="preserve">
-    <value>Hide the source pill and the standalone Jump back in heading on Home.</value>
+    <value>Hide the standalone Jump back in heading on Home, and the labels above a game's name that say where it's from, on Home and on game pages.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="ExperimentalDeviceName" xml:space="preserve">
@@ -2519,6 +2607,34 @@
   <data name="HibernateUnavailable" xml:space="preserve">
     <value>Hibernation is switched off in Windows on this device</value>
     <comment>ShellPage.Sleep.cs — why the Hibernate setting can't be used</comment>
+  </data>
+  <data name="HibernateBlackScreen" xml:space="preserve">
+    <value>While your device hibernates, the screen is black and the power button does nothing for up to half a minute. Wait, then press it once.</value>
+    <comment>SleepSettingsRows.cs: under what Standard and Adaptive hibernate do, in Settings, setup and the update screen</comment>
+  </data>
+  <data name="HibernatesInMinutes0" xml:space="preserve">
+    <value>Hibernates in about {0} min</value>
+    <comment>SleepScreen.Styles.cs: under "Going to sleep" when the device hibernates soon; {0} is a number of minutes, 1 to 5</comment>
+  </data>
+  <data name="HibernateFailedTitle" xml:space="preserve">
+    <value>Hibernate is off now</value>
+    <comment>ShellPage.Hibernate.cs: heading of the panel after a failed resume; Scarlett has turned Hibernate off</comment>
+  </data>
+  <data name="HibernateFailedDescription" xml:space="preserve">
+    <value>Your device couldn't come back from hibernate, so Windows started fresh. Games that were suspended were closed.</value>
+    <comment>ShellPage.Hibernate.cs: what happened</comment>
+  </data>
+  <data name="HibernateFailedKeepOff" xml:space="preserve">
+    <value>Keep it off</value>
+    <comment>ShellPage.Hibernate.cs: choice, Hibernate stays off</comment>
+  </data>
+  <data name="HibernateFailedTurnOn" xml:space="preserve">
+    <value>Turn it on again</value>
+    <comment>ShellPage.Hibernate.cs: choice, Hibernate as it was set before</comment>
+  </data>
+  <data name="HibernateFailedTurnOnDescription" xml:space="preserve">
+    <value>It may happen again. Save your games before the device sleeps.</value>
+    <comment>ShellPage.Hibernate.cs: under that choice</comment>
   </data>
   <data name="HibernateStandard" xml:space="preserve">
     <value>Standard hibernate</value>
@@ -2791,7 +2907,7 @@
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourCloseSystemBody" xml:space="preserve">
-    <value>System has the power options and Settings. LB and RB switch tabs; move up and down to look around, then close the menu when you’re ready.</value>
+    <value>System has the power options and Settings. [LB] and [RB] switch tabs; move up and down to look around, then close the menu when you’re ready.</value>
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourLibraryTitle" xml:space="preserve">
@@ -2799,11 +2915,11 @@
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourLibraryBodyAllPages" xml:space="preserve">
-    <value>LB and RB move between Home, Library and the other pages along the top.</value>
+    <value>[LB] and [RB] move between Home, Library and the other pages along the top.</value>
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourLibraryBodyHomeAndLibrary" xml:space="preserve">
-    <value>LB and RB move between Home and Library along the top.</value>
+    <value>[LB] and [RB] move between Home and Library along the top.</value>
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourBackHomeTitle" xml:space="preserve">
@@ -3358,6 +3474,10 @@
     <value>{0} min</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>
+  <data name="DurationDays" xml:space="preserve">
+    <value>{0} days</value>
+    <comment>SuspendedTime.cs, for "Suspended {0} ago"; always 2 or more</comment>
+  </data>
   <data name="PlayingFor0" xml:space="preserve">
     <value>playing for {0}</value>
     <comment>ShellPage.GameMenu.cs</comment>
@@ -3435,12 +3555,244 @@
     <comment>ShellPage.GameMenu.cs</comment>
   </data>
   <data name="CpuBoostDescription" xml:space="preserve">
-    <value>Lets the processor run above its base clock. Off runs cooler and quieter, and saves battery.</value>
+    <value>Lets the processor run above its base clock. Off runs cooler and quieter, and saves battery. It doesn't change your power limits.</value>
     <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="LaunchingSection" xml:space="preserve">
+    <value>Launching</value>
+    <comment>PerformanceSettingsRows.cs — section over what the device does while a game starts</comment>
+  </data>
+  <data name="QuickLaunch" xml:space="preserve">
+    <value>Quick launch</value>
+    <comment>PerformanceSettingsRows.cs — setting: more power while a game starts (not Quick Resume)</comment>
+  </data>
+  <data name="QuickLaunchDescription" xml:space="preserve">
+    <value>More power and CPU boost while a game starts. Your own settings are back once it is up.</value>
+    <comment>PerformanceSettingsRows.cs — under Quick launch</comment>
+  </data>
+  <data name="ChargeLimitNotChanged" xml:space="preserve">
+    <value>The device didn't take the charge limit change.</value>
+    <comment>Toast when the device refused the charge limit (Settings and the in-game menu)</comment>
   </data>
   <data name="CpuBoostNotChanged" xml:space="preserve">
     <value>Windows didn't take the CPU boost change.</value>
     <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="StopBoosting" xml:space="preserve">
+    <value>Stop boosting</value>
+    <comment>The setting that holds every power limit level, without the slow and fast limits above it: Settings → Performance, a Command Center tile, the game preset editor, the update screen. Not CPU boost (CpuBoost), so the two names must stay apart</comment>
+  </data>
+  <data name="StopBoostingDescription0" xml:space="preserve">
+    <value>A power limit is the watts the chip settles at. For a short while it may use more, based on what {0} does: games can load faster, but it uses more battery and the fan can get louder. Turn this on to keep the chip at the limit. CPU boost is a separate setting.</value>
+    <comment>Line under Stop boosting; {0} is the maker's software (Armoury Crate, Legion Space)</comment>
+  </data>
+  <data name="StopBoostingNotChanged" xml:space="preserve">
+    <value>Stop boosting couldn't be changed.</value>
+    <comment>Toast: Stop boosting couldn't be changed</comment>
+  </data>
+  <data name="BoostLimits" xml:space="preserve">
+    <value>Boost limits</value>
+    <comment>Settings → Performance: opens the page with each power level's slow and fast limits</comment>
+  </data>
+  <data name="BoostLimitsDescription" xml:space="preserve">
+    <value>How far above its watts each power level may go, and for how long. Watts between two levels get limits in between.</value>
+    <comment>Line under Boost limits, and the page's own description</comment>
+  </data>
+  <data name="BoostLimitsLike0" xml:space="preserve">
+    <value>Like {0}</value>
+    <comment>Value of Boost limits where they were read on the device itself; {0} is the maker's software (Legion Space)</comment>
+  </data>
+  <data name="BoostLimitsBasedOn0" xml:space="preserve">
+    <value>Based on {0}</value>
+    <comment>Value of Boost limits where they are published numbers nobody at Scarlett has checked; {0} is the maker's software (Armoury Crate)</comment>
+  </data>
+  <data name="BoostLimitsUnused" xml:space="preserve">
+    <value>Not used while Stop boosting is on</value>
+    <comment>Quiet line under Boost limits and its rows while Stop boosting is on</comment>
+  </data>
+  <data name="SlowBoost" xml:space="preserve">
+    <value>Slow boost</value>
+    <comment>Boost limits page: the higher power limit that lasts up to about two minutes (sPPT)</comment>
+  </data>
+  <data name="SlowBoostDescription" xml:space="preserve">
+    <value>The most the chip may use for a while, about two minutes on a ROG Ally, before it settles at the level's watts.</value>
+    <comment>Line under Slow boost</comment>
+  </data>
+  <data name="FastBoost" xml:space="preserve">
+    <value>Fast boost</value>
+    <comment>Boost limits page: the highest power limit, which lasts up to about ten seconds (fPPT)</comment>
+  </data>
+  <data name="FastBoostDescription" xml:space="preserve">
+    <value>The most it may use for a moment, about ten seconds on a ROG Ally.</value>
+    <comment>Line under Fast boost</comment>
+  </data>
+  <data name="LegionPowerLevelsBoostDescription" xml:space="preserve">
+    <value>Experimental. What Silent, Performance and Turbo use. Lenovo: the watts of Lenovo's own Quiet, Balanced and Performance modes. ASUS: 13, 17 and 25 W, as on the ROG Ally. A level left as Lenovo has it runs in Lenovo's own mode, with its boost and its power button color. Plugged in, that mode can use more than the watts shown. Everything else runs in Lenovo's Custom mode, and the power button shows purple. Change a level below to set its watts.</value>
+    <comment>LegionPowerLevels.cs — under the Power levels row (original Legion Go, Go S)</comment>
+  </data>
+  <data name="LegionPowerLevelsSupportedBoostDescription" xml:space="preserve">
+    <value>What Silent, Performance and Turbo use. Lenovo: the watts of Lenovo's own Quiet, Balanced and Performance modes. ASUS: 13, 17 and 25 W, as on the ROG Ally. A level left as Lenovo has it runs in Lenovo's own mode, with its boost and its power button color. Plugged in, that mode can use more than the watts shown. Everything else runs in Lenovo's Custom mode, and the power button shows purple. Change a level below to set its watts.</value>
+    <comment>LegionPowerLevels.cs — under the Power levels row (Legion Go 2)</comment>
+  </data>
+  <data name="LegionPowerLevelsBoostPreview" xml:space="preserve">
+    <value>The watts the chip settles at on battery. Lenovo's levels run in Lenovo's own modes, which boost above them for a short while and can use more when plugged in. Stop boosting, in the same settings, turns that off.</value>
+    <comment>FeatureSteps.Legion.cs — what a preset runs as, update screen</comment>
+  </data>
+  <data name="BoostsUpTo0" xml:space="preserve">
+    <value>boosts up to {0} W</value>
+    <comment>Beside a power limit ("7 W"), small: how high the chip may go for a short while; {0} is watts. Short: it shares a line on the Power tile</comment>
+  </data>
+  <data name="LenovosOwnMode" xml:space="preserve">
+    <value>Lenovo's own mode</value>
+    <comment>Beside a power limit ("20 W"), small, on a plugged-in Legion Go: the level runs in Lenovo's own mode, and how high that goes isn't known. Short: it shares a line on the Power tile</comment>
+  </data>
+  <data name="NoBoost" xml:space="preserve">
+    <value>no boost</value>
+    <comment>Beside a power limit, small: the chip stays at it (Stop boosting, Dynamic, Battery life). Short</comment>
+  </data>
+  <data name="UpdateBoostTitle" xml:space="preserve">
+    <value>Power levels now boost</value>
+    <comment>Update screen, title of the page about power levels that boost</comment>
+  </data>
+  <data name="UpdateBoostBody0" xml:space="preserve">
+    <value>Until now Scarlett held the chip exactly at its limit. Now it may go higher for a short while, based on what {0} does, and then settles at the limit.</value>
+    <comment>Update screen, under UpdateBoostTitle; {0} is the maker's software (Armoury Crate, Legion Space)</comment>
+  </data>
+  <data name="UpdateBoostFaster" xml:space="preserve">
+    <value>Can be faster</value>
+    <comment>Update screen, first point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostFasterDescription" xml:space="preserve">
+    <value>Loading, menus and sudden heavy scenes get more power. Long play stays at your limit.</value>
+    <comment>Update screen, under UpdateBoostFaster</comment>
+  </data>
+  <data name="UpdateBoostCost" xml:space="preserve">
+    <value>Uses more battery</value>
+    <comment>Update screen, second point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostCostDescription" xml:space="preserve">
+    <value>It can also get warmer, and the fan louder, for a minute or two.</value>
+    <comment>Update screen, under UpdateBoostCost</comment>
+  </data>
+  <data name="UpdateBoostWatts" xml:space="preserve">
+    <value>Higher watts in the overlay</value>
+    <comment>Update screen, third point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostWattsDescription" xml:space="preserve">
+    <value>A 7 W limit can show 20 W for a moment. The Power tile says how high it may go.</value>
+    <comment>Update screen, under UpdateBoostWatts</comment>
+  </data>
+  <data name="UpdateBoostKeep" xml:space="preserve">
+    <value>Keep boosting</value>
+    <comment>Update screen, the boost page's button that leaves boosting on</comment>
+  </data>
+  <data name="UpdateBoostPluggedIn" xml:space="preserve">
+    <value>Plugged in, a level left as Lenovo has it runs in Lenovo's own mode, which can use more than its watts for longer.</value>
+    <comment>Update screen, quiet line on the boost page on a Legion Go</comment>
+  </data>
+  <data name="UpdateBoostHelper" xml:space="preserve">
+    <value>On this device it starts once Scarlett's helper is updated: Settings → Performance → Performance control → Scarlett (one admin prompt).</value>
+    <comment>Update screen, quiet line on the boost page on a Legion Go whose helper is from an older Scarlett</comment>
+  </data>
+  <data name="UpdateBoostLater0" xml:space="preserve">
+    <value>You can change this later in {0}.</value>
+    <comment>Update screen, hint on the boost page; {0} is the path to the setting (Settings → Performance → Stop boosting)</comment>
+  </data>
+  <data name="LimitsDontBoostYet" xml:space="preserve">
+    <value>Power limits don't boost yet</value>
+    <comment>Performance settings, above the power levels, and Scarlett's menu, by the Power tile: a row that starts the update of Scarlett's helper on a Legion Go. Short. Boost as in BoostsUpTo0, not CPU boost</comment>
+  </data>
+  <data name="LimitsDontBoostYetAction" xml:space="preserve">
+    <value>Update now (one admin prompt)</value>
+    <comment>Scarlett's menu, under LimitsDontBoostYet: what a press does. Short</comment>
+  </data>
+  <data name="LimitsDontBoostYetDescription" xml:space="preserve">
+    <value>Scarlett's helper on this device is from an older version. Update it (one admin prompt), and the chip may go above its limit for a short while. This is not CPU boost.</value>
+    <comment>Description of the LimitsDontBoostYet row, in Performance settings and Scarlett's menu. CPU boost as in CpuBoost</comment>
+  </data>
+  <data name="LimitsBoostNow" xml:space="preserve">
+    <value>Power limits boost now</value>
+    <comment>Notification after Scarlett's helper was updated</comment>
+  </data>
+  <data name="WindowsPower" xml:space="preserve">
+    <value>Windows power</value>
+    <comment>PerformanceSettingsRows.cs: heading over Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerOnBattery" xml:space="preserve">
+    <value>Windows power · on battery</value>
+    <comment>GameMenuSurface.cs: the card with Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerPluggedIn" xml:space="preserve">
+    <value>Windows power · plugged in</value>
+    <comment>GameMenuSurface.cs: the card with Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerMode" xml:space="preserve">
+    <value>Windows power mode</value>
+    <comment>GameMenuSurface.cs: Power mode in Windows Settings, not Scarlett's own</comment>
+  </data>
+  <data name="WindowsPowerModeOnBattery" xml:space="preserve">
+    <value>Windows power mode on battery</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="WindowsPowerModePluggedIn" xml:space="preserve">
+    <value>Windows power mode plugged in</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="WindowsPowerModeDescription" xml:space="preserve">
+    <value>The power mode from Windows Settings: how readily Windows speeds the processor up. The power limit stays as it is.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs</comment>
+  </data>
+  <data name="WindowsPowerModeNotInPlan" xml:space="preserve">
+    <value>The Windows power plan in use doesn't use power modes.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs: under a power mode that can't be chosen now</comment>
+  </data>
+  <data name="WindowsPowerEnergySaver" xml:space="preserve">
+    <value>Energy saver is on, so Windows uses Best power efficiency. Turn Energy saver off to choose here.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs: under the power mode and the CPU / GPU balance meanwhile. Energy saver and Best power efficiency as Windows Settings names them</comment>
+  </data>
+  <data name="EnergySaver" xml:space="preserve">
+    <value>Energy saver</value>
+    <comment>GameMenuSurface.CommandCenter.cs: in the power mode's place while Windows' Energy saver is on, as Windows names it</comment>
+  </data>
+  <data name="WindowsPowerModeEfficiency" xml:space="preserve">
+    <value>Best power efficiency</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModeEfficiencyShort" xml:space="preserve">
+    <value>Efficiency</value>
+    <comment>WindowsPowerRules.cs: Best power efficiency where there is little room</comment>
+  </data>
+  <data name="WindowsPowerModeBalanced" xml:space="preserve">
+    <value>Balanced</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModePerformance" xml:space="preserve">
+    <value>Best performance</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModePerformanceShort" xml:space="preserve">
+    <value>Performance</value>
+    <comment>WindowsPowerRules.cs: Best performance where there is little room</comment>
+  </data>
+  <data name="CpuGpuBalance" xml:space="preserve">
+    <value>CPU / GPU balance</value>
+    <comment>GameMenuSurface.cs: the processor's energy performance preference (EPP), said as what it does on a handheld, where processor and graphics share the power limit</comment>
+  </data>
+  <data name="CpuGpuBalanceOnBattery" xml:space="preserve">
+    <value>CPU / GPU balance on battery</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="CpuGpuBalancePluggedIn" xml:space="preserve">
+    <value>CPU / GPU balance plugged in</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="CpuGpuBalanceDescription" xml:space="preserve">
+    <value>Which one Windows favours, processor first. More CPU speeds the processor up sooner. More GPU holds it back, which leaves more power for graphics and saves battery. A preference, not an exact split. Each Windows power mode keeps its own balance. Also known as EPP.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs</comment>
+  </data>
+  <data name="WindowsPowerNotChanged" xml:space="preserve">
+    <value>Windows didn't take the change.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
   <data name="FanModeDescription" xml:space="preserve">
     <value>Automatic follows the power limit. Silent, Balanced or Turbo keeps the fans on that profile at any limit.</value>
@@ -3546,8 +3898,22 @@
     <comment>ShellPage.LosslessScaling.cs</comment>
   </data>
   <data name="LosslessFrameGenerationDescription" xml:space="preserve">
-    <value>‹ › chooses Off, 2×, 3× or 4× and A applies it. Lossless Scaling restarts to change it, which takes a few seconds; its own frame counter is turned off.</value>
+    <value>‹ › chooses Off, 2×, 3× or 4× and [A] applies it. Lossless Scaling restarts to change it, which takes a few seconds; its own frame counter is turned off.</value>
     <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessLsfgVersion" xml:space="preserve">
+    <value>LSFG version</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessLsfgVersionDescription" xml:space="preserve">
+    <value>‹ › chooses LSFG 3 or 4 and [A] applies it. If Scarlett has frame generation on, Lossless Scaling restarts, which takes a few seconds; if not, it is used the next time you turn it on here.</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessOpenOnce" xml:space="preserve">
+    <value>Open it once first</value>
+  </data>
+  <data name="LosslessOpenOnceDescription" xml:space="preserve">
+    <value>Lossless Scaling has no settings file on this device yet. Open it once and close it again; then frame generation can be chosen in Scarlett.</value>
   </data>
   <data name="LosslessCouldNotClose" xml:space="preserve">
     <value>Couldn't close it</value>
@@ -3973,10 +4339,6 @@
     <value>No friends to show yet.</value>
     <comment>ShellPage.Friends.cs</comment>
   </data>
-  <data name="LinkSteamEpicOrXboxInSettings" xml:space="preserve">
-    <value>Link Steam, Epic or Xbox in Settings → Accounts to see your friends here.</value>
-    <comment>ShellPage.Friends.cs</comment>
-  </data>
   <data name="Fps" xml:space="preserve">
     <value>FPS</value>
     <comment>Services/OverlayService.cs</comment>
@@ -3994,7 +4356,7 @@
     <comment>Services/OverlayService.cs</comment>
   </data>
   <data name="StandardGamepadLayoutChooseAHandheld" xml:space="preserve">
-    <value>Standard gamepad layout. Choose a handheld model in Device settings.</value>
+    <value>Standard gamepad layout. Choose a handheld model in Settings → System → Device profile.</value>
     <comment>ShellPage.ControllerMaps.cs</comment>
   </data>
   <data name="AutoShowsAGamepadWhenOneIsConnected" xml:space="preserve">
@@ -4228,6 +4590,10 @@
   <data name="NotChangedAdminPromptDeclined" xml:space="preserve">
     <value>Not changed (the admin prompt was declined or failed)</value>
     <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="NotChangedBlockedBySecurity" xml:space="preserve">
+    <value>Not changed (Windows or your security software blocked it)</value>
+    <comment>ControlSwitchFlow.cs: antivirus or a Windows policy stopped the admin step from running, before or after its prompt</comment>
   </data>
   <data name="EasiestTakesOverTheLaunchersSignIn" xml:space="preserve">
     <value>Easiest: takes over the launcher’s sign-in on this device, nothing to type. The launcher signs out.</value>
@@ -4466,7 +4832,7 @@
     <comment>ShellPage.Library.cs</comment>
   </data>
   <data name="ShowInLibraryHint" xml:space="preserve">
-    <value>  ·  ≡ Options → Show in library</value>
+    <value>  ·  [≡] Options → Show in library</value>
     <comment>ShellPage.Library.cs</comment>
   </data>
   <data name="NoMatchesFor0" xml:space="preserve">
@@ -4577,8 +4943,8 @@
     <value>Audio output</value>
     <comment>ShellPage.LivingRoom.cs</comment>
   </data>
-  <data name="SwitchBetweenTheTvSpeakersAndHeadphones" xml:space="preserve">
-    <value>Switch between the TV, speakers, and headphones.</value>
+  <data name="AudioInput" xml:space="preserve">
+    <value>Audio input</value>
     <comment>ShellPage.LivingRoom.cs</comment>
   </data>
   <data name="LauncherDisplay" xml:space="preserve">
@@ -4637,16 +5003,8 @@
     <value> · Main display</value>
     <comment>ShellPage.LivingRoom.cs</comment>
   </data>
-  <data name="CurrentOutput" xml:space="preserve">
-    <value>Current output</value>
-    <comment>ShellPage.LivingRoom.cs</comment>
-  </data>
   <data name="CouldnTSwitchAudioTrySoundSettings" xml:space="preserve">
     <value>Couldn’t switch audio. Try Windows sound settings.</value>
-    <comment>ShellPage.LivingRoom.cs</comment>
-  </data>
-  <data name="WindowsSoundSettings" xml:space="preserve">
-    <value>Windows sound settings</value>
     <comment>ShellPage.LivingRoom.cs</comment>
   </data>
   <data name="WindowsHasNoWiFiAdapter" xml:space="preserve">
@@ -4890,7 +5248,7 @@
     <comment>ShellPage.GamePage.cs</comment>
   </data>
   <data name="0IsOpenAndMayNeedYouPressY" xml:space="preserve">
-    <value>{0} is open and may need you  ·  press Y to show it</value>
+    <value>{0} is open and may need you  ·  press [Y] to show it</value>
     <comment>ShellPage.GamePage.cs</comment>
   </data>
   <data name="0RelayedByScarlett" xml:space="preserve">
@@ -4988,6 +5346,18 @@
   <data name="Queued" xml:space="preserve">
     <value>Queued</value>
     <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="DownloadBadgeWaiting" xml:space="preserve">
+    <value>Waiting</value>
+    <comment>DownloadManager.cs — a download's badge on its tile and in the header: waiting for a game to close. Short</comment>
+  </data>
+  <data name="DownloadBadgeInstalling" xml:space="preserve">
+    <value>Installing</value>
+    <comment>DownloadManager.cs — a download's badge on its tile and in the header. Short, no ellipsis</comment>
+  </data>
+  <data name="LessThanAMinuteLeft" xml:space="preserve">
+    <value>less than a minute left</value>
+    <comment>DownloadManager.cs — Library → Downloads, after the download's progress and a dot</comment>
   </data>
   <data name="StartsWhenYourGameCloses" xml:space="preserve">
     <value>Starts when your game closes</value>
@@ -5152,6 +5522,13 @@
   <data name="UninstallItInTheEpicGamesLauncher" xml:space="preserve">
     <value>Uninstall it from the Epic Games Launcher</value>
     <comment>Uninstaller.cs: after "Couldn't uninstall {game}: ". The new Epic launcher installed the game, so only it can uninstall it.</comment>
+  </data>
+  <data name="UninstallItFromSteam" xml:space="preserve">
+    <value>Uninstall it from Steam</value>
+    <comment>Uninstaller.cs: after "Couldn't uninstall {game}: ". Steam's record of the game doesn't say which folder is its own, so only Steam can uninstall it.</comment>
+  </data>
+  <data name="SteamDidntCloseNothingUninstalled" xml:space="preserve">
+    <value>Steam didn’t close, so nothing was uninstalled. Close Steam, then try again.</value>
   </data>
   <data name="TheGameSPackageWasnTFound" xml:space="preserve">
     <value>The game’s package wasn’t found</value>
@@ -5369,6 +5746,10 @@
     <value>No artwork found. Try searching by another game name.</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
+  <data name="CouldntLoadArtworkSearchAgain" xml:space="preserve">
+    <value>Couldn’t load artwork. Search again to retry.</value>
+    <comment>GameOptionsPanels.Artwork.cs — the picker, when the search failed</comment>
+  </data>
   <data name="Ready" xml:space="preserve">
     <value>Ready</value>
     <comment>LaunchMonitor.cs</comment>
@@ -5426,11 +5807,11 @@
     <comment>LaunchMonitor.cs</comment>
   </data>
   <data name="XboxIsGettingTheGameReadyPressYToSeeItsScreen" xml:space="preserve">
-    <value>Xbox is getting the game ready  ·  press Y to see its screen</value>
+    <value>Xbox is getting the game ready  ·  press [Y] to see its screen</value>
     <comment>LaunchMonitor.cs</comment>
   </data>
   <data name="0IsWorkingPressYToSeeIt" xml:space="preserve">
-    <value>{0} is working  ·  press Y to see it</value>
+    <value>{0} is working  ·  press [Y] to see it</value>
     <comment>LaunchMonitor.cs — {0} is a launcher’s name</comment>
   </data>
   <data name="WaitingToStart" xml:space="preserve">
@@ -6173,6 +6554,10 @@
     <value>Off while {0} has the controller.</value>
     <comment>Controller panel — Gyro aiming switch, {0} = an app such as Armoury Crate or Handheld Companion</comment>
   </data>
+  <data name="DesktopOffWhile0ExceptGames" xml:space="preserve">
+    <value>Off while {0} has the controller, except in games set to Mouse controls.</value>
+    <comment>Keep the numbered placeholder. Settings → Desktop controls, under the switch; {0} is Armoury Crate; Mouse controls is the choice in a game's Controls page</comment>
+  </data>
   <data name="ChooseByKind" xml:space="preserve">
     <value>By kind</value>
     <comment>Controller panel — assign page section above Controller button / Keyboard / Windows action</comment>
@@ -6683,9 +7068,25 @@
     <value>Frame counter not set up: the admin prompt was declined.</value>
     <comment>ShellPage.OverlaySettings.cs</comment>
   </data>
-  <data name="FrameCounterSetupNoAccess" xml:space="preserve">
-    <value>Frame counter not set up: Windows didn't give your account access to the graphics events.</value>
+  <data name="FrameCounterSetupStopped" xml:space="preserve">
+    <value>Frame counter not set up: something on this device stopped the setup, most likely security software or a PowerShell restriction. Allow it there, then try again.</value>
+    <comment>ShellPage.OverlaySettings.cs — the approved setup command was stopped before it was done</comment>
+  </data>
+  <data name="FrameCounterSetupRefused" xml:space="preserve">
+    <value>Frame counter not set up: Windows refused to change its permissions, even with your approval. Security software or a policy may be protecting them.</value>
+    <comment>ShellPage.OverlaySettings.cs — the command ran, and Windows refused the change</comment>
+  </data>
+  <data name="FrameCounterSetupStillRefused" xml:space="preserve">
+    <value>The setup went through, but Windows still doesn't let Scarlett read frames. Restart the device, then try again.</value>
     <comment>ShellPage.OverlaySettings.cs</comment>
+  </data>
+  <data name="FrameCounterSetupBusy" xml:space="preserve">
+    <value>Frame counter not available right now: Windows can't start another recording of its events. Close other overlays and monitoring apps, or restart, then try again.</value>
+    <comment>ShellPage.OverlaySettings.cs — Windows has no room for one more event trace</comment>
+  </data>
+  <data name="FrameCounterSetupOther" xml:space="preserve">
+    <value>Frame counter not set up. Send us the details with Report a problem in Settings → Updates and about.</value>
+    <comment>ShellPage.OverlaySettings.cs — anything else. Report a problem and Settings → Updates and about are named as they are in Settings</comment>
   </data>
   <data name="SetUpEnhancedSleep" xml:space="preserve">
     <value>Set up Enhanced sleep</value>
@@ -6939,6 +7340,170 @@
     <value>Used in apps that aren't games: pointer, scroll and keys.</value>
     <comment>ShellPage.ControllerPanel.cs</comment>
   </data>
+  <data name="GameControls" xml:space="preserve">
+    <value>Controls</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsDetail" xml:space="preserve">
+    <value>Its own or mouse controls</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsOwn" xml:space="preserve">
+    <value>Game's own</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsOwnDetail" xml:space="preserve">
+    <value>The game gets the controller as it is. Changes in its controller map still apply.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControls" xml:space="preserve">
+    <value>Mouse controls</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsDetail" xml:space="preserve">
+    <value>The controller works as mouse and keyboard in this game. For games made for a mouse, such as city builders, and for a browser added to the Games tab.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsIn0" xml:space="preserve">
+    <value>Mouse controls in {0}</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsPillOn0" xml:space="preserve">
+    <value>{0} layout · hold Menu for the layout</value>
+    <comment>DesktopControlsService.cs — the pill over the game</comment>
+  </data>
+  <data name="MouseControlsPillAntiCheat0" xml:space="preserve">
+    <value>Off: {0} has anti-cheat</value>
+    <comment>DesktopControlsService.cs — the pill over the game</comment>
+  </data>
+  <data name="MouseControlsAntiCheat" xml:space="preserve">
+    <value>This game has anti-cheat, which can take a program's mouse and keyboard input for cheating.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsActTwice" xml:space="preserve">
+    <value>Steam lists controller support for this game, so a button may act twice: once in the game and once as mouse or keyboard.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsSteamInput" xml:space="preserve">
+    <value>If Steam Input is on for this game, a button may act twice. You can turn it off in Steam, in the game's properties under Controller.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsUnchecked" xml:space="preserve">
+    <value>Scarlett couldn't check this game for anti-cheat. Leave this off in online games.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayout" xml:space="preserve">
+    <value>Layout</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutCityBuilder" xml:space="preserve">
+    <value>City builder</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutCityBuilderDetail" xml:space="preserve">
+    <value>The right stick moves the pointer, the left stick the map (W A S D). RT clicks, LT is a right click, A is Space, B is Esc, the bumpers zoom with the wheel, and the D-pad has 1 to 4.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutTopDown" xml:space="preserve">
+    <value>Top-down</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutTopDownDetail" xml:space="preserve">
+    <value>The left stick walks (W A S D) and the right stick aims around the character. RT clicks, LT is a right click, A is Space, X is R, Y is F, the bumpers are Q and E. The pointer stays around the character: in menus use the trackpad or touchscreen, or set the right stick to Pointer.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutSameAsDesktop" xml:space="preserve">
+    <value>Same as desktop</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutSameAsDesktopDetail" xml:space="preserve">
+    <value>The Desktop map, as in apps that aren't games. For a browser or player added to the Games tab.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutChangeTo0" xml:space="preserve">
+    <value>Change to {0}? The buttons and sticks you changed go back to the layout's.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutUse" xml:space="preserve">
+    <value>Change</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutChanges" xml:space="preserve">
+    <value>Your changes</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseButtons" xml:space="preserve">
+    <value>Buttons</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseButtonsDetail" xml:space="preserve">
+    <value>Set what each button does in this game, on the controller picture.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseStickAim" xml:space="preserve">
+    <value>Aim around the character</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseAimReach" xml:space="preserve">
+    <value>Distance from the character</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimReachDetail" xml:space="preserve">
+    <value>How far from the character the pointer sits. 100% reaches the nearer edge of the screen.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterX" xml:space="preserve">
+    <value>Character, left or right</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterY" xml:space="preserve">
+    <value>Character, up or down</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterDetail" xml:space="preserve">
+    <value>Where the character stands, from the middle of the screen. Change it if the aim is off to one side.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimReturns" xml:space="preserve">
+    <value>Pointer back to the character when let go</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutReset" xml:space="preserve">
+    <value>Back to the layout</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutResetDetail" xml:space="preserve">
+    <value>Every button and stick does what the layout has. Speeds and aim stay.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseFunctionLayout0" xml:space="preserve">
+    <value>{0} (layout)</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseWheelUp" xml:space="preserve">
+    <value>Wheel up</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseWheelDown" xml:space="preserve">
+    <value>Wheel down</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseControlsGames" xml:space="preserve">
+    <value>Games with Mouse controls</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsOffer" xml:space="preserve">
+    <value>Steam lists no controller support for this game  ·  press X for Mouse controls</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
+  <data name="MouseControlsOfferOn0" xml:space="preserve">
+    <value>Mouse controls on: {0}  ·  press X to change</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
+  <data name="MouseControlsOfferOff" xml:space="preserve">
+    <value>Mouse controls off  ·  press X to turn them on</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
   <data name="OutsideGames" xml:space="preserve">
     <value>Outside games</value>
     <comment>ShellPage.ControllerPanel.cs — map chooser section above the Desktop map</comment>
@@ -6966,6 +7531,22 @@
   <data name="DesktopControlsDetail" xml:space="preserve">
     <value>The controller works as mouse and keyboard in apps that aren't games. It switches off by itself in games (unless turned on for one in its options), in Scarlett and in apps that take the controller themselves.</value>
     <comment>ShellPage.DesktopControls.cs</comment>
+  </data>
+  <data name="DesktopSwitchAutomatically" xml:space="preserve">
+    <value>Switch on automatically</value>
+    <comment>ControllerPages.Desktop.cs, DesktopControlsService.cs</comment>
+  </data>
+  <data name="DesktopSwitchAutomaticallyDetail" xml:space="preserve">
+    <value>Desktop controls switch on by themselves on the desktop and in apps that don't take the controller. Off: they run only after you turn them on, with Desktop controls in the Command Center or a button set to it, and stay on until you turn them off the same way or Scarlett closes. Games you turned them on for keep them.</value>
+    <comment>ControllerPages.Desktop.cs, DesktopControlsService.cs</comment>
+  </data>
+  <data name="DesktopPillOnUntilOff" xml:space="preserve">
+    <value>On until you turn them off · hold Menu for the layout</value>
+    <comment>ControllerPages.Desktop.cs, DesktopControlsService.cs</comment>
+  </data>
+  <data name="DesktopCardTurnOff" xml:space="preserve">
+    <value>Turn off</value>
+    <comment>ControllerPages.Desktop.cs, DesktopControlsService.cs</comment>
   </data>
   <data name="DesktopPointerSpeed" xml:space="preserve">
     <value>Pointer speed</value>
@@ -7215,6 +7796,22 @@
     <value>The Xbox button is your menu button, so it opens the in-game menu. Set Menu button to View + Menu to have it open Quick access.</value>
     <comment>InGameSettingsRows.cs — a line under QuickAccessReplacesGameBar on a living-room PC whose Menu button is the Xbox button; Menu button and View + Menu are the MenuButton and MenuButtonViewAndMenu strings</comment>
   </data>
+  <data name="XboxModeKeepsGameBarQuickAccess" xml:space="preserve">
+    <value>Windows’ Xbox mode is on, and there the Xbox button can still open Game Bar. Leave Xbox mode below to have it open Quick access only.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a line under QuickAccessReplacesGameBar on a living-room PC while Windows' Xbox mode is on; Leave Xbox mode is the LeaveXboxMode row right under it</comment>
+  </data>
+  <data name="XboxModeKeepsGameBarMenu" xml:space="preserve">
+    <value>Windows’ Xbox mode is on, and there the Xbox button can still open Game Bar. Leave Xbox mode below to have it open the in-game menu only.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a line under MenuButton on a living-room PC whose Menu button is the Xbox button, while Windows' Xbox mode is on; Leave Xbox mode is the LeaveXboxMode row right under it</comment>
+  </data>
+  <data name="LeaveXboxMode" xml:space="preserve">
+    <value>Leave Xbox mode</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a row that turns Windows' Xbox mode off, with Scarlett left open</comment>
+  </data>
+  <data name="LeaveXboxModeDescription" xml:space="preserve">
+    <value>Goes back to the Windows desktop. Windows asks first, and Scarlett stays open. On this PC Scarlett doesn’t need Xbox mode.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — under LeaveXboxMode. Windows shows its own question first</comment>
+  </data>
   <data name="QuickAccessSystemButtonStaysWithWindows0" xml:space="preserve">
     <value>{0}: stays with Windows and opens Game Bar until the controller driver that keeps it from Windows is set up. Setting that up from Scarlett is coming.</value>
     <comment>InGameSettingsRows.cs — a line under QuickAccessReplacesGameBar on a device whose system button Windows still takes; {0} is the button's name (DeviceButtonXbox). The driver is HidHide; setting it up from Scarlett is planned</comment>
@@ -7321,6 +7918,14 @@
   <data name="NoUnlocksYetDescription" xml:space="preserve">
     <value>Achievements you unlock in Steam, Epic and Xbox games show here.</value>
     <comment>ShellPage.Achievements.cs</comment>
+  </data>
+  <data name="SignInToXboxForAchievements" xml:space="preserve">
+    <value>Sign in to Xbox in Settings to see this game's achievements.</value>
+    <comment>GameMenuSurface.QuickAchievementsTab.cs — the Achievements tab for an Xbox game while signed out of Xbox</comment>
+  </data>
+  <data name="AchievementsCouldntLoad" xml:space="preserve">
+    <value>Couldn’t load the achievements. Check your connection and try again in a minute.</value>
+    <comment>GameMenuSurface.QuickAchievementsTab.cs — the Achievements tab when Epic or Xbox couldn't be reached</comment>
   </data>
   <data name="AchievementsNotReady" xml:space="preserve">
     <value>Achievements aren't ready yet. Try again in a moment.</value>
@@ -7555,11 +8160,11 @@
     <comment>A color choice</comment>
   </data>
   <data name="UpdateColorsBody" xml:space="preserve">
-    <value>Scarlett now uses the same colors as Windows and the Xbox full screen experience. Choose the accent color, and the highlight around whatever the controller is on. Both are in Settings → System → Colors too.</value>
+    <value>Scarlett now uses the same colors as Windows and the Xbox full screen experience. Choose the accent color, and the highlight around whatever the controller is on. Both are in Settings → Appearance → Colors too.</value>
     <comment>FeatureSteps.cs — Colors page after the update</comment>
   </data>
   <data name="SetupColorsBody" xml:space="preserve">
-    <value>Choose Scarlett's accent color, and the highlight around whatever the controller is on. Both are in Settings → System → Colors too.</value>
+    <value>Choose Scarlett's accent color, and the highlight around whatever the controller is on. Both are in Settings → Appearance → Colors too.</value>
     <comment>FeatureSteps.cs — Colors page in first-run setup</comment>
   </data>
   <data name="ColorsAccentDetail" xml:space="preserve">
@@ -7806,6 +8411,22 @@
     <value>Switch the controller’s touchpad on or off. One setting for every game and app.</value>
     <comment>Controller settings — what the touchpad switch does</comment>
   </data>
+  <data name="QuickerTrackpad" xml:space="preserve">
+    <value>Quicker trackpad (experimental)</value>
+    <comment>Controller settings — switch under the touchpad's own on a Legion Go 2, Experimental channel only</comment>
+  </data>
+  <data name="QuickerTrackpadDescription" xml:space="preserve">
+    <value>Quick flicks move the pointer from their first moment. Windows leaves out the start of every stroke, so a short flick can do nothing; Scarlett sends what is missing, over its own screens and with desktop controls. Never in other games, and never while a game with anti-cheat is running.</value>
+    <comment>Controller settings — what Quicker trackpad does</comment>
+  </data>
+  <data name="TrackpadPalmRejection" xml:space="preserve">
+    <value>Palm rejection by Scarlett (experimental)</value>
+    <comment>Controller settings — switch under Quicker trackpad on a Legion Go 2, Experimental channel only</comment>
+  </data>
+  <data name="TrackpadPalmRejectionDescription" xml:space="preserve">
+    <value>Windows' own palm rejection is off while desktop controls or a game's mouse controls are on, and comes back afterwards. Scarlett's own doesn't hold anything back yet: it only writes to its log which touches it would have ignored, and why. Never where on the trackpad.</value>
+    <comment>Controller settings — what the palm rejection switch does</comment>
+  </data>
   <data name="LegionTouchpadNote" xml:space="preserve">
     <value>Experimental on this device. It follows open-source projects’ documented protocol and hasn’t been tried on a Legion Go yet.</value>
     <comment>Controller settings — note under the touchpad switch on a Legion Go, whose controller support is experimental</comment>
@@ -7837,6 +8458,15 @@
   <data name="EnhancedSleepExperimentalNote" xml:space="preserve">
     <value>Experimental on this device: it hasn't been tested on one yet. If sleep or waking misbehaves, turn Enhanced sleep off.</value>
     <comment>SleepSettingsRows.cs, FeatureSteps.cs — under Enhanced sleep on a device where it is experimental (the Legion Go line-up)</comment>
+  </data>
+  <data name="EnhancedSleepOtherPcDescription" xml:space="preserve">
+    <value>Sleep in Scarlett's menus and Sleep when idle suspend your games first. When Windows itself puts the device to sleep, with the power button, the lid or its own timer, Scarlett suspends them as well if there is time. After waking, the game you were playing comes back with your first press.</value>
+  </data>
+  <data name="EnhancedSleepOtherPcNote" xml:space="preserve">
+    <value>Experimental: not tried on this device yet. If sleep or waking misbehaves, turn Enhanced sleep off.</value>
+  </data>
+  <data name="SleepWhenIdleOtherPcDescription" xml:space="preserve">
+    <value>After this long without a button press, a touch or a key, the device goes to sleep through Enhanced sleep: games are suspended first. A video or anything else keeping the screen on holds it off, except while a game is running. A notice gives you 30 seconds to stay awake first. Windows' own screen and sleep timers are left as they are.</value>
   </data>
   <data name="ControllerReconnectLegionNote" xml:space="preserve">
     <value>Experimental on this device. Only Gamepad only reconnects the controller here. With Whole controller nothing is switched, so a game that was frozen through a sleep may not respond to the controller.</value>
@@ -8054,10 +8684,6 @@
     <value>ASUS</value>
     <comment>PerformanceSettingsRows.cs — the Power levels preset that uses the ROG Ally's 13 / 17 / 25 W (brand name)</comment>
   </data>
-  <data name="LegionPowerLevelsDescription" xml:space="preserve">
-    <value>Experimental. What Silent, Performance and Turbo use. Lenovo: the watts of Lenovo's own Quiet, Balanced and Performance modes. ASUS: 13, 17 and 25 W, as on the ROG Ally. Each level holds exactly its watts, with no boost above them, in Lenovo's Custom mode with your fan mode. Change a level below to set its watts. The power button shows purple.</value>
-    <comment>LegionPowerLevels.cs — line under the Power levels row on a Legion Go; Quiet, Balanced and Performance are Lenovo's mode names, Custom is Lenovo's name for the mode Scarlett writes limits in</comment>
-  </data>
   <data name="AllyPowerLevelsDescription" xml:space="preserve">
     <value>What Silent, Performance and Turbo use: ASUS's own watts for this ROG Ally, as in Armoury Crate. Change a level below to set its watts. Every game set to a level follows it; Manual limits stay as they are.</value>
     <comment>AllyPowerLevels.cs — line under the Power levels row on a ROG Ally (any model), whose Silent, Performance and Turbo are ASUS's watts for it</comment>
@@ -8073,6 +8699,10 @@
   <data name="ResetPowerLevelsDescription" xml:space="preserve">
     <value>Puts every level back to the preset's watts</value>
     <comment>PerformanceSettingsRows.cs — line under ResetPowerLevelsTo0</comment>
+  </data>
+  <data name="PowerLevelPluggedIn0" xml:space="preserve">
+    <value>Plugged in: {0} W</value>
+    <comment>PerformanceSettingsRows.cs — quiet line under a power level whose watts are higher plugged in than on battery (a ROG Ally's Turbo); {0} is the watts</comment>
   </data>
   <data name="PowerButtonLight" xml:space="preserve">
     <value>Power button light</value>
@@ -8356,10 +8986,6 @@
   </data>
   <data name="LegionPowerLevelsAsusChoice" xml:space="preserve">
     <value>13, 17 and 25 W, as on the ROG Ally.</value>
-    <comment>FeatureSteps.Legion.cs — update screen, Legion Go (0.2.5)</comment>
-  </data>
-  <data name="LegionPowerLevelsPreview" xml:space="preserve">
-    <value>Each level holds exactly these watts, with no boost above them, in Lenovo's Custom mode with your fan mode. The power button shows purple.</value>
     <comment>FeatureSteps.Legion.cs — update screen, Legion Go (0.2.5)</comment>
   </data>
   <data name="LegionPowerLevelsLater" xml:space="preserve">
@@ -8983,7 +9609,7 @@
     <comment>A toast</comment>
   </data>
   <data name="PluginTurnedOff0" xml:space="preserve">
-    <value>{0} was turned off: it broke its limits three times. Turn it on again in Settings → Extensions</value>
+    <value>{0} was turned off: it broke its limits three times. Turn it on again in Settings → Plugins</value>
     <comment>A toast; {0} is the plugin's name</comment>
   </data>
   <data name="PluginTabLoading" xml:space="preserve">
@@ -9025,6 +9651,18 @@
   <data name="SecondaryOwnPressHidden" xml:space="preserve">
     <value>While the paddle is held, buttons with a secondary function send nothing to the game. Only their secondary functions run.</value>
     <comment>Services/ControllerMap.cs — the secondary layer's note while SecondaryHideOwnPress is on</comment>
+  </data>
+  <data name="SecondaryTriggerHidden" xml:space="preserve">
+    <value>While the paddle is held, Scarlett keeps this trigger from the game (experimental). If you press both at the same moment, a short pull can still get through.</value>
+    <comment>Services/ControllerMap.cs — a trigger's secondary, while it is kept from the game (Experimental channel)</comment>
+  </data>
+  <data name="SecondaryHideOwnPressTriggersDescription" xml:space="preserve">
+    <value>While the paddle is held, a button or trigger with a secondary function sends nothing to the game, so only its secondary function runs. View and Menu still reach the game. The same in every map.</value>
+    <comment>Services/ControllerMap.cs — SecondaryHideOwnPress where the triggers are kept back too (Experimental channel)</comment>
+  </data>
+  <data name="MouseWheelSecondaryDetail" xml:space="preserve">
+    <value>One notch per press. Hold it to keep scrolling.</value>
+    <comment>ControllerPages.cs — Wheel up and Wheel down as a button's secondary function</comment>
   </data>
   <data name="ArmouryCrateIsOff" xml:space="preserve">
     <value>Armoury Crate is switched off</value>
@@ -9103,11 +9741,11 @@
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
   </data>
   <data name="DriversSourcesAsus" xml:space="preserve">
-    <value>Checked once a day against ASUS's driver list and Windows Update. You choose what to install; Scarlett never restarts by itself.</value>
+    <value>Checked once a day against ASUS's driver list and Windows Update. The maker's drivers download by themselves on the charger; you choose what to install, and Scarlett never restarts by itself.</value>
     <comment>UpdatesSettingsRows.Drivers.cs: under the page title on a ROG Ally</comment>
   </data>
   <data name="DriversSourcesLenovo" xml:space="preserve">
-    <value>Checked once a day against Lenovo's driver list and Windows Update. You choose what to install; Scarlett never restarts by itself.</value>
+    <value>Checked once a day against Lenovo's driver list and Windows Update. The maker's drivers download by themselves on the charger; you choose what to install, and Scarlett never restarts by itself.</value>
     <comment>UpdatesSettingsRows.Drivers.cs: under the page title on a Legion Go</comment>
   </data>
   <data name="CheckingForDriverUpdates" xml:space="preserve">
@@ -9290,10 +9928,6 @@
     <value>Try again</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
   </data>
-  <data name="ScreenMayBlink" xml:space="preserve">
-    <value>the screen may go dark for a moment while it installs</value>
-    <comment>UpdatesSettingsRows.Drivers.cs</comment>
-  </data>
   <data name="RestartToFinishDrivers" xml:space="preserve">
     <value>Restart to finish the driver updates</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
@@ -9342,13 +9976,258 @@
     <value>Graphics driver</value>
     <comment>UpdatesSettingsRows.Drivers.cs: the installed graphics driver version, shown when no newer one is offered</comment>
   </data>
-  <data name="GraphicsDriverNewestLenovo" xml:space="preserve">
-    <value>Nothing newer from Lenovo or Windows Update. AMD's own drivers aren't offered: AMD doesn't support them on handhelds.</value>
+  <data name="GraphicsMakersNewestMade012" xml:space="preserve">
+    <value>You have {0}'s newest driver. It was made in {1} and posted on {2}, so running {0}'s installer again changes nothing.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a month and year, {2} a date</comment>
+  </data>
+  <data name="GraphicsMakersNewest0" xml:space="preserve">
+    <value>You have {0}'s newest driver. Running {0}'s installer again changes nothing.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="GraphicsNewerThanMakers01" xml:space="preserve">
+    <value>Newer than the one {0} lists, {1}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a version</comment>
+  </data>
+  <data name="GraphicsMakerLists01" xml:space="preserve">
+    <value>{0} lists {1}, which can't be compared with yours.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a version</comment>
+  </data>
+  <data name="GraphicsMakerDidntAnswer0" xml:space="preserve">
+    <value>{0}'s driver list didn't answer, so there may be a newer one. Scarlett tries again later.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="GraphicsNotListed0" xml:space="preserve">
+    <value>{0} lists no graphics driver for this handheld right now.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="WindowsUpdateDidntAnswer" xml:space="preserve">
+    <value>Windows Update didn't answer.</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
   </data>
-  <data name="GraphicsDriverNewestAsus" xml:space="preserve">
-    <value>Nothing newer from ASUS or Windows Update. AMD's own drivers aren't offered: AMD doesn't support them on handhelds.</value>
+  <data name="AmdOwnDriversNotOffered" xml:space="preserve">
+    <value>AMD's own drivers aren't offered: AMD doesn't support them on handhelds.</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="MakerListDidntAnswer0" xml:space="preserve">
+    <value>{0}'s list didn't answer</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo; the last check follows after a dot</comment>
+  </data>
+  <data name="AmdSoftwareComesWithDriver" xml:space="preserve">
+    <value>AMD's app. It comes with the graphics driver; updating the app alone doesn't update the driver.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under AMD Software's version</comment>
+  </data>
+  <data name="DriverPosted0" xml:space="preserve">
+    <value>posted {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the day the maker posted a driver, a date</comment>
+  </data>
+  <data name="DriverMade0" xml:space="preserve">
+    <value>made {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the day a driver was made, a date</comment>
+  </data>
+  <data name="DriverFetching" xml:space="preserve">
+    <value>downloading in the background</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverReady" xml:space="preserve">
+    <value>downloaded</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="GraphicsInstallWarning" xml:space="preserve">
+    <value>The screen may stay black for a minute while it installs. If it doesn't come back, hold the power button until the handheld turns off, then turn it on again.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under a graphics driver, before it is installed</comment>
+  </data>
+  <data name="DriverNowRunning0" xml:space="preserve">
+    <value>Now running {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverNowRunningRestart0" xml:space="preserve">
+    <value>Now running {0}. Restart to finish.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverStillRunningUntilRestart0" xml:space="preserve">
+    <value>Still running {0} until you restart</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverAfterRestartMissing0" xml:space="preserve">
+    <value>{0}: Windows doesn't find the device since the restart. See Settings → Updates and about → Drivers.</value>
+  </data>
+  <data name="DriverMissing" xml:space="preserve">
+    <value>Windows doesn't find this device since the restart</value>
+  </data>
+  <data name="DriverMissingPutBack0" xml:space="preserve">
+    <value>Windows doesn't find this device since the restart. Put back the earlier driver, {0}.</value>
+  </data>
+  <data name="DriverUnchanged0" xml:space="preserve">
+    <value>The installer finished, but the driver is still {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverInstalledWithoutEffect" xml:space="preserve">
+    <value>Installed before, but the driver didn't change</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverEarlierPutBack" xml:space="preserve">
+    <value>The new driver didn't work, so Scarlett put the earlier one back</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverEarlierPutBackRestart" xml:space="preserve">
+    <value>The new driver didn't work, so Scarlett put the earlier one back. Restart to finish.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverLeftBroken" xml:space="preserve">
+    <value>Windows still reports a problem with this device. Restart, then use Put back below if there is one.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverProblem" xml:space="preserve">
+    <value>Windows reports a problem with this driver</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverProblemPutBack0" xml:space="preserve">
+    <value>Windows reports a problem with this driver. Put back the earlier one, {0}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverAfterRestartRunning01" xml:space="preserve">
+    <value>{0}: now running {1}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name, {1} a version</comment>
+  </data>
+  <data name="DriverAfterRestartUnchanged01" xml:space="preserve">
+    <value>{0}: the installer finished, but the driver is still {1}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name, {1} a version</comment>
+  </data>
+  <data name="DriverAfterRestartProblem0" xml:space="preserve">
+    <value>{0}: Windows reports a problem with the new driver. Put the earlier one back in Settings → Updates and about → Drivers.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name</comment>
+  </data>
+  <data name="DriverAfterRestartProblemNoneKept0" xml:space="preserve">
+    <value>{0}: Windows reports a problem with the new driver.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name</comment>
+  </data>
+  <data name="RepairGraphicsDriver" xml:space="preserve">
+    <value>Repair the graphics driver</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the Drivers page: the row, and the title of its question</comment>
+  </data>
+  <data name="RepairGraphicsDetail0" xml:space="preserve">
+    <value>Deletes the graphics driver and installs {0}'s again. For a damaged or misbehaving one, not for getting a newer one.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under it. {0}: Lenovo</comment>
+  </data>
+  <data name="Repair" xml:space="preserve">
+    <value>Repair</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: its button</comment>
+  </data>
+  <data name="RepairRestartFirst" xml:space="preserve">
+    <value>Restart first: a driver is waiting for it</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: why the repair can't start</comment>
+  </data>
+  <data name="RepairWhat" xml:space="preserve">
+    <value>What it does</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairWhat012" xml:space="preserve">
+    <value>Downloads and checks {0}'s driver {1} and keeps a copy of yours ({2}). Then it deletes the graphics driver, with its old stored copies, and installs {0}'s. If that fails, your copy goes back.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: Lenovo, {1}: its version, {2}: the installed version</comment>
+  </data>
+  <data name="RepairScreen" xml:space="preserve">
+    <value>The screen may go black</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairScreenDetail" xml:space="preserve">
+    <value>It can stay black, flicker or look blurry for several minutes. Leave the handheld on the charger and don't turn it off. It may need a restart at the end: Scarlett asks first.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNoPicture" xml:space="preserve">
+    <value>If the picture doesn't come back</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairNoPictureDetail" xml:space="preserve">
+    <value>Wait 20 minutes. Then hold the power button until the handheld turns off, and turn it on again. If the driver still doesn't work, use Put back in Settings → Updates and about → Drivers.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairAmdSoftware" xml:space="preserve">
+    <value>AMD Software</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairAmdSoftwareDetail" xml:space="preserve">
+    <value>The app stays, but it may close. Its graphics settings, such as RSR, AFMF, colours and settings for single games, may go back to normal.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNow" xml:space="preserve">
+    <value>Repair now</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: starts the repair</comment>
+  </data>
+  <data name="RepairNowDetail" xml:space="preserve">
+    <value>Windows asks for permission next</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under Repair now</comment>
+  </data>
+  <data name="RepairDone" xml:space="preserve">
+    <value>Graphics driver installed again</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the repair worked</comment>
+  </data>
+  <data name="RepairDone0" xml:space="preserve">
+    <value>Graphics driver installed again. Now running {0}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: version</comment>
+  </data>
+  <data name="RepairDoneRestart" xml:space="preserve">
+    <value>Graphics driver installed again. Restart to finish.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairFinishesAtRestart" xml:space="preserve">
+    <value>The fresh driver is in place, but Windows only starts using it after a restart. Scarlett checks it then, and offers Put back if it doesn't work.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairEarlierPutBack" xml:space="preserve">
+    <value>The fresh driver didn't work, so Scarlett put the one you had back</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairEarlierPutBackRestart" xml:space="preserve">
+    <value>The fresh driver didn't work, so Scarlett put the one you had back. Restart to finish.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairMakersIsNewer0" xml:space="preserve">
+    <value>{0}'s is newer than yours.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairMakersIsOlder0" xml:space="preserve">
+    <value>{0}'s is older than yours.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairLeftBroken0" xml:space="preserve">
+    <value>The graphics driver doesn't work now (Windows' problem code {0}). Restart, then use Put back in Settings → Updates and about → Drivers.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairLeftBroken" xml:space="preserve">
+    <value>The graphics driver doesn't work now. Restart, then use Put back in Settings → Updates and about → Drivers.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotUnpacked0" xml:space="preserve">
+    <value>Nothing was removed: {0}'s package couldn't be unpacked and checked</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: Lenovo</comment>
+  </data>
+  <data name="RepairNoRoom" xml:space="preserve">
+    <value>Nothing was changed: the Windows drive needs about 8 GB free</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNoCopy" xml:space="preserve">
+    <value>Nothing was changed: the driver in use couldn't be copied first</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairSharedDriver" xml:space="preserve">
+    <value>Nothing was changed: another graphics card uses the same driver</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotRemoved" xml:space="preserve">
+    <value>Windows didn't delete the driver. It is still in use and works.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairHeldBack" xml:space="preserve">
+    <value>Nothing was changed: a game started, a download began or the charger came out</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotStarted" xml:space="preserve">
+    <value>Nothing was changed: the repair couldn't start</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="NoRestorePoint" xml:space="preserve">
+    <value>There is no new restore point: Windows makes at most one a day, and none with System Protection off.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: after a repair</comment>
   </data>
   <data name="Limit0Device1" xml:space="preserve">
     <value>Limit {0} W · device {1} W</value>
@@ -9671,7 +10550,7 @@
     <comment>ExtensionsSettingsRows.Browse.cs — Browse themes when the catalogue lists no theme</comment>
   </data>
   <data name="CatalogueOffline" xml:space="preserve">
-    <value>Couldn't reach the catalogue. Press Y to try again</value>
+    <value>Couldn't reach the catalogue. Press [Y] to try again</value>
     <comment>ExtensionsSettingsRows.Browse.cs — Browse themes when the catalogue couldn't be reached and nothing is saved; Y is the controller button</comment>
   </data>
   <data name="CatalogueTryAgain" xml:space="preserve">
@@ -9813,6 +10692,9 @@
   <data name="XboxSignInTerms" xml:space="preserve">
     <value>This Microsoft account hasn’t accepted Xbox’s terms yet. Sign in once at xbox.com to accept them, then try again.</value>
     <comment>XboxSignInText.cs — XSTS XErr 2148916234</comment>
+  </data>
+  <data name="XboxSignInNotSaved" xml:space="preserve">
+    <value>Microsoft accepted the sign-in, but Windows couldn’t save it. Try again.</value>
   </data>
   <data name="XboxSignInRegion" xml:space="preserve">
     <value>Xbox Live isn’t available in this Microsoft account’s country or region.</value>
@@ -10003,8 +10885,40 @@
     <comment>GameMenuSurface.DiscordTiles.cs — Quick access Discord tiles</comment>
   </data>
   <data name="DiscordKeysDescription" xml:space="preserve">
-    <value>Quick access's Discord mute, deafen and overlay tiles press keys for Discord's keybinds. Set them once in Discord: Settings → Keybinds, add Toggle Mute on {0}, Toggle Deafen on {1} and Toggle Overlay on {2}. To set a key without a keyboard, choose Record Keybind in Discord, open Quick access and press the matching tile: Scarlett presses its key for Discord to record. Scarlett can't see whether you're muted or deafened. A opens Discord.</value>
+    <value>Quick access's Discord mute, deafen and overlay tiles press keys for Discord's keybinds. Set them once in Discord: Settings → Keybinds, add Toggle Mute on {0}, Toggle Deafen on {1} and Toggle Overlay on {2}. To set a key without a keyboard, choose Record Keybind in Discord, open Quick access and press the matching tile: Scarlett presses its key for Discord to record. Scarlett can't see whether you're muted or deafened. [A] opens Discord.</value>
     <comment>Settings → In game, Discord keys row: {0} {1} {2} are key names such as F18</comment>
+  </data>
+  <data name="DiscordShowsGame" xml:space="preserve">
+    <value>Show what you play on Discord</value>
+    <comment>Settings → In game, switch (InGameSettingsRows.cs)</comment>
+  </data>
+  <data name="DiscordShowsGameDescription" xml:space="preserve">
+    <value>Shows the game you're playing on your Discord profile, also when Discord doesn't know it by itself, such as an emulated game. Scarlett tells the Discord app on this device the game's name, where it comes from and when it started. Your Discord settings decide who sees it. To leave out games Discord already shows, Scarlett downloads Discord's public list of games, at most once a week.</value>
+    <comment>Settings → In game, under Show what you play on Discord</comment>
+  </data>
+  <data name="DiscordShowsGameQuestion" xml:space="preserve">
+    <value>Show the games you play on Discord?</value>
+    <comment>DiscordPresenceQuestion.cs — asked once, over Home</comment>
+  </data>
+  <data name="DiscordShowsGameQuestionBody" xml:space="preserve">
+    <value>Your Discord profile can show the game you're playing, also when Discord doesn't know it by itself, such as an emulated game. Scarlett would tell the Discord app on this device the game's name, where it comes from and when it started, and download Discord's public list of games to leave out those it already shows. Your Discord settings decide who sees it.</value>
+    <comment>DiscordPresenceQuestion.cs — under the question</comment>
+  </data>
+  <data name="DiscordShowsGameYes" xml:space="preserve">
+    <value>Show my games</value>
+    <comment>DiscordPresenceQuestion.cs — the yes</comment>
+  </data>
+  <data name="DiscordShowsGameNo" xml:space="preserve">
+    <value>Don't show them</value>
+    <comment>DiscordPresenceQuestion.cs — the no; it is not asked again</comment>
+  </data>
+  <data name="DiscordShowsGameOn" xml:space="preserve">
+    <value>Your games now show on Discord. To stop: Settings → In game.</value>
+    <comment>DiscordPresenceQuestion.cs — message after a yes</comment>
+  </data>
+  <data name="DiscordShowsGameOff" xml:space="preserve">
+    <value>Your games don't show on Discord. To change that: Settings → In game.</value>
+    <comment>DiscordPresenceQuestion.cs — message after a no</comment>
   </data>
   <data name="FrameLimitNeedsAmdDriver" xml:space="preserve">
     <value>Not available: Scarlett’s frame rate limit is the one in AMD Software, and this graphics driver doesn’t have it. A game’s own frame rate setting still works.</value>
@@ -10137,10 +11051,6 @@
   <data name="LegionChargeLimitSupportedDescription" xml:space="preserve">
     <value>80% turns on Lenovo's battery care, which stops charging at 80%; 100% charges fully.</value>
     <comment>LegionChargeLimit.cs — Charge limit row detail on a Legion Go 2 (fully supported)</comment>
-  </data>
-  <data name="LegionPowerLevelsSupportedDescription" xml:space="preserve">
-    <value>What Silent, Performance and Turbo use. Lenovo: the watts of Lenovo's own Quiet, Balanced and Performance modes. ASUS: 13, 17 and 25 W, as on the ROG Ally. Each level holds exactly its watts, with no boost above them, in Lenovo's Custom mode with your fan mode. Change a level below to set its watts. The power button shows purple.</value>
-    <comment>LegionPowerLevels.cs — line under the Power levels row on a Legion Go 2 (fully supported); Quiet, Balanced and Performance are Lenovo's mode names, Custom is Lenovo's name for the mode Scarlett writes limits in</comment>
   </data>
   <data name="LegionControlSupportedBody" xml:space="preserve">
     <value>Legion Space still has your Legion Go. With Scarlett in control, power, the fan and the charge limit are set from Scarlett's in-game menu, Command Center and Settings.</value>
@@ -10339,7 +11249,7 @@
     <comment>PerformanceSettingsRows.Presets.cs: side pane of a game whose preset is off; {0} = game name</comment>
   </data>
   <data name="GamePresetsPaneHint" xml:space="preserve">
-    <value>A opens the preset. X turns it on or off; turning it off keeps its settings.</value>
+    <value>[A] opens the preset. [X] turns it on or off; turning it off keeps its settings.</value>
     <comment>PerformanceSettingsRows.Presets.cs: side pane, what A and X do on a game's row</comment>
   </data>
   <data name="GamePagePerformanceHeading" xml:space="preserve">
@@ -10794,60 +11704,838 @@
     <value>Turns off Scarlett's animations: the highlight and Home's row move at once instead of gliding, and words that don't fit on a focused row wrap instead of scrolling. This is Scarlett's own setting; Windows' Animation effects doesn't change it.</value>
     <comment>AppearanceSettingsRows.cs — under Reduce motion. Animation effects is the switch in Windows Settings → Accessibility → Visual effects</comment>
   </data>
+  <data name="Chat" xml:space="preserve">
+    <value>Chat</value>
+    <comment>Friends page: X on a friend, opens the messages with them</comment>
+  </data>
+  <data name="ChatBack" xml:space="preserve">
+    <value>Back to friends</value>
+    <comment>Hint for B in a conversation: back to the list of friends</comment>
+  </data>
+  <data name="ChatNotHere" xml:space="preserve">
+    <value>Scarlett can't show {0} messages yet.</value>
+    <comment>Friends page, in place of the messages with a friend on a service Scarlett has no messages for. {0} is the service (Epic)</comment>
+  </data>
+  <data name="ChatNoRecent" xml:space="preserve">
+    <value>No recent messages.</value>
+    <comment>Friends page, in place of the messages with a friend none are known of</comment>
+  </data>
+  <data name="ChatMessage0" xml:space="preserve">
+    <value>Message {0}</value>
+    <comment>The message box in a conversation, empty. {0} is the friend's name</comment>
+  </data>
+  <data name="ChatNewMessage" xml:space="preserve">
+    <value>New message</value>
+    <comment>In a friend's row or a notice, for a new message without words (a picture)</comment>
+  </data>
+  <data name="ChatQuickWantToPlay" xml:space="preserve">
+    <value>Want to play?</value>
+    <comment>Quick reply, sent as it is</comment>
+  </data>
+  <data name="ChatQuickFiveMinutes" xml:space="preserve">
+    <value>Give me 5 min</value>
+    <comment>Quick reply, sent as it is</comment>
+  </data>
+  <data name="ChatQuickGG" xml:space="preserve">
+    <value>GG</value>
+    <comment>Quick reply, sent as it is: good game</comment>
+  </data>
+  <data name="ChatQuickOnMyWay" xml:space="preserve">
+    <value>On my way</value>
+    <comment>Quick reply, sent as it is</comment>
+  </data>
+  <data name="ChatType" xml:space="preserve">
+    <value>Type</value>
+    <comment>Hint: starts typing a message</comment>
+  </data>
+  <data name="ChatSend" xml:space="preserve">
+    <value>Send</value>
+    <comment>Sends the message</comment>
+  </data>
+  <data name="ChatScroll" xml:space="preserve">
+    <value>Scroll</value>
+    <comment>Hint for Up and Down in a conversation</comment>
+  </data>
+  <data name="ChatLoading" xml:space="preserve">
+    <value>Loading messages…</value>
+    <comment>A conversation being read</comment>
+  </data>
+  <data name="ChatCouldntLoad" xml:space="preserve">
+    <value>Couldn't load your messages. Check your connection.</value>
+    <comment>A conversation that couldn't be read</comment>
+  </data>
+  <data name="ChatEmpty" xml:space="preserve">
+    <value>No messages with {0} yet.</value>
+    <comment>A conversation without messages. {0} is the friend's name</comment>
+  </data>
+  <data name="ChatLoadingOlder" xml:space="preserve">
+    <value>Loading older messages…</value>
+    <comment>Top of a conversation while the page before is read</comment>
+  </data>
+  <data name="ChatOlderAbove" xml:space="preserve">
+    <value>Press up for older messages</value>
+    <comment>Top of a conversation with more before it</comment>
+  </data>
+  <data name="ChatUnsupported" xml:space="preserve">
+    <value>Something Scarlett can't show yet</value>
+    <comment>In place of a picture or anything but words in a message</comment>
+  </data>
+  <data name="ChatSending" xml:space="preserve">
+    <value>Sending…</value>
+    <comment>Under a message on its way</comment>
+  </data>
+  <data name="ChatUnconfirmed" xml:space="preserve">
+    <value>Not confirmed yet</value>
+    <comment>Under a message the service took while the conversation couldn't be read, so it isn't known yet whether it arrived</comment>
+  </data>
+  <data name="ChatUnlisted0" xml:space="preserve">
+    <value>Not confirmed: {0} took it but doesn't list it. Check in {0} before sending it again.</value>
+  </data>
+  <data name="ChatNotConfirmedTo0" xml:space="preserve">
+    <value>Your message to {0} isn't confirmed</value>
+  </data>
+  <data name="ChatNotSentTo0" xml:space="preserve">
+    <value>Your message to {0} wasn't sent</value>
+    <comment>Notice when a message didn't go and the player is elsewhere by then. {0} is the friend's name</comment>
+  </data>
+  <data name="ChatCouldntSend" xml:space="preserve">
+    <value>Not sent</value>
+    <comment>Under a message the service refused, or took and never listed</comment>
+  </data>
+  <data name="ChatPicture" xml:space="preserve">
+    <value>Picture</value>
+  </data>
+  <data name="ChatSticker" xml:space="preserve">
+    <value>Sticker</value>
+  </data>
+  <data name="ChatClip" xml:space="preserve">
+    <value>Clip or screenshot</value>
+  </data>
+  <data name="ChatVoice" xml:space="preserve">
+    <value>Voice message</value>
+  </data>
+  <data name="ChatGame" xml:space="preserve">
+    <value>Game or invite</value>
+  </data>
+  <data name="ChatSeeIn0" xml:space="preserve">
+    <value>See it in {0}'s own app</value>
+  </data>
+  <data name="ChatTyping0" xml:space="preserve">
+    <value>{0} is typing…</value>
+  </data>
+  <data name="ChatNotAllowed0" xml:space="preserve">
+    <value>Not sent: {0} didn't allow it. Privacy settings may be why.</value>
+  </data>
+  <data name="ChatTooFast" xml:space="preserve">
+    <value>Not sent: too many messages at once. Wait a little.</value>
+  </data>
+  <data name="ChatStoppedRefused0" xml:space="preserve">
+    <value>{0} didn't let Scarlett into your chat</value>
+  </data>
+  <data name="ChatStoppedTooMuch0" xml:space="preserve">
+    <value>{0} says it was asked too often</value>
+  </data>
+  <data name="ChatStoppedSignIn0" xml:space="preserve">
+    <value>{0} no longer takes your sign-in</value>
+  </data>
+  <data name="ChatStoppedElsewhere0" xml:space="preserve">
+    <value>Your {0} chat is open somewhere else</value>
+  </data>
+  <data name="ChatStoppedNoAnswer0" xml:space="preserve">
+    <value>{0} can't be reached</value>
+  </data>
+  <data name="ChatStoppedOften0" xml:space="preserve">
+    <value>Scarlett connected to {0} too often. Try again in an hour</value>
+  </data>
+  <data name="ChatStoppedBody" xml:space="preserve">
+    <value>Scarlett stopped and won't try again by itself.</value>
+  </data>
+  <data name="SteamChatExperimental" xml:space="preserve">
+    <value>Steam chat (experimental)</value>
+  </data>
+  <data name="SteamChatDescription" xml:space="preserve">
+    <value>Read and answer Steam friends on the Friends page. Unofficial, and not allowed by Steam's terms.</value>
+  </data>
+  <data name="SteamChatNeedsAccount" xml:space="preserve">
+    <value>Link your Steam account first</value>
+  </data>
+  <data name="SteamChatTitle" xml:space="preserve">
+    <value>Chat with Steam friends in Scarlett</value>
+  </data>
+  <data name="SteamChatRisk" xml:space="preserve">
+    <value>Unofficial, and not allowed by Steam's terms</value>
+  </data>
+  <data name="SteamChatRiskBody" xml:space="preserve">
+    <value>Steam could limit an account that uses it. We know of no such case. It may stop working at any time.</value>
+  </data>
+  <data name="SteamChatOnline" xml:space="preserve">
+    <value>Friends see you online on Steam while the Friends page is open</value>
+  </data>
+  <data name="SteamChatOnlineBody" xml:space="preserve">
+    <value>Also if you had chosen Invisible. You can turn that off below; messages may then not arrive.</value>
+  </data>
+  <data name="SteamChatOnlineOffer" xml:space="preserve">
+    <value>Also if you had chosen Invisible. You can change that in Settings → Accounts.</value>
+  </data>
+  <data name="SteamChatSignIn" xml:space="preserve">
+    <value>Uses the Steam sign-in you already have</value>
+  </data>
+  <data name="SteamChatSignInBody" xml:space="preserve">
+    <value>Scarlett saves no new password or key, and no messages: only when you last opened a conversation.</value>
+  </data>
+  <data name="ChatWhileOpen" xml:space="preserve">
+    <value>Connected only while the Friends page is open</value>
+  </data>
+  <data name="ChatWhileOpenBody" xml:space="preserve">
+    <value>Never while you play. You can turn it off again here.</value>
+  </data>
+  <data name="SteamChatShowOnline" xml:space="preserve">
+    <value>Show me as online on Steam</value>
+  </data>
+  <data name="EpicChatExperimental" xml:space="preserve">
+    <value>Epic chat (experimental)</value>
+  </data>
+  <data name="EpicChatDescription" xml:space="preserve">
+    <value>Read and answer Epic friends on the Friends page. Unofficial, and not approved by Epic.</value>
+  </data>
+  <data name="EpicChatNeedsAccount" xml:space="preserve">
+    <value>Sign in to Epic Games first</value>
+  </data>
+  <data name="EpicChatTitle" xml:space="preserve">
+    <value>Chat with Epic friends in Scarlett</value>
+  </data>
+  <data name="EpicChatRisk" xml:space="preserve">
+    <value>Unofficial, and not approved by Epic</value>
+  </data>
+  <data name="EpicChatRiskBody" xml:space="preserve">
+    <value>Epic could limit an account that uses it. We know of no such case. It may stop working at any time.</value>
+  </data>
+  <data name="EpicChatKey" xml:space="preserve">
+    <value>Your first message adds a key to your Epic account</value>
+  </data>
+  <data name="EpicChatKeyBody" xml:space="preserve">
+    <value>Epic needs it to accept messages. It can't be removed: it runs out by itself after 60 days. While you keep writing, a new one is added about every 30 days. Reading adds nothing.</value>
+  </data>
+  <data name="EpicChatStored" xml:space="preserve">
+    <value>The key is kept in Windows' safe storage</value>
+  </data>
+  <data name="EpicChatStoredBody" xml:space="preserve">
+    <value>Turning this off deletes it there, so nobody can use it. Scarlett saves no messages, only when you last opened a conversation.</value>
+  </data>
+  <data name="EpicChatOpenBody" xml:space="preserve">
+    <value>Never while you play. Epic's word filter isn't applied here. You can turn it off again here.</value>
+  </data>
+  <data name="EpicChatOpenOffer" xml:space="preserve">
+    <value>Epic's word filter isn't applied here. You can turn this off again in Settings → Accounts.</value>
+  </data>
+  <data name="ChatStoppedRefusedBody0" xml:space="preserve">
+    <value>Scarlett won't ask again by itself. Try again later, or chat in {0}'s own app.</value>
+  </data>
+  <data name="ChatStoppedSignInBody0" xml:space="preserve">
+    <value>Sign in to {0} again in Settings → Accounts, then try again.</value>
+  </data>
+  <data name="ChatStoppedOffBody0" xml:space="preserve">
+    <value>You or a parent can change that in your {0} account. Then try again.</value>
+  </data>
+  <data name="EpicChatKeyNotDeleted" xml:space="preserve">
+    <value>Epic chat is off, but Windows couldn't delete its key. Turn it on and off again to try once more.</value>
+  </data>
+  <data name="ChatStoppedOff0" xml:space="preserve">
+    <value>Text chat is off in your {0} settings</value>
+  </data>
+  <data name="XboxChat" xml:space="preserve">
+    <value>Xbox chat</value>
+  </data>
+  <data name="XboxChatDescription" xml:space="preserve">
+    <value>Read and answer Xbox friends on the Friends page. Unofficial, and not approved by Microsoft.</value>
+  </data>
+  <data name="XboxChatNeedsAccount" xml:space="preserve">
+    <value>Sign in to Xbox first</value>
+  </data>
+  <data name="XboxChatIsOff" xml:space="preserve">
+    <value>Xbox chat is off. You can turn it on in Settings → Accounts.</value>
+  </data>
+  <data name="ChatToast" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>Notice for a new message. {0} is the friend's name, {1} the message</comment>
+  </data>
+  <data name="NewMessages" xml:space="preserve">
+    <value>New messages</value>
+    <comment>Friends page: heading over the friends with unread messages</comment>
+  </data>
+  <data name="StatusUnknown" xml:space="preserve">
+    <value>Status unknown</value>
+    <comment>Friends page: heading over the friends, and a friend's status, on a service that doesn't say who is online (Epic)</comment>
+  </data>
+  <data name="FriendsPlayingCount" xml:space="preserve">
+    <value>{0} playing</value>
+    <comment>Beside the Friends title: how many friends are in a game</comment>
+  </data>
+  <data name="FriendsOnlineCount" xml:space="preserve">
+    <value>{0} online</value>
+    <comment>Beside the Friends title: how many friends are online and not in a game</comment>
+  </data>
+  <data name="FriendsSignInAgain" xml:space="preserve">
+    <value>Sign in to {0} again</value>
+  </data>
+  <data name="FriendsSignInEnded" xml:space="preserve">
+    <value>The sign-in has ended</value>
+  </data>
+  <data name="FriendsSignInAgainBody" xml:space="preserve">
+    <value>{0} ended the sign-in, so your friends there can't be shown. Sign in again under Settings → Accounts.</value>
+  </data>
+  <data name="FriendsNotRead" xml:space="preserve">
+    <value>Couldn't load {0} friends</value>
+  </data>
+  <data name="FriendsNotReadBody" xml:space="preserve">
+    <value>Scarlett keeps trying. If it stays like this, check the internet connection, or sign out and in again under Settings → Accounts.</value>
+  </data>
+  <data name="FriendsSignInChip" xml:space="preserve">
+    <value>{0}: sign in</value>
+  </data>
+  <data name="FriendsSignInToBody" xml:space="preserve">
+    <value>You aren't signed in to {0} in Scarlett, so your friends there can't be shown. Sign in under Settings → Accounts.</value>
+  </data>
+  <data name="FriendsTryingAgain" xml:space="preserve">
+    <value>Trying again on its own</value>
+  </data>
+  <data name="FriendsNoneOn" xml:space="preserve">
+    <value>No friends on {0}</value>
+  </data>
+  <data name="FriendsMore" xml:space="preserve">
+    <value>Find more friends</value>
+    <comment>Friends page: the last line of the list, while a service isn't signed in to</comment>
+  </data>
+  <data name="FriendsNotSignedIn" xml:space="preserve">
+    <value>Not signed in: {0}</value>
+    <comment>Under Find more friends. {0} is one or more services: Epic, Xbox</comment>
+  </data>
+  <data name="FriendsMoreBody" xml:space="preserve">
+    <value>Sign in under Settings → Accounts to see your friends there too: {0}.</value>
+    <comment>Beside Find more friends. {0} is one or more services: Epic, Xbox</comment>
+  </data>
+  <data name="FriendsOpenAccounts" xml:space="preserve">
+    <value>Open Accounts</value>
+    <comment>Button: opens Settings → Accounts</comment>
+  </data>
+  <data name="FriendsSignInTitle" xml:space="preserve">
+    <value>See your friends here</value>
+    <comment>Friends page with no service signed in</comment>
+  </data>
+  <data name="FriendsSignInBody" xml:space="preserve">
+    <value>Sign in to Steam, Epic or Xbox under Settings → Accounts to see who is online and what they play.</value>
+    <comment>Friends page with no service signed in</comment>
+  </data>
+  <data name="FriendsNoneBody" xml:space="preserve">
+    <value>Friends you add on Steam, Epic or Xbox show up here.</value>
+    <comment>Friends page, signed in but without friends</comment>
+  </data>
+  <data name="FriendsUnreachableTitle" xml:space="preserve">
+    <value>Couldn't reach your friends</value>
+    <comment>Friends page when no service could be read</comment>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Try again</value>
+    <comment>Button: reads the friends again</comment>
+  </data>
+  <data name="MessagePopups" xml:space="preserve">
+    <value>Message pop-ups</value>
+    <comment>Settings → Home, under the Friends tab's switch</comment>
+  </data>
+  <data name="MessagePopupsDescription" xml:space="preserve">
+    <value>A notice in Scarlett when a friend sends you a message. Never over a game: Scarlett doesn't check for messages while you play.</value>
+    <comment>Under Message pop-ups</comment>
+  </data>
+  <data name="MessagePopupsOutsideGames" xml:space="preserve">
+    <value>Outside games</value>
+    <comment>Message pop-ups: the choice beside Off</comment>
+  </data>
+  <data name="RestWhilePlaying" xml:space="preserve">
+    <value>Rest while playing (experimental)</value>
+    <comment>InGameSettingsRows.Rest.cs: Settings → In game: a switch, off by default. After 30 s in a game Scarlett frees memory it isn't using; marked as experimental like GyroAimingExperimental</comment>
+  </data>
+  <data name="RestWhilePlayingDescription" xml:space="preserve">
+    <value>When a game has been on screen for 30 seconds, Scarlett lets go of the pictures on Home, game pages and Friends and gives back memory it isn't using, leaving more for the game. Everything else keeps running. Home's covers fade back in when you return.</value>
+    <comment>InGameSettingsRows.Rest.cs: under Rest while playing</comment>
+  </data>
+  <data name="WhenScarlettIsOpen" xml:space="preserve">
+    <value>When Scarlett is open</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="WhenScarlettIsOpenDescription" xml:space="preserve">
+    <value>Freeze this game, press Esc or let it run while the menu or Scarlett is in front</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettNormal" xml:space="preserve">
+    <value>Use normal</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettNormalDetail0" xml:space="preserve">
+    <value>Follows Settings → In game → {0}</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. {0} = the setting's name, Pause in the menu and in Scarlett</comment>
+  </data>
+  <data name="BehindScarlettFreeze" xml:space="preserve">
+    <value>Freeze</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettFreezeDetail" xml:space="preserve">
+    <value>Stops the game where it is while the menu or Scarlett is in front, even with that setting off</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettFreezeBlocked0" xml:space="preserve">
+    <value>{0}. It does the same as Use normal.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. {0} = why, a sentence without its full stop (It uses anti-cheat, which can…)</comment>
+  </data>
+  <data name="BehindScarlettEsc" xml:space="preserve">
+    <value>Press Esc</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. Esc is the keyboard key</comment>
+  </data>
+  <data name="BehindScarlettEscDetail" xml:space="preserve">
+    <value>Presses Esc as the menu opens and again when you resume. The game keeps running behind Scarlett.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRun" xml:space="preserve">
+    <value>Keep running</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRunDetail" xml:space="preserve">
+    <value>Never pauses the game, or suspends it when you start another. For online games and streams. Uses more battery behind Scarlett.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRunStreamingDetail" xml:space="preserve">
+    <value>Never pauses the stream, or suspends it when you start a game. This is the default for this app. If it still reacts to the controller, look for a background controller setting in the app.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="SignInExpired" xml:space="preserve">
+    <value>Sign-in expired</value>
+    <comment>AccountsSettingsRows.cs — a store account's state, in place of Linked</comment>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>Sign in again</value>
+    <comment>AccountsSettingsRows.cs — the action (Y) on an account whose sign-in has expired</comment>
+  </data>
+  <data name="SteamSignInExpiredDetail" xml:space="preserve">
+    <value>Your last known Steam library is still shown. Sign in again to update it.</value>
+    <comment>AccountsSettingsRows.cs — under Steam account while its sign-in has expired</comment>
+  </data>
+  <data name="SteamSignInExpiredNotice" xml:space="preserve">
+    <value>Your Steam sign-in has expired. Sign in again in Settings → Accounts.</value>
+    <comment>SignInPanels.Steam.cs — a notice once after start; Settings → Accounts as those pages are named</comment>
+  </data>
+  <data name="SteamStartsWhen" xml:space="preserve">
+    <value>Starts when {0} closes</value>
+    <comment>SteamWait.cs — a Steam download that waits for a running game; {0} is the game</comment>
+  </data>
+  <data name="SteamStartsWhenUnknown" xml:space="preserve">
+    <value>Starts when your game closes</value>
+    <comment>SteamWait.cs — as SteamStartsWhen, the game's name not known</comment>
+  </data>
+  <data name="SteamStartsWhenSuspended" xml:space="preserve">
+    <value>Starts when {0} closes (it is suspended)</value>
+    <comment>SteamWait.cs — as SteamStartsWhen, for a game suspended by Quick Resume</comment>
+  </data>
+  <data name="SteamHolds" xml:space="preserve">
+    <value>Steam is holding this until {0} closes</value>
+    <comment>SteamWait.cs — Steam has the download but doesn't download while a game runs; {0} is the game</comment>
+  </data>
+  <data name="SteamHoldsUnknown" xml:space="preserve">
+    <value>Steam is holding this until your game closes</value>
+    <comment>SteamWait.cs — as SteamHolds, the game's name not known</comment>
+  </data>
+  <data name="SteamSignInExpiredShort" xml:space="preserve">
+    <value>Steam sign-in expired</value>
+    <comment>SteamWait.cs — before SteamStartsWhen: signing in again would start the download now</comment>
+  </data>
+  <data name="SteamNotSignedInShort" xml:space="preserve">
+    <value>Not signed in to Steam</value>
+    <comment>SteamWait.cs — before SteamStartsWhen: signing in to Steam in Scarlett would start the download now</comment>
+  </data>
+  <data name="0NeedsAnUpdateBeforeItStarts" xml:space="preserve">
+    <value>{0} needs an update before it can start</value>
+    <comment>LaunchSurface.cs — asked after Play; {0} = the game. The button is UpdateNow</comment>
+  </data>
+  <data name="0IsStillUpdating" xml:space="preserve">
+    <value>{0} is still updating. See Library → Downloads.</value>
+    <comment>LaunchSurface.cs — Play pressed while the game's update is downloading; {0} = the game</comment>
+  </data>
+  <data name="EpicSignInKept0FromStarting" xml:space="preserve">
+    <value>Couldn't sign in to Epic, so {0} didn't start. Check your connection, or sign in again in Settings → Accounts.</value>
+    <comment>LaunchSurface.cs — {0} = the game</comment>
+  </data>
+  <data name="EpicCouldntStart0" xml:space="preserve">
+    <value>Epic's downloader couldn't start {0}. Try again, or restart Scarlett.</value>
+    <comment>LaunchSurface.cs — Epic's downloader didn't start the game, for a reason Scarlett doesn't know; {0} = the game</comment>
+  </data>
+  <data name="DownloadFirst" xml:space="preserve">
+    <value>Download first</value>
+    <comment>Downloads page: button on a waiting download (and Y on the controller). It starts before the other waiting ones, once the running download is through; the running one isn't interrupted. Not 'Download now'.</comment>
+  </data>
+  <data name="DownloadIsNext" xml:space="preserve">
+    <value>Next</value>
+    <comment>Downloads page: mark on the waiting download that starts after the running one. Short.</comment>
+  </data>
+  <data name="UpdateGame" xml:space="preserve">
+    <value>Update</value>
+    <comment>Button and label — a game's update: install it</comment>
+  </data>
+  <data name="ContinueUpdate" xml:space="preserve">
+    <value>Finish the update</value>
+    <comment>Button — an update that was cut off half-way</comment>
+  </data>
+  <data name="StopUpdate" xml:space="preserve">
+    <value>Stop the update</value>
+    <comment>Button — stop an update that is downloading</comment>
+  </data>
+  <data name="CloseAndUpdate" xml:space="preserve">
+    <value>Close and update</value>
+    <comment>Button — the game is open: close it, then update it</comment>
+  </data>
+  <data name="SkipUpdate" xml:space="preserve">
+    <value>Skip</value>
+    <comment>Button — let this version of a game's update pass</comment>
+  </data>
+  <data name="UpdateAll" xml:space="preserve">
+    <value>Update all</value>
+    <comment>Button above the list of updates</comment>
+  </data>
+  <data name="CheckNow" xml:space="preserve">
+    <value>Check now</value>
+    <comment>Button above the list of updates</comment>
+  </data>
+  <data name="LastCheck0" xml:space="preserve">
+    <value>Last check: {0}</value>
+    <comment>Beside Check now; {0} = "3 hours ago"</comment>
+  </data>
+  <data name="OneUpdate" xml:space="preserve">
+    <value>1 update</value>
+    <comment>Library → Updates, the count</comment>
+  </data>
+  <data name="0Updates" xml:space="preserve">
+    <value>{0} updates</value>
+    <comment>Library → Updates, the count; {0} is 2 or more</comment>
+  </data>
+  <data name="NoGameUpdates" xml:space="preserve">
+    <value>Your stores report no updates right now. Steam can take a few days to notice one.</value>
+    <comment>Library → Updates, when the list is empty. Never say that everything is up to date: Steam tells late</comment>
+  </data>
+  <data name="EpicUpdatesNotChecked" xml:space="preserve">
+    <value>Epic couldn't be asked. Check your connection, or sign in again in Settings → Accounts.</value>
+    <comment>Library → Updates</comment>
+  </data>
+  <data name="UpdatesInOtherLaunchers" xml:space="preserve">
+    <value>Games from GOG, Ubisoft, EA and Battle.net, and Epic games installed with Epic's own launcher, are updated by their launchers and don't show here.</value>
+    <comment>Library → Updates, a note under the list</comment>
+  </data>
+  <data name="UpdatesNotCheckedDuringAGame" xml:space="preserve">
+    <value>Close or suspend your game first, then check for updates.</value>
+    <comment>Check now pressed while a game runs</comment>
+  </data>
+  <data name="0ToDownload" xml:space="preserve">
+    <value>{0} to download</value>
+    <comment>{0} = a size ("2.3 GB")</comment>
+  </data>
+  <data name="UpdateSizeNotKnown" xml:space="preserve">
+    <value>Size not known yet</value>
+    <comment>An update whose size the store hasn't told</comment>
+  </data>
+  <data name="NeedsAnUpdateToStart0" xml:space="preserve">
+    <value>Needs an update before it can start · {0}</value>
+    <comment>Game page, the status line; {0} = the size to download or why it waits</comment>
+  </data>
+  <data name="0IsUpdatingIt" xml:space="preserve">
+    <value>{0} is updating it</value>
+    <comment>{0} = Steam or Windows, which installs the update by itself</comment>
+  </data>
+  <data name="SuspendedCloseToUpdate" xml:space="preserve">
+    <value>Suspended. Close it to update.</value>
+    <comment>The game is suspended in Quick Resume</comment>
+  </data>
+  <data name="OpenCloseToUpdate" xml:space="preserve">
+    <value>Running. Close it to update.</value>
+    <comment>The game is running</comment>
+  </data>
+  <data name="UpdateWasCutOff" xml:space="preserve">
+    <value>The last update didn't finish. Finish it to play.</value>
+    <comment>The game's last update was cut off half-way</comment>
+  </data>
+  <data name="TheUpdateOf0WasCutOff" xml:space="preserve">
+    <value>The last update of {0} didn't finish, so it can't start yet. Finish it now?</value>
+    <comment>Asked after Play; {0} = the game. The button is ContinueUpdate</comment>
+  </data>
+  <data name="Close0AndUpdateIt" xml:space="preserve">
+    <value>Close {0} and update it? It closes right away: anything you haven't saved is lost.</value>
+    <comment>Asked before updating a game that is open or suspended; {0} = the game. The button is CloseAndUpdate</comment>
+  </data>
+  <data name="UpdatingFrom0YouCanLeaveThisPage" xml:space="preserve">
+    <value>Updating from {0}. You can leave this page.</value>
+    <comment>Game page, while it updates; {0} = the store</comment>
+  </data>
+  <data name="UpdateSkipped" xml:space="preserve">
+    <value>Skipped until the next version comes out.</value>
+    <comment>A notification</comment>
+  </data>
+  <data name="UpdateSkipped0MayInstallIt" xml:space="preserve">
+    <value>Skipped until the next version. {0} may still install it by itself.</value>
+    <comment>A notification; {0} = Steam or Windows</comment>
+  </data>
+  <data name="StopUpdating0" xml:space="preserve">
+    <value>Stop updating {0}?</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="StopUpdating0EpicGame" xml:space="preserve">
+    <value>Stop updating {0}? You can't play it until the update is finished.</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="StopUpdating0SteamGame" xml:space="preserve">
+    <value>Stop updating {0}? Steam may go on with it by itself.</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="0IsUpdatedAndReady" xml:space="preserve">
+    <value>{0} is updated and ready to play</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="0CouldntBeUpdated" xml:space="preserve">
+    <value>{0} couldn't be updated. See Library → Downloads.</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="OneGameWasUpdated" xml:space="preserve">
+    <value>1 game was updated.</value>
+    <comment>A notification after Update all</comment>
+  </data>
+  <data name="0GamesWereUpdated" xml:space="preserve">
+    <value>{0} games were updated.</value>
+    <comment>A notification after Update all; {0} is 2 or more</comment>
+  </data>
+  <data name="OneUpdateFailed" xml:space="preserve">
+    <value>1 couldn't be updated.</value>
+    <comment>A notification after Update all, may follow OneGameWasUpdated or 0GamesWereUpdated</comment>
+  </data>
+  <data name="0UpdatesFailed" xml:space="preserve">
+    <value>{0} couldn't be updated.</value>
+    <comment>A notification after Update all, may follow OneGameWasUpdated or 0GamesWereUpdated; {0} is 2 or more</comment>
+  </data>
+  <data name="SteamDidntBeginTheUpdate" xml:space="preserve">
+    <value>Steam didn't start the update. Open Steam to see why.</value>
+    <comment>Why an update failed</comment>
+  </data>
+  <data name="PlayWithoutUpdate" xml:space="preserve">
+    <value>Play without updating</value>
+    <comment>≡ Options of an Epic game</comment>
+  </data>
+  <data name="PlayWithoutUpdateDetail" xml:space="preserve">
+    <value>Starts the version you have. Online play may not work.</value>
+    <comment>≡ Options of an Epic game</comment>
+  </data>
+  <data name="SkipThisUpdate" xml:space="preserve">
+    <value>Skip this update</value>
+    <comment>≡ Options of a game with an update</comment>
+  </data>
+  <data name="SkipThisUpdateDetail" xml:space="preserve">
+    <value>Out of the list until the next version comes out</value>
+    <comment>≡ Options of a game with an update</comment>
+  </data>
+  <data name="Updating0Started" xml:space="preserve">
+    <value>Updating {0}. See Library → Downloads.</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="UpdateGamesAutomatically" xml:space="preserve">
+    <value>Update games automatically</value>
+    <comment>Settings → Library, a switch</comment>
+  </data>
+  <data name="UpdateGamesAutomaticallyDescription" xml:space="preserve">
+    <value>Steam and Epic games, only on the charger and while you aren't playing. The power button lets updates finish with the screen off.</value>
+    <comment>Settings → Library, under the switch</comment>
+  </data>
+  <data name="AutomaticUpdates" xml:space="preserve">
+    <value>Automatic updates</value>
+    <comment>≡ Options of a game</comment>
+  </data>
+  <data name="AutomaticUpdatesGameDescription" xml:space="preserve">
+    <value>Whether Scarlett updates this game while you charge</value>
+    <comment>≡ Options of a game</comment>
+  </data>
+  <data name="AutoUpdateAlways" xml:space="preserve">
+    <value>Always</value>
+    <comment>A game's automatic updates, a choice</comment>
+  </data>
+  <data name="AutoUpdateNever" xml:space="preserve">
+    <value>Never</value>
+    <comment>A game's automatic updates, a choice</comment>
+  </data>
+  <data name="AutoUpdateNormalOn" xml:space="preserve">
+    <value>As in Settings → Library: on</value>
+    <comment>A game's automatic updates, under Use normal</comment>
+  </data>
+  <data name="AutoUpdateNormalOff" xml:space="preserve">
+    <value>As in Settings → Library: off</value>
+    <comment>A game's automatic updates, under Use normal</comment>
+  </data>
+  <data name="AutoUpdateAlwaysDetail" xml:space="preserve">
+    <value>On the charger, while you aren't playing. Also when it is off in Settings.</value>
+    <comment>A game's automatic updates, under Always</comment>
+  </data>
+  <data name="AutoUpdateNeverDetail" xml:space="preserve">
+    <value>Only when you press Update</value>
+    <comment>A game's automatic updates, under Never</comment>
+  </data>
+  <data name="AutoUpdateNeverSteamDetail" xml:space="preserve">
+    <value>Only when you press Update. Steam may still do it by itself.</value>
+    <comment>A game's automatic updates, under Never, for a Steam game</comment>
+  </data>
+  <data name="WindowsHasntBegunTheUpdate" xml:space="preserve">
+    <value>Windows hasn't begun the update yet. It may still do it by itself.</value>
+    <comment>Why an update of an Xbox game failed</comment>
+  </data>
+  <data name="AutoUpdateNormalOnSteam" xml:space="preserve">
+    <value>As in Settings → Library: on. Not if Steam updates it only when you launch it.</value>
+    <comment>Options, Automatic updates of a Steam game: the choice that follows the setting, which is on. 'Launch' as in Steam's own per-game choice to update only when the game is launched.</comment>
+  </data>
+  <data name="TheUpdateOf0IsPaused" xml:space="preserve">
+    <value>The update of {0} is paused and has to finish before you can play.</value>
+    <comment>Asked when Play is pressed while the game's update is paused half-way. {0} is a game. Other sentences follow, the last is ContinueNowQuestion.</comment>
+  </data>
+  <data name="0LeftToDownload" xml:space="preserve">
+    <value>{0} left to download.</value>
+    <comment>Part of the question about a paused update. {0} is a size, such as 1.2 GB.</comment>
+  </data>
+  <data name="TheConnectionIsPaidByUse" xml:space="preserve">
+    <value>This connection may charge for data.</value>
+    <comment>Part of the question about a paused update: Windows says the connection is metered.</comment>
+  </data>
+  <data name="ContinueNowQuestion" xml:space="preserve">
+    <value>Continue now?</value>
+    <comment>Last sentence of the question about a paused update.</comment>
+  </data>
+  <data name="ContinueNow" xml:space="preserve">
+    <value>Continue now</value>
+    <comment>Button: continues the game's paused update.</comment>
+  </data>
+  <data name="UpdatePaused" xml:space="preserve">
+    <value>Update paused</value>
+    <comment>Title of the question about a paused update.</comment>
+  </data>
+  <data name="UpdatePausedResumeToPlay" xml:space="preserve">
+    <value>The update is paused. Resume it, and you can play once it's finished.</value>
+    <comment>Under the game's title on its page while its update is paused half-way. The Resume button is below.</comment>
+  </data>
+  <data name="ButtonControl" xml:space="preserve">
+    <value>Button control</value>
+    <comment>ControllerPages.Owner.cs — the entry under the controller picture and its page: whether Scarlett or Armoury Crate controls the controller's buttons</comment>
+  </data>
+  <data name="WhoControlsTheButtons" xml:space="preserve">
+    <value>Who controls the buttons</value>
+    <comment>ControllerPages.Owner.cs — heading over the choice between Scarlett and Armoury Crate</comment>
+  </data>
+  <data name="ScarlettControlsButtonsDescription" xml:space="preserve">
+    <value>Scarlett’s controller maps, back paddles, triggers and vibration apply, also while Armoury Crate has performance control.</value>
+    <comment>ControllerPages.Owner.cs — under the choice Scarlett (the default)</comment>
+  </data>
+  <data name="ArmouryCrateControlsButtonsDescription" xml:space="preserve">
+    <value>While Armoury Crate has performance control, Scarlett leaves the buttons, back paddles, triggers, stick dead zones and vibration to it. Scarlett’s controller maps, per-game maps, paddle keys and secondary functions do nothing then. They are kept for when you switch back.</value>
+    <comment>ControllerPages.Owner.cs — under the choice Armoury Crate</comment>
+  </data>
+  <data name="ArmouryCrateButtonsNotBack" xml:space="preserve">
+    <value>If the buttons aren’t as you set them in Armoury Crate, start a game or switch Control mode in its Command Center. If that doesn’t help, restart the device.</value>
+    <comment>ControllerPages.Owner.cs — under Armoury Crate while it is chosen. Control mode is the name Armoury Crate uses in its own Command Center</comment>
+  </data>
+  <data name="ButtonsNeedArmouryCrateInControl" xml:space="preserve">
+    <value>Armoury Crate doesn’t have performance control, so Scarlett has the buttons. To choose Armoury Crate here, hand it over first under Settings → Performance.</value>
+    <comment>ControllerPages.Owner.cs — why Armoury Crate can't be chosen while it doesn't have performance control</comment>
+  </data>
+  <data name="ButtonsHeldByApp0" xml:space="preserve">
+    <value>{0} has the buttons while it controls this device.</value>
+    <comment>ControllerPages.Owner.cs — {0} is G-Helper or Handheld Companion</comment>
+  </data>
+  <data name="ArmouryCrateHasTheButtons" xml:space="preserve">
+    <value>Armoury Crate controls the buttons</value>
+    <comment>ControllerMapEditor.cs — above the controller picture while Armoury Crate controls the buttons</comment>
+  </data>
+  <data name="SetInArmouryCrate" xml:space="preserve">
+    <value>Set in Armoury Crate</value>
+    <comment>Controller panel, in-game menu — in place of a button's function or a trigger's setting while Armoury Crate controls the buttons</comment>
+  </data>
+  <data name="ButtonsSetInArmouryCrate" xml:space="preserve">
+    <value>Armoury Crate controls the buttons, so Scarlett’s settings for them do nothing. Change this under Settings → Controller → Button control.</value>
+    <comment>ControllerMap.cs, in-game menu — why a button, trigger, dead zone or vibration can't be changed while Armoury Crate controls the buttons. Button control is ButtonControl</comment>
+  </data>
+  <data name="SetupButtonsTitle" xml:space="preserve">
+    <value>Who should control the buttons?</value>
+    <comment>OnboardingPage.xaml.cs — first-run setup on an Ally where Armoury Crate keeps performance control: the choice is Scarlett or Armoury Crate</comment>
+  </data>
+  <data name="SetupButtonsBody" xml:space="preserve">
+    <value>Armoury Crate keeps performance control. You can change this later under Settings → Controller → Button control.</value>
+    <comment>OnboardingPage.xaml.cs — under SetupButtonsTitle. Button control is ButtonControl</comment>
+  </data>
+  <data name="SetupButtonsScarlettDescription" xml:space="preserve">
+    <value>Scarlett’s controller maps, for all games and per game, with your own back paddle functions.</value>
+    <comment>OnboardingPage.xaml.cs — under the choice Scarlett (preselected), one line</comment>
+  </data>
+  <data name="SetupButtonsArmouryCrateDescription" xml:space="preserve">
+    <value>Your Armoury Crate layout stays, its paddle shortcuts included. Scarlett’s controller maps do nothing.</value>
+    <comment>OnboardingPage.xaml.cs — under the choice Armoury Crate, one line. Paddle shortcuts: what a button does while a back paddle is held</comment>
+  </data>
+  <data name="ButtonsArmouryCrateOff" xml:space="preserve">
+    <value>Armoury Crate is switched off, so Scarlett has the buttons. To switch it on, choose Scarlett under Settings → Performance → Performance control, then Armoury Crate again.</value>
+    <comment>ControllerPages.Owner.cs — why Armoury Crate can't be chosen while its services are switched off. The path is Settings, Performance, PerformanceControl</comment>
+  </data>
   <data name="AppsPage" xml:space="preserve">
     <value>Apps page</value>
-    <comment>AppsSurface.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="YouTubeApp" xml:space="preserve">
     <value>YouTube</value>
-    <comment>AppsSurface.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="YouTubeExitHint" xml:space="preserve">
     <value>View to exit</value>
-    <comment>AppsSurface.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
-  <data name="AchievementLocked" xml:space="preserve">
+  <data name="AchievementStatusLocked" xml:space="preserve">
     <value>Locked</value>
-    <comment>AchievementDetail.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="AchievementProgressLabel" xml:space="preserve">
     <value>Progress</value>
-    <comment>AchievementDetail.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="HowToGetIt" xml:space="preserve">
     <value>How to get it</value>
-    <comment>AchievementDetail.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="HowToGetItInApp" xml:space="preserve">
     <value>Search YouTube for a guide</value>
-    <comment>AchievementDetail.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="HowToGetItInBrowser" xml:space="preserve">
     <value>Search YouTube for a guide in the browser</value>
-    <comment>AchievementDetail.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="AchievementGuideWords" xml:space="preserve">
     <value>achievement guide</value>
-    <comment>AchievementDetail.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="HiddenAchievementsGuideWords" xml:space="preserve">
     <value>hidden achievements guide</value>
-    <comment>AchievementDetail.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="SoundGain" xml:space="preserve">
     <value>Sound gain</value>
-    <comment>SystemSettingsRows.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="SoundGainDescription" xml:space="preserve">
     <value>Makes the interface sounds louder, 2 dB at a time. The sounds stay the same.</value>
-    <comment>SystemSettingsRows.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="SoundGainOff" xml:space="preserve">
     <value>Off</value>
-    <comment>SystemSettingsRows.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
   </data>
   <data name="SoundGainValue" xml:space="preserve">
     <value>+{0} dB</value>
-    <comment>SystemSettingsRows.cs</comment>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>Unlocked</value>
+    <comment>AchievementDetail.cs</comment>
   </data>
 </root>

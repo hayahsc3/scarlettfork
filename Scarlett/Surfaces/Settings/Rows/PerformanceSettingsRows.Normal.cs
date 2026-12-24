@@ -56,7 +56,7 @@ namespace Scarlett.Surfaces
                         : "–";
                 }
                 default:
-                    return PowerService.Describe(PowerService.DefaultWatts(source));
+                    return PowerService.Describe(PowerService.DefaultWatts(source), source);
             }
         }
 

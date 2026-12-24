@@ -3,7 +3,6 @@ using Scarlett.Services.Downloads;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -11,7 +10,7 @@ using System.Runtime.InteropServices;
 namespace Scarlett.Services.Library
 {
     /// <summary>User arguments live in settings so store scans can replace their game records freely.</summary>
-    internal static class GameLaunchOptions
+    internal static partial class GameLaunchOptions
     {
         internal static string? Get(Game game) => SettingsStore.Data.GameLaunchOptions.GetValueOrDefault(game.Key);
 
@@ -35,38 +34,13 @@ namespace Scarlett.Services.Library
             };
         }
 
-        internal static ProcessStartInfo Executable(Game game, string? options) => new(game.LaunchTarget, Append(game.LaunchArgs, options))
-        {
-            UseShellExecute = true,
-            WorkingDirectory = game.WorkingDir ?? Path.GetDirectoryName(game.LaunchTarget) ?? "",
-        };
-
-        internal static uint? SteamAppId(Game game)
-        {
-            if (game.LaunchKind != LaunchKind.Uri || !Uri.TryCreate(game.LaunchTarget, UriKind.Absolute, out var uri)
-                || uri.Scheme != "steam" || uri.Host is not ("rungameid" or "run") || uri.Query.Length != 0 || uri.Fragment.Length != 0)
-                return null;
-
-            return uint.TryParse(uri.AbsolutePath.Trim('/'), NumberStyles.None, CultureInfo.InvariantCulture, out uint id) && id != 0 ? id : null;
-        }
-
-        internal static ProcessStartInfo Steam(string exe, uint appId, string options) =>
-            new(exe, $"-applaunch {appId.ToString(CultureInfo.InvariantCulture)} {options}")
-            {
-                UseShellExecute = true,
-                WorkingDirectory = Path.GetDirectoryName(exe) ?? "",
-            };
-
-        internal static string LegendaryCommand(Game game, string options)
+        internal static string LegendaryCommand(Game game, string options, bool skipVersionCheck = false)
         {
             // AppName comes from the Epic manifest. Keep it a single argument and put game options after the separator.
             if (game.SourceId.Length == 0 || !game.SourceId.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
                 throw new InvalidOperationException(L10n.Get("LaunchOptionsUnavailable"));
-            return $"launch -- {game.SourceId} {options}";
+            return $"launch{(skipVersionCheck ? " --skip-version-check" : "")} -- {game.SourceId} {options}";
         }
-
-        private static string Append(string? defaults, string? options) =>
-            string.IsNullOrEmpty(options) ? defaults ?? "" : string.IsNullOrWhiteSpace(defaults) ? options : defaults + " " + options;
 
         // ACTIVATEOPTIONS: no error dialog, no splash screen, not brought to the foreground.
         private const uint AoNoErrorUi = 0x2, AoNoSplashScreen = 0x4, AoNoForeground = 0x10000;

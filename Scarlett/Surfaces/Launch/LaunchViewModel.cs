@@ -31,7 +31,7 @@ namespace Scarlett.Surfaces
         // Actions
         public const string PreviousButton = "launch.prompt.previous", NextButton = "launch.prompt.next",
             Answer = "launch.prompt.answer", ShowWindow = "launch.window.show", BackToLoading = "launch.window.back",
-            Cancel = "launch.cancel";
+            Cancel = "launch.cancel", MouseControls = "launch.mouse-controls";
 
         // What WindowFeed says about a launcher's window.
         public const string WindowOffered = "offered", WindowShown = "shown";
@@ -42,17 +42,21 @@ namespace Scarlett.Surfaces
         private readonly Func<LaunchPromptInfo?> _prompt;
         private readonly Func<bool> _windowShown;
         private readonly Func<bool> _windowOffered;
+        private readonly Func<bool> _mouseControlsOffered;
         private readonly Func<string, bool> _press;
 
         /// <param name="prompt">The prompt relayed on the loading screen, null for none.</param>
         /// <param name="windowShown">A launcher's window is shown above the loading screen (it has the controller, but for Y).</param>
         /// <param name="windowOffered">A launcher's window may need the player: Y shows it.</param>
+        /// <param name="mouseControlsOffered">The hint offers Mouse controls for the game: X takes them, and then goes through the layouts.</param>
         /// <param name="press">Does what an action does, by its ID, once the model has moved its own state.</param>
-        public LaunchViewModel(Func<LaunchPromptInfo?> prompt, Func<bool> windowShown, Func<bool> windowOffered, Func<string, bool> press)
+        public LaunchViewModel(Func<LaunchPromptInfo?> prompt, Func<bool> windowShown, Func<bool> windowOffered, Func<bool> mouseControlsOffered,
+            Func<string, bool> press)
         {
             _prompt = prompt;
             _windowShown = windowShown;
             _windowOffered = windowOffered;
+            _mouseControlsOffered = mouseControlsOffered;
             _press = press;
 
             AddFeed(StageFeed, () => Stage);
@@ -76,6 +80,7 @@ namespace Scarlett.Surfaces
             Act(Answer, _ => Prompt is { Native: true } && _press(Answer));
             Act(ShowWindow, _ => (Prompt is { Native: false } || _windowOffered()) && _press(ShowWindow));
             Act(BackToLoading, _ => _windowShown() && _press(BackToLoading));
+            Act(MouseControls, _ => _mouseControlsOffered() && _press(MouseControls));
             Act(Cancel, _ => _press(Cancel));
         }
 
@@ -136,6 +141,7 @@ namespace Scarlett.Surfaces
                 PadButton.A when prompt != null => Answer,
                 PadButton.Y when shown => BackToLoading,
                 PadButton.Y when _windowOffered() => ShowWindow,
+                PadButton.X when _mouseControlsOffered() => MouseControls,
                 PadButton.B => Cancel,
                 _ => null,
             };

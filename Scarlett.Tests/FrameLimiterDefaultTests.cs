@@ -1,52 +1,23 @@
+using Scarlett.Models;
 using Scarlett.Services.FrameLimiter;
 using System;
 using System.IO;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Xunit;
 
 namespace Scarlett.Tests
 {
-    /// <summary>The settings' frame limiter switch as ScarlettSettingsData declares it, read the way SettingsStore reads it.</summary>
-    internal sealed class LimiterSwitchSettings
-    {
-        public bool OwnFrameLimiter { get; set; } = LimiterDecision.OnByDefault;
-    }
-
-    [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
-    [JsonSerializable(typeof(LimiterSwitchSettings))]
-    internal partial class LimiterSwitchJsonContext : JsonSerializerContext { }
-
     /// <summary>Scarlett's frame limiter is on by default: new installs and settings saved without the switch read as on; a saved value is kept.</summary>
     public sealed class FrameLimiterDefaultTests
     {
         private static string Source(params string[] parts) =>
             File.ReadAllText(Path.Combine([LayoutCatalogTests.RepoRoot(), .. parts]));
 
-        private static LimiterSwitchSettings Read(string json) =>
-            JsonSerializer.Deserialize(json, LimiterSwitchJsonContext.Default.LimiterSwitchSettings)!;
+        private static ScarlettSettingsData Read(string json) =>
+            JsonSerializer.Deserialize(json, ScarlettJsonContext.Default.ScarlettSettingsData)!;
 
         [Fact]
-        public void TheDefaultIsOn() => Assert.True(LimiterDecision.OnByDefault);
-
-        [Fact]
-        public void TheSettingsSwitchTakesTheDefault()
-        {
-            string settings = Source("Scarlett", "Models", "ScarlettSettingsData.cs");
-            Assert.Contains("public bool OwnFrameLimiter { get; set; } = Services.FrameLimiter.LimiterDecision.OnByDefault;", settings);
-        }
-
-        [Fact]
-        public void SettingsAreReadThroughTheSourceGeneratedContext()
-        {
-            // The mirror above is read the same way: a source-generated context keeps a property's initial value when
-            // its key is missing.
-            string store = Source("Scarlett", "Services", "SettingsStore.cs");
-            Assert.Contains("JsonSerializer.Deserialize(File.ReadAllText(PathOnDisk), ScarlettJsonContext.Default.ScarlettSettingsData)", store);
-        }
-
-        [Fact]
-        public void NewSettingsAreOn() => Assert.True(new LimiterSwitchSettings().OwnFrameLimiter);
+        public void NewSettingsAreOn() => Assert.True(new ScarlettSettingsData().OwnFrameLimiter);
 
         [Theory]
         [InlineData("{}")]
@@ -61,7 +32,7 @@ namespace Scarlett.Tests
         [Fact]
         public void OffSavedSurvivesARoundTrip()
         {
-            string json = JsonSerializer.Serialize(new LimiterSwitchSettings { OwnFrameLimiter = false }, LimiterSwitchJsonContext.Default.LimiterSwitchSettings);
+            string json = JsonSerializer.Serialize(new ScarlettSettingsData { OwnFrameLimiter = false }, ScarlettJsonContext.Default.ScarlettSettingsData);
             Assert.False(Read(json).OwnFrameLimiter);
         }
 

@@ -43,6 +43,7 @@
          the launcher (Scarlett/Theming/Palette.cs and SharedTokens.cs), and the theme values Scarlett sends it
          (WidgetTheme.cs). -->
     <Compile Include="..\Scarlett\Theming\Palette.cs"><Link>Theming\Palette.cs</Link></Compile>
+    <Compile Include="..\Scarlett\Theming\Palette.Choices.cs"><Link>Theming\Palette.Choices.cs</Link></Compile>
     <Compile Include="..\Scarlett\Theming\SharedTokens.cs"><Link>Theming\SharedTokens.cs</Link></Compile>
     <Compile Include="..\Scarlett\Theming\WidgetTheme.cs"><Link>Theming\WidgetTheme.cs</Link></Compile>
   </ItemGroup>

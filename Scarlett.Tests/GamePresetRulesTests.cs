@@ -1,6 +1,8 @@
 using Scarlett.Models;
 using Scarlett.Services;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace Scarlett.Tests
@@ -10,7 +12,7 @@ namespace Scarlett.Tests
         private static PresetValues Normal() => new()
         {
             Width = 1920, Height = 1200, RefreshRate = 144, Rsr = false, RsrSharpness = 40, Fsr4 = false, FrameGen = false,
-            CpuBoost = true, FanMode = "auto",
+            CpuBoost = true, FanMode = "auto", StopBoosting = false,
         };
 
         [Fact]
@@ -174,6 +176,24 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void AChangeToOneSettingLeavesEveryOtherAsItWas()
+        {
+            var live = new PresetValues { Width = 1280, Height = 800, RefreshRate = 60, Rsr = true, RsrSharpness = 80, Fsr4 = true, FrameGen = true, CpuBoost = false, FanMode = "quiet", StopBoosting = true };
+            foreach (var part in Enum.GetValues<PresetPart>())
+            {
+                var next = GamePresetRules.With(Normal(), part, live);
+                var changed = Changed(next);
+                Assert.Equal(part switch { PresetPart.None => Array.Empty<string>(), PresetPart.Resolution => new[] { "Width", "Height" }, _ => new[] { part.ToString() } }, changed.Select(p => p.Name));
+                Assert.All(changed, p => Assert.Equal(p.GetValue(live), p.GetValue(next)));
+                // What can't be read now keeps what it had.
+                Assert.Empty(Changed(GamePresetRules.With(Normal(), part, new PresetValues())));
+            }
+
+            static List<System.Reflection.PropertyInfo> Changed(PresetValues next) =>
+                typeof(PresetValues).GetProperties().Where(p => !Equals(p.GetValue(next), p.GetValue(Normal()))).ToList();
+        }
+
+        [Fact]
         public void TheWidgetTurnsItOffWithTheNormalLimitForBothSources()
         {
             Assert.True(GamePresetRules.OffByWatts(new GamePreset { On = true, WattsBattery = -1, WattsPlugged = -1 }));
@@ -202,7 +222,7 @@ namespace Scarlett.Tests
         public void TheLogSaysWhatIsHeld()
         {
             Assert.Equal("nothing", GamePresetRules.Describe(new PresetValues()));
-            Assert.Equal("1920×1200 144 Hz RSR off (40) FSR 4 off AFMF off boost on fans auto", GamePresetRules.Describe(Normal()));
+            Assert.Equal("1920×1200 144 Hz RSR off (40) FSR 4 off AFMF off boost on power boost on fans auto", GamePresetRules.Describe(Normal()));
         }
     }
 }

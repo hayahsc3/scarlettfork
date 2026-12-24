@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -52,7 +54,7 @@ namespace Scarlett.Services
         {
             var settings = SettingsStore.Data;
             if (MenuOver || LoadingOver) { Thread.Sleep(100); return; } // keep what we have
-            if (!settings.ClipsRecord) { Clear(); Thread.Sleep(1000); return; }
+            if (!settings.ClipsRecord) { Clear(); Release(); Thread.Sleep(1000); return; }
             // The window really in front: while the quick menu's sidebar has the focus that is Scarlett, so recording
             // holds (the sidebar is drawn over the game) and picks up again once it closes.
             int pid = GameSession.ActualForegroundProcessId;
@@ -63,6 +65,7 @@ namespace Scarlett.Services
             }
             if (!_checkedIsGame)
             {
+                Release();
                 Thread.Sleep(400); // Scarlett or the desktop is in front: keep what we have, don't record
                 return;
             }
@@ -176,47 +179,109 @@ namespace Scarlett.Services
         public static List<string> Frames(string? dir) =>
             dir != null && Directory.Exists(dir) ? Directory.GetFiles(dir, "*.jpg").OrderBy(f => f).ToList() : new List<string>();
 
+        // What a grab works with, kept from frame to frame while recording. The clips thread only: Release lets go of it
+        // whenever recording stops, when the screen's size changes and after a failed copy.
+        private static Canvas? _half, _small;
+        private static byte[]? _spare;
+        private static MemoryStream? _jpeg;
+        private static (int W, int H) _screen;
+
+        private static void Release()
+        {
+            _half?.Dispose(); _small?.Dispose();
+            _half = _small = null;
+            _spare = null;
+            _jpeg = null;
+        }
+
         private static byte[]? Grab()
         {
             int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);
-            IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), bmp = CreateCompatibleBitmap(screen, Width, Height);
-            var pixels = new byte[Width * Height * 4];
+            if (_screen != (sw, sh)) { Release(); _screen = (sw, sh); }
+            var pixels = _spare ?? new byte[Width * Height * 4];
+            _spare = null;
+            IntPtr screen = GetDC(IntPtr.Zero);
+            bool ok;
             try
             {
-                var old = SelectObject(mem, bmp);
-                SetStretchBltMode(mem, 4 /*HALFTONE*/);
-                SetBrushOrgEx(mem, 0, 0, IntPtr.Zero);
-                bool ok = StretchBlt(mem, 0, 0, Width, Height, screen, 0, 0, sw, sh, 0x00CC0020 /*SRCCOPY*/);
-                SelectObject(mem, old);
-                if (!ok) return null;
-                var info = new BITMAPINFOHEADER { biSize = 40, biWidth = Width, biHeight = -Height, biPlanes = 1, biBitCount = 32 };
-                if (GetDIBits(mem, bmp, 0, Height, pixels, ref info, 0) == 0) return null;
+                _small ??= new Canvas(screen, Width, Height);
+                // Averaging the whole screen is most of a frame's cost. On a big one, take every so many pixels down to
+                // twice the clip's size first, and average only those: at the clip's size only the smallest text comes out rougher.
+                if (sw >= Width * 4 && sh >= Height * 4)
+                {
+                    _half ??= new Canvas(screen, Width * 2, Height * 2);
+                    ok = _half.Copy(screen, sw, sh, 3 /*COLORONCOLOR*/) && _small.Copy(_half.Dc, _half.Width, _half.Height, 4 /*HALFTONE*/);
+                }
+                else ok = _small.Copy(screen, sw, sh, 4 /*HALFTONE*/);
+                ok = ok && _small.Read(pixels);
             }
-            finally
-            {
-                DeleteObject(bmp); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen);
-            }
+            finally { ReleaseDC(IntPtr.Zero, screen); }
+            if (!ok) { Release(); return null; }
             for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255; // GDI leaves alpha at 0
-            lock (_lock) { _lastPixels = pixels; _lastPixelsAt = DateTime.UtcNow; _lastPixelsPid = _pid; }
+            // The two buffers change places: readers copy the last one under the lock, so the other is free to draw in.
+            lock (_lock) { _spare = _lastPixels; _lastPixels = pixels; _lastPixelsAt = DateTime.UtcNow; _lastPixelsPid = _pid; }
             return EncodeJpeg(pixels);
         }
 
         private static byte[] EncodeJpeg(byte[] bgra)
         {
-            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            var options = new Windows.Graphics.Imaging.BitmapPropertySet
+            _jpeg ??= new MemoryStream(64 * 1024);
+            _jpeg.SetLength(0);
+            var pin = GCHandle.Alloc(bgra, GCHandleType.Pinned);
+            try
             {
-                ["ImageQuality"] = new Windows.Graphics.Imaging.BitmapTypedValue(0.7f, Windows.Foundation.PropertyType.Single),
-            };
-            var encoder = Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.JpegEncoderId, stream, options).AsTask().GetAwaiter().GetResult();
-            encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Ignore,
-                (uint)Width, (uint)Height, 96, 96, bgra);
-            encoder.FlushAsync().AsTask().GetAwaiter().GetResult();
-            var bytes = new byte[stream.Size];
-            using var reader = new Windows.Storage.Streams.DataReader(stream.GetInputStreamAt(0));
-            reader.LoadAsync((uint)stream.Size).AsTask().GetAwaiter().GetResult();
-            reader.ReadBytes(bytes);
-            return bytes;
+                using var bitmap = new Bitmap(Width, Height, Width * 4, PixelFormat.Format32bppRgb, pin.AddrOfPinnedObject());
+                bitmap.SetResolution(96, 96);
+                bitmap.Save(_jpeg, Jpeg.Encoder, Jpeg.Quality);
+            }
+            finally { pin.Free(); }
+            return _jpeg.ToArray();
+        }
+
+        /// <summary>Windows' JPEG encoder at quality 70 (a class of its own: looked up at the first frame, not when Scarlett starts).</summary>
+        private static class Jpeg
+        {
+            public static readonly ImageCodecInfo Encoder = ImageCodecInfo.GetImageEncoders().First(e => e.FormatID == ImageFormat.Jpeg.Guid);
+            public static readonly EncoderParameters Quality = new(1) { Param = { [0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 70L) } };
+        }
+
+        /// <summary>A bitmap in memory to shrink a picture into, with its device context. One thread.</summary>
+        private sealed class Canvas : IDisposable
+        {
+            public readonly IntPtr Dc;
+            public readonly int Width, Height;
+            private readonly IntPtr _bitmap, _old;
+
+            public Canvas(IntPtr like, int width, int height)
+            {
+                (Width, Height) = (width, height);
+                Dc = CreateCompatibleDC(like);
+                _bitmap = CreateCompatibleBitmap(like, width, height);
+                _old = SelectObject(Dc, _bitmap);
+            }
+
+            public bool Copy(IntPtr from, int width, int height, int mode)
+            {
+                SetStretchBltMode(Dc, mode);
+                SetBrushOrgEx(Dc, 0, 0, IntPtr.Zero);
+                return _bitmap != IntPtr.Zero && StretchBlt(Dc, 0, 0, Width, Height, from, 0, 0, width, height, 0x00CC0020 /*SRCCOPY*/);
+            }
+
+            public bool Read(byte[] pixels)
+            {
+                SelectObject(Dc, _old); // Windows reads a bitmap's pixels only while it isn't selected
+                var info = new BITMAPINFOHEADER { biSize = 40, biWidth = Width, biHeight = -Height, biPlanes = 1, biBitCount = 32 };
+                bool ok = GetDIBits(Dc, _bitmap, 0, Height, pixels, ref info, 0) != 0;
+                SelectObject(Dc, _bitmap);
+                return ok;
+            }
+
+            public void Dispose()
+            {
+                SelectObject(Dc, _old);
+                DeleteObject(_bitmap);
+                DeleteDC(Dc);
+            }
         }
 
         [StructLayout(LayoutKind.Sequential)]

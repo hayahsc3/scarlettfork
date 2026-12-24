@@ -68,8 +68,11 @@ namespace Scarlett.Tests
             // there), so the next step is twice the size, and the GPU and one-watt trials take it to 17 W. The port
             // gives 10 s for seeds 1–3 (round 7: 6–8 s on a prior of 0.7 × 48 ÷ 30, flatter than this curve's top
             // and so a bigger first step; without the doubling 14–16 s).
+            // Since 2026-12-23 the last one or two watts wait a minute: there the GPU's word foretells the next watt under
+            // the band (it flatters, and on the Go 2 such steps cost a dip each time). The way down to 19 W is as fast.
             Assert.NotNull(entry);
-            Assert.True(entry <= 10, $"in the band after {entry} s");
+            Assert.True(entry <= 75, $"in the band after {entry} s");
+            Assert.True(run.LimitAt(12) <= 19, $"{run.LimitAt(12)} W after 12 s");
             // Never under the band on the way down: every step stops above the knee.
             Assert.True(way >= 40 - 1.2, $"lowest on the way {way}");
             // With the cap the rate never goes over the target.
@@ -77,7 +80,8 @@ namespace Scarlett.Tests
             // Once there, given-back trials are the only time under the band: one settle and one reading each, and the
             // doubling waits allow about four in two minutes. The port gives 8 s.
             Assert.True(run.Below <= 12, $"below {run.Below} s");
-            Assert.True(run.Watts - run.OracleWatts <= 1.0, $"{run.Watts:F2} W against {run.OracleWatts:F2}");
+            // The minute at 18–19 W is half of these two minutes: 1.4–1.7 W over (under 1 before).
+            Assert.True(run.Watts - run.OracleWatts <= 2.0, $"{run.Watts:F2} W against {run.OracleWatts:F2}");
         }
 
         [Theory]
@@ -122,7 +126,8 @@ namespace Scarlett.Tests
             // three moves (uncapped, the rate held at 40 is carried as a surplus over 30 and lowered for at the first
             // reading). The port gives 0 s: the first lowering already lands in the band, never under it.
             Assert.NotNull(down);
-            Assert.True(down <= 2, $"40 → 30 took {down} s");
+            // Capped, 3–3.5 s since 2026-12-23: a room only the GPU shows is lowered for in smaller steps.
+            Assert.True(down <= (capped ? 4 : 2), $"40 → 30 took {down} s");
             Assert.True(wayDown >= 30 - 1, $"lowest on the way down {wayDown}");
             // The knee: 14 W gives 32 and 13 W gives 24. A one-watt trial to 13 W is the only way to learn that 14 W
             // is the floor here; it costs one settle and one reading at 24 fps before the give-back, once per wait. Nothing
@@ -134,7 +139,8 @@ namespace Scarlett.Tests
             Assert.True(up <= 6, $"30 → 40 took {up} s");
             Assert.True(run.LowestBetween(181, 300) >= 32, $"lowest at 40 {run.LowestBetween(181, 300)}");
             if (capped) Assert.Equal(0.0, run.Above);
-            Assert.True(run.Watts - run.OracleWatts <= 0.5, $"{run.Watts:F2} W against {run.OracleWatts:F2}");
+            // Capped, the last watt waits a minute (see StepTo40Capped): up to 0.68 W over.
+            Assert.True(run.Watts - run.OracleWatts <= (capped ? 0.75 : 0.5), $"{run.Watts:F2} W against {run.OracleWatts:F2}");
         }
 
         // ---- 3. the sawtooth ----
@@ -214,7 +220,9 @@ namespace Scarlett.Tests
                 // most 67 s at 120, 16 s at 60 and 0 s at 30 from these ten starts (round 4: 60, 3 and 0; round 3: 67,
                 // 16 and 0); over all 99 starts the median is 0 s at both. This is a known cost of marks that hold only
                 // in their conditions.
-                Assert.True(run.SecondsAbove(27) <= 70, $"start {start}: {run.SecondsAbove(27)} s above 27 W");
+                // Since 2026-12-23 a raise in a dip may stand once, in case the scene got heavier: at 60 up to 91 s above
+                // 27 W, 15 s on average over all 99 starts (1 before), 0.3 W more on average.
+                Assert.True(run.SecondsAbove(27) <= (target == 60 ? 95 : 70), $"start {start}: {run.SecondsAbove(27)} s above 27 W");
                 // Ends at the oracle (25 W, or 14 W for a 30 target where 14 W gives 32), a watt under it, or (one start
                 // each at 60 and 120 in the port) two watts over it, with a retry's raise standing at the end.
                 Assert.True(run.End <= (target == 30 ? 14 : 27), $"start {start}: ends at {run.End} W");
@@ -926,7 +934,9 @@ namespace Scarlett.Tests
                 double median = errors[n / 2], p90 = errors[9 * n / 10];
                 double perMinute = run.WritesBetween(30, double.MaxValue) * 60.0 / (run.Seconds - 30);
                 Assert.True(median <= (target == 40 ? 9 : 6.5), $"seed {seed}: median |fps − target| {median:F2}");
-                Assert.True(p90 <= (target == 40 ? 17 : 14), $"seed {seed}: 90th percentile {p90:F2}");
+                // At 60 seed 16 reads 14.3 since 2026-12-23: over the target now (21 % of its time more than 5 fps under, 39 %
+                // before).
+                Assert.True(p90 <= (target == 40 ? 17 : 14.5), $"seed {seed}: 90th percentile {p90:F2}");
                 Assert.True(perMinute <= (target == 40 ? 5 : 9), $"seed {seed}: {perMinute:F2} changes a minute");
                 medians.Add(median);
                 within.Add(100.0 * errors.FindAll(e => e <= 5).Count / n);
@@ -1102,10 +1112,10 @@ namespace Scarlett.Tests
                 Assert.Equal(moves[i].T + 2, moves[i + 1].T);
             }
             // The first trial once the window holds ten seconds of readings (the long mean says whether a frame limit may
-            // be holding the rate); then each wait twice the last, from 10 s, up to 300 s, and the window full again.
+            // be holding the rate); then each wait twice the last, from a minute, up to 300 s.
             var trials = new List<double>();
             for (int i = 0; i < moves.Count; i += 2) trials.Add(moves[i].T);
-            Assert.Equal(new[] { 11.0, 25, 47, 89, 171, 333, 635, 937, 1239 }, trials);
+            Assert.Equal(new[] { 11.0, 73, 195, 437, 739, 1041 }, trials);
         }
 
         [Fact]
@@ -1158,7 +1168,7 @@ namespace Scarlett.Tests
         [Fact]
         public void ChangedTargetClearsTheWaits()
         {
-            // Trials to 19 W given back at 13 s and 27 s: 19 W waits until 47 s. With the same target nothing moves by
+            // A trial to 19 W given back at 13 s: 19 W waits until 73 s. With the same target nothing moves by
             // 45 s; with a new target (59, still in the band at 60) the wait is gone and the trial goes once the window
             // holds ten seconds again, at 39 s.
             foreach (int target in new[] { 60, 59 })
@@ -1329,12 +1339,13 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void NoReadingIsUsedWithinResponseSecondsOfAMove()
+        public void WithinResponseSecondsOfALoweringOnlyAFallMovesTheLimit()
         {
             // Haste at 12 W (60.4) held at 60, then a target of 40: the carried surplus is lowered for at 11 s, to 10 W.
             // Readings come every half second. Those taken before 14.5 s (11 + ResponseSeconds) still show the old
-            // limit on a device; here they are replaced by 5 fps or 200 fps, and nothing changes: the limit holds at
-            // 10 W through them, and every call after is the same as with the true readings (the next move at 14.5 s).
+            // limit on a device; here they are replaced by 200 fps and nothing changes: the limit holds at 10 W through
+            // them, and every call after is the same as with the true readings (the next move at 14.5 s). Replaced by 5
+            // fps they are a fall no old limit explains: the lowering is given back, at the second of them.
             static List<(double T, int Limit, int Next)> Run(DynamicPower rule, double? junk)
             {
                 var log = new List<(double, int, int)>();
@@ -1359,15 +1370,11 @@ namespace Scarlett.Tests
             var truth = Run(new DynamicPower(), null);
             var low = Run(new DynamicPower(), 5.0);
             var high = Run(new DynamicPower(), 200.0);
-            Assert.Equal(truth, low);
             Assert.Equal(truth, high);
+            Assert.Equal((12.0, 10, 12), low.Find(e => e.T > 11.0 && e.Next != e.Limit));
             var moves = truth.FindAll(e => e.Next != e.Limit);
             Assert.Equal((11.0, 12, 10), (moves[0].T, moves[0].Limit, moves[0].Next));
             Assert.Equal(14.5, moves[1].T);
-            foreach (var e in low)
-                if (e.T > 11.0 && e.T < 14.5) Assert.Equal((10, 10), (e.Limit, e.Next));
-            // With no wait the 5 fps readings are a shortfall far under the target, and the rule climbs on them.
-            Assert.NotEqual(truth, Run(Instant(), 5.0));
         }
 
         [Fact]

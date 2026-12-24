@@ -20,9 +20,9 @@ namespace ScarlettWidget
     /// <summary>
     /// Scarlett Command Center: quick, on-the-fly changes, laid out like Scarlett's in-game menu. The Power tile first,
     /// full width: LT / RT step Silent → Performance → Turbo → Manual from anywhere, and A holds it so Left / Right set the
-    /// watts (Manual). Then quick tiles two across: Brightness and Volume (A holds them, Left / Right change them), then
-    /// tiles that change on A: overlay style, RSR, FSR 4.1, AFMF, the frame rate limit, Game preset and desktop
-    /// controls for the app behind Game Bar. The Menu button opens a tile's options. More settings, under the tiles,
+    /// watts (Manual). Then quick tiles two across: the CPU / GPU balance, Brightness and Volume (A holds them, Left /
+    /// Right change them), and tiles that change on A: Windows' own power mode, overlay style, RSR, FSR 4.1, AFMF, the
+    /// frame rate limit, Game preset and desktop controls for the app behind Game Bar. The Menu button opens a tile's options. More settings, under the tiles,
     /// opens the rarer ones as a list (display, cooling, CPU boost, Lossless Scaling, stick lighting, charge limit and a
     /// few Windows tools). Battery and the button hints run along the foot.
     /// Values come from Scarlett every second (state.json); changes go back as commands.
@@ -32,6 +32,14 @@ namespace ScarlettWidget
         private static readonly (string Id, string Label, int Watts)[] Modes =
         {
             ("windows", "Windows", 0), ("silent", "Silent", 13), ("perf", "Performance", 17), ("turbo", "Turbo", 25), ("manual", "Manual", -1),
+        };
+        /// <summary>
+        /// Windows' own power modes: the ids are what the "winMode" command takes and the state reports, and they and the
+        /// names must match WindowsPowerRules.Modes in the app (Scarlett/Services/Power/WindowsPowerRules.cs) and its en-US names.
+        /// </summary>
+        private static readonly (string Id, string Short, string Label)[] WindowsModes =
+        {
+            ("efficiency", "Efficiency", "Best power efficiency"), ("balanced", "Balanced", "Balanced"), ("performance", "Performance", "Best performance"),
         };
         /// <summary>What LT / RT step through (same order as the in-game menu's StepPowerMode).</summary>
         private static readonly string[] QuickModes = { "silent", "perf", "turbo", "manual" };
@@ -591,6 +599,45 @@ namespace ScarlettWidget
             SetFanMode(FanModes[(Math.Max(0, i) + dir + FanModes.Length) % FanModes.Length].Id);
         }
 
+        // ── Windows' power mode and its CPU / GPU balance (EPP), for the power source in use ──
+
+        /// <summary>Scarlett reports Windows' power mode (a handheld it knows, and a version that has it).</summary>
+        private static bool HasWindowsPower(JsonObject s) => s?.Obj("sys")?.Str("winMode") != null;
+
+        /// <summary>The processor's side of the CPU / GPU balance, 0 to 100 (EPP counts the other way); null without integrated graphics.</summary>
+        private static int? CpuShare(JsonObject s) => 100 - s?.Obj("sys")?.Int("epp");
+
+        /// <summary>The Windows power mode in use, preferring a change just made here; null for one Scarlett doesn't know.</summary>
+        private string WindowsMode(JsonObject s) => Pending("winMode") as string ?? s?.Obj("sys")?.Str("winMode");
+
+        private string WindowsModeLabel(JsonObject s) => SaverOn(s) ? "Energy saver" : !WindowsModeApplies(s) ? "Not available" : WindowsModes.FirstOrDefault(x => x.Id == WindowsMode(s)).Short ?? "—";
+
+        /// <summary>False while something else decides ("winPowerHeld"): Energy saver, or a power plan that takes no power modes.</summary>
+        private static bool WindowsModeApplies(JsonObject s) => s?.Obj("sys")?.Str("winPowerHeld") == null;
+
+        /// <summary>Windows' Energy saver decides on the power mode, and the balance does nothing.</summary>
+        private static bool SaverOn(JsonObject s) => s?.Obj("sys")?.Str("winPowerHeld") == "saver";
+
+        private void SetWindowsMode(string id)
+        {
+            Hold("winMode", id);
+            _pending.Remove("cpuShare"); // each mode has a balance of its own: Scarlett's next state has it
+            Bridge.Send(Bridge.Cmd("winMode").With("v", id));
+            Apply(_state);
+            if (_sheet != null) FillSheet();
+        }
+
+        /// <summary>The Windows power tile: Efficiency → Balanced → Performance, then round to the first.</summary>
+        private void CycleWindowsMode()
+        {
+            if (!WindowsModeApplies(_state)) return; // dimmed
+            int i = Array.FindIndex(WindowsModes, x => x.Id == WindowsMode(_state));
+            SetWindowsMode(WindowsModes[(i + 1) % WindowsModes.Length].Id);
+        }
+
+        /// <summary>"80%/20%", the processor's side first, as WindowsPowerRules.Split in the app has it.</summary>
+        private static string BalanceLabel(int cpu) => cpu + "%/" + (100 - cpu) + "%";
+
         // ── Desktop controls ──
 
         /// <summary>Whether desktop controls are on for the app behind Game Bar, preferring a change just made here.</summary>
@@ -814,6 +861,8 @@ namespace ScarlettWidget
             if (s == null) return _waiting ? "default" : "none";
             string key = "state";
             if (s.Bool("supported") == true) key += "|power";
+            if (HasWindowsPower(s)) key += "|winpower";
+            if (CpuShare(s) != null) key += "|balance";
             if (s.Obj("disp")?.Int("bright") != null) key += "|brightness";
             // FSR 4.1 only where the driver has it (the AMD preview drivers with FSR 4 so far), and the frame rate limit.
             if (Gfx(s, "fsr4").Supported) key += "|fsr4";
@@ -1189,8 +1238,8 @@ namespace ScarlettWidget
         }
 
         /// <summary>
-        /// The tiles under the Power tile, two across: Brightness and Volume (held with A), Overlay, RSR, FSR 4.1, AFMF, the
-        /// frame rate limit, Game preset and desktop controls. Each is left out where the device or Scarlett doesn't
+        /// The tiles under the Power tile, two across: Windows' power mode and its CPU / GPU balance, Brightness and Volume
+        /// (A holds the balance and those two), Overlay, RSR, FSR 4.1, AFMF, the frame rate limit, Game preset and desktop controls. Each is left out where the device or Scarlett doesn't
         /// have it; with no state at all yet, the common ones.
         /// </summary>
         private FrameworkElement QuickTiles(JsonObject s)
@@ -1207,6 +1256,11 @@ namespace ScarlettWidget
                 cell++;
             }
 
+            if (HasWindowsPower(s))
+                Place(Tile("\uE945", "Windows power", WindowsModeLabel, CycleWindowsMode, "winpower", WindowsModeApplies));
+            if (CpuShare(s) != null)
+                Place(SliderTile("\uE9D9", "CPU / GPU balance", "cpuShare", CpuShare, 5, BalanceLabel,
+                    v => Bridge.Send(Bridge.Cmd("epp").With("v", 100 - v)), snap: true, enabled: st => !SaverOn(st)));
             if (s == null || s.Obj("disp")?.Int("bright") != null)
                 Place(SliderTile("\uE706", "Brightness", "brightness", st => st.Obj("disp")?.Int("bright"), 10, v => v + "%",
                     v => Bridge.Send(Bridge.Cmd("brightness").With("v", v))));
@@ -1260,15 +1314,18 @@ namespace ScarlettWidget
         /// <summary>
         /// A quick tile for a value from 0 to 100 (brightness, volume) with a bar under it: A takes hold of it, Left / Right
         /// change it by <paramref name="step"/> (knocking against the ends), A or B let go. With touch or a mouse,
-        /// pressing on the bar and dragging sets the value there.
+        /// pressing on the bar and dragging sets the value there. With <paramref name="snap"/> it only takes whole steps
+        /// (from 33 in fives: 35 or 30). While <paramref name="enabled"/> says it doesn't apply, it is dimmed, without a value.
         /// </summary>
-        private Button SliderTile(string glyph, string label, string key, Func<JsonObject, int?> get, int step, Func<int, string> format, Action<int> set)
+        private Button SliderTile(string glyph, string label, string key, Func<JsonObject, int?> get, int step, Func<int, string> format, Action<int> set, bool snap = false, Func<JsonObject, bool> enabled = null)
         {
             var view = NewTile(glyph, label, bar: true);
             int Current() => Pending(key) as int? ?? get(_state) ?? 50;
+            bool Applies(JsonObject st) => enabled == null || enabled(st);
+            int At(double share) => (int)Math.Round(Math.Max(0, Math.Min(1, share)) * 100 / (snap ? step : 1)) * (snap ? step : 1);
             void SetTo(int v)
             {
-                if (v == Current()) return;
+                if (v == Current() || !Applies(_state)) return;
                 Hold(key, v);
                 set(v);
                 Apply(_state);
@@ -1276,15 +1333,16 @@ namespace ScarlettWidget
             void Change(int d)
             {
                 int cur = Current();
-                int v = Math.Max(0, Math.Min(100, cur + d));
+                int next = !snap ? cur + d : d > 0 ? (cur / step + 1) * step : (cur + step - 1) / step * step - step;
+                int v = Math.Max(0, Math.Min(100, next));
                 if (v == cur) { Bump(view.Value, d); return; }
                 SetTo(v);
             }
-            Grabbable(view.Button, view.Bar, (x, width) => SetTo((int)Math.Round(Math.Max(0, Math.Min(1, x / width)) * 100)), dir => Change(dir * step), view.Held);
-            _holdable[view.Button] = () => _state != null;
+            Grabbable(view.Button, view.Bar, (x, width) => SetTo(At(x / width)), dir => Change(dir * step), view.Held);
+            _holdable[view.Button] = () => _state != null && Applies(_state);
             _updaters.Add(st =>
             {
-                int? v = Pending(key) as int? ?? get(st);
+                int? v = !Applies(st) ? null : Pending(key) as int? ?? get(st);
                 view.Value.Text = v is int x ? format(x) : "—";
                 ScaleTo(view.Fill, (v ?? 0) / 100.0);
                 view.Button.Opacity = v.HasValue ? 1 : Dimmed;
@@ -1917,6 +1975,22 @@ namespace ScarlettWidget
                     Group("CPU boost", new[] { Chip("On", on, () => SetBoost(true)), Chip("Off", !on, () => SetBoost(false)) });
                     break;
                 }
+                case "winpower":
+                {
+                    SheetHeader("\uE945", "Windows power");
+                    Sheet.Children.Add(Note("The power mode from Windows Settings: how readily Windows speeds the processor up. The power limit stays as it is."));
+                    string cur = WindowsMode(st);
+                    if (SaverOn(st))
+                    {
+                        Sheet.Children.Add(Note("Energy saver is on, so Windows uses Best power efficiency. Turn Energy saver off to choose here."));
+                        break;
+                    }
+                    if (!WindowsModeApplies(st)) Sheet.Children.Add(Note("The Windows power plan in use doesn't use power modes."));
+                    else Group(EditSource(st) == "plugged" ? "Power mode plugged in" : "Power mode on battery", WindowsModes.Select(x => Chip(x.Label, x.Id == cur, () => SetWindowsMode(x.Id))));
+                    if (CpuShare(st) != null)
+                        Sheet.Children.Add(Note("CPU / GPU balance: which one Windows favours, processor first. More GPU leaves more power for graphics and saves battery. Each power mode keeps its own balance."));
+                    break;
+                }
                 case "lighting":
                 {
                     SheetHeader("\uEA80", "Stick lighting");
@@ -2226,6 +2300,19 @@ namespace ScarlettWidget
             ["Refresh rate"] = "Frec. actualiz.",
             ["Fan mode"] = "Modo ventilador",
             ["CPU boost"] = "Turbo de CPU",
+            ["Windows power"] = "Energía Windows",
+            ["CPU / GPU balance"] = "Balance CPU / GPU",
+            ["Efficiency"] = "Eficiencia",
+            ["Balanced"] = "Equilibrado",
+            ["Best power efficiency"] = "Mejor eficiencia",
+            ["Best performance"] = "Mejor rendimiento",
+            ["Power mode on battery"] = "Modo de energía con batería",
+            ["The Windows power plan in use doesn't use power modes."] = "El plan de energía de Windows en uso no usa modos de energía.",
+            ["Energy saver"] = "Ahorro de energía",
+            ["Energy saver is on, so Windows uses Best power efficiency. Turn Energy saver off to choose here."] = "El ahorro de energía está activado, así que Windows usa la mejor eficiencia. Desactívalo para elegir aquí.",
+            ["Power mode plugged in"] = "Modo de energía enchufado",
+            ["The power mode from Windows Settings: how readily Windows speeds the processor up. The power limit stays as it is."] = "El modo de energía de Configuración de Windows: con qué facilidad acelera Windows el procesador. El límite de potencia no cambia.",
+            ["CPU / GPU balance: which one Windows favours, processor first. More GPU leaves more power for graphics and saves battery. Each power mode keeps its own balance."] = "Balance CPU / GPU: a cuál da prioridad Windows, primero el procesador. Más GPU deja más potencia para los gráficos y ahorra batería. Cada modo de energía guarda su propio balance.",
             ["Lossless Scaling"] = "Lossless Scaling",
             ["Stick lighting"] = "Luces sticks",
             ["Charge limit"] = "Límite de carga",

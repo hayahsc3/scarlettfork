@@ -14,6 +14,7 @@ namespace Scarlett.Services
         /// The game running behind Scarlett that is suspended before <paramref name="next"/> comes up, or null: the
         /// setting is off, nothing runs, it is that same game, or it is an app (Quick Resume holds games).
         /// </summary>
+        /// <param name="suspendOnSwitch">The setting is on, and the game is not one to keep running (BehindScarlett.SuspendsOnSwitch).</param>
         internal static Game? ToSuspend(bool suspendOnSwitch, Game? running, Game next) =>
             suspendOnSwitch && running != null && running.Key != next.Key && !running.IsApp ? running : null;
     }

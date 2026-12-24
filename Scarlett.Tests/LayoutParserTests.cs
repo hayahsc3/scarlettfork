@@ -125,6 +125,17 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void AKeyThemeJsonDoesntHaveIsAWarningAndTheRestIsRead()
+        {
+            // Without the warning a theme's maker sees no reason why "accent" outside "colors" changes nothing.
+            var problems = new List<LayoutProblem>();
+            var theme = LayoutParser.ParseTheme("theme.json", """{ "apiVersion": 1, "accent": "#E0313B", "base": "scarlett.default" }""", problems);
+            Assert.True(Has(problems, "$.accent", ProblemSeverity.Warning, "theme.json"), Report(problems));
+            Assert.Single(problems);
+            Assert.Equal("scarlett.default", theme!.Base);
+        }
+
+        [Fact]
         public void AGoodManifestIsReadIntoTheModel()
         {
             var problems = new List<LayoutProblem>();

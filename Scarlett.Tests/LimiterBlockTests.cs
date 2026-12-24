@@ -129,10 +129,9 @@ namespace Scarlett.Tests
             Assert.Equal(new LimiterStatus(LimiterState.Hooked, LimiterError.None, 3, 1, 1_000_000_000_000UL, 999, 4321, 7), status);
         }
 
-        [Fact]
+        [FactOnWindows]
         public void ARealBlockRoundTrips()
         {
-            if (!OperatingSystem.IsWindows()) return; // named mappings are Windows'
             int pid = 0x7F000000 + Random.Shared.Next(0xFFFFFF); // no real process has such an id
             using var block = LimiterBlock.OpenOrCreate(pid);
             Assert.False(block.Existed);

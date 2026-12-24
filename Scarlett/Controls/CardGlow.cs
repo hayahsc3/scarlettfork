@@ -42,6 +42,7 @@ namespace Scarlett.Controls
         private SpriteVisual? _visual;
         private ExpressionAnimation? _followSize;
         private string? _path;
+        private int _filesChanged; // ArtworkService.FilesChanged when _path was set: the same file may hold another picture since
         private ArtTone? _tone;
         private bool _focused;
         private double _intensity = 1;
@@ -77,8 +78,10 @@ namespace Scarlett.Controls
         /// <summary>The local art file the colour comes from. Null hides the glow.</summary>
         internal void SetArt(string? path)
         {
-            if (path == _path) return;
+            int changed = Services.Library.ArtworkService.FilesChanged;
+            if (path == _path && (path == null || changed == _filesChanged)) return;
             _path = path;
+            _filesChanged = changed;
             if (path == null) { _tone = null; Apply(); }
             else if (ArtTones.Cached(path) is ArtTone tone) { _tone = tone; Apply(); }
             else _ = LoadAsync(path);
@@ -94,9 +97,10 @@ namespace Scarlett.Controls
 
         private async Task LoadAsync(string path)
         {
+            int changed = _filesChanged;
             var tone = await ArtTones.GetAsync(path);
             // The card may have been given other art, or recycled, while this one was being sampled.
-            if (path != _path) return;
+            if (path != _path || changed != _filesChanged) return;
             _tone = tone;
             Apply();
         }

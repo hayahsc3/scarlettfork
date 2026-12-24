@@ -44,6 +44,7 @@ namespace Scarlett.Tests
             public readonly List<LibraryEntry> Entries = new();
             public readonly HashSet<string> Suspended = new();
             public readonly HashSet<StoreItem> Downloading = new();
+            public readonly Dictionary<string, GamePageUpdate> Updates = new();
             public bool Launching;
             public readonly List<string> Pressed = new();
             public readonly ContributionRegistry Registry = new();
@@ -55,10 +56,10 @@ namespace Scarlett.Tests
             public Harness()
             {
                 GamePageViewModel.AddBuiltInButtons(Registry, Point, Button(GamePageViewModel.ChooseStore), Button(GamePageViewModel.Options),
-                    Button(GamePageViewModel.PauseDownload), Button(GamePageViewModel.CancelDownload));
+                    Button(GamePageViewModel.PauseDownload), Button(GamePageViewModel.CancelDownload), Button(GamePageViewModel.Update));
                 Model = new GamePageViewModel(() => Entries, game => Suspended.Contains(game.Key), item => Downloading.Contains(item),
                     () => Launching, () => Pressed.Add(GamePageViewModel.Primary), GamePageViewModel.Buttons(Registry, Point),
-                    GamePageLayoutTests.DefaultGamePage());
+                    GamePageLayoutTests.DefaultGamePage(), game => Updates.GetValueOrDefault(game.Key));
             }
 
             /// <summary>A button whose element is its ID and whose press is noted.</summary>
@@ -80,7 +81,7 @@ namespace Scarlett.Tests
             Assert.Equal(
                 new[] { "gamepage.activate", "gamepage.copy.select", "gamepage.down", "gamepage.download.cancel", "gamepage.download.pause",
                     "gamepage.media.next", "gamepage.media.previous", "gamepage.media.select", "gamepage.next", "gamepage.options",
-                    "gamepage.previous", "gamepage.primary", "gamepage.store", "gamepage.up" },
+                    "gamepage.previous", "gamepage.primary", "gamepage.store", "gamepage.up", "gamepage.update" },
                 model.ActionIds.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal("gamepage.about", GamePageViewModel.AboutFocusId);
             Assert.Equal("gamepage.media:", GamePageViewModel.MediaFocusPrefix);
@@ -226,11 +227,79 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void TheBuiltInButtonsAreRegisteredAHundredApart()
+        public void AnUpdateTheGameNeedsIsTheMainButton()
+        {
+            var h = new Harness();
+            var game = Game("Hades");
+            h.Model.Open(Entry("Hades", new[] { game }), null, null);
+
+            h.Updates[game.Key] = GamePageUpdate.Needed;
+            Assert.Equal(GamePageButton.Update, h.Model.MainButton);
+            Assert.Equal(new[] { "gamepage.primary", "gamepage.store", "gamepage.options" }, h.Model.Actions);
+            h.Updates[game.Key] = GamePageUpdate.CutOff;
+            Assert.Equal(GamePageButton.ContinueUpdate, h.Model.MainButton);
+
+            // Suspended, it goes on where it was: the update waits until it is closed.
+            h.Suspended.Add(game.Key);
+            Assert.Equal(GamePageButton.Resume, h.Model.MainButton);
+        }
+
+        [Fact]
+        public void TheCursorStaysOnItsButtonWhenAnUpdateIsFound()
+        {
+            var h = new Harness();
+            var game = Game("Forza", GameSource.Xbox);
+            h.Model.Open(Entry("Forza", new[] { game }), null, null);
+            Assert.True(h.Model.Run(GamePageViewModel.Next));
+            Assert.Equal("gamepage.store", h.Model.FocusId);
+
+            h.Updates[game.Key] = GamePageUpdate.Offered;
+            h.Model.KeepColumnInRange();
+            Assert.Equal("gamepage.store", h.Model.FocusId);
+            Assert.True(h.Model.Run(GamePageViewModel.Previous));
+            h.Model.KeepColumnInRange();
+            Assert.Equal("gamepage.update", h.Model.FocusId);
+
+            // It goes away under the cursor: in range.
+            h.Updates.Remove(game.Key);
+            h.Model.KeepColumnInRange();
+            Assert.Equal("gamepage.store", h.Model.FocusId);
+        }
+
+        [Fact]
+        public void AnUpdateTheGameStartsWithoutHasAButtonOfItsOwn()
+        {
+            var h = new Harness();
+            var game = Game("Forza", GameSource.Xbox);
+            h.Model.Open(Entry("Forza", new[] { game }), null, null);
+            h.Updates[game.Key] = GamePageUpdate.Offered;
+
+            Assert.Equal(GamePageButton.Play, h.Model.MainButton);
+            Assert.Equal(new[] { "gamepage.primary", "gamepage.update", "gamepage.store", "gamepage.options" }, h.Model.Actions);
+            Assert.True(h.Model.Run(GamePageViewModel.Update));
+            Assert.Equal(new[] { "gamepage.update" }, h.Pressed);
+        }
+
+        [Fact]
+        public void WhileItUpdatesItCanBePausedOrStoppedButNotPlayed()
+        {
+            var h = new Harness();
+            var game = Game("Hades");
+            h.Model.Open(Entry("Hades", new[] { game }), null, null);
+            h.Updates[game.Key] = GamePageUpdate.Installing;
+
+            Assert.True(h.Model.Downloading);
+            Assert.Equal(new[] { "gamepage.download.pause", "gamepage.download.cancel" }, h.Model.Actions);
+            Assert.False(h.Model.Run(GamePageViewModel.Primary));
+            Assert.False(h.Model.Run(GamePageViewModel.Update));
+        }
+
+        [Fact]
+        public void TheBuiltInButtonsAreRegisteredInTheirPlaces()
         {
             var h = new Harness();
             Assert.Equal("gamepage.action", GamePageViewModel.PointId);
-            Assert.Equal(new[] { ("gamepage.store", 100), ("gamepage.options", 200), ("gamepage.download.pause", 300), ("gamepage.download.cancel", 400) },
+            Assert.Equal(new[] { ("gamepage.update", 50), ("gamepage.store", 100), ("gamepage.options", 200), ("gamepage.download.pause", 300), ("gamepage.download.cancel", 400) },
                 h.Registry.All(h.Point).Select(c => (c.Id, c.Order)));
         }
 
@@ -324,6 +393,19 @@ namespace Scarlett.Tests
             var copies = h.Model.Copies;
             h.Model.RefreshEntry();
             Assert.Same(copies, h.Model.Copies);
+        }
+
+        [Fact]
+        public void TheCopyAskedForIsPickedFromAnOlderScanToo()
+        {
+            var h = new Harness();
+            var entry = Entry("Doom", new[] { Game("Doom", GameSource.Steam, lastPlayed: 20), Game("Doom", GameSource.Gog, lastPlayed: 10) });
+            h.Entries.Add(entry);
+
+            // A on Home starts the game its tile holds, which may be the last scan's object for it.
+            h.Model.Open(entry, null, Game("Doom", GameSource.Gog, lastPlayed: 10));
+
+            Assert.Equal(GameSource.Gog, h.Model.LaunchGame?.Source);
         }
 
         [Fact]

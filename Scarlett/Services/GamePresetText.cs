@@ -114,6 +114,7 @@ namespace Scarlett.Services
                     SummaryKind.Rsr => Switch("RSR", part.On),
                     SummaryKind.Fsr4 => Switch(L10n.Get("Fsr4Upscaling"), part.On),
                     SummaryKind.FrameGen => Switch("AFMF", part.On),
+                    SummaryKind.StopBoosting => Switch(L10n.Get("StopBoosting"), part.On),
                     SummaryKind.CpuBoost => Switch(L10n.Get("CpuBoost"), part.On),
                     SummaryKind.FanMode => FanName(part.Id),
                     _ => null,

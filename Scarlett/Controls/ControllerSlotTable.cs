@@ -98,13 +98,17 @@ namespace Scarlett.Controls
             if (!string.IsNullOrEmpty(note))
             {
                 row = AddRow();
-                var line = new StackPanel
+                // A grid, not a row of parts: the text wraps at the table's width instead of running out of it.
+                var text = new TextBlock { Text = note, FontSize = TypeRamp.Label, TextWrapping = TextWrapping.WrapWholeWords, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+                Grid.SetColumn(text, 1);
+                var line = new Grid
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6, Opacity = 0.7, Margin = new Thickness(4, 4, 0, 4),
+                    ColumnSpacing = 6, Opacity = 0.7, Margin = new Thickness(4, 4, 0, 4),
+                    ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition() },
                     Children =
                     {
                         new FontIcon { Glyph = "", FontSize = TypeRamp.Label, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) },
-                        new TextBlock { Text = note, FontSize = TypeRamp.Label, TextWrapping = TextWrapping.WrapWholeWords, MaxWidth = 640 },
+                        text,
                     },
                 };
                 Add(line, row, 0, span: 3);

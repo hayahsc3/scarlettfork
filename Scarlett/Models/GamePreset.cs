@@ -44,7 +44,7 @@ namespace Scarlett.Models
 
     /// <summary>
     /// The settings a game preset holds besides its power and frame rate limits, each one device-wide: the screen's
-    /// resolution and refresh rate, RSR and its sharpness, FSR 4, AFMF, CPU boost and the fan mode. Also how the normal
+    /// resolution and refresh rate, RSR and its sharpness, FSR 4, AFMF, CPU boost, Stop boosting and the fan mode. Also how the normal
     /// settings are kept while a preset is in force (<see cref="ScarlettSettingsData.GamePresetNormal"/>). Null: not
     /// held (the device doesn't have it, or it couldn't be read), so nothing is written for it.
     /// </summary>
@@ -61,6 +61,8 @@ namespace Scarlett.Models
         /// <summary>AMD Fluid Motion Frames (the driver's frame generation).</summary>
         public bool? FrameGen { get; set; }
         public bool? CpuBoost { get; set; }
+        /// <summary>Stop boosting (ScarlettSettingsData.StopBoosting): the power limit without a boost above it.</summary>
+        public bool? StopBoosting { get; set; }
         /// <summary>A fan mode id of the device's (IThermalControl.Choices).</summary>
         public string? FanMode { get; set; }
 

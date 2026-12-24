@@ -15,6 +15,9 @@ namespace Scarlett.Services.Downloads
         public const string LockMessage = "Another Epic download is already running";
         public const string NotInstalledMessage = "The Epic downloader stopped before the game was installed";
 
+        /// <summary>What Legendary logs when its downloader failed; it still exits with 0, and a game being updated was installed before.</summary>
+        public const string DownloaderFailedText = "Installation failed after";
+
         /// <summary>Legendary refused because another legendary is installing, importing or moving a game.</summary>
         public static bool IsLockMessage(string? output) =>
             output != null && output.Contains(LockText, StringComparison.OrdinalIgnoreCase);
@@ -47,6 +50,7 @@ namespace Scarlett.Services.Downloads
             if (IsLockMessage(stderr) || IsLockMessage(stdout)) return LockMessage;
             if (DiskSpace(stdout, stderr) is string full) return full;
             if (code != 0) return LastLine(stderr) ?? LastLine(stdout) ?? $"Legendary exited with {code}";
+            if (stderr.Contains(DownloaderFailedText, StringComparison.OrdinalIgnoreCase)) return NotInstalledMessage;
             return IsInstalled(installedJson, appName, folderExists) ? null : NotInstalledMessage;
         }
 

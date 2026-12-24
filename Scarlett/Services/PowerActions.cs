@@ -10,9 +10,6 @@ namespace Scarlett.Services
     /// <summary>Sleep / restart / shut down.</summary>
     public static class PowerActions
     {
-        [DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-
         private static readonly IntPtr HWND_BROADCAST = new(0xFFFF);
         private const uint WM_SYSCOMMAND = 0x0112;
         private static readonly IntPtr SC_MONITORPOWER = new(0xF170);
@@ -35,19 +32,59 @@ namespace Scarlett.Services
                 }
                 DebugLogger.Log("[Power] sleep (S3 standby: suspending)");
                 // SetSuspendState only returns once the PC is awake again: never on the UI thread.
-                _ = Task.Run(Suspend);
+                _ = Task.Run(() =>
+                {
+                    if (!SuspendOnce())
+                    {
+                        DebugLogger.Log("[Power] turning the screen off instead");
+                        ScreenOff();
+                    }
+                    SuspendOver();
+                });
                 return;
             }
-            DebugLogger.Log("[Power] sleep");
-            SendMessage(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, new IntPtr(2));
+            ScreenOff();
         }
+
+        /// <summary>
+        /// S3 standby for Enhanced sleep's flow, which suspends the games first: true once the PC is awake again, false
+        /// when Windows refused (nothing slept, and the screen is left on) or a suspend is already under way.
+        /// </summary>
+        internal static async Task<bool> SuspendAsync()
+        {
+            if (Interlocked.Exchange(ref _suspending, 1) == 1)
+            {
+                DebugLogger.Log("[Power] suspend ignored: already suspending, or the PC has only just woken");
+                return false;
+            }
+            DebugLogger.Log("[Power] sleep (S3 standby: suspending)");
+            try { return await Task.Run(SuspendOnce); }
+            finally { SuspendOver(); }
+        }
+
+        /// <summary>
+        /// Through one of Scarlett's own windows, not broadcast to every window as it was: a frozen game (Quick Resume, or
+        /// held behind Scarlett or its menu) doesn't answer a broadcast, and Scarlett waited for it with everything on screen
+        /// stuck. The overlay's window first, a plain one on its own thread, where Windows' default handling turns the
+        /// screen off. Only one: a second could act after the wake and turn the screen off again.
+        /// </summary>
+        private static void ScreenOff()
+        {
+            if (SleepFrom(OverlayService.Window) || SleepFrom(App.MainHwnd)) return;
+            _ = Task.Run(() => SleepBounded(TimeSpan.FromMilliseconds(2500)));
+        }
+
+        /// <summary>Modern Standby and S3 as Windows reports them (<see cref="SleepStates"/>), read once.</summary>
+        internal static (bool? ModernStandby, bool S3) States => _states.Value;
+
+        private static readonly Lazy<(bool? ModernStandby, bool S3)> _states = new(SleepStates);
 
         /// <summary>How Sleep puts this PC to sleep, from the sleep states Windows reports (read once, logged once).</summary>
         internal static SleepWay Way => _way.Value;
 
         private static readonly Lazy<SleepWay> _way = new(() =>
         {
-            var (modernStandby, s3) = SleepStates();
+            var (modernStandby, s3) = States;
             var way = SleepWays.For(modernStandby, s3);
             string known(bool? b) => b switch { true => "yes", false => "no", null => "unknown" };
             DebugLogger.Log($"[Power] sleep states: Modern Standby {known(modernStandby)}, S3 {known(modernStandby == null ? (bool?)null : s3)}; Sleep {(way == SleepWay.Suspend ? "suspends" : "turns the screen off")}");
@@ -79,25 +116,18 @@ namespace Scarlett.Services
             finally { Marshal.FreeHGlobal(caps); }
         }
 
-        /// <summary>
-        /// S3 standby. Back here once the PC wakes. If Windows refuses (a hypervisor holding it off, say), the screen
-        /// goes off as Sleep did before, bounded: a frozen game must not hold the request up.
-        /// </summary>
-        private static void Suspend()
-        {
-            try { SuspendOnce(); }
-            finally
-            {
-                // As the handheld flow's WakePressGuard: a press this soon after waking is the wake press itself.
-                Thread.Sleep(WakePressGuard);
-                Volatile.Write(ref _suspending, 0);
-            }
-        }
+        /// <summary>As the handheld flow's WakePressGuard: a press this soon after waking is the wake press itself.</summary>
+        private static void SuspendOver() =>
+            _ = Task.Delay(WakePressGuard).ContinueWith(_ => Volatile.Write(ref _suspending, 0), TaskScheduler.Default);
 
         private static int _suspending;
         private static readonly TimeSpan WakePressGuard = TimeSpan.FromMilliseconds(1500);
 
-        private static void SuspendOnce()
+        /// <summary>
+        /// S3 standby. Back here once the PC wakes: true. False if Windows refuses (a hypervisor holding it off, say).
+        /// Never throws.
+        /// </summary>
+        private static bool SuspendOnce()
         {
             try
             {
@@ -105,12 +135,12 @@ namespace Scarlett.Services
                 if (SetSuspendState(false, false, false))
                 {
                     DebugLogger.Log("[Power] woke from S3 standby");
-                    return;
+                    return true;
                 }
-                DebugLogger.Log($"[Power] suspending failed ({Marshal.GetLastWin32Error()}); turning the screen off instead");
+                DebugLogger.Log($"[Power] suspending failed ({Marshal.GetLastWin32Error()})");
             }
-            catch (Exception ex) { DebugLogger.Log($"[Power] suspending failed: {ex.Message}; turning the screen off instead"); }
-            SleepBounded(TimeSpan.FromMilliseconds(2500));
+            catch (Exception ex) { DebugLogger.Log($"[Power] suspending failed: {ex.Message}"); }
+            return false;
         }
 
         /// <summary>SetSuspendState needs the shutdown privilege switched on in Scarlett's own token (users have it, off).</summary>

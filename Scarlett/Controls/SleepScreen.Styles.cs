@@ -171,7 +171,10 @@ namespace Scarlett.Controls
                 _content.Children.Add(shutters);
                 motion.Add(down, "ScaleY", 0, 1, 40, 300, easeOut: true);
                 motion.Add(up, "ScaleY", 0, 1, 40, 300, easeOut: true);
-                motion.Add(_veil, "Opacity", 0, 1, 340, 1);
+                motion.Add(_veil, "Opacity", 0, 1, SleepAnimation.LightsOut.SolidMs(), 1);
+                // With the black solid the two halves go: they meet in the middle of a pixel row at 150% scaling, and as the
+                // line above them drew in, that row wasn't drawn again and kept a grey line out to both edges.
+                motion.Add(shutters, "Opacity", 1, 0, SleepAnimation.LightsOut.SolidMs() + 40, 1);
             }
 
             var glowScale = new ScaleTransform();
@@ -436,10 +439,13 @@ namespace Scarlett.Controls
         private Action<Motion>? SleepButton(Motion motion, bool covered, bool downloadsPaused)
         {
             var late = Pour(motion, covered);
-            var hint = BuildPowerButtonHint(motion, 0, 0, out var pop, pressedOut: true, labelFromMs: -1);
-            _content.Children.Add(hint);
-            motion.Add(pop, "ScaleY", 1, 0, 1100, 300);
-            motion.Add(hint, "Opacity", 1, 0, 1140, 360);
+            if (HasButtonHint)
+            {
+                var hint = BuildPowerButtonHint(motion, 0, 0, out var pop, pressedOut: true, labelFromMs: -1);
+                _content.Children.Add(hint);
+                motion.Add(pop, "ScaleY", 1, 0, 1100, 300);
+                motion.Add(hint, "Opacity", 1, 0, 1140, 360);
+            }
 
             var rise = new TranslateTransform { Y = 10 };
             var label = SleepLabel(downloadsPaused);
@@ -457,7 +463,7 @@ namespace Scarlett.Controls
         private Action<Motion>? IntroButton(Motion motion, bool covered, int until)
         {
             var late = Pour(motion, covered);
-            _content.Children.Add(BuildPowerButtonHint(motion, 0, until, out _, pressedOut: true, labelFromMs: DetailsAt));
+            if (HasButtonHint) _content.Children.Add(BuildPowerButtonHint(motion, 0, until, out _, pressedOut: true, labelFromMs: DetailsAt));
             IntroTray(motion, 220);
             return late;
         }
@@ -488,7 +494,7 @@ namespace Scarlett.Controls
             motion.Add(ripple, "Opacity", 0.6, 0, 180, 360);
             motion.Add(echo, "Opacity", 0, 0.35, 260, 60);
             motion.Add(echo, "Opacity", 0.35, 0, 400, 560);
-            motion.Add(_veil, "Opacity", 0, 1, 600, 1);
+            motion.Add(_veil, "Opacity", 0, 1, SleepAnimation.Button.SolidMs(), 1);
 
             return late =>
             {
@@ -592,8 +598,11 @@ namespace Scarlett.Controls
 
         // ── Shared parts ────────────────────────────────────────────────
 
-        /// <summary>"Going to sleep", with "Downloads paused" under it when download mode was cut short.</summary>
-        private static StackPanel SleepLabel(bool downloadsPaused)
+        /// <summary>
+        /// "Going to sleep", with "Downloads paused" under it when download mode was cut short, and when it hibernates if
+        /// that is soon (<see cref="HibernatesInMinutes"/>).
+        /// </summary>
+        private StackPanel SleepLabel(bool downloadsPaused)
         {
             var label = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false };
             label.Children.Add(new TextBlock
@@ -605,6 +614,12 @@ namespace Scarlett.Controls
                 label.Children.Add(new TextBlock
                 {
                     Text = L10n.Get("DownloadsPaused"), FontSize = TypeRamp.BodyLarge, Foreground = Solid(Palette.Sleep.Status),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                });
+            if (HibernatesInMinutes is int minutes)
+                label.Children.Add(new TextBlock
+                {
+                    Text = L10n.Format("HibernatesInMinutes0", minutes), FontSize = TypeRamp.BodyLarge, Foreground = Solid(Palette.Sleep.Status),
                     HorizontalAlignment = HorizontalAlignment.Center,
                 });
             return label;

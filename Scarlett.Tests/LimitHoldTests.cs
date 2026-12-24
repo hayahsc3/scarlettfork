@@ -10,11 +10,11 @@ namespace Scarlett.Tests
         private static readonly DateTime Settled = Start - TimeSpan.FromMinutes(1);
 
         private static LimitVerdict? Feed(LimitHold hold, int seconds, Func<int, double?> apu, Func<int, double?>? device = null,
-            int limit = 13, DateTime? since = null, Func<int, bool>? eligible = null)
+            int limit = 13, DateTime? since = null, Func<int, bool>? eligible = null, int? slow = null)
         {
             LimitVerdict? last = null;
             for (int t = 0; t <= seconds; t += 2)
-                if (hold.Add(new DrawSample(Start.AddSeconds(t), limit, since ?? Settled, eligible?.Invoke(t) ?? true, apu(t), device?.Invoke(t))) is { } v)
+                if (hold.Add(new DrawSample(Start.AddSeconds(t), limit, since ?? Settled, eligible?.Invoke(t) ?? true, apu(t), device?.Invoke(t), slow)) is { } v)
                     last = v;
             return last;
         }
@@ -122,6 +122,35 @@ namespace Scarlett.Tests
             Assert.NotNull(first);
             Assert.False(first!.Value.Holding);
             Assert.Equal(8, first.Value.Limit);
+        }
+
+        // ── Limits that boost ───────────────────────────────────────────
+
+        [Fact]
+        public void ABoostToTheSlowLimitIsNoFault()
+        {
+            // 7 / 15 / 20 W: 15 W for the whole window is what the maker allows, on a 7 W limit with a 6 W margin.
+            Assert.True(Feed(new LimitHold(), 30, t => t < 10 ? 20 : 15, limit: 7, slow: 15)!.Value.Holding);
+            // The same draw without boost is one.
+            Assert.False(Feed(new LimitHold(), 30, t => t < 10 ? 20 : 15, limit: 7)!.Value.Holding);
+        }
+
+        [Fact]
+        public void ADrawPastTheSlowLimitIsStillAFault()
+        {
+            var verdict = Feed(new LimitHold(), 30, _ => 25.0, limit: 7, slow: 15)!.Value;
+            Assert.False(verdict.Holding);
+            Assert.Equal(7, verdict.Limit); // the limit the player chose, not the boost
+        }
+
+        [Fact]
+        public void StoppingTheBoostStartsTheWatchOver()
+        {
+            var hold = new LimitHold();
+            LimitVerdict? last = null;
+            for (int t = 0; t <= 30; t += 2)
+                last = hold.Add(new DrawSample(Start.AddSeconds(t), 7, Settled, true, 15.0, null, t < 16 ? 15 : null)) ?? last;
+            Assert.Null(last);
         }
 
         [Fact]

@@ -10,7 +10,7 @@ namespace Scarlett.Surfaces
     /// <summary>
     /// Settings → In game: the in-game menu, whether it pauses the game, and on a living-room PC the button that opens it;
     /// then Quick access in place of Game Bar, the page that arranges the tabs (InGameSettingsRows.Tabs.cs), and while
-    /// Discord is installed the keys its Quick access tiles press.
+    /// Discord is installed the keys its Quick access tiles press and whether the profile shows the running game.
     /// </summary>
     internal sealed partial class InGameSettingsRows : SettingsRowsBase
     {
@@ -27,8 +27,11 @@ namespace Scarlett.Surfaces
             AddCategory(SettingsViewModel.InGameId, rail: 200, hub: 300, () => new(L10n.Get("InGame"), "\uE7FC", InGameSummary));
             AddRows("inGame", SettingsViewModel.InGameId, 0, InGameRows);
             AddRows("inGame.quickAccess", SettingsViewModel.InGameId, 100, QuickAccessRows);
+            AddRows("inGame.rest", SettingsViewModel.InGameId, 200, RestRows);
             // The system button's set-up (InGameSettingsRows.SystemButton.cs) follows its state.
             RegisterSystemButtonSetup();
+            // The note that Xbox mode keeps Game Bar on the Xbox button (InGameSettingsRows.XboxMode.cs) follows Xbox mode.
+            RegisterXboxModeNote();
         }
 
         private PadRow[] InGameRows()
@@ -41,12 +44,14 @@ namespace Scarlett.Surfaces
                 rows.Add(new() { Label = L10n.Get("MenuButton"), Glyph = "", Detail = L10n.Get("MenuButtonDescription"),
                     Options = MenuButtonOptions(),
                     Selected = () => d.XboxButtonMenu ? 1 : 0,
+                    Note = () => XboxModeNote(LivingRoomXboxRole.Menu),
                     Choose = i =>
                     {
                         d.XboxButtonMenu = i == 1;
                         Saved(nameof(d.XboxButtonMenu));
                         Settings.Rebuild();
                     } });
+            rows.AddRange(LeaveXboxModeRows(LivingRoomXboxRole.Menu));
             rows.Add(new() { Label = L10n.Get("InGameMenu"), Glyph = "",
                 Detail = DeviceProfile.IsLivingRoom ? L10n.Format("LivingRoomGameMenuShortcut", LivingRoomPanels.MenuButtonName) : L10n.Get("InGameMenuDescription"),
                 IsOn = () => d.InGameMenu, Adjust = _ => { d.InGameMenu = !d.InGameMenu; Saved(nameof(d.InGameMenu)); } });
@@ -65,27 +70,32 @@ namespace Scarlett.Surfaces
         /// button from Windows), one line says that button stays Windows' until it is set up on the row below (or, once
         /// set up, until the restart that finishes it); that row follows (<see cref="SystemButtonRows"/>, Experimental
         /// channel only). On a living-room PC the button is the controller's Xbox button (LivingRoomXboxButton), so the
-        /// description says so, and one line says when the menu button has it instead.
+        /// description says so, and one line says when the menu button has it instead, or that Windows' Xbox mode is on
+        /// and can still open Game Bar, with Leave Xbox mode under it (InGameSettingsRows.XboxMode.cs).
         /// </summary>
         private PadRow[] QuickAccessRows()
         {
             var d = SettingsStore.Data;
             var systemButton = ControllerMap.SystemButton;
             // A living-room PC's Xbox button only opens Quick access on the Experimental channel (MainWindow).
-            bool pcXboxButton = DeviceProfile.IsLivingRoom && ExperimentalFeatures.IsOn(ExperimentalFeature.PcXboxButtonQuickAccess);
+            bool pcXboxButton = PcXboxButton;
             List<PadRow> rows =
             [
                 new() { Label = L10n.Get("QuickAccessReplacesGameBar"), Glyph = "\uE700",
                     Detail = L10n.Get(pcXboxButton ? "QuickAccessReplacesGameBarLivingRoomDescription" : "QuickAccessReplacesGameBarDescription"),
                     Note = () => systemButton is { Free: false } ? SystemButtonNote(systemButton)
                         : pcXboxButton && d.XboxButtonMenu ? L10n.Get("QuickAccessXboxButtonIsMenuButton")
-                        : null,
+                        : XboxModeNote(LivingRoomXboxRole.QuickAccess),
                     IsOn = () => d.QuickAccessReplacesGameBar,
                     Adjust = _ =>
                     {
                         d.QuickAccessReplacesGameBar = !d.QuickAccessReplacesGameBar;
                         Saved(nameof(d.QuickAccessReplacesGameBar));
+                        // Leave Xbox mode comes and goes with the switch.
+                        if (pcXboxButton && XboxModeOn) Settings.Rebuild();
                     } },
+                // Only with its note: a system button that isn't free has a line of its own there.
+                .. systemButton is { Free: false } ? [] : LeaveXboxModeRows(LivingRoomXboxRole.QuickAccess),
                 .. SystemButtonRows(systemButton),
                 new() { Label = L10n.Get("ArrangeTabs"), Glyph = GameMenuSurface.QuickTabsGlyph, OpensPage = true,
                     Detail = L10n.Get("ArrangeTabsDescription"),
@@ -98,6 +108,12 @@ namespace Scarlett.Surfaces
                     Detail = L10n.Format("DiscordKeysDescription", DiscordRules.KeyName(DiscordRules.MuteKey),
                         DiscordRules.KeyName(DiscordRules.DeafenKey), DiscordRules.KeyName(DiscordRules.OverlayKey)),
                     Invoke = DiscordClient.Show });
+            // The running game on the player's Discord profile (Experimental channel only, once Scarlett has its application).
+            if (DiscordPresence.Available)
+                rows.Add(new() { Label = L10n.Get("DiscordShowsGame"), Glyph = "\uE77B",
+                    Detail = L10n.Get("DiscordShowsGameDescription"),
+                    IsOn = () => d.DiscordShowsGame == true,
+                    Adjust = _ => { d.DiscordShowsGame = d.DiscordShowsGame != true; Saved(nameof(d.DiscordShowsGame)); } });
             return rows.ToArray();
         }
 

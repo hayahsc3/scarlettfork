@@ -137,10 +137,10 @@ namespace Scarlett.Surfaces
 
         private static bool SameValues(PresetValues a, PresetValues b) =>
             a.Width == b.Width && a.Height == b.Height && a.RefreshRate == b.RefreshRate && a.Rsr == b.Rsr && a.RsrSharpness == b.RsrSharpness
-            && a.Fsr4 == b.Fsr4 && a.FrameGen == b.FrameGen && a.CpuBoost == b.CpuBoost && a.FanMode == b.FanMode;
+            && a.Fsr4 == b.Fsr4 && a.FrameGen == b.FrameGen && a.CpuBoost == b.CpuBoost && a.StopBoosting == b.StopBoosting && a.FanMode == b.FanMode;
 
         private static bool SameChoices(PresetChoices a, PresetChoices b) =>
-            a.Rsr == b.Rsr && a.Fsr4 == b.Fsr4 && a.FrameGen == b.FrameGen && a.CpuBoost == b.CpuBoost
+            a.Rsr == b.Rsr && a.Fsr4 == b.Fsr4 && a.FrameGen == b.FrameGen && a.CpuBoost == b.CpuBoost && a.StopBoosting == b.StopBoosting
             && SameList(a.Modes, b.Modes) && SameList(a.FanModes, b.FanModes);
 
         private static bool SameList<T>(IReadOnlyList<T>? a, IReadOnlyList<T>? b) => a == null ? b == null : b != null && a.SequenceEqual(b);
@@ -194,9 +194,10 @@ namespace Scarlett.Surfaces
                 if (_choices.Fsr4) yield return (PresetRow.Fsr4, null);
                 if (_choices.FrameGen) yield return (PresetRow.FrameGen, null);
             }
-            if (_choices.CpuBoost || _choices.FanModes != null)
+            if (_choices.StopBoosting || _choices.CpuBoost || _choices.FanModes != null)
             {
                 yield return (null, "System");
+                if (_choices.StopBoosting) yield return (PresetRow.StopBoosting, null);
                 if (_choices.CpuBoost) yield return (PresetRow.CpuBoost, null);
                 if (_choices.FanModes != null) yield return (PresetRow.FanMode, null);
             }
@@ -271,6 +272,7 @@ namespace Scarlett.Surfaces
                 case PresetRow.RsrSharpness: return SharpnessText(usable.RsrSharpness ?? _normal.RsrSharpness);
                 case PresetRow.Fsr4: return OnOff(usable.Fsr4 ?? _normal.Fsr4);
                 case PresetRow.FrameGen: return OnOff(usable.FrameGen ?? _normal.FrameGen);
+                case PresetRow.StopBoosting: return OnOff(usable.StopBoosting ?? _normal.StopBoosting);
                 case PresetRow.CpuBoost: return OnOff(usable.CpuBoost ?? _normal.CpuBoost);
                 case PresetRow.FanMode: return GamePresetText.FanName(usable.FanMode ?? _normal.FanMode) ?? "–";
                 default: return "";
@@ -369,6 +371,7 @@ namespace Scarlett.Surfaces
                 case PresetRow.Rsr:
                 case PresetRow.Fsr4:
                 case PresetRow.FrameGen:
+                case PresetRow.StopBoosting:
                 case PresetRow.CpuBoost:
                     return Toggle(row);
                 default:
@@ -376,7 +379,7 @@ namespace Scarlett.Surfaces
             }
         }
 
-        /// <summary>A on a switch row (or ←/→ there): Game preset, RSR, FSR 4, AFMF or CPU boost the other way.</summary>
+        /// <summary>A on a switch row (or ←/→ there): Game preset, RSR, FSR 4, AFMF, Stop boosting or CPU boost the other way.</summary>
         public GamePresets.PresetChange? Toggle(PresetRow row)
         {
             var usable = Usable;
@@ -386,6 +389,7 @@ namespace Scarlett.Surfaces
                 PresetRow.Rsr => GamePresets.SetRsr(Game, !(usable.Rsr ?? _normal.Rsr ?? false)),
                 PresetRow.Fsr4 => GamePresets.SetFsr4(Game, !(usable.Fsr4 ?? _normal.Fsr4 ?? false)),
                 PresetRow.FrameGen => GamePresets.SetFrameGen(Game, !(usable.FrameGen ?? _normal.FrameGen ?? false)),
+                PresetRow.StopBoosting => GamePresets.SetStopBoosting(Game, !(usable.StopBoosting ?? _normal.StopBoosting ?? false)),
                 PresetRow.CpuBoost => GamePresets.SetCpuBoost(Game, !(usable.CpuBoost ?? _normal.CpuBoost ?? false)),
                 _ => null,
             };

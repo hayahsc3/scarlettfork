@@ -30,7 +30,11 @@ namespace Scarlett.Controls
 
         private static readonly Dictionary<string, ClipSheet> _cache = new();
         private static readonly Dictionary<string, Task<ClipSheet?>> _loading = new();
-        private static readonly Dictionary<string, ImageSource> _art = new();
+        // Room for every place showing them at once: the in-game menu's thumb and Switch to cards, Quick access's banner,
+        // Resume list, 4 recent games and 8 apps. One that goes while it is on screen stays there: its brush holds it.
+        private const int ArtKept = 32;
+        // By file, decode width and the file's time of last change: a picture replaced under the same name is read again.
+        private static readonly RecentCache<(string Path, int Width, long Changed), ImageSource> _art = new(ArtKept);
 
         /// <summary>A clip's sheet if it's already decoded (null while loading or without a clip).</summary>
         public static ClipSheet? Ready(string? dir) => dir != null && _cache.TryGetValue(dir, out var s) ? s : null;
@@ -95,14 +99,19 @@ namespace Scarlett.Controls
             move.Y = -(n / Columns) * fh;
         }
 
-        /// <summary>Game art as a card background, decoded at card size and kept (fallback when there's no clip).</summary>
+        /// <summary>Game art as a card background, decoded at card size, the last few kept (fallback when there's no clip).</summary>
         public static Brush? ArtBrush(string? path, int width = 480)
         {
             if (path == null) return null;
             try
             {
-                if (!_art.TryGetValue(path, out var img))
-                    _art[path] = img = new BitmapImage { UriSource = new Uri(path), DecodePixelWidth = width };
+                var key = (path, width, File.GetLastWriteTimeUtc(path).Ticks);
+                if (!_art.TryGet(key, out var img))
+                {
+                    // XAML's own cache would give the old picture of a file replaced under the same name.
+                    img = new BitmapImage { CreateOptions = BitmapCreateOptions.IgnoreImageCache, DecodePixelWidth = width, UriSource = new Uri(path) };
+                    _art.Put(key, img);
+                }
                 return new ImageBrush { ImageSource = img, Stretch = Stretch.UniformToFill };
             }
             catch { return null; }

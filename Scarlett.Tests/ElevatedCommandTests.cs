@@ -4,16 +4,16 @@ using Scarlett.Services.Sleep;
 using Scarlett.Services.Devices;
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Xunit;
 
 namespace Scarlett.Tests
 {
     /// <summary>
-    /// Scripts run as administrator go on powershell.exe's command line compressed. 0.2.1 sent the handoff to Scarlett
-    /// as plain -EncodedCommand, which on an Ally without an Xbox button came to more than Windows' 32,767 characters:
-    /// PowerShell never started and the admin prompt never showed. 0.2.6's Legion handoff, with the helper inside, came
-    /// over again even compressed (the bootstrap went in as -EncodedCommand): the same silence on a Legion Go.
+    /// Scripts run as administrator go in through a file, which the command line checks before it runs it. They used to go
+    /// on the command line, compressed: 0.2.1's and 0.2.6's longest handoffs came over Windows' 32,767 characters, and
+    /// Microsoft Defender blocked 0.2.8's as malware (issue #394). Each time no admin prompt showed.
     /// </summary>
     public sealed class ElevatedCommandTests
     {
@@ -55,66 +55,170 @@ namespace Scarlett.Tests
             return prologue + "Step 'maker-off'\n" + change;
         }
 
-        [Fact]
-        public void TheLegionHandoffFitsWithRoomToSpare()
+        private const string Hash = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+        private const string ScriptFile = @"C:\Users\Player\AppData\Local\Packages\Scarlett\LocalState\elevated\a.ps1";
+
+        /// <summary>A folder of its own for one test, gone afterwards.</summary>
+        private sealed class TestFolder : IDisposable
         {
-            string script = LegionHandoff();
-            string? arguments = ElevatedCommand.Arguments(script);
-            Assert.NotNull(arguments);
-            Assert.True(arguments!.Length < ElevatedCommand.MaxArguments / 2, $"{script.Length} characters of script, {arguments.Length} on the command line");
-            Assert.Equal(script, ElevatedCommand.Unpack(arguments));
+            public string Path { get; }
+            public TestFolder(string name = "scripts") =>
+                Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "scarlett-elevated-" + Guid.NewGuid().ToString("N"), name);
+            public void Dispose()
+            {
+                string root = System.IO.Path.GetDirectoryName(Path)!;
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Runs the arguments with Windows PowerShell (not elevated) and returns its output, its errors and its exit code.
+        /// By the command line the app builds, so <see cref="HarmlessScript"/> can't go in front: only for the scripts written
+        /// out here, which print and end, never for one of the app's.
+        /// </summary>
+        private static (string Output, string Errors, int ExitCode) Run(string arguments)
+        {
+            var (code, output, errors) = TestPowerShell.Run(
+                new ProcessStartInfo(TestPowerShell.Program, arguments) { StandardOutputEncoding = new System.Text.UTF8Encoding(false), WorkingDirectory = AppContext.BaseDirectory },
+                "The command line", TestPowerShell.Limit);
+            return (output.Trim(), errors, code);
+        }
+
+        /// <summary>
+        /// What Defender took for malware was a hidden PowerShell unpacking Base64: none of the script is on the command
+        /// line, in any form, and the command stays short and readable however long the script is.
+        /// </summary>
+        [Fact]
+        public void TheCommandLineHoldsOnlyAShortReadableCheck()
+        {
+            string arguments = ElevatedCommand.Arguments(ScriptFile, Hash)!;
+            Assert.True(arguments.Length < 1000, $"{arguments.Length} characters");
+            Assert.Contains($"ReadAllBytes('{ScriptFile}')", arguments, StringComparison.Ordinal);
+            Assert.Contains(Hash, arguments, StringComparison.Ordinal);
+            foreach (string packed in new[] { "Base64", "GZip", "Compression", "EncodedCommand", "Bypass" })
+                Assert.DoesNotContain(packed, arguments, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]
-        public void TheArgumentsAreOneQuotedCommandWithNothingACommandLineChanges()
+        public void TheArgumentsAreOneQuotedCommand()
         {
-            string arguments = ElevatedCommand.Arguments("Write-Output \"a \\\" b\" $env:TEMP 'é'")!;
+            string arguments = ElevatedCommand.Arguments(ScriptFile, Hash)!;
             int start = arguments.IndexOf('"');
             Assert.EndsWith("-Command ", arguments.Substring(0, start), StringComparison.Ordinal);
             Assert.EndsWith("\"", arguments, StringComparison.Ordinal);
             string inside = arguments.Substring(start + 1, arguments.Length - start - 2);
             Assert.DoesNotContain('"', inside);
-            Assert.DoesNotContain('\\', inside);
-            Assert.All(inside, c => Assert.True(c is >= ' ' and <= '~', $"character {(int)c}"));
+            Assert.DoesNotContain('\n', inside);
+        }
+
+        /// <summary>The bytes that are checked are the ones that run: the file is read once, before the check.</summary>
+        [Fact]
+        public void TheFileIsReadOnceAndCheckedBeforeItRuns()
+        {
+            string loader = ElevatedCommand.Loader(ScriptFile, Hash)!;
+            int read = loader.IndexOf("ReadAllBytes", StringComparison.Ordinal);
+            int check = loader.IndexOf($"if ($scarlettHash -eq '{Hash}') {{", StringComparison.Ordinal);
+            int run = loader.IndexOf("[scriptblock]::Create", StringComparison.Ordinal);
+            Assert.True(read > 0 && read < check && check < run);
+            // Everything that runs the script is inside the branch for a matching hash.
+            int start = loader.IndexOf(". $scarlettScript", StringComparison.Ordinal);
+            Assert.True(run < start && start < loader.IndexOf('}', check));
+            Assert.EndsWith($"}} else {{ exit {ElevatedCommand.MismatchExit} }}", loader, StringComparison.Ordinal);
+            Assert.Equal(loader.IndexOf(ScriptFile, StringComparison.Ordinal), loader.LastIndexOf(ScriptFile, StringComparison.Ordinal));
         }
 
         [Fact]
-        public void TheScriptComesBackUnchanged()
+        public void APathOrHashThatCantGoIntoAScriptIsRefused()
         {
-            string script = "Step 'approved'\r\n# Ünïcödé → kept\n" + LongestHandoff();
-            Assert.Equal(script, ElevatedCommand.Unpack(ElevatedCommand.Arguments(script)!));
+            Assert.Null(ElevatedCommand.Arguments("a.ps1", Hash));
+            Assert.Null(ElevatedCommand.Arguments("C:\\a\" ; exit 0 #.ps1", Hash));
+            Assert.Null(ElevatedCommand.Arguments("C:\\a\n.ps1", Hash));
+            Assert.Null(ElevatedCommand.Arguments(ScriptFile, "not a hash"));
+            Assert.Null(ElevatedCommand.Arguments(ScriptFile, new string('\'', 64)));
+            Assert.Contains("O''Neil", ElevatedCommand.Arguments(@"C:\Users\O'Neil\a.ps1", Hash)!, StringComparison.Ordinal);
+        }
+
+        [FactOnWindows]
+        public void TheCheckParses()
+        {
+            Assert.Equal("", LegionScriptsTests.ParseErrors(ElevatedCommand.Loader(ScriptFile, Hash)!));
         }
 
         [Fact]
-        public void TheLongestHandoffFitsWithRoomToSpare()
+        public void OnlyARefusedStartOrAMissingOrChangedFileCountsAsBlocked()
         {
-            string? arguments = ElevatedCommand.Arguments(LongestHandoff());
-            Assert.NotNull(arguments);
-            Assert.True(arguments!.Length < ElevatedCommand.MaxArguments / 2, $"{arguments.Length} characters");
+            Assert.True(ElevatedCommand.Blocked(5, null));      // access denied: Defender's block
+            Assert.True(ElevatedCommand.Blocked(225, null));    // the file holds a virus
+            Assert.True(ElevatedCommand.Blocked(1260, null));   // group policy
+            Assert.False(ElevatedCommand.Blocked(1223, null));  // the prompt was declined
+            Assert.False(ElevatedCommand.Blocked(2, null));
+            Assert.False(ElevatedCommand.Blocked(null, null));
+
+            Assert.True(ElevatedCommand.Blocked(null, ElevatedCommand.MismatchExit));
+            Assert.False(ElevatedCommand.Blocked(null, 0));
+            Assert.False(ElevatedCommand.Blocked(null, 1));     // the script ran and failed
         }
 
-        [Fact]
-        public void TheSetupScriptFits()
+        /// <summary>The longest handoffs go into the file as they are, and the file goes when the run is over.</summary>
+        [FactOnWindows]
+        public void TheFileHoldsTheScriptUnchangedUntilItIsDisposed()
         {
-            Assert.NotNull(ElevatedCommand.Arguments(PowerButtonAccess.SetupScript(Sid, grant: true)));
-            Assert.NotNull(ElevatedCommand.Arguments(PowerButtonAccess.SetupScript(Sid, grant: false)));
+            using var folder = new TestFolder();
+            foreach (string script in new[] { LegionHandoff(), "# Ünïcödé → kept\r\n" + LongestHandoff() })
+            {
+                string file;
+                using (var staged = ElevatedCommand.Stage(script, folder.Path)!)
+                {
+                    file = staged.File;
+                    Assert.Equal(new System.Text.UTF8Encoding(false).GetBytes(script), File.ReadAllBytes(file));
+                    Assert.True(staged.Arguments.Length < 1000, $"{staged.Arguments.Length} characters");
+                }
+                Assert.False(File.Exists(file));
+            }
         }
 
-        [Fact]
-        public void TooLongEvenCompressedIsRefused()
+        [FactOnWindows]
+        public void AFileLeftBehindGoesTheNextDayAndARunningOneStays()
         {
-            // Random text doesn't compress.
-            var random = new Random(7);
-            var bytes = new byte[40000];
-            random.NextBytes(bytes);
-            Assert.Null(ElevatedCommand.Arguments(Convert.ToBase64String(bytes)));
+            using var folder = new TestFolder();
+            using var running = ElevatedCommand.Stage("exit 0", folder.Path)!;
+            string old = Path.Combine(folder.Path, "old.ps1"), other = Path.Combine(folder.Path, "old.txt");
+            foreach (string file in new[] { old, other })
+            {
+                File.WriteAllText(file, "");
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-2));
+            }
+            using var next = ElevatedCommand.Stage("exit 0", folder.Path)!;
+            Assert.False(File.Exists(old));
+            Assert.True(File.Exists(other));
+            Assert.True(File.Exists(running.File));
         }
 
-        [Fact]
-        public void TheBootstrapParses()
+        /// <summary>Run (not elevated): a file another program changed, or removed, never runs.</summary>
+        [FactOnWindows]
+        public void AChangedOrMissingFileNeverRuns()
         {
-            if (!OperatingSystem.IsWindows()) return;
-            Assert.Equal("", LegionScriptsTests.ParseErrors(ElevatedCommand.Bootstrap(ElevatedCommand.Pack("exit 0"))));
+            using var folder = new TestFolder();
+            using var staged = ElevatedCommand.Stage("[Console]::Out.Write('ran'); exit 7", folder.Path)!;
+            Assert.Equal(("ran", 7), (Run(staged.Arguments).Output, Run(staged.Arguments).ExitCode));
+
+            File.AppendAllText(staged.File, " ");
+            var changed = Run(staged.Arguments);
+            Assert.Equal(("", ElevatedCommand.MismatchExit), (changed.Output, changed.ExitCode));
+
+            File.Delete(staged.File);
+            var missing = Run(staged.Arguments);
+            Assert.Equal(("", ElevatedCommand.MismatchExit), (missing.Output, missing.ExitCode));
+        }
+
+        /// <summary>Run (not elevated): a profile folder can hold a space, an apostrophe, a dollar sign and any letter.</summary>
+        [FactOnWindows]
+        public void AnOddFolderNameWorks()
+        {
+            using var folder = new TestFolder("Zoë O'Neil’s $HOME `(1) Євген");
+            using var staged = ElevatedCommand.Stage("[Console]::Out.Write('ran'); exit 7", folder.Path)!;
+            var run = Run(staged.Arguments);
+            Assert.True(run is { Output: "ran", ExitCode: 7 }, $"exit code {run.ExitCode}, stderr:\n{run.Errors}");
         }
 
         /// <summary>
@@ -123,10 +227,9 @@ namespace Scarlett.Tests
         /// anything besides output (such as progress while it prepares modules on a fresh machine) to stderr as CLIXML:
         /// only error records there fail the test.
         /// </summary>
-        [Fact]
+        [FactOnWindows]
         public void PowerShellRunsTheScriptAndKeepsItsExitCode()
         {
-            if (!OperatingSystem.IsWindows()) return;
             const string script = """
                 $ErrorActionPreference = 'Stop'
                 function Step($s) { [Console]::Out.Write("step $s;") }
@@ -135,28 +238,21 @@ namespace Scarlett.Tests
                 if ($ErrorActionPreference -ne 'Stop') { exit 9 }
                 exit 7
                 """;
-            using var process = Process.Start(new ProcessStartInfo("powershell.exe", ElevatedCommand.Arguments(script)!)
-            {
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            })!;
-            // Both streams at once: reading one to the end first could leave PowerShell stuck writing the other.
-            var error = process.StandardError.ReadToEndAsync();
-            string output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-            string errors = error.Result;
+            using var folder = new TestFolder();
+            using var staged = ElevatedCommand.Stage(script, folder.Path)!;
+            var (output, errors, exitCode) = Run(staged.Arguments);
             Assert.True(!errors.Contains("S=\"Error\"", StringComparison.Ordinal), "PowerShell reported an error:\n" + errors);
-            Assert.Equal("step one;step caught;", output.Trim());
-            Assert.True(process.ExitCode == 7, $"exit code {process.ExitCode}, stderr:\n{errors}");
+            Assert.Equal("step one;step caught;", output);
+            Assert.True(exitCode == 7, $"exit code {exitCode}, stderr:\n{errors}");
         }
 
         /// <summary>
         /// Run (not elevated): a script with both kinds of quote, a backslash before a quote, <c>$</c> that must not be
         /// expanded early, and text outside ASCII comes through as written, and its <c>exit 7</c> is PowerShell's code.
         /// </summary>
-        [Fact]
+        [FactOnWindows]
         public void QuotesDollarsAndNonAsciiSurviveAndTheExitCodeReturns()
         {
-            if (!OperatingSystem.IsWindows()) return;
             const string script = """
                 $name = 'Zoë "quoted" \" end'
                 $literal = '$notExpanded'
@@ -165,18 +261,12 @@ namespace Scarlett.Tests
                 [Console]::Out.Write(($name, $literal, $both, 'Ünïcödé → ✓') -join '|')
                 exit 7
                 """;
-            using var process = Process.Start(new ProcessStartInfo("powershell.exe", ElevatedCommand.Arguments(script)!)
-            {
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-                StandardOutputEncoding = new System.Text.UTF8Encoding(false),
-            })!;
-            var error = process.StandardError.ReadToEndAsync();
-            string output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-            string errors = error.Result;
+            using var folder = new TestFolder();
+            using var staged = ElevatedCommand.Stage(script, folder.Path)!;
+            var (output, errors, exitCode) = Run(staged.Arguments);
             Assert.True(!errors.Contains("S=\"Error\"", StringComparison.Ordinal), "PowerShell reported an error:\n" + errors);
-            Assert.Equal("Zoë \"quoted\" \\\" end|$notExpanded|it's Zoë \"quoted\" \\\" end; $escaped|Ünïcödé → ✓", output.Trim());
-            Assert.True(process.ExitCode == 7, $"exit code {process.ExitCode}, stderr:\n{errors}");
+            Assert.Equal("Zoë \"quoted\" \\\" end|$notExpanded|it's Zoë \"quoted\" \\\" end; $escaped|Ünïcödé → ✓", output);
+            Assert.True(exitCode == 7, $"exit code {exitCode}, stderr:\n{errors}");
         }
     }
 }

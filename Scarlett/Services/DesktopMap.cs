@@ -1,4 +1,5 @@
 using Scarlett.Models;
+using Scarlett.Services.MouseControls;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -106,7 +107,8 @@ namespace Scarlett.Services
         {
             if (function == null) return DesktopFunctionKind.Nothing;
             if (KeyCombo.Key(function.Key) != 0) return DesktopFunctionKind.Key;
-            if (function.Mouse != null && Array.IndexOf(MouseFunctions, function.Mouse) >= 0) return DesktopFunctionKind.Mouse;
+            // The wheel functions only games' Mouse controls offer run too (MouseLayouts.Resolve hands them to the same output).
+            if (function.Mouse != null && (Array.IndexOf(MouseFunctions, function.Mouse) >= 0 || MouseLayouts.IsWheel(function.Mouse))) return DesktopFunctionKind.Mouse;
             if (function.Action != null && function.Action != HoldShortcuts.Nothing && function.Action != HoldShortcuts.DesktopControls
                 && Array.IndexOf(HoldShortcuts.Actions, function.Action) >= 0) return DesktopFunctionKind.Action;
             return DesktopFunctionKind.Nothing;
@@ -165,11 +167,14 @@ namespace Scarlett.Services
             };
         }
 
-        /// <summary>A stick's mode: the saved one when this version knows it, otherwise its default (left scrolls, right is the pointer).</summary>
+        /// <summary>
+        /// A stick's mode: the saved one when this version knows it (those only games' Mouse controls offer too), otherwise its
+        /// default (left scrolls, right is the pointer).
+        /// </summary>
         public static string StickMode(DesktopControlsSettings settings, bool left)
         {
             string? saved = left ? settings.LeftStick : settings.RightStick;
-            return saved != null && Array.IndexOf(StickModes, saved) >= 0 ? saved : left ? StickScroll : StickPointer;
+            return saved != null && MouseLayouts.IsStickMode(saved) ? saved : left ? StickScroll : StickPointer;
         }
 
         /// <summary>A speed setting as one of <see cref="SpeedSteps"/>: the nearest step.</summary>

@@ -165,35 +165,18 @@ namespace Scarlett.Services
         /// </summary>
         public static bool RefusesKeys(IntPtr window)
         {
-            if (window == IntPtr.Zero || Elevated(GetCurrentProcess(), out _) == true) return false;
+            if (window == IntPtr.Zero || ProcessElevation.Of(GetCurrentProcess(), out _) == true) return false;
             GetWindowThreadProcessId(window, out uint pid);
             if (pid == 0 || pid == (uint)Environment.ProcessId) return false;
             var process = OpenProcess(0x1000 /*PROCESS_QUERY_LIMITED_INFORMATION*/, false, pid);
             if (process == IntPtr.Zero) return false;
             try
             {
-                bool? elevated = Elevated(process, out int error);
+                bool? elevated = ProcessElevation.Of(process, out int error);
                 if (elevated == null) DebugLogger.Log($"[Discord] elevation of process {pid} unread ({error})");
                 return elevated == true;
             }
             finally { CloseHandle(process); }
-        }
-
-        /// <summary>The process's token's elevation (TokenElevation); null when the token can't be opened or read.</summary>
-        private static bool? Elevated(IntPtr process, out int error)
-        {
-            error = 0;
-            if (!OpenProcessToken(process, 0x0008 /*TOKEN_QUERY*/, out var token)) { error = Marshal.GetLastWin32Error(); return null; }
-            try
-            {
-                if (!GetTokenInformation(token, 20 /*TokenElevation*/, out int elevation, sizeof(int), out _))
-                {
-                    error = Marshal.GetLastWin32Error();
-                    return null;
-                }
-                return elevation != 0;
-            }
-            finally { CloseHandle(token); }
         }
 
         private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
@@ -209,8 +192,5 @@ namespace Scarlett.Services
         [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
         [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
         [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
-        [DllImport("advapi32.dll", SetLastError = true)] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
-        [DllImport("advapi32.dll", SetLastError = true)]
-        private static extern bool GetTokenInformation(IntPtr token, int infoClass, out int info, int length, out int returned);
     }
 }

@@ -116,10 +116,10 @@ namespace Scarlett.Surfaces
             _feedChanged = changed;
             _catchUp = feed.Requested;
             host.Lifetime.On(() => feed.BadgesChanged += badges, () => feed.BadgesChanged -= badges, "GamePassFeed.BadgesChanged");
-            host.Lifetime.Defer(search.Release, "the search bar");
 
             shelves.SetHeader(_front);
             shelves.SelectedWithPointer += host.SelectContentWithPointer;
+            results.SelectedByMouse += host.SelectContentWithPointer;
             shelves.Activated += tile => _model.Run(GamePassViewModel.Open, tile);
             shelves.CurrentArtChanged += host.UpdateAmbient;
             results.Activated += item => { if (item.Tag is StoreItem game) _model.Run(GamePassViewModel.Open, game); };

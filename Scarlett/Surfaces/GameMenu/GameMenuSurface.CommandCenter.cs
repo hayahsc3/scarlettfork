@@ -82,10 +82,11 @@ namespace Scarlett.Surfaces
             {
                 var (presetSwitch, drawPreset, presetWords) = NewGamePresetSwitch();
                 column.Children.Add(presetSwitch);
-                column.Children.Add(board);
                 AddGamePresetItem(presetSwitch, drawPreset, presetWords);
             }
-            else column.Children.Add(board);
+            // The line that says limits don't boost yet sits the same way, right above the Power tile: the cursor never starts on it.
+            if (PowerService.BoostWaitsForHelper && !_model.Editing && !_tourMenuShowing) column.Children.Add(NewBoostWaitsRow());
+            column.Children.Add(board);
             _menuList = column; // follows the sidebar's width (FitMenuList)
             _menuBody!.Children.Add(new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
             // After the board's items, so the cursor starts on the board and the panel's items follow its tiles.
@@ -193,12 +194,9 @@ namespace Scarlett.Surfaces
             static string OnOff(bool on) => L10n.Get(on ? "On" : "Off");
             return id switch
             {
-                GameMenuViewModel.BrightnessTile => new("", L10n.Get("Brightness"), st => MenuBrightness(st) is double b ? $"{b:0}%" : "—", ("60%", 0.6),
-                    Fraction: st => MenuBrightness(st) / 100, Enabled: st => MenuBrightness(st) != null, Grab: MenuStepBrightness),
-                GameMenuViewModel.VolumeTile => new("", L10n.Get("Volume"), st => MenuVolume(st) is double v ? $"{v:0}" : "—", ("50", 0.5),
-                    Fraction: st => MenuVolume(st) / 100, Enabled: st => MenuVolume(st) != null, Grab: MenuStepVolume),
                 GameMenuViewModel.OverlayTile => new("", L10n.Get("Overlay"), MenuOverlayStyleName, (L10n.Get("Off"), null), Toggle: MenuCycleOverlayStyle),
-                GameMenuViewModel.RsrTile => new("", "RSR", _ => OnOff(AmdGraphics.Shown().Rsr.On), (OnOff(false), null), Toggle: MenuToggleRsr),
+                GameMenuViewModel.RsrTile => new("", "RSR", _ => MenuRsrValue(), (OnOff(false), null), Toggle: MenuToggleRsr,
+                    Enabled: _ => !AmdGraphics.Shown().Rsr.Waiting),
                 GameMenuViewModel.Fsr4Tile => new("", "FSR 4.1", _ => OnOff(AmdGraphics.Shown().Fsr4.On), (OnOff(false), null), Toggle: MenuToggleFsr4),
                 GameMenuViewModel.FrameGenTile => new("", "AFMF", _ => OnOff(AmdGraphics.Shown().FrameGen.On), (OnOff(false), null), Toggle: MenuToggleFrameGen),
                 GameMenuViewModel.FrameLimitTile => new("", L10n.Get("FrameRateLimit"), st => MenuFrameLimitLabel(MenuFrameLimit(st)), ("60 FPS", null), Toggle: MenuPickFrameLimit,
@@ -211,11 +209,17 @@ namespace Scarlett.Surfaces
                 GameMenuViewModel.PowerDrawTile => new("", L10n.Get("PowerDrawNow"), st => MenuDraw(Obj(st, "m")) is string draw ? $"{draw} W" : "—", ("14.2 W", null)),
                 GameMenuViewModel.CpuBoostTile => new("", L10n.Get("CpuBoost"), st => Bool(Obj(st, "sys"), "boost") is bool b ? OnOff(b) : "—", (OnOff(true), null),
                     Enabled: st => Bool(Obj(st, "sys"), "boost") != null, Toggle: MenuToggleCpuBoost),
+                GameMenuViewModel.StopBoostingTile => new("\uE71A", L10n.Get("StopBoosting"), st => OnOff(Bool(Obj(st, "sys"), "stopBoosting") == true), (OnOff(false), null),
+                    Toggle: MenuToggleStopBoosting),
                 GameMenuViewModel.FanModeTile => new("", L10n.Get("FanMode"), st => L10n.Get(Services.Devices.Handheld.Current.Thermal?.KeyFor(Str(Obj(st, "sys"), "fanMode")) ?? FanProfiles.KeyFor(Str(Obj(st, "sys"), "fanMode"))), (L10n.Get("Automatic"), null),
                     Toggle: MenuCycleFanMode),
                 GameMenuViewModel.ChargeLimitTile => new("", L10n.Get("ChargeLimit"), MenuChargeLimitLabel, ("80%", null), Toggle: MenuCycleChargeLimit),
                 GameMenuViewModel.OverlayPositionTile => new("", L10n.Get("OverlayPosition"), MenuOverlayPositionName, (L10n.Get("TopRight"), null),
                     Enabled: MenuOverlayShowing, Toggle: MenuPickOverlayPosition),
+                GameMenuViewModel.WindowsModeTile => new("\uE945", L10n.Get("WindowsPower"), MenuWindowsModeLabel, (L10n.Get("WindowsPowerModeBalanced"), null),
+                    Enabled: st => MenuWindowsPowerHeld(st) == null, Toggle: MenuCycleWindowsMode),
+                GameMenuViewModel.CpuGpuBalanceTile => new("\uE9D9", L10n.Get("CpuGpuBalance"), MenuBalanceLabel, (WindowsPowerRules.Split(50), 0.5),
+                    Fraction: MenuBalanceShare, Enabled: st => MenuBalanceShare(st) != null, Grab: MenuStepBalance),
                 GameMenuViewModel.LosslessTile => LosslessTileSpec(),
                 GameMenuViewModel.WifiTile or GameMenuViewModel.BluetoothTile or GameMenuViewModel.AirplaneModeTile
                     or GameMenuViewModel.WindowsSettingsTile => ConnectionTileSpec(id),
@@ -347,7 +351,8 @@ namespace Scarlett.Surfaces
         /// The Power tile Wide, as the Command Center widget had it: "Power" between LT and RT, the mode large with its
         /// marks (LT / RT step it, as anywhere on the tab), and under them the power limit's watts (‹ › while held) over a
         /// slider. A holds the tile: Left / Right then change the watts 1 W at a time, which switches the mode to Manual
-        /// (MenuStepManualWatts, as the Manual power limit row does), knocking against the model's lowest and highest. X
+        /// (MenuStepManualWatts, as the Manual power limit row does), knocking against the model's lowest and highest. Beside
+        /// the watts, how high the limit boosts. X
         /// switches the way of control (MenuCycleWay): in Dynamic or Battery life the mode names the way, the limit in
         /// force takes the marks' row, and the slider is the frame rate target (DynamicTarget.Lowest to the highest) or the
         /// time left (the shortest to the longest that can be asked for now), which Left / Right step. While another app
@@ -367,6 +372,9 @@ namespace Scarlett.Surfaces
             view.Less = TileChevron("‹");
             view.More = TileChevron("›");
             var watts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Children = { view.Less, view.Value, view.More } };
+            // Beside the watts: how high the limit boosts for a while (PowerService.BoostLine).
+            var boost = new TextBlock { FontSize = TypeRamp.BodySmall, Foreground = Paint(Palette.TextSecondary), VerticalAlignment = VerticalAlignment.Center };
+            watts.Children.Add(boost);
             var track = NewSliderTrack(view);
             var limit = new StackPanel { Spacing = 2, Children = { watts, track } };
             var head = PowerTileHead();
@@ -424,6 +432,9 @@ namespace Scarlett.Surfaces
                     view.Value.Text = MenuWayValue(st, way) ?? "—";
                     view.SetFraction(MenuWayShare(st, way) ?? 0);
                 }
+                // In Dynamic or Battery life the value is a target, not watts, and nothing boosts.
+                boost.Text = ours && way == PowerWays.ManualId ? PowerService.BoostLine(MenuWatts(st), PowerService.Source) ?? "" : "";
+                boost.Visibility = boost.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 wayHint(st);
             });
             item.Tile = true;
@@ -499,6 +510,38 @@ namespace Scarlett.Surfaces
             item.Idle = Paint(MenuTileEdge);
             item.Title = L10n.Get("GamePreset");
             item.Detail = L10n.Format("GamePresetDescription0", MenuPresetGameName(_menuState));
+        }
+
+        /// <summary>
+        /// "Power limits don't boost yet" and under it "Update now (one admin prompt)", across the card's width with the tiles'
+        /// fill and corners: while Scarlett's helper is too old for limits to boost. A (or a tap) starts the update.
+        /// </summary>
+        private Border NewBoostWaitsRow()
+        {
+            var g = new Grid { ColumnSpacing = 10 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.Children.Add(new FontIcon { Glyph = "\uE895", FontSize = TypeRamp.BodyLarge, Foreground = Paint(MenuMuted), VerticalAlignment = VerticalAlignment.Center });
+            var name = new FitText
+            {
+                Overflow = TextOverflow.Scroll,
+                Block = { Text = L10n.Get("LimitsDontBoostYet"), FontSize = TypeRamp.BodyLarge, FontWeight = TypeRamp.SemiBold },
+            };
+            var action = new FitText
+            {
+                Overflow = TextOverflow.Scroll,
+                Block = { Text = L10n.Get("LimitsDontBoostYetAction"), FontSize = TypeRamp.BodySmall, Foreground = Paint(Palette.TextSecondary) },
+            };
+            var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name, action } };
+            Grid.SetColumn(text, 1);
+            g.Children.Add(text);
+            var el = new Border { CornerRadius = Shape.CornerXL, Padding = new Thickness(14, 10, 14, 10), Background = TileFill, Child = g };
+            var item = AddItem(el, 0, 0, UpdatePowerHelper).Fit(name, action);
+            item.Tile = true;
+            item.Idle = Paint(MenuTileEdge);
+            item.Title = L10n.Get("LimitsDontBoostYet");
+            item.Detail = L10n.Get("LimitsDontBoostYetDescription");
+            return el;
         }
 
         /// <summary>A tile's name, as the log says it.</summary>
@@ -726,6 +769,7 @@ namespace Scarlett.Surfaces
             }
             _boardPanel.Child = BoardPanelContent(device);
             PlaceBoardPanel();
+            MakeRoomForBoardPanel(editing: true);
             if (fresh) FitQuickWindowToBoard();
         }
 
@@ -821,7 +865,7 @@ namespace Scarlett.Surfaces
         {
             if (_boardPanel == null) return;
             _boardPanel.Width = _menuSidebarWidth;
-            _boardPanel.Margin = new Thickness(2 * QuickCardMargin + _menuSidebarWidth, QuickCardMargin, QuickCardMargin, QuickCardMargin);
+            _boardPanel.Margin = new Thickness(2 * QuickCardMargin + CardWidth, QuickCardMargin, QuickCardMargin, QuickCardMargin);
             if (_boardPanelList != null) _boardPanelList.Width = MenuListWidth;
         }
 
@@ -833,6 +877,7 @@ namespace Scarlett.Surfaces
             if (_boardPanel == null) return;
             if (_boardPanel.Parent is Panel host) host.Children.Remove(_boardPanel);
             _boardPanel = null;
+            MakeRoomForBoardPanel(editing: false);
             FitQuickWindowToBoard();
         }
 
@@ -869,8 +914,9 @@ namespace Scarlett.Surfaces
             {
                 if (hints != null) hints.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             }
-            Show(_cardHintsNormal, !board);
-            Show(_cardHintsBoard, board && !editing);
+            bool level = _levels.Held; // its own line is there (ShowLevelHints)
+            Show(_cardHintsNormal, !board && !level);
+            Show(_cardHintsBoard, board && !editing && !level);
             Show(_cardHintsEdit, editing && !panel);
             Show(_cardHintsPanel, panel);
             if (_menuSidebar != null && _menuStatus != null) _menuStatus.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
@@ -981,6 +1027,69 @@ namespace Scarlett.Surfaces
             else Local(s2 => Sub(s2, "sys")["boost"] = !b);
         }
 
+        /// <summary>Stop boosting on or off (the Device card's switch, its tile): the power limits without the boost above them.</summary>
+        private void MenuToggleStopBoosting()
+        {
+            bool stop = Bool(Obj(_menuState, "sys"), "stopBoosting") != true;
+            var cmd = new JsonObject { ["t"] = "stopBoosting", ["on"] = stop };
+            if (_menuHome) cmd["scope"] = "default"; // over Home a change is to the normal settings (GamePresets.Keep)
+            if (CommandCenterBridge.Run(cmd) != null) ShowToast(L10n.Get("StopBoostingNotChanged"), NoticeKind.Error);
+            else Local(s2 => Sub(s2, "sys")["stopBoosting"] = stop);
+        }
+
+        /// <summary>Windows' power mode for the power source in use. Its EPP comes with it, so both are shown as Windows has them now.</summary>
+        private void MenuSetWindowsMode(string id)
+        {
+            if (_menuState is { } st && MenuWindowsPowerHeld(st) != null) return; // dimmed
+            MenuRunWindowsPower(new JsonObject { ["t"] = "winMode", ["v"] = id });
+        }
+
+        /// <summary>What decides in place of the player's choice (WindowsPower.HeldBy), or null.</summary>
+        private static string? MenuWindowsPowerHeld(JsonObject st) => Str(Obj(st, "sys"), "winPowerHeld");
+
+        /// <summary>The Windows power mode tile: the next mode, round to the first after the last.</summary>
+        private void MenuCycleWindowsMode()
+        {
+            int i = WindowsPowerRules.IndexOf(Str(Obj(_menuState, "sys"), "winMode"));
+            MenuSetWindowsMode(WindowsPowerRules.Modes[ScarlettMenu.NextInCycle(WindowsPowerRules.Modes.Length, i)].Id);
+        }
+
+        private static string MenuWindowsModeLabel(JsonObject st) =>
+            MenuWindowsPowerHeld(st) is { } held ? L10n.Get(WindowsPowerRules.HeldShortKey(held))
+            : WindowsPowerRules.IndexOf(Str(Obj(st, "sys"), "winMode")) is var i and >= 0 ? L10n.Get(WindowsPowerRules.Modes[i].ShortKey) : "—";
+
+        /// <summary>The CPU / GPU balance as the row and the tile show it: "80%/20%".</summary>
+        private static string MenuBalanceLabel(JsonObject st) =>
+            MenuBalanceEpp(st) is int epp ? WindowsPowerRules.Split(epp) : "—";
+
+        /// <summary>The EPP behind the balance; null when there is none, or Energy saver decides.</summary>
+        private static int? MenuBalanceEpp(JsonObject st) =>
+            MenuWindowsPowerHeld(st) != WindowsPowerRules.Saver && Num(Obj(st, "sys"), "epp") is double epp ? (int)epp : null;
+
+        /// <summary>The processor's side of the balance, 0 to 1; null when there is none to show.</summary>
+        private static double? MenuBalanceShare(JsonObject st) =>
+            MenuBalanceEpp(st) is int epp ? WindowsPowerRules.CpuShare(epp) : null;
+
+        /// <summary>The balance of the power mode in use, a step to graphics (left) or the processor (right).</summary>
+        private void MenuStepBalance(int dir)
+        {
+            if (_menuState is not { } st || MenuBalanceEpp(st) is not int epp) return;
+            int next = WindowsPowerRules.StepBalance(epp, dir);
+            if (next != epp) MenuRunWindowsPower(new JsonObject { ["t"] = "epp", ["v"] = next });
+        }
+
+        private void MenuRunWindowsPower(JsonObject cmd)
+        {
+            if (CommandCenterBridge.Run(cmd) != null) ShowToast(L10n.Get("WindowsPowerNotChanged"), NoticeKind.Error);
+            var source = PowerService.Source;
+            Local(s2 =>
+            {
+                Sub(s2, "sys")["winMode"] = WindowsPower.Mode(source);
+                Sub(s2, "sys")["winPowerHeld"] = WindowsPower.HeldBy(source);
+                Sub(s2, "sys")["epp"] = WindowsPower.Balance(source);
+            });
+        }
+
         /// <summary>The fan mode (FanProfiles), shown at once and sent as the widget sends it.</summary>
         private void MenuSetFanMode(string id)
         {
@@ -1004,8 +1113,8 @@ namespace Scarlett.Surfaces
         /// <summary>The battery's charge limit (the Battery card's choices, the Charge limit tile).</summary>
         private void MenuSetChargeLimit(int percent)
         {
-            Local(s2 => Sub(s2, "sys")["charge"] = percent);
-            CommandCenterBridge.Run(new JsonObject { ["t"] = "charge", ["v"] = percent });
+            if (CommandCenterBridge.Run(new JsonObject { ["t"] = "charge", ["v"] = percent }) != null) ShowToast(L10n.Get("ChargeLimitNotChanged"), NoticeKind.Error);
+            else Local(s2 => Sub(s2, "sys")["charge"] = percent);
         }
 
         /// <summary>The Charge limit tile: the next limit the device offers, round to the first after the last.</summary>

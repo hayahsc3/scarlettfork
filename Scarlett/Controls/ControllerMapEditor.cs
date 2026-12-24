@@ -97,6 +97,8 @@ namespace Scarlett.Controls
 
         /// <summary>Below this height per label, a label puts its name and primary function on one line.</summary>
         private const double RoomyLabel = 74;
+        /// <summary>Under this height even a compact label needs its padding for its two lines (Interface size 125 %).</summary>
+        private const double CompactLabel = 52;
         /// <summary>Below this width the picture is left out and the labels become a two-column list.</summary>
         private const double PictureMinWidth = 640;
 
@@ -113,7 +115,7 @@ namespace Scarlett.Controls
         private bool? _labelsForDesktop;
         private readonly List<Card> _cards = new();
         private int _side, _row;
-        private bool _onBottom, _active = true, _compact, _wide = true;
+        private bool _onBottom, _active = true, _compact, _tight, _wide = true;
 
         // ── Head ──
         private readonly TextBlock _mapTitle = new()
@@ -170,9 +172,15 @@ namespace Scarlett.Controls
         private TextBlock? _gyroValue;
         private Func<string>? _gyroValueOf;
         private Action? _gyroInvoked;
-        /// <summary>Which entry of the foot has the focus while <see cref="_onBottom"/>: triggers, back buttons or gyro aiming.</summary>
+        // ── Button control entry (ShowOwner) ──
+        private readonly ColumnDefinition _ownerColumn = new() { Width = new GridLength(0) };
+        private Border? _owner;
+        private TextBlock? _ownerValue;
+        private Func<string>? _ownerValueOf;
+        private Action? _ownerInvoked;
+        /// <summary>Which entry of the foot has the focus while <see cref="_onBottom"/>: triggers, back buttons, gyro aiming or button control.</summary>
         private int _footAt;
-        private const int FootMain = 0, FootBack = 1, FootGyro = 2;
+        private const int FootMain = 0, FootBack = 1, FootGyro = 2, FootOwner = 3;
 
         /// <summary>A pressed (or a tap) on a label: open its menu.</summary>
         public event Action<Label>? Invoked;
@@ -180,6 +188,11 @@ namespace Scarlett.Controls
         public event Action? BottomInvoked;
         /// <summary>Y pressed (or the map chip tapped): choose the map to edit.</summary>
         public event Action? MapRequested;
+
+        private readonly FrameworkElement _chooseGlyph, _chooseArrow;
+
+        /// <summary>Opened on one map (a game's Mouse controls): there is no other to choose, so the head only names it.</summary>
+        public void KeepMap() => _chooseGlyph.Visibility = _chooseArrow.Visibility = Visibility.Collapsed;
         /// <summary>X pressed on a label: reset its button(s) to default.</summary>
         public event Action<Label>? ResetRequested;
         /// <summary>The focus moved (the page updates its hints).</summary>
@@ -209,6 +222,7 @@ namespace Scarlett.Controls
             var entries = new List<int> { FootMain };
             if (_backLabel != null) entries.Add(FootBack);
             if (GyroShown) entries.Add(FootGyro);
+            if (_owner != null) entries.Add(FootOwner);
             return entries;
         }
 
@@ -225,6 +239,8 @@ namespace Scarlett.Controls
             var head = new Grid { ColumnSpacing = 16 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _chooseGlyph = PadPanel.Glyph("Y");
+            _chooseArrow = new FontIcon { Glyph = "", FontSize = TypeRamp.Caption, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
             var chip = new Border
             {
                 CornerRadius = Theming.Shape.CornerXXL, BorderThickness = new Thickness(1), BorderBrush = ChipBorder, Background = ChipBrush,
@@ -234,10 +250,10 @@ namespace Scarlett.Controls
                     Orientation = Orientation.Horizontal, Spacing = 8,
                     Children =
                     {
-                        PadPanel.Glyph("Y"),
+                        _chooseGlyph,
                         new TextBlock { Text = L10n.Get("Editing"), FontSize = TypeRamp.BodySmall, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center },
                         _mapTitle,
-                        new FontIcon { Glyph = "", FontSize = TypeRamp.Caption, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center },
+                        _chooseArrow,
                     },
                 },
             };
@@ -304,6 +320,7 @@ namespace Scarlett.Controls
             _footRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             _footRow.ColumnDefinitions.Add(_backColumn);
             _footRow.ColumnDefinitions.Add(_gyroColumn);
+            _footRow.ColumnDefinitions.Add(_ownerColumn);
             _footRow.Children.Add(_bottom);
 
             // ── Foot: the device's own back buttons (shown by Refresh where there are any) ──
@@ -407,6 +424,50 @@ namespace Scarlett.Controls
             Refresh();
         }
 
+        /// <summary>
+        /// Add the button control entry at the end of the foot (the page does, where Armoury Crate can control the
+        /// buttons): its title, who controls them (re-read on every refresh) and what A or a tap on it does.
+        /// </summary>
+        public void ShowOwner(string title, Func<string> value, Action invoked)
+        {
+            _ownerValueOf = value;
+            _ownerInvoked = invoked;
+            if (_owner != null) { Refresh(); return; }
+            var foot = new Grid { ColumnSpacing = 14 };
+            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var name = new TextBlock { Text = title, FontSize = TypeRamp.BodyLarge, FontWeight = TypeRamp.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            foot.Children.Add(name);
+            _ownerValue = new TextBlock
+            {
+                FontSize = TypeRamp.BodySmall, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            SetColumn(_ownerValue, 1);
+            foot.Children.Add(_ownerValue);
+            var chevron = new TextBlock { Text = "›", FontSize = TypeRamp.Subtitle, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center };
+            SetColumn(chevron, 2);
+            foot.Children.Add(chevron);
+            _owner = new Border
+            {
+                Background = CardBrush, CornerRadius = Theming.Shape.CornerMedium, BorderThickness = new Thickness(2), BorderBrush = Transparent,
+                Padding = new Thickness(16, 9, 16, 9), Child = foot,
+            };
+            _owner.Tapped += (_, e) =>
+            {
+                e.Handled = true;
+                Touched?.Invoke();
+                _onBottom = true;
+                _footAt = FootOwner;
+                Moved(sound: false);
+                _ownerInvoked?.Invoke();
+            };
+            SetColumn(_owner, 3);
+            _footRow.Children.Add(_owner);
+            _ownerColumn.Width = GridLength.Auto;
+            Refresh();
+        }
+
         /// <summary>The gyro aiming entry is shown (the hints then offer ←→ on the foot).</summary>
         public bool HasGyro => GyroShown;
 
@@ -428,7 +489,7 @@ namespace Scarlett.Controls
                 case PadButton.Up:
                     if (_onBottom)
                     {
-                        if (_footAt == FootGyro) _side = 1;
+                        if (_footAt is FootGyro or FootOwner) _side = 1;
                         _onBottom = false;
                         _footAt = FootMain;
                         _row = Side.Count - 1;
@@ -460,6 +521,7 @@ namespace Scarlett.Controls
                 case PadButton.A:
                     UiSound.Play(ElementSoundKind.Invoke);
                     if (_onBottom && _footAt == FootGyro) _gyroInvoked?.Invoke();
+                    else if (_onBottom && _footAt == FootOwner) _ownerInvoked?.Invoke();
                     else if (_onBottom && _footAt == FootMain) BottomInvoked?.Invoke();
                     else if (Current is { } label) Invoked?.Invoke(label);
                     return true;
@@ -467,6 +529,7 @@ namespace Scarlett.Controls
                     if (Current is { } reset) ResetRequested?.Invoke(reset);
                     return true;
                 case PadButton.Y:
+                    if (MapRequested == null) return true;
                     UiSound.Play(ElementSoundKind.Invoke);
                     MapRequested?.Invoke();
                     return true;
@@ -580,7 +643,7 @@ namespace Scarlett.Controls
             SetRow(card.Name, 0); SetColumn(card.Name, 0); SetColumnSpan(card.Name, _compact ? 1 : 2);
             SetRow(card.Primary, _compact ? 0 : 1); SetColumn(card.Primary, _compact ? 1 : 0); SetColumnSpan(card.Primary, _compact ? 1 : 2);
             SetRow(card.SecondaryLine, _compact ? 1 : 2); SetColumn(card.SecondaryLine, 0); SetColumnSpan(card.SecondaryLine, 2);
-            card.Box.Padding = _compact ? new Thickness(10, 4, 10, 5) : new Thickness(12, 6, 12, 7);
+            card.Box.Padding = _tight ? new Thickness(10, 1, 10, 2) : _compact ? new Thickness(10, 4, 10, 5) : new Thickness(12, 6, 12, 7);
         }
 
         /// <summary>Shrink before anything clips: compact labels when they get short, no picture when it gets narrow.</summary>
@@ -591,10 +654,12 @@ namespace Scarlett.Controls
             double perLabel = (_main.ActualHeight - 8 * (rows - 1)) / rows;
             bool compact = perLabel < RoomyLabel;
             bool wide = ActualWidth >= PictureMinWidth;
-            if (compact != _compact)
+            bool tight = perLabel < CompactLabel;
+            if (compact != _compact || tight != _tight)
             {
                 _compact = compact;
-                _leftLabels.RowSpacing = _rightLabels.RowSpacing = compact ? 5 : 8;
+                _tight = tight;
+                _leftLabels.RowSpacing = _rightLabels.RowSpacing = tight ? 4 : compact ? 5 : 8;
                 foreach (var card in _cards) PlaceParts(card);
             }
             if (wide != _wide)
@@ -616,7 +681,14 @@ namespace Scarlett.Controls
             bool desktop = ControllerMap.EditingDesktop;
             RefreshLabels(desktop);
             _mapTitle.Text = ControllerMap.EditingTitle;
-            if (!ControllerMap.SecondaryRowsShown || desktop) _layer.Visibility = Visibility.Collapsed;
+            if (ControllerMap.LeftToMaker)
+            {
+                // In every map, the Desktop map included: its back paddles are Armoury Crate's too.
+                _layer.Visibility = Visibility.Visible;
+                _layerText.Text = L10n.Get("ArmouryCrateHasTheButtons");
+                _layer.Opacity = 0.9;
+            }
+            else if (!ControllerMap.SecondaryRowsShown || desktop) _layer.Visibility = Visibility.Collapsed;
             else if (ControllerMap.ChipRemapping)
             {
                 _layer.Visibility = Visibility.Visible;
@@ -653,6 +725,7 @@ namespace Scarlett.Controls
                 _gyroColumn.Width = GyroShown ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             }
             if (_gyroValue != null) _gyroValue.Text = _gyroValueOf?.Invoke() ?? "";
+            if (_ownerValue != null) _ownerValue.Text = _ownerValueOf?.Invoke() ?? "";
             if (_backLabel?.DeviceGroup is { } backGroup) _backValue.Text = DeviceGroupSummary(backGroup).Text;
             DrawArt();
             PaintFocus();
@@ -663,7 +736,7 @@ namespace Scarlett.Controls
             var label = card.Label;
             var (primary, primaryChanged) = PrimarySummary(label, map);
             PaintText(card.Primary, primary, primaryChanged ? 1 : 0.5, primaryChanged);
-            bool secondary = ControllerMap.SecondaryRowsShown && label.DeviceGroup == null && (label.DeviceButton is { } device
+            bool secondary = ControllerMap.SecondaryRowsShown && !ControllerMap.LeftToMaker && label.DeviceGroup == null && (label.DeviceButton is { } device
                 ? ControllerMap.DeviceSlotShown(device, DeviceSlot.Secondary)
                 : !label.Buttons.Any(SecondaryLayerPaddle));
             card.SecondaryLine.Visibility = secondary ? Visibility.Visible : Visibility.Collapsed;
@@ -698,7 +771,7 @@ namespace Scarlett.Controls
             var changed = label.Buttons.Where(ControllerMap.DesktopIsChanged).ToList();
             return changed.Count switch
             {
-                0 => (L10n.Get("Default"), false),
+                0 => (L10n.Get(ControllerMap.EditingMouseGame != null ? "MouseLayout" : "Default"), false),
                 1 => (L10n.Format("Button0Does1", DesktopMapNames.Button(changed[0]), ControllerMap.DesktopText(changed[0])), true),
                 _ => (L10n.Format("0Changed", changed.Count), true),
             };
@@ -724,6 +797,7 @@ namespace Scarlett.Controls
         {
             if (label.DeviceButton is { } device) return DevicePrimarySummary(device);
             if (label.DeviceGroup is { } group) return DeviceGroupSummary(group);
+            if (ControllerMap.LeftToMaker) return (L10n.Get("SetInArmouryCrate"), false);
             if (ControllerMap.PadIsItself && !label.Buttons.All(SecondaryLayerPaddle)) return (L10n.Get("Default"), false);
             if (!label.IsGroup)
             {
@@ -818,6 +892,11 @@ namespace Scarlett.Controls
             {
                 _gyro.Background = _onBottom && _footAt == FootGyro ? FocusedBrush : CardBrush;
                 _gyro.BorderBrush = _onBottom && _footAt == FootGyro && _active ? White : Transparent;
+            }
+            if (_owner != null)
+            {
+                _owner.Background = _onBottom && _footAt == FootOwner ? FocusedBrush : CardBrush;
+                _owner.BorderBrush = _onBottom && _footAt == FootOwner && _active ? White : Transparent;
             }
             _linesDirty = true;
         }

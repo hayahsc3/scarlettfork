@@ -24,7 +24,7 @@ namespace Scarlett.Services
     /// </summary>
     internal static class GamepadRestart
     {
-        private const string RestartTask = "ScarlettRestartController", OffTask = "ScarlettControllerOff", OnTask = "ScarlettControllerOn";
+        private const string RestartTask = GamepadRestartScript.RestartTask, OffTask = GamepadRestartScript.OffTask, OnTask = GamepadRestartScript.OnTask;
         private static readonly TimeSpan TaskLimit = TimeSpan.FromSeconds(5);
         private static Task<bool>? _installed;
         private static volatile bool _available;
@@ -73,7 +73,7 @@ namespace Scarlett.Services
                 DebugLogger.Log($"[Controller] gamepad task setup: {step}");
             });
             if (ok) { _installed = Task.FromResult(true); return SetupResult.Done; }
-            return last switch { null => SetupResult.Declined, "no-gamepad" => SetupResult.NoGamepad, _ => SetupResult.Failed };
+            return last switch { null when !Power.ArmouryCrateServices.StartBlocked => SetupResult.Declined, "no-gamepad" => SetupResult.NoGamepad, _ => SetupResult.Failed };
         }
 
         /// <summary>
@@ -82,12 +82,7 @@ namespace Scarlett.Services
         /// </summary>
         public static async Task<bool> RemoveAsync()
         {
-            bool ok = await Power.ArmouryCrateServices.RunElevatedAsync($$"""
-                Start-ScheduledTask -TaskName '{{OnTask}}' -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 2
-                foreach ($t in '{{RestartTask}}', '{{OffTask}}', '{{OnTask}}') { Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue }
-                exit 0
-                """);
+            bool ok = await Power.ArmouryCrateServices.RunElevatedAsync(GamepadRestartScript.Remove);
             if (ok) _installed = Task.FromResult(false);
             DebugLogger.Log(ok ? "[Controller] gamepad tasks removed" : "[Controller] gamepad tasks not removed");
             return ok;

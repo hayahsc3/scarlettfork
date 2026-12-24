@@ -47,6 +47,25 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void ItSaysOnceWhenTheTabIsCoveredAndWhenItIsBack()
+        {
+            var log = new List<string>();
+            var stack = new SurfaceStack();
+            var said = new List<bool>();
+            stack.CoverChanged += () => said.Add(stack.Covered);
+            stack.SetBase(new Screen("friends", log));
+            var page = new Screen("page", log);
+            var panels = new Screen("panels", log);
+            stack.Push(page);
+            stack.OpenPanels(panels);
+            stack.OpenPanels(panels, 2);
+            stack.Remove(page);
+            Assert.Equal(new[] { true }, said);
+            stack.ClosePanels(panels);
+            Assert.Equal(new[] { true, false }, said);
+        }
+
+        [Fact]
         public void AnotherTabDeactivatesTheOldOne()
         {
             var log = new List<string>();

@@ -63,7 +63,7 @@ namespace Scarlett.Services
         /// The game behind Scarlett may be held now. Only with Scarlett's main window really in front: a game frozen while
         /// it still has the focus would leave nobody reading the controller.
         /// </summary>
-        /// <param name="pauseOn">Settings → In game → the pause setting, which this follows.</param>
+        /// <param name="pauseOn">Settings → In game → the pause setting, or the game's own choice (BehindScarlettRules.Holds).</param>
         /// <param name="menuOverGame">The in-game menu is open over the game, in Scarlett's window: it has its own freeze.</param>
         /// <param name="gameTakesScreen">A game is starting, or a suspended one is being woken, behind Scarlett's screen.</param>
         /// <param name="asleep">The device is going to sleep, or its screen is off.</param>

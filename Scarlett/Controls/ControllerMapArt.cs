@@ -92,6 +92,8 @@ namespace Scarlett.Controls
         /// </summary>
         public static HashSet<GamepadInputId> MappedButtons(Game? map)
         {
+            // None of Scarlett's changes are on the controller while Armoury Crate has the buttons.
+            if (ControllerMap.LeftToMaker) return new HashSet<GamepadInputId>();
             bool locked = ControllerMap.PadIsItself;
             return ControllerMap.Buttons()
                 .Where(b => b.Exists && (((b.IsPaddle || !locked) && !ControllerMap.GetPrimary(map, b.Id).IsDefault) || ControllerMap.HasSecondary(map, b.Id)))

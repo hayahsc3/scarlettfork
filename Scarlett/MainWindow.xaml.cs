@@ -101,6 +101,7 @@ namespace Scarlett
             SettingsStore.UseDispatcher(DispatcherQueue);
             // The launcher, made here rather than in the XAML so a live rebuild can put a new one in its place.
             ShellPageControl = CreateShell();
+            Pages.ShellPage.WalkMenuRequest = OpenMenuForWalk;
             _session.CanRebuild = CanRebuildShell;
             _session.Rebuild = RebuildShell;
             _session.RebuildRepeatedly = RebuildRepeatedlyAsync;
@@ -121,7 +122,7 @@ namespace Scarlett
 
             _hwnd = WindowNative.GetWindowHandle(this);
             _keyboardShortcuts = new LivingRoomHotkeys(_hwnd,
-                () => DispatcherQueue.TryEnqueue(() => HandleMenuRequest(quickMenuOutside: false, keyboard: true)),
+                () => DispatcherQueue.TryEnqueue(() => HandleMenuRequest(quickMenuOutside: !DeviceProfile.IsLivingRoom, keyboard: true)),
                 () => DispatcherQueue.TryEnqueue(ReturnLivingRoomHome));
             App.MainHwnd = _hwnd;
             if (Content is Controls.InterfaceScaleHost scaleHost) scaleHost.ScaleWindow = _hwnd; // fitted on an external display
@@ -171,10 +172,12 @@ namespace Scarlett
             GameControllerMapping.ActionRequested += OnSecondaryAction;
             AllyLighting.Start();
             _gyroAim = new GyroAimService(DispatcherQueue, () => ShellPageControl.GameMenuOverGame);
-            _desktopControls = new DesktopControlsService(DispatcherQueue, () => ShellPageControl.GameMenuOpen);
+            _desktopControls = new DesktopControlsService(DispatcherQueue, () => ShellPageControl.GameMenuOpen, () => ShellPageControl.LoadingScreenShown);
             DesktopControlsService.ActionRequested += OnDesktopAction;
+            TrackpadStart.Start(DispatcherQueue);
             ClipRecorder.Start();
             Services.Library.PlayStats.Start(DispatcherQueue);
+            Services.Library.GameTimesService.Start();
             // Unlocks seen while a game runs: Scarlett's pop-up over the game, where the setting and the store call for one.
             _achievementPopup = new Controls.AchievementPopup(DispatcherQueue, () => ShellPageControl.GameMenuOpen,
                 () => GameSession.IsForeground(_hwnd), text => ShellPageControl.ShowAchievementToast(text));
@@ -188,6 +191,10 @@ namespace Scarlett
             DesktopMode.Init(DispatcherQueue, this);
             // A game left running behind Scarlett: the focus is made sure of, and the game held while Scarlett is in front.
             HomeGameHold.Start(DispatcherQueue, () => ShellPageControl.GameMenuOverGame, () => ShellPageControl.LaunchUnderWay);
+            // Where the graphics driver needs it (the Legion Go 2), AMD Software's background is up before it's asked for.
+            AmdSoftwareStart.Start(() => ShellPageControl.LaunchUnderWay);
+            StartPreloading();
+            DiscordPresence.Start(DispatcherQueue);
             OnboardingPageControl.Completed += FinishOnboarding;
             UpdatePageControl.Completed += FinishUpdate;
             AppWindow.Closing += (_, args) =>
@@ -223,6 +230,8 @@ namespace Scarlett
             Services.Sleep.Hibernation.Init();
             Services.Sleep.PowerButtonService.Start(DispatcherQueue);
             Services.Sleep.IdleSleep.Start(DispatcherQueue);
+            // The in-game menu holds its game by itself, and a game still starting is left to start.
+            Services.Sleep.SuspendCatch.Start(DispatcherQueue, () => ShellPageControl.GameMenuOverGame || ShellPageControl.LaunchUnderWay);
             // Windows' Game Bar shortcut on the Xbox button, left off by an earlier build, is put back now. A living-room
             // PC settles it in ShowShell.
             if (!DeviceProfile.IsLivingRoom) ApplyWindowsShortcuts(livingRoomMenu: false);
@@ -243,7 +252,7 @@ namespace Scarlett
         /// <summary>
         /// A safe start was lifted (Services.SafeStart; UI thread, once): what it held back starts, in the order the start
         /// runs it: game presets (PowerService.Start, from the first ShellPage), the controller's chip, the lighting, the
-        /// back buttons and the external controller switch. The overlay and frame counter, the AMD driver features and the
+        /// back buttons, the external controller switch and AMD Software's service (AmdSoftwareStart). The overlay and frame counter, the AMD driver features and the
         /// live achievement checks need nothing: they read SafeStart.Active each time (the next tick, the next read, the
         /// next game).
         /// </summary>
@@ -261,7 +270,15 @@ namespace Scarlett
             Run("the lighting", AllyLighting.Start);
             Run("the back buttons", () => BackButtonRemapApplier.Start(DispatcherQueue, DeviceButtonContext));
             Run("the external controller switch", ExternalControllerSwitch.StartHeld);
+            Run("AMD Software's service", () => AmdSoftwareStart.Start(() => ShellPageControl.LaunchUnderWay));
+            Run("the launchers' preloading", StartPreloading);
         }
+
+        private void StartPreloading() =>
+            PreloadLaunchers.Start(DispatcherQueue, () => ShellPageControl.LaunchUnderWay, () => ShellPageControl.LeftAlone(PreloadRules.Quiet));
+
+        /// <summary>A sleep begins (<see cref="App.CloseGameMenuForSleep"/>).</summary>
+        internal (Game Game, IntPtr Window)? CloseGameMenuForSleep() => ShellPageControl.CloseGameMenuForSleep();
 
         /// <summary>Safe mode's page over the launcher (a second launch asked for safe mode while Scarlett is in it).</summary>
         internal void ShowSafeModePage() => ShellPageControl.ShowSafeModePage();
@@ -394,7 +411,8 @@ namespace Scarlett
         private void UpdateMenuShortcut()
         {
             bool enabled = LivingRoomMenuOn;
-            if (enabled) _keyboardShortcuts.Enable();
+            // Ctrl+Shift+M works on a handheld too, for one with a keyboard; there it does what the menu button does.
+            if (!_shuttingDown && SettingsStore.Data.OnboardingCompleted) _keyboardShortcuts.Enable(home: enabled);
             else _keyboardShortcuts.Dispose();
             UpdateXboxButton();
             ApplyWindowsShortcuts(enabled);
@@ -673,6 +691,9 @@ namespace Scarlett
         /// </summary>
         private IntPtr WatchForFrame(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, UIntPtr id, UIntPtr data)
         {
+            // Asked first whether it may close (WM_QUERYENDSESSION), then told (WM_ENDSESSION; 0 when it was called off).
+            if (message == 0x0011) Services.Sleep.PowerButtonService.WindowsEnding(true);
+            else if (message == 0x0016 && wParam == IntPtr.Zero) Services.Sleep.PowerButtonService.WindowsEnding(false);
             // Windows is signing out, restarting, shutting down or installing an update over Scarlett, and ends it without
             // a close, or with one a moment later: still a clean exit, and the last thing this thread does.
             if (message == 0x0016 /* WM_ENDSESSION */ && wParam != IntPtr.Zero)
@@ -901,6 +922,7 @@ namespace Scarlett
             BackgroundGamepad.SetShortcutActive(false);
             DualSenseInput.Stop(); // its listener window and the pads' descriptions go with it
             TouchScreenInput.Stop();
+            TrackpadStart.Stop();
             ApplyWindowsLeftEdge(takeOver: false);
             ApplyWindowsShortcuts(livingRoomMenu: false);
             // Before the page goes: their tabs leave the menu, and their threads end at their next statement.
@@ -922,6 +944,7 @@ namespace Scarlett
             _desktopControls.Dispose();
             PointerHider.Stop();
             HomeGameHold.Stop(); // a game held behind Scarlett goes on
+            DiscordPresence.Stop();
             ForegroundMonitor.Changed -= UpdateLauncherForeground;
             _behindRecheck?.Stop();
             _recordWaitTimer?.Stop();
@@ -929,6 +952,7 @@ namespace Scarlett
             // No game preset switch starts from here on; one being written gets a moment to finish (the next start puts
             // back what applies then, as before).
             GamePresets.ShutDown();
+            Services.Sleep.SuspendCatch.Stop();
             Services.Sleep.SleepCoordinator.ShutDown();
             // The way out of download mode asks for the normal power limit again; its write is on the power backend's
             // own thread. An Ally whose mode changes with it pauses 1.5 s before the write, hence more than a second.
@@ -1745,6 +1769,16 @@ namespace Scarlett
         }
 
         /// <summary>
+        /// The developer frame-time walks beside a game (ShellPage.PerfPilot): Quick access as a hold opens it
+        /// (<paramref name="quick"/>), or the menu button's press, which opens the in-game menu over a library game.
+        /// </summary>
+        private void OpenMenuForWalk(bool quick)
+        {
+            if (quick) OpenQuickMenu("frame walk");
+            else HandleMenuRequest(quickMenuOutside: false);
+        }
+
+        /// <summary>
         /// Scarlett's own window is what shows, under Game Bar's closed frame (which in Xbox mode can keep the focus after
         /// Game Bar closes: seen on an Xbox Ally X with 0.2.4), Start or the taskbar: Scarlett comes in front with the menu
         /// over Home. If Windows refuses it the focus, Quick access opens over Scarlett's window instead, without the focus
@@ -2100,7 +2134,8 @@ namespace Scarlett
                 // be in the copy of the game that goes behind the menu.
                 bool overlay = OverlayService.Showing;
                 if (overlay) OverlayService.HideForMenu(true);
-                bool pause = SettingsStore.Data.InGameMenuPause;
+                bool pauseOn = SettingsStore.Data.InGameMenuPause;
+                var choice = BehindScarlett.For(game);
                 MenuBackdrop? backdrop;
                 MenuPresentation presentation;
                 (paused, allowFreeze, backdrop, presentation) = await Task.Run<(bool, bool, MenuBackdrop?, MenuPresentation)>(() =>
@@ -2110,7 +2145,9 @@ namespace Scarlett
                         DebugLogger.Log($"[GameMenu] open dropped while preparing: hwnd {hwnd} is no longer in front");
                         return (false, false, null, MenuPresentation.InScarlett);
                     }
-                    bool freeze = pause && QuickResume.Blocker(game) == null;
+                    bool canFreeze = BehindScarlettRules.Holds(choice, pauseOn) && QuickResume.Blocker(game) == null; // reads the game's folder: only when it matters
+                    var pause = BehindScarlettRules.OnMenu(choice, pauseOn, canFreeze, Services.MouseControls.GameControlsService.KeepsEscBack(game.Key));
+                    bool freeze = pause == MenuPause.Freeze;
                     var shown = ScarlettMenu.Presentation(freeze, GameSession.ExclusiveFullScreen(), preferKeyboard);
                     // Over the game, in a window of its own, the game itself shows through the menu: nothing is copied.
                     // Scarlett's window covers the game, so the copy that goes behind the menu there is taken now, before
@@ -2121,9 +2158,7 @@ namespace Scarlett
                         if (overlay) System.Threading.Thread.Sleep(50); // the overlay's thread hides it, then a frame is drawn without it
                         copy = MenuBackdrop.Capture(hwnd);
                     }
-                    if (!pause || freeze) return (false, freeze, copy, shown);
-                    // A game played with desktop controls (a browser) has no pause: Esc would leave full screen.
-                    if (DesktopControlsService.OnInGame(game.Key)) return (false, false, copy, shown);
+                    if (pause != MenuPause.Esc) return (false, freeze, copy, shown);
                     GameSession.TapKey(GameSession.VkEscape);
                     return (true, false, copy, shown);
                 });

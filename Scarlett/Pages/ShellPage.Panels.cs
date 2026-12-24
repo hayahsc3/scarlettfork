@@ -78,13 +78,13 @@ namespace Scarlett.Pages
 
         private void CloseAllPanels() => _panels.CloseAll();
 
-        private void Confirm(PanelSide side, string question, string yes, Action action)
+        private void Confirm(PanelSide side, string question, string yes, Action action, string? title = null, string? no = null)
         {
             // Every question here comes before something that can't be undone (closing, removing, uninstalling, leaving
             // Scarlett): a theme preview doesn't ask it (docs/theme-packages.md, section 4).
             if (ThemePreview.Holds(PreviewGate.SaveSetting)) return;
             bool inSettings = ActiveSettings != null;
-            var p = new PadPanel(side, L10n.Get("AreYouSure"), question, 360, settingsRows: inSettings);
+            var p = new PadPanel(side, title ?? L10n.Get("AreYouSure"), question, 360, settingsRows: inSettings);
             p.List.SetRows(new[]
             {
                 new PadRow { Label = yes, Glyph = "", Invoke = () =>
@@ -93,8 +93,9 @@ namespace Scarlett.Pages
                         else CloseAllPanels();
                         action();
                     } },
-                new PadRow { Label = L10n.Get("Cancel"), Glyph = "", Invoke = () => p.Back?.Invoke() },
+                new PadRow { Label = no ?? L10n.Get("Cancel"), Glyph = "", Invoke = () => p.Back?.Invoke() },
             }, inSettings ? 1 : 0);
+            p.List.HoldTaps();
             PushSettingsPage(p, L10n.Get("Confirm"), question);
         }
     }

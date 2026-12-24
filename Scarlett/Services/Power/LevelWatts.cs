@@ -20,19 +20,19 @@ namespace Scarlett.Services.Power
         /// <summary>This device's own levels, or null where they are <see cref="Fixed"/>.</summary>
         internal static IPowerLevels? Device => Handheld.Current.PowerLevels;
 
-        /// <summary>The watts a level stands for here, or 0 for an id that isn't one of the levels.</summary>
-        internal static int Of(string level)
+        /// <summary>The watts a level stands for here on a power source, or 0 for an id that isn't one of the levels.</summary>
+        internal static int Of(string level, PowerSource source)
         {
-            if (Device is { } device) return device.Watts(level) ?? 0;
+            if (Device is { } device) return device.Watts(level, source) ?? 0;
             foreach (var (id, watts) in Fixed) if (id == level) return watts;
             return 0;
         }
 
-        /// <summary>The level at exactly these watts here (the lowest, should two share them), or null.</summary>
-        internal static string? LevelAt(int watts)
+        /// <summary>The level at exactly these watts here on a power source (the lowest, should two share them), or null.</summary>
+        internal static string? LevelAt(int watts, PowerSource source)
         {
             if (watts <= 0) return null;
-            foreach (var (id, _) in Fixed) if (Of(id) == watts) return id;
+            foreach (var (id, _) in Fixed) if (Of(id, source) == watts) return id;
             return null;
         }
 
@@ -40,14 +40,14 @@ namespace Scarlett.Services.Power
         internal static string NameKey(string level) => level switch { "silent" => "Silent", "perf" => "Performance", "turbo" => "Turbo", _ => "Manual" };
 
         /// <summary>
-        /// The levels' watts for Command Center's state ({ "silent": 7, "perf": 15, "turbo": 20 }), only on a device with
+        /// The levels' watts on the power source in use, for Command Center's state ({ "silent": 7, "perf": 15, "turbo": 20 }), only on a device with
         /// levels of its own: without it the menu and the widget use the fixed ones, as before.
         /// </summary>
         internal static JsonObject? State() => Device == null ? null : new JsonObject
         {
-            ["silent"] = Of("silent"),
-            ["perf"] = Of("perf"),
-            ["turbo"] = Of("turbo"),
+            ["silent"] = Of("silent", PowerService.Source),
+            ["perf"] = Of("perf", PowerService.Source),
+            ["turbo"] = Of("turbo", PowerService.Source),
         };
     }
 }

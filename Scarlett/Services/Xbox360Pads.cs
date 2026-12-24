@@ -1,6 +1,6 @@
 using Scarlett.Services.Devices;
 using System;
-using System.Globalization;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace Scarlett.Services
@@ -38,7 +38,7 @@ namespace Scarlett.Services
                 {
                     if (!id.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) continue;
                     string verdict = Judge(id);
-                    if (verdict == "external") count++;
+                    if (verdict == ExternalControllerRules.External) count++;
                     log.Append($" {id} -> {verdict};");
                 }
             }
@@ -56,28 +56,19 @@ namespace Scarlett.Services
         private static string Judge(string id)
         {
             if (CM_Locate_DevNode(out uint node, id, 0) != CrSuccess) return "not found";
-            if (InLocalMachine(node)) return "part of this PC";
+            return ExternalControllerRules.JudgeXbox360(InLocalMachine(node), Parents(node), Handheld.IsBuiltInGamepad);
+        }
+
+        /// <summary>The ids of the devices above this one, the nearest first, as far as they can be read.</summary>
+        private static IEnumerable<string> Parents(uint node)
+        {
             uint current = node;
             for (int level = 0; level < MaxAncestors; level++)
             {
-                if (CM_Get_Parent(out uint parent, current, 0) != CrSuccess) break;
-                string? parentId = DeviceId(parent);
-                if (parentId == null) break;
-                if (level == 0 && !parentId.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase)) return $"virtual (under {parentId})";
-                if (!parentId.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase)) break;
-                if (UsbIds(parentId) is (ushort vid, ushort pid) && Handheld.IsBuiltInGamepad(vid, pid)) return $"handheld's own (under {parentId})";
+                if (CM_Get_Parent(out uint parent, current, 0) != CrSuccess || DeviceId(parent) is not { } parentId) yield break;
+                yield return parentId;
                 current = parent;
             }
-            return "external";
-        }
-
-        /// <summary>The VID and PID in a device id such as USB\VID_0B05&PID_1ABE&MI_02\…, or null.</summary>
-        private static (ushort, ushort)? UsbIds(string id)
-        {
-            int v = id.IndexOf("VID_", StringComparison.OrdinalIgnoreCase), p = id.IndexOf("PID_", StringComparison.OrdinalIgnoreCase);
-            if (v < 0 || p < 0 || v + 8 > id.Length || p + 8 > id.Length) return null;
-            return ushort.TryParse(id.AsSpan(v + 4, 4), NumberStyles.HexNumber, null, out var vid)
-                && ushort.TryParse(id.AsSpan(p + 4, 4), NumberStyles.HexNumber, null, out var pid) ? (vid, pid) : null;
         }
 
         /// <summary>Windows counts the device as part of this PC (DEVPKEY_Device_InLocalMachineContainer).</summary>

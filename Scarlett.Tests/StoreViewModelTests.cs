@@ -154,6 +154,37 @@ namespace Scarlett.Tests
             Assert.Equal("hades", h.Model.Results?.Query);
         }
 
+        [Theory]
+        [InlineData("zelda")]
+        [InlineData("z")]
+        public async Task GoingBackFromASearchStillRunningPutsTheLineBack(string backTo)
+        {
+            var never = new TaskCompletionSource<List<StoreGame>>();
+            var model = new StoreViewModel(() => new List<(string, List<StoreGame>)>(), () => false, new(),
+                q => q == "zelda" ? Task.FromResult(new List<StoreGame> { Game("Zelda") }) : never.Task, _ => { }, _ => { });
+            await model.SearchAsync("zelda", 0);
+            var running = model.SearchAsync("zeldab", 0);
+            Assert.Equal(StoreSearchStatus.Searching, model.SearchState.Status);
+
+            await model.SearchAsync(backTo, 0);
+            Assert.Equal(new StoreSearchState(StoreSearchStatus.Done, "zelda", 1), model.SearchState);
+
+            never.SetResult(new() { Game("Late") });
+            await running;
+            Assert.Equal(new StoreSearchState(StoreSearchStatus.Done, "zelda", 1), model.SearchState);
+            Assert.Equal("zelda", model.Results?.Query);
+        }
+
+        [Fact]
+        public async Task ATooShortSearchWithNoResultsLeavesNoLine()
+        {
+            var never = new TaskCompletionSource<List<StoreGame>>();
+            var model = new StoreViewModel(() => new List<(string, List<StoreGame>)>(), () => false, new(), _ => never.Task, _ => { }, _ => { });
+            _ = model.SearchAsync("ze", 0);
+            await model.SearchAsync("z", 0);
+            Assert.Equal(new StoreSearchState(StoreSearchStatus.None), model.SearchState);
+        }
+
         [Fact]
         public async Task AFailedSearchSaysSoAndKeepsTheLastResults()
         {

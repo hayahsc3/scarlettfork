@@ -3,15 +3,10 @@ using Scarlett.Services;
 using Scarlett.Services.Power;
 using System;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Xunit;
 
 namespace Scarlett.Tests
 {
-    [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
-    [JsonSerializable(typeof(GyroSettings))]
-    internal partial class GyroJsonContext : JsonSerializerContext { }
-
     /// <summary>Gyro aiming: the output maths (GyroOutput, GyroSmoother, GyroMotion), the right stick first (StickPrecedence) and when Scarlett listens and moves (GyroAim).</summary>
     public sealed class GyroAimTests
     {
@@ -643,18 +638,34 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void TheSpeedsSettingsStartWithAreStepsThemselves()
+        {
+            // Off the list, 100% would move to a step beside it: a slower or faster aim nobody picked.
+            var s = GyroAim.Normalized(new GyroSettings());
+            Assert.Equal(100, s.Sensitivity);
+            Assert.Equal(100, s.VerticalScale);
+        }
+
+        [Fact]
+        public void VerticalSpeedGoesUpInTens()
+        {
+            for (int percent = 50; percent < 150; percent += 10)
+                Assert.Equal(percent + 10, GyroAim.Step(GyroAim.VerticalSteps, percent, +1));
+        }
+
+        [Fact]
         public void SettingsSurviveTheSettingsFile()
         {
             var s = new GyroSettings { Enabled = true, HoldButton = GamepadInputId.Nothing, Sensitivity = 150, VerticalScale = 80, InvertVertical = true, TurnAxis = GyroTurnAxis.Roll, WithStick = GyroStickMode.Both };
-            string json = JsonSerializer.Serialize(s, GyroJsonContext.Default.GyroSettings);
+            string json = JsonSerializer.Serialize(s, ScarlettJsonContext.Default.GyroSettings);
             Assert.Contains("\"Roll\"", json);
             Assert.Contains("\"Both\"", json);
-            var back = JsonSerializer.Deserialize(json, GyroJsonContext.Default.GyroSettings)!;
+            var back = JsonSerializer.Deserialize(json, ScarlettJsonContext.Default.GyroSettings)!;
             Assert.Equal((true, GamepadInputId.Nothing, 150, 80, false, true, GyroTurnAxis.Roll),
                 (back.Enabled, back.HoldButton, back.Sensitivity, back.VerticalScale, back.InvertHorizontal, back.InvertVertical, back.TurnAxis));
             Assert.Equal(GyroStickMode.Both, back.WithStick);
             // Settings written before gyro aiming existed: off, LT, 100%, the right stick pausing gyro.
-            var empty = JsonSerializer.Deserialize("{}", GyroJsonContext.Default.GyroSettings)!;
+            var empty = JsonSerializer.Deserialize("{}", ScarlettJsonContext.Default.GyroSettings)!;
             Assert.False(empty.Enabled);
             Assert.Equal(GamepadInputId.LT, empty.HoldButton);
             Assert.Equal(100, empty.Sensitivity);
@@ -690,6 +701,22 @@ namespace Scarlett.Tests
         {
             Assert.Equal("Handheld Companion", Holder(false, null, ArmouryCrate(false), HandheldCompanion(true)));
             Assert.Equal("Handheld Companion", Holder(true, null, ArmouryCrate(false), HandheldCompanion(true)));
+        }
+
+        private static string? ChosenGameHolder(bool scarlett, int? gHelperMode, params ControlAppState[] apps) =>
+            GyroAim.ChosenGameHolder(ControlSoftware.Status(scarlett, apps, remembered: null, gHelperMode), gHelperMode);
+
+        [Fact]
+        public void OnlyArmouryCrateGivesWayInAGameWithMouseControls()
+        {
+            Assert.Null(ChosenGameHolder(false, null, ArmouryCrate(true), HandheldCompanion(false)));
+            Assert.Null(ChosenGameHolder(true, null, ArmouryCrate(false)));
+            Assert.Equal("G-Helper", ChosenGameHolder(false, GHelperScripts.ModeAuto, ArmouryCrate(true), GHelper(true)));
+            Assert.Equal("Handheld Companion", ChosenGameHolder(false, null, ArmouryCrate(true), HandheldCompanion(true)));
+            Assert.Equal("Handheld Companion", ChosenGameHolder(false, null, ArmouryCrate(false), HandheldCompanion(true)));
+            Assert.Equal("Handheld Companion", ChosenGameHolder(true, null, ArmouryCrate(false), HandheldCompanion(true)));
+            var legionSpace = new ControlAppState(ControlSoftware.LegionSpace, "Legion Space", true, true, Scripted: true, Maker: true);
+            Assert.Equal("Legion Space", ChosenGameHolder(false, null, legionSpace));
         }
 
         [Fact]

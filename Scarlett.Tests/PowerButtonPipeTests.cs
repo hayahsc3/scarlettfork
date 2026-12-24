@@ -1,9 +1,8 @@
 using Scarlett.Services.Sleep;
 using System;
-using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.IO.Pipes;
 using System.Linq;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -15,13 +14,24 @@ namespace Scarlett.Tests
     /// </summary>
     public sealed class PowerButtonPipeTests
     {
-        private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+        // How long a broken pipe takes to fail. A working one answers in milliseconds, so this has room for a busy machine.
+        private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
 
         private sealed class End : IDisposable
         {
-            public readonly BlockingCollection<string> Lines = new();
+            private readonly Channel<string> _lines = Channel.CreateUnbounded<string>();
             public PowerButtonPipe Pipe = null!;
-            public string? Next() => Lines.TryTake(out var line, Wait) ? line : null;
+            public void Add(string line) => _lines.Writer.TryWrite(line);
+
+            /// <summary>The next line received. Awaited, never blocked on: a blocked thread is one the pipe can't use.</summary>
+            public async Task<string> NextAsync()
+            {
+                try { return await _lines.Reader.ReadAsync().AsTask().WaitAsync(Wait); }
+                catch (TimeoutException)
+                {
+                    return $"(no line in {Wait.TotalSeconds:0} s; the pipe is {(Pipe.IsOpen ? "open" : "closed: " + await Pipe.Closed)})";
+                }
+            }
             public void Dispose() => Pipe.Dispose();
         }
 
@@ -37,8 +47,8 @@ namespace Scarlett.Tests
             await connecting.WaitAsync(Wait); // throws if the server never saw the client
             var server = new End();
             var client = new End();
-            server.Pipe = new PowerButtonPipe(serverStream, server.Lines.Add, sendTimeout);
-            client.Pipe = new PowerButtonPipe(clientStream!, client.Lines.Add, sendTimeout);
+            server.Pipe = new PowerButtonPipe(serverStream, server.Add, sendTimeout);
+            client.Pipe = new PowerButtonPipe(clientStream!, client.Add, sendTimeout);
             return (server, client);
         }
 
@@ -56,8 +66,8 @@ namespace Scarlett.Tests
                 Assert.True(await clientSends.WaitAsync(Wait));
                 for (int i = 0; i < 50; i++)
                 {
-                    Assert.Equal($"ready {i}", client.Next());
-                    Assert.Equal($"hello {i}", server.Next());
+                    Assert.Equal($"ready {i}", await client.NextAsync());
+                    Assert.Equal($"hello {i}", await server.NextAsync());
                 }
             }
         }
@@ -72,17 +82,17 @@ namespace Scarlett.Tests
                 // Let both readers sit in a pending read (on a synchronous handle that held up every write).
                 await Task.Delay(300);
                 Assert.True(server.Pipe.Post("down"));
-                Assert.Equal("down", client.Next());
+                Assert.Equal("down", await client.NextAsync());
                 await Task.Delay(300);
                 Assert.True(client.Pipe.Post("ack"));
-                Assert.Equal("ack", server.Next());
+                Assert.Equal("ack", await server.NextAsync());
                 // And back and forth again, like ping/pong.
                 for (int i = 0; i < 20; i++)
                 {
                     Assert.True(client.Pipe.Post("ping"));
-                    Assert.Equal("ping", server.Next());
+                    Assert.Equal("ping", await server.NextAsync());
                     Assert.True(server.Pipe.Post("pong"));
-                    Assert.Equal("pong", client.Next());
+                    Assert.Equal("pong", await client.NextAsync());
                 }
             }
         }
@@ -90,7 +100,7 @@ namespace Scarlett.Tests
         [Fact]
         public async Task SendingToAPeerThatNeverReadsReturnsWithinItsBound()
         {
-            var sendTimeout = TimeSpan.FromMilliseconds(500);
+            var sendTimeout = TimeSpan.FromSeconds(2);
             string name = NewName();
             var serverStream = PowerButtonPipe.CreateServer(name);
             var connecting = serverStream.WaitForConnectionAsync();
@@ -100,20 +110,15 @@ namespace Scarlett.Tests
             await connecting.WaitAsync(Wait);
             using var server = new PowerButtonPipe(serverStream, _ => { }, sendTimeout);
 
-            // Far more than the pipe's buffers hold: the writes stall. Every Post must still return at once.
+            // Far more than the pipe's buffers hold: the writes stall. A Post that waited for its write would only come
+            // back once the stalled write had given up and closed the channel, so all of them come back before that.
             string line = new('x', 2000);
-            var posting = Stopwatch.StartNew();
-            for (int i = 0; i < 40; i++)
-            {
-                var one = Stopwatch.StartNew();
-                server.Post(line);
-                Assert.True(one.ElapsedMilliseconds < 100, $"Post {i} blocked for {one.ElapsedMilliseconds} ms");
-            }
-            Assert.True(posting.ElapsedMilliseconds < 500, $"posting took {posting.ElapsedMilliseconds} ms");
+            for (int i = 0; i < 40; i++) Assert.True(server.Post(line), $"Post {i} was refused");
+            Assert.False(server.Closed.IsCompleted, "the posts waited for the stalled write");
 
             // The stalled write gives up within its bound and closes the channel.
             // WaitAsync throws if the channel stayed open with a stalled write.
-            string why = await server.Closed.WaitAsync(sendTimeout + TimeSpan.FromSeconds(3));
+            string why = await server.Closed.WaitAsync(sendTimeout + Wait);
             Assert.Contains("longer than", why);
             Assert.False(server.IsOpen);
             Assert.False(server.Post("ack"));
@@ -150,11 +155,10 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void NoServerMeansNoConnection()
+        public async Task NoServerMeansNoConnection()
         {
-            var watch = Stopwatch.StartNew();
-            Assert.Null(PowerButtonPipe.Connect(NewName(), TimeSpan.FromMilliseconds(200)));
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3));
+            // WaitAsync throws if it never comes back.
+            Assert.Null(await Task.Run(() => PowerButtonPipe.Connect(NewName(), TimeSpan.FromMilliseconds(200))).WaitAsync(Wait));
         }
     }
 }

@@ -9,11 +9,14 @@ namespace Scarlett.Services
         private const uint Modifiers = 0x4006; // Ctrl + Shift, no repeats
         private readonly UIntPtr _subclassId = new(0x5343u);
         private SubclassProc? _proc;
-        private bool _menuRegistered, _homeRegistered;
+        private bool _menuRegistered, _homeRegistered, _withHome;
 
-        internal void Enable()
+        /// <param name="home">Ctrl+Shift+H too (a living-room PC's way back to Scarlett); Ctrl+Shift+M alone otherwise.</param>
+        internal void Enable(bool home)
         {
-            if (_proc != null) return;
+            if (_proc != null && _withHome == home) return;
+            Dispose();
+            _withHome = home;
             _proc = Dispatch;
             if (!SetWindowSubclass(window, _proc, _subclassId, UIntPtr.Zero))
             {
@@ -22,8 +25,8 @@ namespace Scarlett.Services
                 return;
             }
             _menuRegistered = RegisterHotKey(window, MenuId, Modifiers, 'M');
-            _homeRegistered = RegisterHotKey(window, HomeId, Modifiers, 'H');
-            if (!_menuRegistered || !_homeRegistered)
+            _homeRegistered = home && RegisterHotKey(window, HomeId, Modifiers, 'H');
+            if (!_menuRegistered || (home && !_homeRegistered))
                 DebugLogger.Log($"[Input] hotkey registration: menu={_menuRegistered}, home={_homeRegistered}");
         }
 
@@ -33,6 +36,7 @@ namespace Scarlett.Services
             if (_menuRegistered) UnregisterHotKey(window, MenuId);
             if (_homeRegistered) UnregisterHotKey(window, HomeId);
             RemoveWindowSubclass(window, _proc, _subclassId);
+            _menuRegistered = _homeRegistered = false;
             _proc = null;
         }
 
@@ -40,6 +44,7 @@ namespace Scarlett.Services
         {
             if (message == 0x0312 /* WM_HOTKEY */)
             {
+                InputHints.Key(); // what opens shows keys
                 if (wParam.ToInt32() == MenuId) { menu(); return IntPtr.Zero; }
                 if (wParam.ToInt32() == HomeId) { home(); return IntPtr.Zero; }
             }

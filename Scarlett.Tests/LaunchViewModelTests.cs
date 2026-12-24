@@ -12,13 +12,13 @@ namespace Scarlett.Tests
         private sealed class Harness
         {
             public LaunchPromptInfo? Prompt;
-            public bool WindowShown, WindowOffered;
+            public bool WindowShown, WindowOffered, MouseControlsOffered;
             public readonly List<string> Pressed = new();
             public readonly LaunchViewModel Model;
 
             public Harness()
             {
-                Model = new LaunchViewModel(() => Prompt, () => WindowShown, () => WindowOffered, id =>
+                Model = new LaunchViewModel(() => Prompt, () => WindowShown, () => WindowOffered, () => MouseControlsOffered, id =>
                 {
                     Pressed.Add(id);
                     return true;
@@ -45,10 +45,24 @@ namespace Scarlett.Tests
             Assert.Equal(new[] { "launch.progress", "launch.prompt", "launch.prompt.button", "launch.stage", "launch.window" },
                 model.FeedIds.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal(
-                new[] { "launch.cancel", "launch.prompt.answer", "launch.prompt.next", "launch.prompt.previous", "launch.window.back",
+                new[] { "launch.cancel", "launch.mouse-controls", "launch.prompt.answer", "launch.prompt.next", "launch.prompt.previous", "launch.window.back",
                     "launch.window.show" },
                 model.ActionIds.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal(new[] { "offered", "shown" }, new[] { LaunchViewModel.WindowOffered, LaunchViewModel.WindowShown });
+        }
+
+        [Fact]
+        public void XTakesTheOfferOfMouseControlsOnlyWhileItIsOnScreen()
+        {
+            var h = new Harness();
+            Assert.Null(h.Model.ActionFor(PadButton.X));
+            Assert.False(h.Model.Run(LaunchViewModel.MouseControls));
+            h.MouseControlsOffered = true;
+            Assert.True(h.Model.Press(PadButton.X));
+            Assert.Equal(new[] { LaunchViewModel.MouseControls }, h.Pressed);
+            // A launcher's window above the loading screen has the controller.
+            h.WindowShown = true;
+            Assert.Null(h.Model.ActionFor(PadButton.X));
         }
 
         [Fact]

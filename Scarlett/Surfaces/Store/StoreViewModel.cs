@@ -192,7 +192,15 @@ namespace Scarlett.Surfaces
                     return;
                 }
                 if (delayMs > 0) await Task.Delay(delayMs, cts.Token);
-                if (q.Length < 2 || Results?.Query == q) return;
+                if (q.Length < 2 || Results?.Query == q)
+                {
+                    // Nothing to search for. The search this call cancelled may have left its "Searching" line up: the
+                    // line goes back to the results showing, if any.
+                    var showing = Results is (string found, List<StoreGame> games)
+                        ? new StoreSearchState(StoreSearchStatus.Done, found, games.Count) : new(StoreSearchStatus.None);
+                    if (SearchState != showing) SetStatus(showing);
+                    return;
+                }
                 SetStatus(new(StoreSearchStatus.Searching, q));
                 var results = await _search(q);
                 if (cts.IsCancellationRequested) return;

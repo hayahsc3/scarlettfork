@@ -136,18 +136,14 @@ namespace Scarlett.Services.Downloads
         }
 
         /// <summary>True when signed in to Epic.</summary>
-        public static async Task<bool> IsSignedInAsync()
+        public static async Task<bool> IsSignedInAsync() => await SignedInAsync() == true;
+
+        /// <summary>Whether Epic is signed in; null when it couldn't be checked (<see cref="LegendarySignIn"/>).</summary>
+        internal static async Task<bool?> SignedInAsync()
         {
             if (!IsInstalled) return false;
             var (code, output) = await RunAsync("status --json");
-            if (code != 0) return false;
-            try
-            {
-                using var doc = JsonDocument.Parse(output);
-                var account = doc.RootElement.GetProperty("account").GetString();
-                return !string.IsNullOrEmpty(account) && !account.Contains("not logged in", StringComparison.OrdinalIgnoreCase);
-            }
-            catch { return false; }
+            return LegendarySignIn.Read(code, output, File.Exists(Path.Combine(ConfigDir, "user.json")));
         }
 
         /// <summary>Try reusing the Epic Games Launcher's sign-in; returns true on success.</summary>
@@ -166,6 +162,31 @@ namespace Scarlett.Services.Downloads
             return code == 0 && await IsSignedInAsync();
         }
 
+        /// <summary>
+        /// Asks Epic which of the games installed through Legendary have a newer version (<see cref="Updates.EpicUpdateCheck"/>):
+        /// a sign-in and one list for all of them, no game's files.
+        /// </summary>
+        internal static async Task<Dictionary<string, Updates.KeptUpdate>?> CheckUpdatesAsync()
+        {
+            var (code, stdout, stderr) = await RunFullAsync("list-installed --check-updates --csv");
+            var found = Updates.EpicUpdateCheck.Read(code, stdout, stderr);
+            DebugLogger.Log(found == null ? $"[Legendary] update check didn't happen (exit {code})" : $"[Legendary] update check: {found.Count} with an update");
+            return found;
+        }
+
+        /// <summary>
+        /// Legendary kept this game's unfinished download, which it deletes once it is through: of an installed game, some
+        /// files are the new version's and some the old one's.
+        /// </summary>
+        internal static bool HalfDone(string appName) => File.Exists(Path.Combine(ConfigDir, "tmp", appName + ".resume"));
+
+        /// <summary>Drops that record, once Legendary has ended the download well.</summary>
+        internal static void ForgetHalfDone(string appName)
+        {
+            try { File.Delete(Path.Combine(ConfigDir, "tmp", appName + ".resume")); }
+            catch (Exception ex) { DebugLogger.Log($"[Legendary] the download record of {appName} couldn't be deleted: {ex.Message}"); }
+        }
+
         private static readonly Regex ProgressLine = new(@"Progress:\s*([\d.]+)%", RegexOptions.Compiled);
         private static readonly Regex DownloadedLine = new(@"Downloaded:\s*([\d.]+)\s*(\w+)", RegexOptions.Compiled);
         private static readonly Regex SpeedLine = new(@"\+ Download\s*-\s*([\d.]+)\s*(\w+)/s", RegexOptions.Compiled);
@@ -174,9 +195,11 @@ namespace Scarlett.Services.Downloads
         /// <summary>Install (or resume installing) a game, reporting progress.</summary>
         public static async Task InstallAsync(string appName, DownloadJob job, Action report, CancellationToken ct)
         {
-            Directory.CreateDirectory(InstallBase);
+            // An update goes to the game's own folder: the one for new games may be on a card that isn't in.
+            if (!LegendaryInstallCheck.IsInstalled(ReadInstalledJson(), appName, Directory.Exists)) Directory.CreateDirectory(InstallBase);
             var (code, stdout, stderr) = await RunFullAsync($"-y install {appName} --base-path \"{InstallBase}\" --skip-sdl", ct, line =>
             {
+                if (ct.IsCancellationRequested) return; // paused: its last lines mustn't show it downloading again
                 Match m;
                 if ((m = ProgressLine.Match(line)).Success)
                 {
@@ -298,7 +321,7 @@ namespace Scarlett.Services.Downloads
     {
         public bool CanPause => true;
         private CancellationTokenSource? _run;
-        private volatile bool _paused;
+        private readonly PauseGate _pause = new();
 
         public async Task RunAsync(DownloadJob job, Action report, CancellationToken ct)
         {
@@ -311,22 +334,20 @@ namespace Scarlett.Services.Downloads
 
             while (true)
             {
+                // Paused, perhaps before legendary was first started: it resumes where it left off when started (again).
+                await _pause.WaitAsync(() => job.State = DownloadState.Paused, ct);
                 _run = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 try
                 {
                     await Legendary.InstallAsync(job.Item.Id, job, report, _run.Token);
                     return;
                 }
-                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-                {
-                    // Paused: legendary resumes where it left off when started again.
-                    while (_paused) await Task.Delay(500, ct);
-                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { } // paused
             }
         }
 
-        public void Pause(DownloadJob job) { _paused = true; _run?.Cancel(); }
-        public void Resume(DownloadJob job) => _paused = false; // the RunAsync loop restarts legendary
+        public void Pause(DownloadJob job) { _pause.Pause(); _run?.Cancel(); }
+        public void Resume(DownloadJob job) => _pause.Resume(); // the RunAsync loop restarts legendary
         public void Cancel(DownloadJob job) => _run?.Cancel();
     }
 }

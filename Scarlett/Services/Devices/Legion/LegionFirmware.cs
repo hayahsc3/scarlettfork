@@ -133,9 +133,10 @@ namespace Scarlett.Services.Devices
 
         /// <summary>
         /// Set the charge limit (80 or 100), on the queue. False when it can't be sent now (logged); true once it is on its
-        /// way. The caller remembers the choice: the firmware's reading isn't trusted.
+        /// way, and <paramref name="answered"/> says later, on the queue, whether the firmware took it. The caller remembers
+        /// the choice: the firmware's reading isn't trusted.
         /// </summary>
-        internal static bool SetCharge(int percent)
+        internal static bool SetCharge(int percent, Action<bool> answered)
         {
             if (LegionCharge.ValueFor(percent) is not uint value)
             {
@@ -148,7 +149,7 @@ namespace Scarlett.Services.Devices
                 return false;
             }
             DebugLogger.Log($"[Legion] charge limit → {percent}% (experimental)");
-            LegionLink.Queue(() => Send($"charge {value}", $"charge limit {percent}%"));
+            LegionLink.Queue(() => answered(Send($"charge {value}", $"charge limit {percent}%")));
             return true;
         }
 

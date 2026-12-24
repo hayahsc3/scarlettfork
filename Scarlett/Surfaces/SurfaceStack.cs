@@ -1,3 +1,4 @@
+using System;
 using Scarlett.Services;
 using System.Collections.Generic;
 
@@ -85,6 +86,14 @@ namespace Scarlett.Surfaces
         /// <summary>Something is open over the tab: a screen or a panel.</summary>
         public bool Covered => Panels != null || _over.Count > 0;
 
+        /// <summary><see cref="Covered"/> changed.</summary>
+        public event Action? CoverChanged;
+
+        private void Uncover(bool before)
+        {
+            if (Covered != before) CoverChanged?.Invoke();
+        }
+
         /// <summary>The screen is on the stack: the tab, something open over it, the panels, the guide or the modal window.</summary>
         public bool Contains(IStackedSurface surface) =>
             ReferenceEquals(Base, surface) || ReferenceEquals(Panels, surface) || ReferenceEquals(Guide, surface)
@@ -119,6 +128,7 @@ namespace Scarlett.Surfaces
             _over.Add(surface);
             _panelsUnder.Add(panelsUnder);
             surface.Activate();
+            if (_over.Count == 1 && Panels == null) CoverChanged?.Invoke();
         }
 
         /// <summary>How many panels <paramref name="surface"/> was opened over that are still open (0: none, or not open over panels).</summary>
@@ -141,6 +151,7 @@ namespace Scarlett.Surfaces
             _panelsUnder.RemoveAt(i);
             surface.Deactivate();
             if (top) TopScreen?.RefreshFocus();
+            Uncover(before: true);
         }
 
         /// <summary>
@@ -151,8 +162,10 @@ namespace Scarlett.Surfaces
         {
             _panelDepth = depth < 1 ? 1 : depth;
             if (ReferenceEquals(Panels, panels)) return;
+            bool covered = Covered;
             Panels = panels;
             panels.Activate();
+            Uncover(covered);
         }
 
         /// <summary>
@@ -176,6 +189,7 @@ namespace Scarlett.Surfaces
             Panels = null;
             PanelClosed(0);
             panels.Deactivate();
+            Uncover(before: true);
         }
 
         /// <summary>The guide starts: it has each press first until it ends.</summary>

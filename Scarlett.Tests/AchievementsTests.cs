@@ -159,6 +159,23 @@ namespace Scarlett.Tests
             Assert.False(EpicAchievementData.ParseDefinitions(json).Ok);
         }
 
+        [Fact]
+        public void AnAnswerWithErrorsIsNotTakenForAGameWithoutAchievementsOrUnlocks()
+        {
+            // GraphQL gives the parts it could next to the errors: an empty list here says nothing of the game or the player.
+            const string errors = "\"errors\":[{\"message\":\"The service timed out\"}]";
+            const string definitions = "\"data\":{\"Achievement\":{\"productAchievementsRecordBySandbox\":{\"achievements\":[]}}}";
+            const string player = "\"data\":{\"PlayerAchievement\":{\"playerAchievementGameRecordsBySandbox\":{\"records\":[]}}}";
+            Assert.False(EpicAchievementData.ParseDefinitions($"{{{errors},{definitions}}}").Ok);
+            Assert.Null(EpicAchievementData.ParsePlayer($"{{{errors},{player}}}"));
+
+            foreach (var none in new[] { "\"errors\":[]", "\"errors\":null" })
+            {
+                Assert.True(EpicAchievementData.ParseDefinitions($"{{{none},{definitions}}}").Ok, none);
+                Assert.Empty(EpicAchievementData.ParsePlayer($"{{{none},{player}}}")!);
+            }
+        }
+
         [Theory]
         [InlineData("""{"data":{"Achievement":null}}""")]
         [InlineData("""[]""")]

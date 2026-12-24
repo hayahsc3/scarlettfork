@@ -30,21 +30,27 @@ namespace Scarlett.Services
 
         private static readonly Dictionary<int, Watch> _watches = new();
         private static readonly object _lock = new();
+        private static readonly FrozenLookPace _pace = new();
         private static readonly TimeSpan CpuLogEvery = TimeSpan.FromSeconds(60);
 
         /// <summary>Right after the freeze: remember each process's threads and CPU time.</summary>
         public static void Started(SuspendedGame entry)
         {
-            lock (_lock) WatchNew(entry, "frozen");
+            _pace.Happened(Environment.TickCount64);
+            lock (_lock)
+            {
+                using var system = new Processes(entry.Pids.Where(pid => !_watches.ContainsKey(pid)));
+                WatchNew(entry, "frozen", system);
+            }
         }
 
         /// <summary>Start watching the processes of a frozen game that aren't watched yet. Under <see cref="_lock"/>.</summary>
-        private static void WatchNew(SuspendedGame entry, string how)
+        private static void WatchNew(SuspendedGame entry, string how, Processes system)
         {
             foreach (var pid in entry.Pids)
             {
                 if (_watches.ContainsKey(pid)) continue;
-                var threads = Threads(pid);
+                var threads = Threads(system, pid);
                 if (threads == null) continue;
                 long cpu = Cpu(pid) ?? 0;
                 var ids = threads.Select(t => t.Id).ToHashSet();
@@ -54,23 +60,28 @@ namespace Scarlett.Services
             }
         }
 
-        /// <summary>Look at every frozen game. With a reason (wake, screen on), always log a summary.</summary>
+        /// <summary>Look at every frozen game, if it is time to. With a reason (wake, screen on), always look and log a summary.</summary>
         public static void CheckAll(IEnumerable<SuspendedGame> games, string? reason = null)
         {
             var list = games.ToList();
             if (list.Count == 0) return;
+            if (reason != null) _pace.Happened(Environment.TickCount64);
+            if (!_pace.Due(Environment.TickCount64)) return;
             Task.Run(() =>
             {
                 lock (_lock)
+                {
+                    using var system = new Processes(list.SelectMany(g => g.Pids));
                     foreach (var game in list)
                     {
                         // Frozen before this Scarlett started (an update, a restart): watched from now on.
-                        try { WatchNew(game, "found frozen"); }
+                        try { WatchNew(game, "found frozen", system); }
                         catch (Exception ex) { DebugLogger.Log($"[FrozenTrace] watching {game.Name} failed: {ex.Message}"); }
                         foreach (var pid in game.Pids)
-                            try { Check(pid, reason); }
+                            try { Check(pid, reason, system); }
                             catch (Exception ex) { DebugLogger.Log($"[FrozenTrace] check of pid {pid} failed: {ex.Message}"); }
                     }
+                }
             });
         }
 
@@ -79,10 +90,11 @@ namespace Scarlett.Services
         {
             lock (_lock)
             {
+                using var system = new Processes(entry.Pids.Where(_watches.ContainsKey));
                 foreach (var pid in entry.Pids)
                 {
                     if (!_watches.TryGetValue(pid, out var w)) continue;
-                    Check(pid, null);
+                    Check(pid, null, system);
                     DebugLogger.Log($"[FrozenTrace] {w.Name} pid {pid} {how}: CPU while frozen {Ms(w.Cpu - w.CpuAtFreeze)}, {w.Known.Count - w.AtFreeze.Count} threads started while frozen");
                     _watches.Remove(pid);
                 }
@@ -103,10 +115,10 @@ namespace Scarlett.Services
             }
         }
 
-        private static void Check(int pid, string? reason)
+        private static void Check(int pid, string? reason, Processes system)
         {
             if (!_watches.TryGetValue(pid, out var w)) return;
-            var threads = Threads(pid);
+            var threads = Threads(system, pid);
             long? cpuNow = Cpu(pid);
             if (threads == null || cpuNow == null) return; // ended: Ended() reports it
 
@@ -124,6 +136,7 @@ namespace Scarlett.Services
             }
 
             bool runningChanged = !runningIds.SetEquals(w.Running);
+            if (fresh.Count > 0 || runningChanged || cpuDelta > 0) _pace.Happened(Environment.TickCount64);
             w.Running = runningIds;
             bool cpuDue = w.CpuUnlogged > 0 && DateTime.UtcNow - w.LastCpuLog >= CpuLogEvery;
             if (reason == null && fresh.Count == 0 && !runningChanged && !cpuDue) return;
@@ -143,12 +156,40 @@ namespace Scarlett.Services
 
         private readonly record struct ThreadInfo(int Id, bool Suspended, string State, IntPtr StartAddress, string Started, string Cpu);
 
+        /// <summary>
+        /// The processes asked for, all from one look at the system. Asking for a process by its id costs a look at every
+        /// process and thread there is, each time (12 ms on a Legion Go 2): with a few games frozen, one per process every
+        /// three seconds was a steady 3–4 % of a core.
+        /// </summary>
+        private sealed class Processes : IDisposable
+        {
+            private readonly Dictionary<int, Process> _byId = new();
+
+            public Processes(IEnumerable<int> pids)
+            {
+                var wanted = pids.ToHashSet();
+                if (wanted.Count == 0) return;
+                Process[] all;
+                try { all = Process.GetProcesses(); }
+                catch (Exception ex) { DebugLogger.Log($"[FrozenTrace] could not list the processes: {ex.Message}"); return; }
+                foreach (var p in all)
+                    if (!wanted.Contains(p.Id) || !_byId.TryAdd(p.Id, p)) p.Dispose();
+            }
+
+            public Process? this[int pid] => _byId.GetValueOrDefault(pid);
+
+            public void Dispose()
+            {
+                foreach (var p in _byId.Values) p.Dispose();
+            }
+        }
+
         /// <summary>The process's threads, or null if it is gone. Needs no handle to the process.</summary>
-        private static List<ThreadInfo>? Threads(int pid)
+        private static List<ThreadInfo>? Threads(Processes system, int pid)
         {
             try
             {
-                using var p = Process.GetProcessById(pid);
+                if (system[pid] is not { } p) return null;
                 var list = new List<ThreadInfo>();
                 foreach (ProcessThread t in p.Threads)
                 {

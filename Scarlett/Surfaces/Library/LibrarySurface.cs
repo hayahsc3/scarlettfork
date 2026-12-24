@@ -22,14 +22,14 @@ using System.Threading.Tasks;
 namespace Scarlett.Surfaces
 {
     /// <summary>
-    /// The Library tab: a rail of collections (games, emulated games, apps, hidden) with Achievements and Downloads among
-    /// them, beside a grid of tiles with a search bar and Sort and filter above it, or Downloads' list of downloads. The view for
+    /// The Library tab: a rail of collections (games, emulated games, apps, hidden) with Achievements, Updates and
+    /// Downloads among them, beside a grid of tiles with a search bar and Sort and filter above it, or the list of updates or downloads. The view for
     /// <see cref="LibraryViewModel"/>; the titles come from <see cref="LibraryFeed"/>. The game page, panels and the
     /// achievements a tile opens are the shell's, reached through <see cref="IShellHost"/>.
     /// </summary>
-    internal sealed class LibrarySurface : ISurface, ISearchable, IArtSurface, IRailSurface, IOptionsSurface, IWarmSurface, IFocusSurface, ILayoutSurface
+    internal sealed partial class LibrarySurface : ISurface, ISearchable, IArtSurface, IRailSurface, IOptionsSurface, IWarmSurface, IFocusSurface, ILayoutSurface
     {
-        /// <summary>Its grid, the search bar above it (hidden in Downloads) and the rail of sections on its left, as its layout names them.</summary>
+        /// <summary>Its grid, the search bar above it (hidden in Updates and Downloads) and the rail of sections on its left, as its layout names them.</summary>
         public FocusGraph Focus { get; }
 
         /// <summary>The regions a theme's Library layout draws itself (a list or carousel of its tiles); null under Scarlett Default.</summary>
@@ -105,6 +105,13 @@ namespace Scarlett.Surfaces
             _sortText = sortText;
             _grid = grid;
             _grid.LogName = "library";
+            _grid.SelectedByTap += () => _host.UpdateFooter();
+            _grid.SelectedByMouse += () =>
+            {
+                if (!_host.CursorInContent || _host.RailHasCursor(this)) _host.SelectContentWithPointer();
+                if (_host.RailHasCursor(this)) _host.MoveCursor();
+                _host.UpdateFooter();
+            };
             _downloadsScroll = downloadsScroll;
             _downloadsList = downloadsList;
             // Before the collections, whose lists follow it: raised on whichever thread changed the numbers.
@@ -117,8 +124,10 @@ namespace Scarlett.Surfaces
                 () => LibraryService.Apps.Where(a => !LibraryService.IsHidden(a)), () => LibraryService.Hidden, PlayStats.SecondsPlayed,
                 L10n.Get, () => (feed.Entries, LibraryService.Apps, LibraryService.Hidden, System.Threading.Interlocked.Read(ref _playVersion)));
             _model = new LibraryViewModel(registry, ShellContributions.LibraryCollections, () => feed.Entries, () => LibraryService.Hidden,
-                () => SettingsStore.Data.HidePlayStats ? null : AchievementGamesInLibrary(), () => DownloadManager.Jobs.Count,
-                host.OpenEntry, host.OpenGame, host.OpenAchievements, host.OpenRecentUnlocks, host.OpenAddProgram, host.OpenAddEmulated);
+                () => SettingsStore.Data.HidePlayStats ? null : AchievementGamesInLibrary(), () => Services.Updates.GameUpdates.Listed().Count, () => DownloadManager.Jobs.Count,
+                OpenTitle, OpenGame, host.OpenAchievements, host.OpenRecentUnlocks, host.OpenAddProgram, host.OpenAddEmulated,
+                LibraryViewModel.SortNamed(SettingsStore.Data.LibrarySort),
+                sort => { SettingsStore.Data.LibrarySort = sort.ToString(); SettingsStore.Save(); });
             var drawn = arrange(_model);
             var layout = drawn?.Plan ?? LibraryLayout.LastResort();
             _drawn = DrawnRegions.Of(drawn);
@@ -131,7 +140,6 @@ namespace Scarlett.Surfaces
             host.Lifetime.On(() => plugins.CollectionsChanged += Build, () => plugins.CollectionsChanged -= Build, "PluginHost.CollectionsChanged");
             // Time played and achievements, turned on or off in Settings: the tiles and the Achievements section follow.
             host.Lifetime.Add(HostEvents.Bus.Subscribe<SettingChanged>(e => { if (e.Setting == nameof(ScarlettSettingsData.HidePlayStats)) Build(); }), "setting.changed");
-            host.Lifetime.Defer(search.Release, "the search bar");
 
             railIndicator.TranslationTransition = new Vector3Transition { Duration = Motion.Normal };
             grid.Activated += item =>
@@ -153,10 +161,10 @@ namespace Scarlett.Surfaces
         public string Id => "library";
         public FrameworkElement View => _view;
 
-        public string? FocusId => InDownloads ? FocusedJob?.Item.Id : LibraryViewModel.TileKey(_grid.Current?.Tag);
+        public string? FocusId => InDownloads ? FocusedJob?.Item.Id : InUpdates ? FocusedUpdate?.Key : LibraryViewModel.TileKey(_grid.Current?.Tag);
 
         /// <summary>What's under the cursor, for ≡ Options: a game, an owned store copy, or a download's game.</summary>
-        public object? OptionsItem => InDownloads ? FocusedJob?.Item : _grid.Current?.Tag is LibraryEntry le ? (object?)le.Primary ?? le.Owned.FirstOrDefault()
+        public object? OptionsItem => InDownloads ? (object?)FocusedJob?.Updates ?? FocusedJob?.Item : InUpdates ? FocusedUpdate : _grid.Current?.Tag is LibraryEntry le ? (object?)le.Primary ?? le.Owned.FirstOrDefault()
             : _grid.Current?.Tag is AchievementTile tile ? tile.Game : _grid.Current?.Tag;
 
         private bool InDownloads => _host.IsShowing(this) && _model.Section == LibraryViewModel.Downloads;
@@ -334,7 +342,8 @@ namespace Scarlett.Surfaces
                     BuildGrid(_warmListing!, _warmFocusKey);
                     WarmBuilt();
                     // A download's count that changed after the rail was drawn (written in place only once the page is built).
-                    UpdateDownloadsCount();
+                    UpdateRailCount(LibraryViewModel.Updates);
+                    UpdateRailCount(LibraryViewModel.Downloads);
                     return false;
                 default:
                     _warmNext = WarmPiece.Start;
@@ -350,6 +359,9 @@ namespace Scarlett.Surfaces
             _warmListing = null;
         }
 
+        /// <summary>Home and End: the first and the last tile.</summary>
+        internal bool JumpToEnd(bool last) => !InDownloads && _host.CursorInContent && _grid.JumpToEnd(last);
+
         public bool HandleInput(PadButton b)
         {
             if (_drawn != null && _drawn.Input(_host, this, b)) return true;
@@ -357,29 +369,75 @@ namespace Scarlett.Surfaces
             {
                 case PadButton.LT: StepSection(LibraryViewModel.PreviousSection); break;
                 case PadButton.RT: StepSection(LibraryViewModel.NextSection); break;
-                case PadButton.X when !InDownloads && _model.HasSort: OpenSortAndFilter(); break;
-                case PadButton.Y when !InDownloads: _host.BeginSearch(); break;
-                case PadButton.B when !InDownloads && _search.Query.Length > 0: _search.Clear(); break;
+                case PadButton.X when !InList && _model.HasSort: OpenSortAndFilter(); break;
+                case PadButton.Y when !InList: _host.BeginSearch(); break;
+                case PadButton.B when !InList && _search.Query.Length > 0: _search.Clear(); break;
                 case PadButton.B: _host.GoHome(); break;
                 default:
                     // Up from the top reaches the search bar (the header in Downloads, where it hides); Left reaches the rail.
                     if (InDownloads) { if (!DownloadInput(b)) _host.Leave(b); }
-                    else if (!_grid.Handle(b)) _host.Leave(b);
+                    else if (InUpdates) { if (!UpdateInput(b)) _host.Leave(b); }
+                    else
+                    {
+                        string press = PressLabel;
+                        if (!_grid.Handle(b)) _host.Leave(b);
+                        else if (press != PressLabel) _host.UpdateFooter();
+                    }
                     break;
             }
             return true;
         }
 
+        /// <summary>
+        /// The string for what A does on the tile the cursor is on: Play where it starts the game, Open where it opens its
+        /// page (and for an app, which opens either way), Select on a tile that adds a game and in the achievements.
+        /// </summary>
+        private string PressLabel => InAchievements ? "Select" : _grid.Current?.Tag switch
+        {
+            string => "Select",
+            LibraryEntry entry when GamePress.Starting(entry, HomeFeed.RunState, SettingsStore.Data, Services.Updates.GameUpdates.NeedsUpdate) != null => "Play",
+            Game game when !game.IsApp && StartsHere(game) => "Play",
+            _ => "Open",
+        };
+
+        /// <summary>A title: its page, or its copy played last is started when Settings say so (GamePress).</summary>
+        private void OpenTitle(LibraryEntry entry)
+        {
+            HomeFeed.ConfirmOpen(); // ended since: it counts as closed
+            if (GamePress.Starting(entry, HomeFeed.RunState, SettingsStore.Data, Services.Updates.GameUpdates.NeedsUpdate) is { } game) _host.StartGame(game);
+            else _host.OpenEntry(entry);
+        }
+
+        /// <summary>An app or a hidden game: as a title.</summary>
+        private void OpenGame(Game game)
+        {
+            HomeFeed.ConfirmOpen();
+            if (StartsHere(game)) _host.StartGame(game);
+            else _host.OpenGame(game);
+        }
+
+        /// <summary>
+        /// A starts this app or hidden game. Not a hidden copy of a title whose other copy is in the Library: the title's
+        /// page has only that other copy, so A opens it rather than promise to start this one.
+        /// </summary>
+        private bool StartsHere(Game game) =>
+            GamePress.Starts(HomeFeed.RunState(game), SettingsStore.Data, Services.Updates.GameUpdates.NeedsUpdate(game))
+            && (game.IsApp || _feed.EntryFor(game).Games.Any(copy => copy.Key == game.Key));
+
         public void AddHints(List<(string Glyph, string Label)> hints)
         {
+            if (InUpdates) { AddUpdateHints(hints); return; }
             if (InDownloads)
             {
-                hints.Add(("A", L10n.Get("PauseResume"))); hints.Add(("X", L10n.Get("Cancel")));
-                hints.Add(("Y", FocusedJob is { } focusedJob && NeedsSpace(focusedJob) ? L10n.Get("FreeUpSpace") : L10n.Get("MoveUp")));
+                if (_dlCol != FirstColumn) hints.Add(("A", _dlCol == MainColumn && FocusedJob is { NeedsSteamSignIn: true } waiting ? waiting.SteamSignInLabel : L10n.Get("PauseResume")));
+                else if (FocusedCanGoFirst) hints.Add(("A", L10n.Get("DownloadFirst")));
+                hints.Add(("X", L10n.Get("Cancel")));
+                if (FocusedJob is { } focusedJob && NeedsSpace(focusedJob)) hints.Add(("Y", L10n.Get("FreeUpSpace")));
+                else if (FocusedCanGoFirst) hints.Add(("Y", L10n.Get("DownloadFirst")));
                 hints.Add(("B", L10n.Get("Home")));
                 return;
             }
-            hints.Add(("A", L10n.Get(InAchievements ? "Select" : "Play")));
+            hints.Add(("A", L10n.Get(PressLabel)));
             if (_model.HasSort) hints.Add(("X", L10n.Get("SortAndFilter")));
             hints.Add(("Y", L10n.Get("Search"))); hints.Add(("B", L10n.Get(_search.Query.Length > 0 ? "ClearSearch" : "Home")));
         }
@@ -393,6 +451,7 @@ namespace Scarlett.Surfaces
             _search.Selected = _host.SearchHasCursor(this);
             _grid.SetRingVisible(_host.CursorInContent);
             if (InDownloads) UpdateDownloadRows();
+            else if (InUpdates) RefreshUpdateRows();
             _drawn?.ShowCursor(_host, this);
         }
 
@@ -404,7 +463,7 @@ namespace Scarlett.Surfaces
 
         public void Present(bool browsing, bool launcher)
         {
-            _grid.SetActive(browsing && !InDownloads, keepArtwork: launcher);
+            _grid.SetActive(browsing && !InList, keepArtwork: launcher);
             if (browsing && _dirty) Build();
             // Plugins' collections show the games they last gave; each plugin is asked for a fresh list in the background.
             if (browsing && !_browsing) _plugins.ShowLists(Plugins.PluginListKind.Collection);
@@ -456,10 +515,10 @@ namespace Scarlett.Surfaces
             Build();
         }
 
-        /// <summary>Back to the games when Downloads is in view (the Library button goes to the games).</summary>
+        /// <summary>Back to the games when Updates or Downloads is in view (the Library button goes to the games).</summary>
         public void LeaveDownloads()
         {
-            if (!InDownloads) return;
+            if (!InList) return;
             _model.Run(LibraryViewModel.SelectSection, 0);
             _dirty = true;
             _changes++;
@@ -476,22 +535,23 @@ namespace Scarlett.Surfaces
             if (_model.Section == LibraryViewModel.Downloads)
             {
                 if (!_host.LauncherIsActive || !_host.IsShowing(this)) _dirty = true; // Downloads' list is drawn again when it shows
-                else if (_dlRows.Count == DownloadManager.Jobs.Count && _dlRows.All(r => DownloadManager.Jobs.Contains(r.Job))) UpdateDownloadRows();
+                else if (_dlRows.Select(r => r.Job).SequenceEqual(ListedDownloads())) UpdateDownloadRows(follow: false);
                 else Build();
                 return;
             }
-            UpdateDownloadsCount();
+            if (InUpdates && !_dirty && _host.LauncherIsActive) RefreshUpdateRows();
+            UpdateRailCount(LibraryViewModel.Downloads);
         }
 
-        /// <summary>The rail's Downloads count, written in place (when the rail isn't waiting to be drawn anew anyway).</summary>
-        private void UpdateDownloadsCount()
+        /// <summary>The rail's count of a list, written in place (when the rail isn't waiting to be drawn anew anyway).</summary>
+        private void UpdateRailCount(string section)
         {
             if (_dirty || _railRows.Count != _model.Sections.Count) return;
             int row = -1;
             for (int i = 0; i < _model.Sections.Count; i++)
-                if (_model.Sections[i] == LibraryViewModel.Downloads) { row = i; break; }
+                if (_model.Sections[i] == section) { row = i; break; }
             if (row < 0) return;
-            int count = _model.Count(LibraryViewModel.Downloads);
+            int count = _model.Count(section);
             string? text = count == 0 ? null : count.ToString();
             SetRailCount(row, text);
             // Kept in step with what's drawn, so the next rail build compares with it.
@@ -524,6 +584,7 @@ namespace Scarlett.Surfaces
             switch (id)
             {
                 case LibraryViewModel.Achievements: return L10n.Get("Achievements");
+                case LibraryViewModel.Updates: return L10n.Get("Updates");
                 case LibraryViewModel.Downloads: return L10n.Get("Downloads");
             }
             try { return _model.Collection(id)?.Label() ?? id; }
@@ -549,9 +610,9 @@ namespace Scarlett.Surfaces
             foreach (var id in _model.Sections)
             {
                 if (id == LibraryViewModel.Apps) lines.Add(new(L10n.Get("Apps"), null, true));
-                if (id == LibraryViewModel.Downloads) lines.Add(new(L10n.Get("Manage"), null, true));
+                if (id == LibraryViewModel.Updates) lines.Add(new(L10n.Get("Manage"), null, true));
                 int count = _model.Count(id);
-                lines.Add(new(Label(id), id == LibraryViewModel.Downloads && count == 0 ? null : count.ToString(), false));
+                lines.Add(new(Label(id), id is LibraryViewModel.Updates or LibraryViewModel.Downloads && count == 0 ? null : count.ToString(), false));
             }
             if (SameRail(lines))
             {
@@ -679,8 +740,8 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>
-        /// The rail, and the grid or Downloads in its place, for the picked entry. Returns whether the grid follows (it
-        /// doesn't in Downloads, whose list is drawn here).
+        /// The rail, and the grid or Updates' or Downloads' list in its place, for the picked entry. Returns whether the grid
+        /// follows (it doesn't with a list, which is drawn here).
         /// </summary>
         private bool BuildHead()
         {
@@ -688,15 +749,16 @@ namespace Scarlett.Surfaces
             var section = _model.Section ?? LibraryViewModel.Installed;
             BuildRail();
 
-            bool downloads = section == LibraryViewModel.Downloads;
-            _grid.SetActive(!downloads);
-            _grid.Visibility = downloads ? Visibility.Collapsed : Visibility.Visible;
-            _downloadsScroll.Visibility = downloads ? Visibility.Visible : Visibility.Collapsed;
-            _sortHint.Visibility = downloads ? Visibility.Collapsed : Visibility.Visible;
-            _search.Visibility = downloads ? Visibility.Collapsed : Visibility.Visible;
+            bool list = section is LibraryViewModel.Updates or LibraryViewModel.Downloads;
+            _grid.SetActive(!list);
+            _grid.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
+            _downloadsScroll.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
+            _sortHint.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
+            _search.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
             _host.UpdateFooter();
-            if (!downloads) return true;
-            BuildDownloads();
+            if (!list) return true;
+            if (section == LibraryViewModel.Updates) BuildUpdates();
+            else BuildDownloads();
             return false;
         }
 
@@ -750,6 +812,8 @@ namespace Scarlett.Surfaces
             // X Sort and filter shows where X opens it.
             _sortHint.Visibility = _model.HasSort ? Visibility.Visible : Visibility.Collapsed;
             SetText(_sortText, SortName(_model.Sort) + (_model.StoreFilter is GameSource sfx && section != LibraryViewModel.Emulated ? "  ·  " + StoreName(sfx) : ""));
+            // The head's own call came before these tiles, and what A does depends on the one under the cursor.
+            if (_host.IsShowing(this)) _host.UpdateFooter();
         }
 
         private static void SetText(TextBlock block, string text)
@@ -913,7 +977,7 @@ namespace Scarlett.Surfaces
             {
                 Title = g.Name, Tag = g, Badge = L10n.Get("Hidden"), Opacity = 0.7, Cartridge = LibraryFeed.CartridgeFor(g), Artwork = () => LibraryFeed.TileArtAsync(g),
             },
-            Game g => new CoverItem { Title = g.Name, Tag = g, Artwork = () => LibraryFeed.CoverArtAsync(g) },
+            Game g => new CoverItem { HasUpdate = HasUpdate(g), Title = g.Name, Tag = g, Artwork = () => LibraryFeed.CoverArtAsync(g) },
             AchievementTile a => new CoverItem
             {
                 Title = a.Game.Name, Tag = a,
@@ -926,7 +990,7 @@ namespace Scarlett.Surfaces
             },
             LibraryEntry e => new CoverItem
             {
-                Title = e.Name, Tag = e, Opacity = e.Installed ? 1 : 0.45, Badge = e.Installed ? "" : L10n.Get("NotInstalled"),
+                HasUpdate = HasUpdate(e), Title = e.Name, Tag = e, Opacity = e.Installed ? 1 : 0.45, Badge = e.Installed ? "" : L10n.Get("NotInstalled"),
                 StoreIcons = e.Sources.Where(LibraryFeed.StoreIconUrls.ContainsKey).Select(MakeStoreIcon).ToList(),
                 Artwork = e.Primary is Game game ? () => LibraryFeed.CoverArtAsync(game) : e.Owned.FirstOrDefault() is StoreItem owned
                     ? () => ArtworkService.StoreArtAsync(owned.CoverUrl, e.MatchName, ArtKind.Cover, $"store_{owned.Source}_{owned.Id}_cover") : null,
@@ -1040,8 +1104,10 @@ namespace Scarlett.Surfaces
         // ── Downloads ───────────────────────────────────────────────────
 
         private int _dlRow;   // -1 = "Pause all / Cancel all" bar, 0.. = downloads
-        private int _dlCol;   // 0 = pause/resume, 1 = cancel
-        private readonly List<(DownloadJob Job, Border Frame, TextBlock Status, ProgressBar Bar, Border Pause, TextBlock PauseText, FontIcon PauseIcon, Border Cancel, Border FreeSpace)> _dlRows = new();
+        private int _dlCol;   // MainColumn, FirstColumn or CancelColumn; the bar on top has the first and the last
+        /// <summary>Pause, Resume or Download now; Download first, on a waiting download that isn't next; Cancel.</summary>
+        private const int MainColumn = 0, FirstColumn = 1, CancelColumn = 2;
+        private readonly List<(DownloadJob Job, Border Frame, TextBlock Status, ProgressBar Bar, Border Pause, TextBlock PauseText, FontIcon PauseIcon, Border First, TextBlock FirstText, FontIcon FirstIcon, Border Cancel, Border FreeSpace)> _dlRows = new();
         private Border? _pauseAll, _cancelAll;
         private TextBlock? _pauseAllText;
 
@@ -1063,31 +1129,32 @@ namespace Scarlett.Surfaces
             return b;
         }
 
+        /// <summary>The downloads in the order the page lists them.</summary>
+        private static List<DownloadJob> ListedDownloads() => DownloadQueue.Listed(DownloadManager.Jobs, job => job.State);
+
         /// <summary>"Pause all / Cancel all" on top, the active download as a large card, then the queue.</summary>
         private void BuildDownloads()
         {
-            var jobs = DownloadManager.Jobs
-                .OrderBy(j => j.State is DownloadState.Downloading or DownloadState.Installing or DownloadState.Starting ? 0 : 1)
-                .ToList();
+            var jobs = ListedDownloads();
+            // The cursor stays on its download when the order changes (Download first), or the next press would act on another.
+            if (FocusedJob is DownloadJob focused && jobs.IndexOf(focused) is >= 0 and int at) _dlRow = at;
             _dlRow = Math.Clamp(_dlRow, -1, jobs.Count - 1);
             _downloadsList.Children.Clear();
             _dlRows.Clear();
             int active = jobs.Count(j => j.Active);
             _count.Text = jobs.Count == 0 ? "" : L10n.Format(active == 1 ? "OneDownload" : "DownloadCount", active);
 
-            _pauseAll = ActionButton("", L10n.Get("PauseAll"), out _pauseAllText, out _, () => { _dlRow = -1; _dlCol = 0; DownloadInput(PadButton.A); });
-            _cancelAll = ActionButton("", L10n.Get("CancelAll"), out _, out _, () => { _dlRow = -1; _dlCol = 1; DownloadInput(PadButton.A); });
+            _pauseAll = ActionButton("", L10n.Get("PauseAll"), out _pauseAllText, out _, () => { _dlRow = -1; _dlCol = MainColumn; DownloadInput(PadButton.A); });
+            _cancelAll = ActionButton("", L10n.Get("CancelAll"), out _, out _, () => { _dlRow = -1; _dlCol = CancelColumn; DownloadInput(PadButton.A); });
             var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 0, 0, 6), Children = { _pauseAll, _cancelAll } };
             _downloadsList.Children.Add(bar);
 
             if (jobs.Count == 0)
             {
                 bar.Opacity = 0.4;
-                _downloadsList.Children.Add(new TextBlock
-                {
-                    Text = L10n.Get("NothingDownloadingPickGameGamePass"),
-                    FontSize = TypeRamp.Subtitle, Opacity = 0.75, TextWrapping = TextWrapping.WrapWholeWords, Margin = new Thickness(0, 30, 0, 0),
-                });
+                var none = new TextBlock { FontSize = TypeRamp.Subtitle, Opacity = 0.75, TextWrapping = TextWrapping.WrapWholeWords, Margin = new Thickness(0, 30, 0, 0) };
+                ButtonGlyph.Say(none, L10n.Marked("NothingDownloadingPickGameGamePass"));
+                _downloadsList.Children.Add(none);
                 UpdateDownloadRows();
                 return;
             }
@@ -1105,24 +1172,26 @@ namespace Scarlett.Surfaces
                     Background = new SolidColorBrush(Palette.ArtPlaceholder), Children = { art },
                 };
                 var url = job.Item.HeroUrl ?? job.Item.CoverUrl;
-                if (url != null)
+                if (job.Updates is { } installed) ShowWideArt(installed, art, big ? 640 : 256);
+                else if (url != null)
                     _ = ArtworkService.GetUrlAsync(url, $"store_{job.Source}_{job.Item.Id}_{(job.Item.HeroUrl != null ? "hero" : "cover")}")
                         .ContinueWith(t => _view.DispatcherQueue.TryEnqueue(() => { if (t.Result != null) art.Source = new BitmapImage { UriSource = new Uri(t.Result), DecodePixelWidth = big ? 640 : 256 }; }), TaskScheduler.Default);
 
                 var status = new TextBlock { FontSize = big ? TypeRamp.BodyLarge : TypeRamp.BodySmall, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis };
                 var progress = new ProgressBar { Height = big ? 6 : 4, Minimum = 0, Maximum = 1, Foreground = new SolidColorBrush(Palette.OverlayLight), Background = new SolidColorBrush(Palette.LightAt(Theming.Opacity.Strong)) };
                 var info = new StackPanel { Spacing = big ? 10 : 6, VerticalAlignment = VerticalAlignment.Center };
-                info.Children.Add(new TextBlock { Text = job.Item.Source == GameSource.Xbox ? "Xbox" : job.Item.Source.ToString(), FontSize = TypeRamp.Label, Opacity = 0.6 });
+                info.Children.Add(new TextBlock { Text = (job.Item.Source == GameSource.Xbox ? "Xbox" : job.Item.Source.ToString()) + (job.Updates != null ? " · " + L10n.Get("UpdateGame") : ""), FontSize = TypeRamp.Label, Opacity = 0.6 });
                 info.Children.Add(new TextBlock { Text = job.Title, FontSize = big ? TypeRamp.TitleLarge : TypeRamp.Subtitle, FontWeight = TypeRamp.Bold, TextTrimming = TextTrimming.CharacterEllipsis });
                 info.Children.Add(status);
                 info.Children.Add(progress);
 
                 int row = i;
-                var pause = ActionButton("", L10n.Get("Pause"), out var pauseText, out var pauseIcon, () => { _dlRow = row; _dlCol = 0; DownloadInput(PadButton.A); });
-                var cancel = ActionButton("", L10n.Get("Cancel"), out _, out _, () => { _dlRow = row; _dlCol = 1; DownloadInput(PadButton.A); });
+                var pause = ActionButton("", L10n.Get("Pause"), out var pauseText, out var pauseIcon, () => { _dlRow = row; _dlCol = MainColumn; DownloadInput(PadButton.A); });
+                var cancel = ActionButton("", L10n.Get("Cancel"), out _, out _, () => { _dlRow = row; _dlCol = CancelColumn; DownloadInput(PadButton.A); });
+                var first = ActionButton("\uE74A", L10n.Get("DownloadFirst"), out var firstText, out var firstIcon, () => { _dlRow = row; _dlCol = FirstColumn; DownloadInput(PadButton.A); });
                 // Touch only: on the controller it is Y, so it stays out of the ←/→ columns.
                 var freeSpace = ActionButton("", L10n.Get("FreeUpSpace"), out _, out _, _host.OpenStorageToFreeSpace);
-                var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pause, cancel, freeSpace } };
+                var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { pause, first, cancel, freeSpace } };
 
                 var grid = new Grid { ColumnSpacing = 20, Padding = new Thickness(10) };
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1140,23 +1209,26 @@ namespace Scarlett.Surfaces
                     Background = new SolidColorBrush(big ? Palette.LightAt(Theming.Opacity.Hairline) : Palette.LightAt(0x0D)),
                 };
                 _downloadsList.Children.Add(frame);
-                _dlRows.Add((job, frame, status, progress, pause, pauseText, pauseIcon, cancel, freeSpace));
+                _dlRows.Add((job, frame, status, progress, pause, pauseText, pauseIcon, first, firstText, firstIcon, cancel, freeSpace));
             }
             UpdateDownloadRows();
         }
 
         /// <summary>Refresh progress, button labels and focus rings in place (called on every download update).</summary>
-        private void UpdateDownloadRows()
+        /// <param name="follow">Scroll to the cursor's row. Not for a progress update: it pulled a list the wheel had moved back.</param>
+        private void UpdateDownloadRows(bool follow = true)
         {
             bool content = _host.HasFocus(this) && InDownloads;
-            bool anyRunning = _dlRows.Any(r => r.Job.State is DownloadState.Downloading or DownloadState.Starting or DownloadState.Queued);
-            if (_pauseAllText != null) _pauseAllText.Text = anyRunning || _dlRows.Count == 0 ? L10n.Get("PauseAll") : L10n.Get("ResumeAll");
-            if (_pauseAll != null) _pauseAll.BorderBrush = content && _dlRow == -1 && _dlCol == 0 ? Palette.FocusRingBrush : NoRing;
-            if (_cancelAll != null) _cancelAll.BorderBrush = content && _dlRow == -1 && _dlCol == 1 ? Palette.FocusRingBrush : NoRing;
+            // Its button has gone (the download runs now). On the mark that took the button's place the cursor stays: a second
+            // press there does nothing, where on Download now it would pause the running download.
+            if (_dlCol == FirstColumn && !(FocusedJob is { } at && (DownloadManager.CanGoFirst(at) || DownloadManager.IsNext(at)))) _dlCol = MainColumn;
+            if (_pauseAllText != null) _pauseAllText.Text = L10n.Get(DownloadManager.ResumesAll ? "ResumeAll" : "PauseAll");
+            if (_pauseAll != null) _pauseAll.BorderBrush = content && _dlRow == -1 && _dlCol == MainColumn ? Palette.FocusRingBrush : NoRing;
+            if (_cancelAll != null) _cancelAll.BorderBrush = content && _dlRow == -1 && _dlCol == CancelColumn ? Palette.FocusRingBrush : NoRing;
 
             for (int i = 0; i < _dlRows.Count; i++)
             {
-                var (job, frame, status, bar, pause, pauseText, pauseIcon, cancel, freeSpace) = _dlRows[i];
+                var (job, frame, status, bar, pause, pauseText, pauseIcon, first, firstText, firstIcon, cancel, freeSpace) = _dlRows[i];
                 var text = job.Status;
                 if (job.State == DownloadState.Downloading && job.Remaining is TimeSpan left) text += " · " + DownloadJob.Eta(left);
                 status.Text = text;
@@ -1164,23 +1236,58 @@ namespace Scarlett.Surfaces
                 bar.IsIndeterminate = job.State is DownloadState.Starting or DownloadState.Installing;
                 bar.Opacity = job.State == DownloadState.Queued ? 0.4 : 1;
 
-                bool paused = job.State == DownloadState.Paused, failed = job.State == DownloadState.Failed, queued = !job.Started && job.State == DownloadState.Queued;
-                pauseText.Text = failed ? L10n.Get("Retry") : queued ? L10n.Get("DownloadNow") : paused ? L10n.Get("Resume") : L10n.Get("Pause");
-                pauseIcon.Glyph = failed ? "" : queued ? "" : paused ? "" : "";
-                pause.Opacity = job.CanPause || failed || paused || queued ? 1 : 0.35;
+                bool paused = job.State == DownloadState.Paused, failed = job.State == DownloadState.Failed, queued = job.InLine;
+                pauseText.Text = job.NeedsSteamSignIn ? job.SteamSignInLabel : failed ? L10n.Get("Retry") : queued ? L10n.Get("DownloadNow") : paused ? L10n.Get("Resume") : L10n.Get("Pause");
+                pauseIcon.Glyph = job.NeedsSteamSignIn ? "\uE77B" : failed ? "" : queued ? "" : paused ? "" : "";
+                pause.Opacity = job.CanPause || job.NeedsSteamSignIn || failed || paused || queued ? 1 : 0.35;
+                // "Download first", or the mark that it is next: accent, and without a button's fill.
+                bool next = DownloadManager.IsNext(job);
+                first.Visibility = next || DownloadManager.CanGoFirst(job) ? Visibility.Visible : Visibility.Collapsed;
+                first.Background = next ? NoRing : new SolidColorBrush(Palette.LightAt(Theming.Opacity.Fill));
+                firstText.Text = L10n.Get(next ? "DownloadIsNext" : "DownloadFirst");
+                firstIcon.Glyph = next ? "\uE73E" : "\uE74A";
+                if (next) firstText.Foreground = firstIcon.Foreground = new SolidColorBrush(Palette.Accent);
+                else
+                {
+                    firstText.ClearValue(TextBlock.ForegroundProperty);
+                    firstIcon.ClearValue(IconElement.ForegroundProperty);
+                }
                 freeSpace.Visibility = NeedsSpace(job) ? Visibility.Visible : Visibility.Collapsed;
 
                 frame.BorderBrush = content && i == _dlRow ? new SolidColorBrush(Palette.LightAt(Theming.Opacity.FocusDim)) : NoRing;
-                pause.BorderBrush = content && i == _dlRow && _dlCol == 0 ? Palette.FocusRingBrush : NoRing;
-                cancel.BorderBrush = content && i == _dlRow && _dlCol == 1 ? Palette.FocusRingBrush : NoRing;
+                pause.BorderBrush = content && i == _dlRow && _dlCol == MainColumn ? Palette.FocusRingBrush : NoRing;
+                cancel.BorderBrush = content && i == _dlRow && _dlCol == CancelColumn ? Palette.FocusRingBrush : NoRing;
+                first.BorderBrush = content && i == _dlRow && _dlCol == FirstColumn ? Palette.FocusRingBrush : NoRing;
             }
-            if (_dlRow >= 0 && _dlRow < _dlRows.Count)
+            if (follow && _dlRow >= 0 && _dlRow < _dlRows.Count)
                 _dlRows[_dlRow].Frame.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true, VerticalAlignmentRatio = 0.3 });
             // Y's hint follows the focused job (Free up space for one that ran out of room).
             if (_host.IsShowing(this)) _host.UpdateFooter();
         }
 
         private DownloadJob? FocusedJob => _dlRow >= 0 && _dlRow < _dlRows.Count ? _dlRows[_dlRow].Job : null;
+
+        private bool FocusedCanGoFirst => FocusedJob is { } job && DownloadManager.CanGoFirst(job);
+
+        private void PutFirst(DownloadJob job)
+        {
+            DownloadManager.DownloadFirst(job);
+            UpdateDownloadRows(); // a tap on the mark changes nothing in the queue, but moves the cursor there
+        }
+
+        /// <summary>To the next button of the row; Download first is passed over where it isn't offered.</summary>
+        private void StepColumn(int by)
+        {
+            _dlCol += by;
+            if (_dlCol == FirstColumn && !FocusedCanGoFirst) _dlCol += by;
+        }
+
+        /// <summary>To another row, on the same button if it has that one.</summary>
+        private void StepRow(int by)
+        {
+            _dlRow += by;
+            if (_dlCol == FirstColumn && !FocusedCanGoFirst) _dlCol = MainColumn;
+        }
 
         /// <summary>Returns false when focus should leave the list (left edge / top).</summary>
         private bool DownloadInput(PadButton b)
@@ -1189,40 +1296,42 @@ namespace Scarlett.Surfaces
             // A theme preview starts, pauses, cancels, clears and reorders no download (docs/theme-packages.md, section 4);
             // Y on one that ran out of room still opens Storage.
             bool changes = b == PadButton.A && (_dlRow == -1 || job != null) || b == PadButton.X && job != null
-                || b == PadButton.Y && job != null && !NeedsSpace(job) && !job.Started;
+                || b == PadButton.Y && FocusedCanGoFirst;
             if (changes && ThemePreview.Holds(PreviewGate.Install)) return true;
             switch (b)
             {
-                case PadButton.Up when _dlRow > -1: _dlRow--; break;
+                case PadButton.Up when _dlRow > -1: StepRow(-1); break;
                 case PadButton.Up: return false;
-                case PadButton.Down when _dlRow < _dlRows.Count - 1: _dlRow++; break;
-                case PadButton.Left when _dlCol > 0: _dlCol--; break;
+                case PadButton.Down when _dlRow < _dlRows.Count - 1: StepRow(1); break;
+                case PadButton.Left when _dlCol > MainColumn: StepColumn(-1); break;
                 case PadButton.Left: return false;
-                case PadButton.Right when _dlCol < 1: _dlCol++; break;
+                case PadButton.Right when _dlCol < CancelColumn: StepColumn(1); break;
                 case PadButton.A when _dlRow == -1:
-                    if (_dlCol == 0)
+                    if (_dlCol == MainColumn)
                     {
-                        bool anyRunning = DownloadManager.Jobs.Any(j => j.State is DownloadState.Downloading or DownloadState.Starting);
-                        foreach (var j in DownloadManager.Jobs.ToList())
-                            if (anyRunning) DownloadManager.Pause(j); else DownloadManager.Resume(j);
+                        if (DownloadManager.ResumesAll) DownloadManager.ResumeAll();
+                        else if (!DownloadManager.PauseAll()) _host.ShowToast(L10n.Get("SteamDownloadsCanTBePausedFromScarlettYet"));
                     }
                     else if (DownloadManager.Jobs.Any(j => j.Active))
                         _host.Confirm(PanelSide.Right, L10n.Get("CancelAllDownloads"), L10n.Get("CancelAll"), () => { foreach (var j in DownloadManager.Jobs.ToList()) DownloadManager.Cancel(j); });
                     return true;
-                case PadButton.A when job != null && _dlCol == 0:
-                    if (!job.Started && job.State == DownloadState.Queued) DownloadManager.StartNow(job);
+                case PadButton.A when job != null && _dlCol == MainColumn:
+                    if (job.NeedsSteamSignIn) _host.OpenSteamAccount();
+                    else if (job.InLine) DownloadManager.StartNow(job);
                     else if (job.State == DownloadState.Paused) DownloadManager.Resume(job);
                     else if (job.State == DownloadState.Failed) DownloadManager.Retry(job);
                     else if (job.CanPause) DownloadManager.Pause(job);
                     else _host.ShowToast(L10n.Get("SteamDownloadsCanTBePausedFromScarlettYet"));
                     return true;
+                case PadButton.A when job != null && _dlCol == FirstColumn: PutFirst(job); return true;
                 case PadButton.A or PadButton.X when job != null:
                     if (!job.Active) DownloadManager.Remove(job);
+                    else if (job.Updates != null) _host.StopUpdate(job);
                     else _host.Confirm(PanelSide.Right, L10n.Format("CancelDownloading0", job.Title), L10n.Get("CancelDownload"), () => DownloadManager.Cancel(job));
                     return true;
-                // Before "move up": a job that failed for space may never have started.
+                // Before Download first: a job that failed for space may never have started.
                 case PadButton.Y when job != null && NeedsSpace(job): _host.OpenStorageToFreeSpace(); return true;
-                case PadButton.Y when job != null && !job.Started: DownloadManager.MoveToFront(job); return true;
+                case PadButton.Y when job != null: PutFirst(job); return true;
                 default: return true;
             }
             UiSound.Play(ElementSoundKind.Focus);

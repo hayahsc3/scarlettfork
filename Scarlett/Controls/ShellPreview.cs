@@ -173,13 +173,14 @@ namespace Scarlett.Controls
 
             if (quickAccess)
             {
-                // About a third of the screen, set in from its edges, the game clear beside it (QuickMenu.SidebarWidth).
+                // The brightness and volume sliders down its left, and beside them its page, about a third of the screen
+                // (QuickMenu.SidebarWidth); set in from the screen's edges, the game clear beside it.
+                const double sliders = 22;
                 var card = Panel(244);
-                card.Width = Width / 3;
+                card.Width = Width / 3 + sliders;
                 card.HorizontalAlignment = HorizontalAlignment.Left;
                 card.Margin = new Thickness(8);
-                card.Padding = new Thickness(11, 9, 11, 10);
-                var column = new StackPanel { Spacing = 7 };
+                var column = new StackPanel { Spacing = 7, Padding = new Thickness(11, 9, 11, 10) };
                 var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center };
                 // Game, Command Center, Controller, System, as GameMenuSurface.MenuTabGlyph draws them; Game is open.
                 foreach (string glyph in new[] { "\uE768", "\uEC4A", "\uE7FC", "\uE7E8" })
@@ -196,7 +197,13 @@ namespace Scarlett.Controls
                 var open = GameCard(double.NaN, 64, "Fablewood", L10n.Get("Suspended"), FablewoodMenuArt);
                 open.Margin = new Thickness(0, 5, 0, 0);
                 column.Children.Add(open);
-                card.Child = column;
+                var inside = new Grid();
+                inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(sliders) });
+                inside.ColumnDefinitions.Add(new ColumnDefinition());
+                inside.Children.Add(Levels());
+                Grid.SetColumn(column, 1);
+                inside.Children.Add(column);
+                card.Child = inside;
                 frame.Children.Add(card);
                 return Preview(frame, L10n.Get("QuickAccessPreviewBesideARunningGame"));
             }
@@ -228,6 +235,35 @@ namespace Scarlett.Controls
                 frame.Children.Add(widget);
             }
             return Preview(frame, L10n.Get("GameBarPreviewOverARunningGame"));
+        }
+
+        /// <summary>The card's brightness and volume sliders, one over the other, as GameMenuSurface.Levels draws them.</summary>
+        private static Border Levels()
+        {
+            var rows = new Grid { RowSpacing = 8 };
+            foreach (var (glyph, level) in new[] { ("\uE706", 0.6), ("\uE767", 0.5) })
+            {
+                var track = new Grid { Width = 6, HorizontalAlignment = HorizontalAlignment.Center };
+                track.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1 - level, GridUnitType.Star) });
+                track.RowDefinitions.Add(new RowDefinition { Height = new GridLength(level, GridUnitType.Star) });
+                var back = new Border { Background = Stroke, CornerRadius = Shape.PillCorner(6) };
+                Grid.SetRowSpan(back, 2);
+                track.Children.Add(back);
+                var fill = new Border { Background = Muted, CornerRadius = Shape.PillCorner(6) };
+                Grid.SetRow(fill, 1);
+                track.Children.Add(fill);
+                var slider = new Grid { RowSpacing = 5 };
+                slider.RowDefinitions.Add(new RowDefinition());
+                slider.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                slider.Children.Add(track);
+                var icon = new FontIcon { Glyph = glyph, FontSize = TypeRamp.Caption, Opacity = 0.75 };
+                Grid.SetRow(icon, 1);
+                slider.Children.Add(icon);
+                Grid.SetRow(slider, rows.RowDefinitions.Count);
+                rows.RowDefinitions.Add(new RowDefinition());
+                rows.Children.Add(slider);
+            }
+            return new Border { Child = rows, Padding = new Thickness(0, 12, 0, 10), BorderBrush = Stroke, BorderThickness = new Thickness(0, 0, 1, 0) };
         }
 
         internal static FrameworkElement Navigation(bool gamePass, bool store, bool friends = true)

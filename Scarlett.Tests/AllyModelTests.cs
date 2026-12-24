@@ -44,7 +44,7 @@ namespace Scarlett.Tests
         public void X20LimitsApplyAsSet(int watts, int expected)
         {
             var x20 = AllyModel.Match(Asustek, Asustek, "ROG XBOX Ally X RC74XA RC74XA", "RC74XA")!;
-            Assert.Equal((expected, expected, expected), x20.PowerLimits(watts));
+            Assert.Equal(BoostLimits.Level(expected), x20.PowerLimits(watts));
         }
 
         [Theory]
@@ -58,9 +58,9 @@ namespace Scarlett.Tests
         {
             var model = AllyModel.Match(Asustek, Asustek, product, board)!;
             Assert.Equal(lowest, model.MinWatts);
-            Assert.Equal((lowest, lowest, lowest), model.PowerLimits(5));
-            Assert.Equal((3, 3, 3), model.PowerLimits(3, floor: 3)); // download mode's dark override still goes below
-            Assert.Equal((12, 12, 12), model.PowerLimits(12));
+            Assert.Equal(BoostLimits.Level(lowest), model.PowerLimits(5));
+            Assert.Equal(BoostLimits.Level(3), model.PowerLimits(3, floor: 3)); // download mode's dark override still goes below
+            Assert.Equal(BoostLimits.Level(12), model.PowerLimits(12));
         }
 
         [Fact]
@@ -68,7 +68,7 @@ namespace Scarlett.Tests
         {
             var model = AllyModel.MatchUnrecognized(Asustek, Asustek, "ROG Ally Z RC75XA_RC75XA", "RC75XA")!;
             Assert.Equal(AllyModel.StandardMinWatts, model.MinWatts);
-            Assert.Equal((7, 7, 7), model.PowerLimits(5));
+            Assert.Equal(BoostLimits.Level(7), model.PowerLimits(5));
         }
 
         [Theory]
@@ -80,7 +80,7 @@ namespace Scarlett.Tests
             var model = AllyModel.MatchUnrecognized(Asustek, Asustek, product, board);
             Assert.NotNull(model);
             Assert.Equal(code, model!.BoardPrefix);
-            Assert.Equal(AllyModel.UnrecognizedMaxWatts, model.PowerLimits(35).Sustained);
+            Assert.Equal(AllyModel.UnrecognizedMaxWatts, model.PowerLimits(35).Steady);
             Assert.Null(AllyModel.Match(Asustek, Asustek, product, board));
         }
 

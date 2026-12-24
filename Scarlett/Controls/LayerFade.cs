@@ -53,6 +53,9 @@ namespace Scarlett.Controls
         /// <summary>Fading out: asked to go, and still on the screen.</summary>
         internal bool FadingOut => _fadingOut;
 
+        /// <summary>Off the screen: never shown, or its fade out has ended (a layer fading out or in is not away).</summary>
+        internal bool Away => _away;
+
         /// <summary>What the compositor has, for the developer's tab walk: "1.00 visible".</summary>
         internal string State => FormattableString.Invariant($"{_visual.Opacity:F2} {(_visual.IsVisible ? "visible" : "hidden")}");
 

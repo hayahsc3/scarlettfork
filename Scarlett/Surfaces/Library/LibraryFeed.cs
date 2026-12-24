@@ -62,6 +62,9 @@ namespace Scarlett.Surfaces
 
         // ── Owned games ─────────────────────────────────────────────────
 
+        /// <summary>Only an explicit refresh bypasses the store caches; routine installation scans stay local.</summary>
+        public Task RefreshLibraryAsync() => LibraryRefresh.ManualAsync(LibraryService.ForceRefreshAsync, LoadOwnedAsync);
+
         /// <summary>Owned-but-not-installed games (for Library → All games), loaded in the background at startup.</summary>
         public async Task LoadOwnedAsync(bool force = false)
         {
@@ -75,6 +78,9 @@ namespace Scarlett.Surfaces
             _steamOwnedWithSession = true;
             await LoadOwnedFrom(GameSource.Steam, StoreCatalog.SteamOwnedAsync(force: true));
         }
+
+        /// <summary>The player signed in to Steam again: its full library is read again once the new sign-in arrives.</summary>
+        public void SteamSignedInAgain() => _steamOwnedWithSession = false;
 
         private async Task LoadOwnedFrom(GameSource source, Task<List<StoreItem>> fetch)
         {

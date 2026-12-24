@@ -113,6 +113,9 @@ namespace Scarlett.Services
         /// <summary>The app that has the controller instead of Scarlett (gyro aiming stays off), or null.</summary>
         internal static string? ControllerHolder => GyroAim.ControllerHolder(PowerService.ControlStatus, ControlApps.GHelperControllerMode);
 
+        /// <summary>The app that keeps Mouse controls off in a game they were chosen for (Armoury Crate doesn't), or null.</summary>
+        internal static string? ChosenGameHolder => GyroAim.ChosenGameHolder(PowerService.ControlStatus, ControlApps.GHelperControllerMode);
+
         // ------------------------------------------------------------------ running
 
         private static GyroAimService? _instance;
@@ -229,7 +232,8 @@ namespace Scarlett.Services
             }
 
             // The hold button is seen as what the controller sends for it in this game's map (as secondary functions are).
-            var output = GameControllerMapping.OutputOf(game, settings.HoldButton);
+            // While Armoury Crate has the buttons Scarlett's map isn't on the controller: the button is itself.
+            var output = PowerService.MakerHasButtons ? settings.HoldButton : GameControllerMapping.OutputOf(game, settings.HoldButton);
             _holdMask = GameControllerMapping.Buttons.FirstOrDefault(b => b.Id == output).Mask;
             _gamePid = pid;
             _active = settings;
@@ -648,25 +652,7 @@ namespace Scarlett.Services
         }
 
         /// <summary>Windows.Gaming.Input's buttons as XInput's bits (the ones GameControllerMapping.Buttons uses).</summary>
-        internal static ushort XInputButtons(GamepadButtons b)
-        {
-            ushort bits = 0;
-            if ((b & GamepadButtons.DPadUp) != 0) bits |= 0x0001;
-            if ((b & GamepadButtons.DPadDown) != 0) bits |= 0x0002;
-            if ((b & GamepadButtons.DPadLeft) != 0) bits |= 0x0004;
-            if ((b & GamepadButtons.DPadRight) != 0) bits |= 0x0008;
-            if ((b & GamepadButtons.Menu) != 0) bits |= 0x0010;
-            if ((b & GamepadButtons.View) != 0) bits |= 0x0020;
-            if ((b & GamepadButtons.LeftThumbstick) != 0) bits |= 0x0040;
-            if ((b & GamepadButtons.RightThumbstick) != 0) bits |= 0x0080;
-            if ((b & GamepadButtons.LeftShoulder) != 0) bits |= 0x0100;
-            if ((b & GamepadButtons.RightShoulder) != 0) bits |= 0x0200;
-            if ((b & GamepadButtons.A) != 0) bits |= 0x1000;
-            if ((b & GamepadButtons.B) != 0) bits |= 0x2000;
-            if ((b & GamepadButtons.X) != 0) bits |= 0x4000;
-            if ((b & GamepadButtons.Y) != 0) bits |= 0x8000;
-            return bits;
-        }
+        internal static ushort XInputButtons(GamepadButtons b) => PadButtonNumbers.ToXInput(b);
 
         public void Dispose()
         {

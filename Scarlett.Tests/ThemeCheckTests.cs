@@ -187,6 +187,28 @@ namespace Scarlett.Tests
 
         // ── Plugins ──────────────────────────────────────────────────────────
 
+        // Every package made for makers to copy: the samples and the documentation's examples, found by their manifests.
+        public static IEnumerable<object[]> PackagesForMakers() =>
+            new[] { "samples", Path.Combine("docs", "make", "examples") }
+                .SelectMany(folder => Directory.GetFiles(Path.Combine(ThemeSchemaTests.RepoRoot(), folder), PluginManifest.FileName, SearchOption.AllDirectories))
+                .Select(file => new object[] { Path.GetRelativePath(ThemeSchemaTests.RepoRoot(), Path.GetDirectoryName(file)!).Replace(Path.DirectorySeparatorChar, '/') })
+                .OrderBy(folder => (string)folder[0], StringComparer.Ordinal);
+
+        [Theory]
+        [MemberData(nameof(PackagesForMakers))]
+        public void APackageMakersCopyChecksClean(string folder)
+        {
+            string path = Path.Combine(ThemeSchemaTests.RepoRoot(), folder);
+            string? kind = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(path, PluginManifest.FileName)))!["kind"]?.GetValue<string>();
+            var problems = kind switch
+            {
+                "theme" => ThemeCheck.CheckFolder(path, Official).Problems,
+                "plugin" => PluginTool.CheckFolder(path).Problems,
+                _ => throw new InvalidDataException($"{folder}: the kind is \"{kind}\", neither a theme nor a plugin."),
+            };
+            Assert.True(!problems.Any(), $"{folder} is given to makers to copy, but Scarlett reports:\n" + string.Join("\n", problems.Select(ThemeCheck.Line)));
+        }
+
         private static string SampleFolder(string id) => Path.Combine(ThemeSchemaTests.RepoRoot(), "samples", "plugins", id);
 
         [Fact]

@@ -45,7 +45,7 @@ Get-ChildItem $root -Directory | Where-Object { $_.Name -ne "$n" } |
 
 $state = Join-Path $env:LOCALAPPDATA "Packages\$($package.PackageFamilyName)\LocalState"
 New-Item -ItemType Directory -Force $state | Out-Null
-if ($Fresh) { Remove-Item (Join-Path $state 'scarlett-settings.json') -ErrorAction SilentlyContinue }
+if ($Fresh) { Remove-Item (Join-Path $state 'scarlett-settings.json'), (Join-Path $state 'scarlett-settings.json.bak') -ErrorAction SilentlyContinue }
 Set-Content (Join-Path $state 'dev-device') $Product
 
 Start-Process explorer.exe "shell:AppsFolder\$($package.PackageFamilyName)!App"

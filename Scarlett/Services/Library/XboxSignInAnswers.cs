@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Scarlett.Services.Library
 {
     /// <summary>Why an Xbox sign-in ended without signing in, for the page to say.</summary>
-    internal enum XboxSignInProblem { Unreachable, Expired, Declined, NoXboxProfile, XboxTerms, Region, FamilyNeeded, Refused }
+    internal enum XboxSignInProblem { Unreachable, Expired, Declined, NoXboxProfile, XboxTerms, Region, FamilyNeeded, Refused, NotSaved }
 
     /// <summary>An Xbox sign-in that ended without signing in. <see cref="Said"/> has Microsoft's or Xbox Live's own words.</summary>
     internal sealed class XboxSignInException : Exception
@@ -37,6 +37,17 @@ namespace Scarlett.Services.Library
             _ => XboxSignInProblem.Refused,
         };
 
+        /// <summary>A check of the code that says nothing of the sign-in: Microsoft's own trouble, or a page from something between.</summary>
+        internal static bool SaysNothing(int status, string? error, bool isJson) => status >= 500 || (error == null && !isJson);
+
+        /// <summary>Why Microsoft ended a sign-in, by the token endpoint's error.</summary>
+        internal static XboxSignInProblem EndProblem(string? error) => error switch
+        {
+            "authorization_declined" => XboxSignInProblem.Declined,
+            "expired_token" => XboxSignInProblem.Expired,
+            _ => XboxSignInProblem.Refused,
+        };
+
         /// <summary>The XErr in an Xbox Live refusal ({"Identity":"0","XErr":2148916233,…}), or null.</summary>
         internal static long? XErr(string body)
         {
@@ -56,6 +67,14 @@ namespace Scarlett.Services.Library
             string? first = doc.RootElement.TryGetProperty("error_description", out var d) && d.ValueKind == JsonValueKind.String
                 ? d.GetString()?.Split('\r', '\n')[0].Trim() : null;
             return string.IsNullOrEmpty(first) ? error : $"{error} ({first})";
+        }
+
+        /// <summary>Whether a refused renewal means the sign-in itself is over (expired, revoked, a changed password), so the player has to sign in again.</summary>
+        internal static bool EndsSignIn(string body)
+        {
+            using var doc = TryParse(body);
+            return doc?.RootElement is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String
+                && e.GetString() is "invalid_grant" or "interaction_required" or "login_required" or "consent_required";
         }
 
         /// <summary>The answer as JSON, or null when it is empty or isn't JSON (a page from a proxy, a captive portal).</summary>

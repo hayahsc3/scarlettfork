@@ -130,12 +130,6 @@ namespace Scarlett.Controls
             foreach (var blade in _blades) blade.Paint(force: true);
         }
 
-        /// <summary>A PlayStation pad came or went: LB and RB are drawn again with its faces.</summary>
-        internal void RefreshGlyphs()
-        {
-            foreach (var blade in _blades) blade.Glyph(force: true);
-        }
-
         /// <summary>
         /// What the welcome tour points at for the tabs while the frame draws blades: the blade RB opens, or LB's when
         /// the open tab is the last; null while the frame has none.
@@ -296,7 +290,7 @@ namespace Scarlett.Controls
                     Shape(place.Left, place.Outermost, width, curve, height);
                 }
                 Paint(force: false);
-                Glyph(force: false);
+                Glyph();
                 Canvas.SetZIndex(Root, 100 - place.Depth);
             }
 
@@ -381,10 +375,10 @@ namespace Scarlett.Controls
                 _glyph.Opacity = place.Adjacent ? 1 : 0;
             }
 
-            /// <summary>The LB or RB keycap for its side, made again when the side changes or the pad's faces do.</summary>
-            public void Glyph(bool force)
+            /// <summary>The LB or RB keycap for its side, made again when the side changes.</summary>
+            public void Glyph()
             {
-                if (Place is not { } place || (!force && _glyphLeft == place.Left)) return;
+                if (Place is not { } place || _glyphLeft == place.Left) return;
                 _glyphLeft = place.Left;
                 _glyph.Children.Clear();
                 var cap = PadPanel.Glyph(place.Left ? "LB" : "RB");

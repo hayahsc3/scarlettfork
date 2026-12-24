@@ -29,7 +29,7 @@ namespace Scarlett.Surfaces
         /// <summary>The games owned, loaded again after a sign-in.</summary>
         private readonly LibraryFeed _libraryFeed;
 
-        /// <summary>Friends, refreshed after a Steam link or an Xbox sign-in or sign-out.</summary>
+        /// <summary>Friends, refreshed after a Steam link, an Epic sign-in, or an Xbox sign-in or sign-out.</summary>
         private readonly FriendsFeed _friendsFeed;
 
         /// <summary>The shell's frame, where Scarlett's browser is put while Steam's sign-in is read from it.</summary>
@@ -78,6 +78,7 @@ namespace Scarlett.Surfaces
         {
             var settings = _settings.Active;
             var origin = settings?.ActivePage;
+            var place = _host.Place;
             _host.ShowToast(L10n.Get("CheckingYourEpicAccount"), NoticeKind.Working);
             try
             {
@@ -86,6 +87,7 @@ namespace Scarlett.Surfaces
                     _epicSignedIn = true;
                     _settings.Active?.Refresh();
                     _ = _libraryFeed.LoadOwnedAsync(force: true);
+                    RefreshFriends();
                     _host.ShowToast(L10n.Get("SignedInToEpicGames"));
                     after?.Invoke();
                     return;
@@ -95,6 +97,8 @@ namespace Scarlett.Surfaces
 
             _host.HideToast();
             if (settings != null && (settings != _settings.Active || settings.ActivePage != origin)) return;
+            // Outside Settings (Download on a game's page) as well: not over a screen the player went on to, nor twice.
+            if (settings == null && !place.Equals(_host.Place)) return;
 
             bool launcher = Legendary.LauncherSignInFound;
             var panel = new PadPanel(PanelSide.Full, "Epic Games", L10n.Get("SignIn"), settingsRows: settings != null);
@@ -117,6 +121,13 @@ namespace Scarlett.Surfaces
             panel.List.SetRows(rows);
             _settings.OpenPage(panel, L10n.Get("EpicGamesSignIn"),
                 launcher ? L10n.Get("UseTheEpicLauncherSignInOrTheWebsite") : L10n.Get("ChooseHowToConnectYourEpicAccount"));
+        }
+
+        /// <summary>Friends asks its services again now: until it does, it still says the account isn't signed in.</summary>
+        private void RefreshFriends()
+        {
+            _friendsFeed.RefreshSoon();
+            _ = _friendsFeed.RefreshAsync();
         }
 
         private bool _epicSigningIn;
@@ -144,6 +155,7 @@ namespace Scarlett.Surfaces
                 }
                 _settings.Active?.Refresh();
                 _ = _libraryFeed.LoadOwnedAsync(force: true);
+                RefreshFriends();
                 _host.ShowToast(L10n.Get("SignedInToEpicGamesSyncingYourLibrary"));
                 after?.Invoke();
             }
@@ -178,6 +190,12 @@ namespace Scarlett.Surfaces
             };
             var panel = new PadPanel(PanelSide.Full, "Epic Games", L10n.Get("SignInWithABrowserCode"), settingsRows: settings != null) { Extra = codeBox };
             pages.Add(panel);
+            void SignIn() => SignInEpicAsync(pages, settings, after, async () =>
+            {
+                var code = await AccountSignIn.ReadEpicCodeAsync(codeBox.Password);
+                codeBox.Password = "";
+                return await Legendary.SignInWithCodeAsync(code);
+            }, L10n.Get("EpicCouldnTAcceptThatCode"));
             panel.List.SetRows(new[]
             {
                 new PadRow { Label = L10n.Get("OpenEpicSignIn"), Glyph = "\uE8A7",
@@ -187,14 +205,16 @@ namespace Scarlett.Surfaces
                         if (!await Windows.System.Launcher.LaunchUriAsync(new Uri(Legendary.LoginUrl)))
                             _host.ShowToast(L10n.Get("EpicSignInPageOpenFailed"), NoticeKind.Error);
                     } },
-                new PadRow { Label = L10n.Get("PasteCodeAndSignIn"), Glyph = "\uE77B", Invoke = () => SignInEpicAsync(pages, settings, after, async () =>
-                    {
-                        var code = await AccountSignIn.ReadEpicCodeAsync(codeBox.Password);
-                        codeBox.Password = "";
-                        return await Legendary.SignInWithCodeAsync(code);
-                    }, L10n.Get("EpicCouldnTAcceptThatCode")) },
+                new PadRow { Label = L10n.Get("PasteCodeAndSignIn"), Glyph = "\uE77B", Invoke = SignIn },
                 new PadRow { Label = L10n.Get("Back"), Glyph = "\uE72B", Invoke = () => panel.Back?.Invoke() },
             });
+            // Enter in the box signs in, as its row does.
+            codeBox.KeyDown += (_, e) =>
+            {
+                if (e.Key != Windows.System.VirtualKey.Enter || e.KeyStatus.WasKeyDown || codeBox.Password.Length == 0) return;
+                e.Handled = true;
+                SignIn();
+            };
             _settings.OpenPage(panel, L10n.Get("SignInWithABrowserCode"), L10n.Get("SignInInYourBrowserThenPasteTheCodeHere"));
         }
 
@@ -232,7 +252,7 @@ namespace Scarlett.Surfaces
                 new() { Label = L10n.Get("GOGGalaxy"), Detail = L10n.Get("OnlyInstalledGOGGamesShow"),
                     Value = () => L10n.Get(GogGalaxy.ClientPath() != null ? "Installed" : "Missing"),
                     Invoke = OpenGogGalaxy },
-                new() { Label = L10n.Get("RefreshLibrary"), Invoke = async () => { await LibraryService.ForceRefreshAsync(); _host.ShowToast(L10n.Get("LibraryRefreshed")); } },
+                new() { Label = L10n.Get("RefreshLibrary"), Invoke = async () => { await _libraryFeed.RefreshLibraryAsync(); _host.ShowToast(L10n.Get("LibraryRefreshed")); } },
             });
             _settings.OpenPage(panel, L10n.Get("StoreSetup"));
         }

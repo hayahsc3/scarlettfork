@@ -26,6 +26,7 @@ namespace Scarlett.Surfaces
                 {
                     Label = L10n.Get("UseTheDefaultTriggers"), Glyph = "",
                     PreviewDetail = L10n.Get("UseTheDefaultTriggersDescription"),
+                    Blocked = SetByMaker,
                     Invoke = () => { SettingsStore.Data.GameTriggers.Remove(game.Key); SettingsStore.Save(); },
                 };
         }
@@ -40,6 +41,7 @@ namespace Scarlett.Surfaces
             Value = () => TriggerValue(map, left),
             Fraction = () => (left ? TriggerPoints(map).Left : TriggerPoints(map).Right) / 100.0,
             Preview = () => new TriggerMeter(left, () => TriggerPoints(map)),
+            Blocked = SetByMaker,
             Adjust = step => AdjustTrigger(map, left, step),
         };
 
@@ -66,9 +68,10 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>A page of the Controller panel: a settings list with compact rows.</summary>
-        private static PadPanel NewMappingPage(string title)
+        /// <param name="above">Over the title where the page is a panel of its own (Settings has its breadcrumb): "Controller" when null.</param>
+        private static PadPanel NewMappingPage(string title, string? above = null)
         {
-            var panel = new PadPanel(PanelSide.Full, L10n.Get("Controller"), title, settingsRows: true);
+            var panel = new PadPanel(PanelSide.Full, above ?? L10n.Get("Controller"), title, settingsRows: true);
             panel.List.ItemHeight = 42;
             return panel;
         }

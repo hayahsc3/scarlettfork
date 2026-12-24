@@ -52,9 +52,9 @@ namespace Scarlett.Surfaces
         /// <summary>Where the menu is open, as <see cref="ContextFeed"/> says it.</summary>
         public const string OverGameContext = "game", OverHomeContext = "home", QuickContext = "quick";
 
-        // The quick tiles, as TilesFeed lists them (the Game tab is built from these).
-        public const string PowerTile = "power", BrightnessTile = "bright", VolumeTile = "vol", OverlayTile = "ov",
-            RsrTile = "rsr", Fsr4Tile = "fsr4", FrameGenTile = "afmf";
+        // The quick tiles, as TilesFeed lists them (the Game tab is built from these). Brightness's and Volume's ("bright",
+        // "vol") are gone: they are the sliders at the menu's left (LevelSliders), and a board saved with them loads without them.
+        public const string PowerTile = "power", OverlayTile = "ov", RsrTile = "rsr", Fsr4Tile = "fsr4", FrameGenTile = "afmf";
         /// <summary>
         /// The card's own tiles on its Command Center tab, after the others, as the Command Center widget has them: the
         /// frame rate limit and the display's refresh rate (whose lists A opens), and beside a game or app desktop controls
@@ -69,12 +69,18 @@ namespace Scarlett.Surfaces
         /// </summary>
         public const string LosslessTile = "lossless";
         /// <summary>
-        /// Tiles the Command Center board offers to add (not on it as it comes, CommandCenterBoard.Default): the screen's
+        /// Tiles the Command Center board offers to add (not on it as it comes, CommandCenterBoard.Default, but for Stop
+        /// boosting, which comes under Power): the screen's
         /// resolution and RSR's sharpness, the power drawn now (a readout), CPU boost, the fan mode, the charge limit and
         /// where the performance overlay sits. Each does what its settings row does.
         /// </summary>
-        public const string ResolutionTile = "res", RsrSharpnessTile = "sharp", PowerDrawTile = "draw", CpuBoostTile = "boost",
+        public const string ResolutionTile = "res", StopBoostingTile = "stopboost", RsrSharpnessTile = "sharp", PowerDrawTile = "draw", CpuBoostTile = "boost",
             FanModeTile = "fan", ChargeLimitTile = "charge", OverlayPositionTile = "ovpos";
+        /// <summary>
+        /// Windows' own power mode (A goes to the next) and its CPU / GPU balance, EPP (a slider), for the power source in
+        /// use: on the board as it comes, under Power. Windows' settings, so also while another app controls performance.
+        /// </summary>
+        public const string WindowsModeTile = "winmode", CpuGpuBalanceTile = "epp";
         /// <summary>
         /// The card's Connections tiles, in place of Windows' quick settings, which Xbox mode doesn't have: Wi-Fi and
         /// Bluetooth (whose lists A opens; on the board as it comes, where the device has the radio), airplane mode (A turns
@@ -460,10 +466,9 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>
-        /// The quick tiles for <paramref name="device"/>, in order: Power (where Scarlett controls it), Brightness (where
-        /// the device has a screen whose brightness is reported), Volume and Overlay always, then the graphics driver's
-        /// RSR, FSR 4.1 and AFMF where it has them. A living-room PC has neither brightness nor those (it may have any
-        /// graphics card). The card's Command Center tab (<paramref name="context"/> quick or home) adds, as the widget has
+        /// The quick tiles for <paramref name="device"/>, in order: Power (where Scarlett controls it), Overlay
+        /// always, then the graphics driver's RSR, FSR 4.1 and AFMF where it has them. A living-room PC has none of those
+        /// (it may have any graphics card). Brightness and Volume are sliders at the menu's left (LevelSliders), not tiles. The card's Command Center tab (<paramref name="context"/> quick or home) adds, as the widget has
         /// them, the frame rate limit (where Scarlett controls the power and the driver has one) and the refresh rate;
         /// beside a game or app also desktop controls (while there is an app or game to turn them on for). Over Home there
         /// is nothing in front for it. The card also offers tiles that are
@@ -736,7 +741,6 @@ namespace Scarlett.Surfaces
     /// <summary>What the device has, for the quick tiles (<see cref="GameMenuViewModel.PickTiles"/>).</summary>
     /// <param name="Power">Scarlett controls the device's power.</param>
     /// <param name="LivingRoom">A living-room PC.</param>
-    /// <param name="Brightness">Command Center reports the screen's brightness (or hasn't reported yet).</param>
     /// <param name="Rsr">The graphics driver has Radeon Super Resolution.</param>
     /// <param name="Fsr4">The graphics driver has FSR 4.1 upscaling.</param>
     /// <param name="FrameGen">The graphics driver has frame generation (AFMF).</param>
@@ -753,10 +757,14 @@ namespace Scarlett.Surfaces
     /// <param name="Microphone">Windows has a default recording device (or Command Center hasn't reported yet).</param>
     /// <param name="Capture">Windows' own recorder can be used: its captures aren't turned off (GameCapture.Available).</param>
     /// <param name="Discord">The player's Discord app is installed (DiscordClient.Installed).</param>
-    internal sealed record GameMenuDevice(bool Power, bool LivingRoom, bool Brightness, bool Rsr, bool Fsr4, bool FrameGen,
+    /// <param name="StopBoosting">The power limits can boost here, so it can be stopped (PowerService.CanBoost).</param>
+    /// <param name="WindowsPower">Windows' power mode is offered (WindowsPower.Offered: Experimental channel) and can be read (or Command Center hasn't reported yet).</param>
+    /// <param name="CpuGpuBalance">Its EPP is offered too and can be read, on a device with integrated graphics (or Command Center hasn't reported yet).</param>
+    internal sealed record GameMenuDevice(bool Power, bool LivingRoom, bool Rsr, bool Fsr4, bool FrameGen,
         bool FrameLimit = false, bool GamePreset = false, bool DesktopControls = false, bool CpuBoost = false, bool FanMode = false,
         bool Lossless = false, bool LibraryGame = false, bool Wifi = false, bool Bluetooth = false, bool OtherController = false,
-        bool Microphone = false, bool Capture = false, bool Discord = false);
+        bool Microphone = false, bool Capture = false, bool Discord = false, bool StopBoosting = false,
+        bool WindowsPower = false, bool CpuGpuBalance = false);
 
     /// <summary>
     /// Where the menu is open (<see cref="GameMenuViewModel.Context"/>), whether over a library game, whether over a
@@ -874,8 +882,6 @@ namespace Scarlett.Surfaces
         public static readonly IReadOnlyList<GameMenuEntry<GameMenuTile, GameMenuTileContext>> Tiles = new GameMenuEntry<GameMenuTile, GameMenuTileContext>[]
         {
             Tile(GameMenuViewModel.PowerTile, TileCategory.Performance, 0, c => c.Device.Power, size: TileSize.Wide),
-            Tile(GameMenuViewModel.BrightnessTile, TileCategory.Display, 100, c => c.Device.Brightness && !c.Device.LivingRoom, slider: true),
-            Tile(GameMenuViewModel.VolumeTile, TileCategory.System, 200, slider: true),
             Tile(GameMenuViewModel.OverlayTile, TileCategory.Overlay, 300),
             Tile(GameMenuViewModel.RsrTile, TileCategory.Graphics, 400, c => c.Device.Rsr && !c.Device.LivingRoom),
             Tile(GameMenuViewModel.Fsr4Tile, TileCategory.Graphics, 500, c => c.Device.Fsr4 && !c.Device.LivingRoom),
@@ -917,6 +923,11 @@ namespace Scarlett.Surfaces
             Tile(GameMenuViewModel.DiscordMuteTile, TileCategory.Discord, 2700, c => c.Card && c.Device.Discord),
             Tile(GameMenuViewModel.DiscordDeafenTile, TileCategory.Discord, 2800, c => c.Card && c.Device.Discord),
             Tile(GameMenuViewModel.DiscordOverlayTile, TileCategory.Discord, 2900, c => c.Beside && c.Device.Discord),
+            // The power limits without their boost: on the card only, on the board as it comes.
+            Tile(GameMenuViewModel.StopBoostingTile, TileCategory.Performance, 3000, c => c.Card && c.Device.Power && c.Device.StopBoosting),
+            // Windows' power mode and its CPU / GPU balance, on the card only (the full menu has them on its Performance tab).
+            Tile(GameMenuViewModel.WindowsModeTile, TileCategory.Performance, 3100, c => c.Card && c.Device.Power && c.Device.WindowsPower),
+            Tile(GameMenuViewModel.CpuGpuBalanceTile, TileCategory.Performance, 3200, c => c.Card && c.Device.Power && c.Device.CpuGpuBalance, slider: true),
         };
 
         private static GameMenuEntry<GameMenuTile, GameMenuTileContext> Tile(string id, TileCategory category, int order, Func<GameMenuTileContext, bool>? visible = null,

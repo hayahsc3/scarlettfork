@@ -123,6 +123,19 @@ namespace Scarlett.Surfaces
         /// <summary>The cursor moves onto the search bar and typing starts (Y).</summary>
         void BeginSearch();
 
+        /// <summary>
+        /// A text box of the screen's own (<see cref="ITypingSurface"/>) has the focus and the touch keyboard was asked for:
+        /// the shell guards the typing as it does a search bar's.
+        /// </summary>
+        void TypingBegan();
+
+        /// <summary>That typing is over, before the screen hides the keyboard; <paramref name="why"/> is for the log.</summary>
+        void TypingEnded(string why);
+
+        /// <summary>Settings at Accounts, where the player signs in to Steam, Epic and Xbox.</summary>
+        /// <param name="service">The account the cursor starts on; the first row without one.</param>
+        void OpenAccounts(FriendService? service = null);
+
         /// <summary>Off the search bar: back to the content, or on up to the header.</summary>
         void LeaveSearch(bool toHeader);
 
@@ -162,6 +175,18 @@ namespace Scarlett.Surfaces
         /// <summary>Adding emulated games.</summary>
         void OpenAddEmulated();
 
+        /// <summary>Updates an installed game (asking first when it has to be closed), or asks to stop the update that is going.</summary>
+        void UpdateGame(Game game);
+
+        /// <summary>Skips this version of the game's update.</summary>
+        void SkipUpdate(Game game);
+
+        /// <summary>Asks whether to go on with the game's paused update, which has to finish before the game can be played.</summary>
+        void AskToContinueUpdate(Game game);
+
+        /// <summary>Stops an update in the downloads, asking first when it has begun.</summary>
+        void StopUpdate(Services.Downloads.DownloadJob job);
+
         /// <summary>A panel over the screen (B closes it).</summary>
         void OpenPanel(PadPanel panel);
 
@@ -175,11 +200,17 @@ namespace Scarlett.Surfaces
         /// </summary>
         void ShowToast(string text, NoticeKind kind = NoticeKind.Info);
 
+        /// <summary>A notification that names a friend: its words stay out of the log.</summary>
+        void ShowFriendToast(string text, NoticeKind kind = NoticeKind.Info);
+
         /// <summary>The notification goes at once (a check that showed one is over and a page follows).</summary>
         void HideToast();
 
         /// <summary>Settings → Storage, biggest games first, to make room for a download.</summary>
         void OpenStorageToFreeSpace();
+
+        /// <summary>Steam's sign-in page, over Settings → Accounts, for a download that waits for it.</summary>
+        void OpenSteamAccount();
 
         /// <summary>Shows the Library tab.</summary>
         void OpenLibrary();
@@ -273,11 +304,17 @@ namespace Scarlett.Surfaces
         /// <summary>Home or Library ("home", "library"), the menu on its System tab ("system"), as Game Bar's buttons go there.</summary>
         void GoTo(string where);
 
+        /// <summary>The in-game menu or Quick access is open over a game.</summary>
+        bool MenuOverGame { get; }
+
+        /// <summary>Something was pressed or touched in Scarlett itself, not in a menu over a game, after <paramref name="tick"/> (Environment.TickCount64).</summary>
+        bool UsedSince(long tick);
+
         /// <summary>The Quick Resume screen, while a suspended game wakes up behind it.</summary>
         void ShowResumeTransition(Game game);
 
-        /// <summary>The Quick Resume screen fades, after <paramref name="delayMs"/>.</summary>
-        void HideResumeTransition(int delayMs);
+        /// <summary>The resume of the game with <paramref name="key"/> is over: its Quick Resume screen fades, after <paramref name="delayMs"/>.</summary>
+        void HideResumeTransition(string key, int delayMs);
 
         /// <summary>How long the Quick Resume screen shows before the game comes to the front.</summary>
         TimeSpan ResumeTransitionTime { get; }
@@ -314,6 +351,9 @@ namespace Scarlett.Surfaces
         /// </summary>
         void OpenControllerMap(Game? game, bool inGames = false);
 
+        /// <summary>A game's Controls page: its own controls or Mouse controls.</summary>
+        void OpenGameControls(Game game);
+
         /// <summary>Scarlett's menu is open, over a game or over Home.</summary>
         bool GameMenuOpen { get; }
 
@@ -329,13 +369,25 @@ namespace Scarlett.Surfaces
         /// <summary>The frame counter's one-time setup.</summary>
         void RunFpsSetup();
 
+        /// <summary>
+        /// Update Scarlett's helper so that power limits can boost: the switch to Scarlett under Performance control, run
+        /// again (one admin prompt). Only ever on a press.
+        /// </summary>
+        void UpdatePowerHelper();
+
         /// <summary>The shell's page is shown (not first-run setup, the update screen or Xbox mode setup in its place).</summary>
         bool ShellVisible { get; }
 
         /// <summary>The panel on top, while one is open.</summary>
         FrameworkElement? TopPanel { get; }
 
-        /// <summary>The panel is on the panel stack, on top or under another.</summary>
+        /// <summary>
+        /// What the player is looking at: the screen that has the controller, the panel on top and the game page's game.
+        /// Only for comparing with itself (Equals) after a wait, so that nothing opens over a screen they went on to.
+        /// </summary>
+        object Place { get; }
+
+        /// <summary>The panel is on the panel stack, on top or under another, or is the page showing inside Settings.</summary>
         bool IsPanelOpen(PadPanel panel);
 
         /// <summary>The tab showing, under whatever is open over it.</summary>
@@ -433,6 +485,16 @@ namespace Scarlett.Surfaces
     internal interface ILayoutSurface
     {
         Scarlett.Layout.Rendering.RenderedLayout? Drawn { get; }
+    }
+
+    /// <summary>A screen with a text box in its content (a message to a friend): while it is typed in, the shell keeps the controller for the touch keyboard.</summary>
+    internal interface ITypingSurface
+    {
+        /// <summary>The box has the keyboard focus.</summary>
+        bool Typing { get; }
+
+        /// <summary>The box lets go of it; what was typed stays.</summary>
+        void StopTyping(string why);
     }
 
     /// <summary>A screen whose picked game ≡ Options is for (Home's hero, the tile under the cursor on the Library, Game Pass and the Store).</summary>

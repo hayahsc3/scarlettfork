@@ -78,6 +78,9 @@ namespace Scarlett.Pages
         /// <summary>≡ Options and what its rows open, which the header, the game page, Library → Achievements and Settings → Storage reach.</summary>
         private readonly GameOptionsPanels _gameOptions;
 
+        /// <summary>"Show the games you play on Discord?", asked once over Home.</summary>
+        private readonly DiscordPresenceQuestion _discordQuestion;
+
         /// <summary>The welcome tour, the surface stack's guide while it runs; the shell reaches it through the members below.</summary>
         private readonly WelcomeTourSurface _tour;
 
@@ -140,7 +143,7 @@ namespace Scarlett.Pages
             AddTab(_appsSurface, L10n.Get("Apps"), "\uE71D", 150, d => !d.HideApps);                  // All apps
             AddTab(_gamePassSurface, L10n.Get("GamePass"), "\uE7FC", 200, d => !d.HideGamePass, words: "GAME\nPASS");
             AddTab(_storeSurface, L10n.Get("Store"), "\uE719", 300, d => !d.HideStore);               // Shop
-            AddTab(new FriendsSurface(this, _friendsFeed, FriendsView, _layouts), L10n.Get("Friends"), "\uE716", 400, d => !d.HideFriends); // People
+            AddTab(new FriendsSurface(this, _friendsFeed, _chatFeed, FriendsView, _layouts), L10n.Get("Friends"), "\uE716", 400, d => !d.HideFriends); // People
         }
 
         /// <summary>A tab under its screen's ID, shown for the settings unless <paramref name="visible"/> says otherwise.</summary>
@@ -233,10 +236,16 @@ namespace Scarlett.Pages
 
         internal void CloseGameMenuWindow() => _gameMenu.CloseGameMenuWindow();
 
+        /// <summary>A sleep begins (<see cref="GameMenuSurface.CloseForSleep"/>).</summary>
+        internal (Game Game, IntPtr Window)? CloseGameMenuForSleep() => _gameMenu.CloseForSleep();
+
         // ── Launching, as MainWindow and the rest of the shell ask for it ──
 
         /// <summary>The loading screen is kept on top while a game starts.</summary>
         internal bool GameStarting => _launch.GameStarting;
+
+        /// <summary>The loading screen can be seen: no launcher's window is shown in its place.</summary>
+        internal bool LoadingScreenShown => _launch.LoadingScreenShown;
 
         /// <summary>A game is on its way: Play was pressed, or its loading screen is up.</summary>
         internal bool LaunchUnderWay => GameStarting || _launch.Launching || _launch.LoadingOverGame;
@@ -285,10 +294,10 @@ namespace Scarlett.Pages
         internal void HandPowerBackForLivingRoom() => _controlSwitchFlow.HandPowerBackForLivingRoom();
 
         /// <summary>
-        /// Steam's sign-in read from Scarlett's browser, for the friends feed (<see cref="SignInPanels.LoadSteamSessionAsync"/>).
+        /// Steam's sign-in read from Scarlett's browser, for the friends feed (<see cref="SignInPanels.ReadSteamSessionAsync"/>).
         /// The feed is made before the sign-ins, which refresh it; it reads the sign-in only when it refreshes, after start.
         /// </summary>
-        private Task LoadSteamSessionAsync() => _signIn.LoadSteamSessionAsync();
+        private Task LoadSteamSessionAsync() => _signIn.ReadSteamSessionAsync();
 
         // ── What the shell offers its screens ──
 
@@ -375,6 +384,7 @@ namespace Scarlett.Pages
         void IShellHost.HideToast() => _notice.Hide();
 
         void IShellHost.OpenStorageToFreeSpace() => OpenStorageToFreeSpace();
+        void IShellHost.OpenSteamAccount() => OpenSteamAccount();
 
         void IShellHost.OpenLibrary() => ShowTab(_librarySurface);
 
@@ -439,9 +449,13 @@ namespace Scarlett.Pages
 
         void IShellHost.GoTo(string where) => GoTo(where);
 
+        bool IShellHost.MenuOverGame => GameMenuOverGame || QuickMenuOpen;
+
+        bool IShellHost.UsedSince(long tick) => _lastUse > tick;
+
         void IShellHost.ShowResumeTransition(Game game) => _resume.Show(game);
 
-        void IShellHost.HideResumeTransition(int delayMs) => _resume.Hide(delayMs);
+        void IShellHost.HideResumeTransition(string key, int delayMs) => _resume.Ended(key, delayMs);
 
         TimeSpan IShellHost.ResumeTransitionTime => ResumeTransition.Time;
 
@@ -467,6 +481,8 @@ namespace Scarlett.Pages
         void IShellHost.OpenSettings() => OpenSettings();
         void IShellHost.OpenQuickTabsSettings() => OpenQuickTabsSettings();
 
+        void IShellHost.OpenGameControls(Game game) => _controllerPages.OpenGameControls(game);
+
         void IShellHost.OpenControllerMap(Game? game, bool inGames) => _controllerPages.OpenControllerMap(game, inGames);
 
         bool IShellHost.GameMenuOpen => _gameMenu.IsOpen;
@@ -484,15 +500,22 @@ namespace Scarlett.Pages
             if (!ThemePreview.Holds(PreviewGate.Install)) RunFpsSetup();
         }
 
+        // The switch asks the theme preview's gate itself.
+        void IShellHost.UpdatePowerHelper() => _controlSwitchFlow.SwitchControl(null);
+
         bool IShellHost.ShellVisible => Visibility == Visibility.Visible;
 
         FrameworkElement? IShellHost.TopPanel => _panels.Count > 0 ? _panels[^1] : null;
 
-        bool IShellHost.IsPanelOpen(PadPanel panel) => _panels.Contains(panel);
+        object IShellHost.Place => Place;
+
+        private object Place => (_surfaces.Top, _panels.Count > 0 ? _panels[^1] : null, _gamePage.PageKey);
+
+        bool IShellHost.IsPanelOpen(PadPanel panel) => _panels.Contains(panel) || _settings.Active?.ActivePage == panel;
 
         ISurface IShellHost.ShowingTab => ShowingTab;
 
-        bool IShellHost.ButtonHeld(PadButton button) => _input.IsHeld(button);
+        bool IShellHost.ButtonHeld(PadButton button) => _input.IsHeld(button) || (button == PadButton.B && KeyDownNow(Windows.System.VirtualKey.Escape));
 
         bool IShellHost.IsTabVisible(string id) => IsTabVisible(id);
 

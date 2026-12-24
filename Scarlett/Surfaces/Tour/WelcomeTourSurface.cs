@@ -67,6 +67,16 @@ namespace Scarlett.Surfaces
             _ui = ui;
             _model = new WelcomeTourViewModel(() => _homeSurface.HeroGame != null, Press);
             ui.WelcomeTourSkip.Click += WelcomeTourSkip_Click;
+            // The prompt is A at the stops that go on (or open the menu) with it; the others ask for something in the launcher.
+            ui.TourPrompt.Tapped += (_, e) =>
+            {
+                e.Handled = true;
+                if (CurrentTourStop is TourStop.Welcome or TourStop.QuickResume or TourStop.GameMenu or TourStop.GameMenuPreview or TourStop.Done)
+                    HandleWelcomeTour(PadButton.A);
+                // The others show the button the launcher waits for: a click presses it. Touch does it in the launcher.
+                else if (MouseChoice.IsMouse(e.PointerDeviceType) && ButtonOf(CurrentTourStop) is { } button)
+                    Pressed?.Invoke(button);
+            };
         }
 
         // ShellPage.xaml's elements, by their names there.
@@ -128,6 +138,20 @@ namespace Scarlett.Surfaces
             }
             return false;
         }
+
+        /// <summary>The prompt was clicked: the button it shows, for the launcher.</summary>
+        public event Action<PadButton>? Pressed;
+
+        private static PadButton? ButtonOf(TourStop stop) => stop switch
+        {
+            TourStop.Browse => PadButton.Right,
+            TourStop.Options => PadButton.Menu,
+            TourStop.CloseOptions or TourStop.CloseSystem => PadButton.B,
+            TourStop.System => PadButton.View,
+            TourStop.Library => PadButton.RB,
+            TourStop.BackHome => PadButton.LB,
+            _ => null,
+        };
 
         /// <summary>The tour finished or was skipped (not when it only went off screen).</summary>
         public event Action? Finished;
@@ -231,10 +255,10 @@ namespace Scarlett.Surfaces
                     (PowerService.Supported ? L10n.Get("TourSystemBody") : L10n.Get("TourSystemBodyPlain"))
                         + (MenuButtonAtHome ? " " + L10n.Format("TourSystemMenuButton", MenuButton, CommandCenterWhere()).Replace("  ", " ") : ""),
                     new[] { ("⧉", L10n.Get("OpenSystem")) }),
-                TourStop.CloseSystem => (L10n.Get("TourCloseSystemTitle"), L10n.Get("TourCloseSystemBody"),
+                TourStop.CloseSystem => (L10n.Get("TourCloseSystemTitle"), L10n.Marked("TourCloseSystemBody"),
                     new[] { ("B", L10n.Get("CloseSystem")) }),
                 TourStop.Library => (L10n.Get("TourLibraryTitle"),
-                    moreTabs ? L10n.Get("TourLibraryBodyAllPages") : L10n.Get("TourLibraryBodyHomeAndLibrary"),
+                    moreTabs ? L10n.Marked("TourLibraryBodyAllPages") : L10n.Marked("TourLibraryBodyHomeAndLibrary"),
                     new[] { ("RB", L10n.Get("GoToLibrary")) }),
                 TourStop.BackHome => (L10n.Get("TourBackHomeTitle"), L10n.Get("TourBackHomeBody"),
                     new[] { ("LB", L10n.Get("BackToHome")), ("B", L10n.Get("AlsoWorks")) }),
@@ -256,7 +280,7 @@ namespace Scarlett.Surfaces
             var (shown, total) = _model.Progress;
             WelcomeTourCount.Text = L10n.Format("TourProgress", shown, total);
             WelcomeTourTitle.Text = title;
-            WelcomeTourBody.Text = body;
+            ButtonGlyph.Say(WelcomeTourBody, body);
             TourPromptRow.Children.Clear();
             foreach (var (glyph, text) in prompt)
             {

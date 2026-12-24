@@ -52,10 +52,12 @@ namespace Scarlett.Plugins
     /// <summary>
     /// What a runtime is given from outside: the event bus, the client fetch uses, where it reports, the library as
     /// plugins read it (null: an empty library, and every game ID is taken as known), and the budget of a UI callback
-    /// (null: <see cref="PluginLimits.UiBudget"/>; the tests of what a plugin does, rather than of the budget, give a
-    /// longer one, as their machines may starve the plugin's below-normal thread past 250 ms).
+    /// (null: <see cref="PluginLimits.UiBudget"/>) and the priority of the plugin's thread. The tests of what a plugin
+    /// does, rather than of the budget, give a longer one and normal priority: a busy machine can leave a below-normal
+    /// thread without any time for seconds.
     /// </summary>
-    internal sealed record PluginServices(EventBus Bus, HttpClient Http, IPluginSink Sink, PluginLibrary? Library = null, TimeSpan? UiBudget = null);
+    internal sealed record PluginServices(EventBus Bus, HttpClient Http, IPluginSink Sink, PluginLibrary? Library = null, TimeSpan? UiBudget = null,
+        ThreadPriority Priority = ThreadPriority.BelowNormal);
 
     /// <summary>
     /// One plugin running (docs/plugins.md, "The runtime"): a Jint engine on a thread of its own, below normal priority,
@@ -117,7 +119,7 @@ namespace Scarlett.Plugins
         /// <summary>Starts the plugin's thread, which builds the engine and runs the plugin's script.</summary>
         public void Start()
         {
-            _thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Plugin " + Id };
+            _thread = new Thread(Run) { IsBackground = true, Priority = _services.Priority, Name = "Plugin " + Id };
             _thread.Start();
         }
 

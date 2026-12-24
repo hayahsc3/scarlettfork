@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Scarlett.Models;
+using Scarlett.Services.Power;
 
 namespace Scarlett.Services.Devices
 {
@@ -48,6 +49,8 @@ namespace Scarlett.Services.Devices
         IReadOnlyList<int> PresetWatts(string preset);
         /// <summary>The watts a level stands for now, or null for an id that isn't one of the levels.</summary>
         int? Watts(string level);
+        /// <summary>The watts a level stands for on a power source, where the maker's own differ (an Ally's Turbo is higher plugged in); by default the same on both.</summary>
+        int? Watts(string level, PowerSource source) => Watts(level);
         /// <summary>The lowest and highest watts a level can be set to: the device's range, between its neighbours'.</summary>
         (int Min, int Max) Range(string level);
         /// <summary>Set a level's watts, apart from the preset (back at the preset's value it follows the preset again). Saved.</summary>
@@ -70,8 +73,11 @@ namespace Scarlett.Services.Devices
     {
         /// <summary>The limits offered (percent), lowest first.</summary>
         int[] Choices { get; }
-        /// <summary>Write a limit. True when the device took it.</summary>
-        bool Set(int percent);
+        /// <summary>
+        /// Write a limit. False when the device refused it; true when it took it, or when the write is on its way: then
+        /// <paramref name="answered"/> is told, from any thread, whether the device took it.
+        /// </summary>
+        bool Set(int percent, Action<bool> answered);
         /// <summary>Why the limit can't be set on this device although it has one (a resource key), or null.</summary>
         string? UnsupportedReasonKey { get; }
         /// <summary>The resource key of the line under the row that says what the limits do on this device.</summary>

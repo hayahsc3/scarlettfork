@@ -167,12 +167,9 @@ namespace Scarlett.Services.Sleep
                 DebugLogger.Log("[Sleep] panel set-up: the app folder or the account name can't go into a script");
                 return PanelOffSetupResult.CouldNotStart;
             }
-            if (ElevatedCommand.Arguments(script) is not { } arguments)
-            {
-                DebugLogger.Log($"[Sleep] panel set-up: the {what} script ({script.Length} characters) is too long for Windows to start, even compressed");
-                return PanelOffSetupResult.CouldNotStart;
-            }
-            var (startError, exitCode) = await RunElevatedAsync(arguments, what).ConfigureAwait(false);
+            using var staged = ElevatedScripts.Stage(script, $"[Sleep] panel set-up: the {what}");
+            if (staged == null) return PanelOffSetupResult.CouldNotStart;
+            var (startError, exitCode) = await RunElevatedAsync(staged.Arguments, what).ConfigureAwait(false);
             var result = PanelOffSetupRules.Result(startError, exitCode);
             string step = PanelOffSetupScript.StepName(exitCode);
             DebugLogger.Log(result == PanelOffSetupResult.Failed
@@ -320,7 +317,7 @@ namespace Scarlett.Services.Sleep
 
         /// <summary>Enhanced sleep can run here, on a Windows the bundled driver is built for, on a device it was proven on.</summary>
         private static bool Offered() =>
-            PowerButtonService.CanRun
+            PowerButtonService.CanOwnButton
             && RuntimeInformation.OSArchitecture == Architecture.X64
             && Handheld.Current.PowerButton?.PanelOffProven == true;
 

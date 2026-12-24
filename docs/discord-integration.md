@@ -14,7 +14,8 @@ Made by the owner on 2026-12-16:
   (open question 2).
 - **Tiles first.** Phase 1 is tiles on the Command Center board; a Quick access tab comes later, once live voice exists
   (open question 5).
-- **Rich Presence waits** for the application ID the owner will create.
+- **Rich Presence** has its application since 2026-12-23 (`RegisteredId` in `Scarlett/Services/DiscordPresence.cs`).
+  Ruled the same day: it is off until the player turns it on, and Scarlett asks **once** whether to show their games.
 - **Built in** (open question 7). Discord is part of Scarlett, not a plugin.
 - **No bring-your-own-application set-up, ever** (open question 4). Voice must work for everyone through Scarlett's own
   application. The owner applies for the voice scopes. Until Discord approves them, the unapproved app's tester list
@@ -22,9 +23,9 @@ Made by the owner on 2026-12-16:
 
 - **Rich Presence for every game Scarlett launches** (open question 3), skipping games Discord detects itself, using
   Discord's list of detectable games where it can be read without an account (it can: see
-  [Rich Presence design](#rich-presence-design)); without the list, every game is reported. Not built until the
-  application ID exists.
-- **Social SDK later** (open question 6): looked at again once Discord has answered the voice-scope request.
+  [Rich Presence design](#rich-presence-design)); without the list, every game is reported.
+- **Social SDK next** (open question 6; ruled 2026-12-23, in place of "later"): its voice calls are tried right after
+  Rich Presence, in a test program outside this repository.
 
 Users asked for Discord in Scarlett (JuJoAr and riiivvaaas on the Scarlett Discord, 8–14 December: #suggestions
 "Discord Integration", #general, #get-help): a Discord tab, or Discord in Quick access, with voice and calls. This page
@@ -125,7 +126,7 @@ in the app). Like the Xbox client ID, a Discord client ID isn't secret.
 
 ### Rich Presence design
 
-As ruled; not built until the application ID exists. Everything runs on the player's device; Scarlett never signs in
+As ruled and built, not yet tried with Discord. Everything runs on the player's device; Scarlett never signs in
 to Discord for it.
 
 1. **The list.** While Discord is installed and the setting is on, Scarlett fetches the detectable list at most once
@@ -145,10 +146,11 @@ to Discord for it.
      over the pipe);
    - `assets.large_image` `scarlett` (the art asset uploaded with the application), `large_text` "Scarlett".
 5. **Cleared** (`SET_ACTIVITY` with no activity) when the game is suspended by Quick Resume or closes, and sent again
-   when it is resumed. Nothing is sent while Discord isn't running; when Discord starts during a game, Scarlett
-   connects then.
-6. **Setting:** Settings → In game → "Show what you play on Discord", on by default where Discord is installed (my
-   pick; the ruling says every game, not the default). Discord's own "Share your activity" privacy setting still
+   when it is resumed. Nothing is sent while Discord isn't running. When Discord starts during a game, Scarlett
+   connects at the next change of window: nothing looks for it on a clock behind a game (Rest while playing).
+6. **Setting:** Settings → In game → "Show what you play on Discord", **off until the player says yes** (ruled
+   2026-12-23). Scarlett asks once, over Home, after a game was played with Discord installed; going back is a
+   no, and once answered it isn't asked again. Before a yes nothing is sent, connected to or fetched. Discord's own "Share your activity" privacy setting still
    decides whether anyone sees it.
 7. **Code shape:** pure rules (matching, the compact list, what to send for a game) linked into the tests, as
    `DiscordRules` is; the pipe and the fetch in a service beside `DiscordClient`. No new ShellPage code.

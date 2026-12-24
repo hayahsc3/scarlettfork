@@ -13,7 +13,18 @@ namespace Scarlett.Services.Downloads
     {
         public static bool CanUninstall(Game g) => !g.IsApp && g.Source is not (GameSource.Manual or GameSource.Emulated);
 
+        /// <summary>The key of the game being uninstalled, or null. No update begins meanwhile: uninstalling a Steam game closes Steam.</summary>
+        internal static string? Uninstalling { get; private set; }
+
         public static async Task UninstallAsync(Game g)
+        {
+            Uninstalling = g.Key;
+            try { await UninstallFromStoreAsync(g); }
+            finally { Uninstalling = null; }
+            await LibraryService.ForceRefreshAsync();
+        }
+
+        private static async Task UninstallFromStoreAsync(Game g)
         {
             DebugLogger.Log($"[Uninstall] {g.Key} ({g.Name})");
             switch (g.Source)
@@ -24,7 +35,6 @@ namespace Scarlett.Services.Downloads
                 case GameSource.Gog: await GogAsync(g); break;
                 default: throw new InvalidOperationException(L10n.Get("ThisEntryCanOnlyBeRemovedFromTheLibrary"));
             }
-            await LibraryService.ForceRefreshAsync();
         }
 
         /// <summary>Delete the game's files and manifest with Steam closed, then start Steam again silently.</summary>
@@ -32,22 +42,52 @@ namespace Scarlett.Services.Downloads
         {
             if (SteamInstaller.RunningAppId() != 0) throw new InvalidOperationException(L10n.Get("CloseTheSteamGameYouRePlayingFirst"));
             var steam = GameSources.SteamPath() ?? throw new InvalidOperationException(L10n.Get("SteamIsnTInstalled"));
-            var manifest = GameSources.SteamAppsFolders()
+            var libraries = GameSources.SteamAppsFolders();
+            var manifest = libraries
                 .Select(d => Path.Combine(d, $"appmanifest_{g.SourceId}.acf"))
                 .FirstOrDefault(File.Exists) ?? throw new InvalidOperationException(L10n.Get("SteamSRecordOfThisGameIsMissing"));
+            // Before Steam is closed or anything is touched: the folder Steam's record names now must be this game's alone
+            // (SteamGameFolder). Otherwise only Steam can tell which files are the game's.
+            string why = "";
+            if (await Task.Run(() => SteamGameFolder.Own(manifest, libraries, out why)) is not string folder)
+            {
+                DebugLogger.Log($"[Uninstall] {g.Key}: {why}; not uninstalled");
+                throw new InvalidOperationException(L10n.Get("UninstallItFromSteam"));
+            }
 
             bool steamWasRunning = Process.GetProcessesByName("steam").Length > 0;
-            if (steamWasRunning)
+            try
             {
-                Process.Start(new ProcessStartInfo(SteamInstaller.SteamExe(steam), "-shutdown") { UseShellExecute = false, CreateNoWindow = true });
-                for (int i = 0; i < 60 && Process.GetProcessesByName("steam").Length > 0; i++) await Task.Delay(500);
+                if (steamWasRunning)
+                {
+                    Process.Start(new ProcessStartInfo(SteamInstaller.SteamExe(steam), "-shutdown") { UseShellExecute = false, CreateNoWindow = true });
+                    for (int i = 0; i < 60 && Process.GetProcessesByName("steam").Length > 0; i++) await Task.Delay(500);
+                    // Still closing (a cloud sync, a large download): it could write the game's record back as it goes.
+                    if (Process.GetProcessesByName("steam").Length > 0) throw new InvalidOperationException(L10n.Get("SteamDidntCloseNothingUninstalled"));
+                }
+                // The manifest last: when a file is in use and the folder can't go, the game is still listed and can be tried again.
+                await Task.Run(() =>
+                {
+                    SteamGameFolder.Delete(folder);
+                    File.SetAttributes(manifest, FileAttributes.Normal);
+                    File.Delete(manifest);
+                });
             }
-            await Task.Run(() =>
+            finally
             {
-                File.Delete(manifest);
-                if (g.InstallDir != null && Directory.Exists(g.InstallDir)) Directory.Delete(g.InstallDir, recursive: true);
-            });
-            if (steamWasRunning) SteamInstaller.StartSteamSilently(steam);
+                if (steamWasRunning) await StartSteamAgainAsync(steam);
+            }
+        }
+
+        /// <summary>Steam as it was before: once the one that was closing is gone, since a start until then is lost on it.</summary>
+        private static async Task StartSteamAgainAsync(string steam)
+        {
+            try
+            {
+                for (int i = 0; i < 60 && Process.GetProcessesByName("steam").Length > 0; i++) await Task.Delay(500);
+                SteamInstaller.StartSteamSilently(steam);
+            }
+            catch (Exception ex) { DebugLogger.Log($"[Uninstall] Steam didn't start again: {ex.Message}"); } // what became of the uninstall counts
         }
 
         private static async Task EpicAsync(Game g)

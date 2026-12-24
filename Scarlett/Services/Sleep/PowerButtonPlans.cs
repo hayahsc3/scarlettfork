@@ -28,7 +28,21 @@ namespace Scarlett.Services.Sleep
         /// <summary>The recorded originals; null when there is no marker, empty when it can't be read.</summary>
         Dictionary<Guid, ButtonAction>? Load();
         bool Save(IReadOnlyDictionary<Guid, ButtonAction> originals);
+        /// <summary>The same, with <see cref="Written"/>.</summary>
+        bool Save(IReadOnlyDictionary<Guid, ButtonAction> originals, IReadOnlyCollection<uint>? written) => Save(originals);
+        /// <summary>
+        /// Every value Scarlett has put into the plans since the originals were recorded, where that isn't always the same
+        /// one (the hibernate timeouts). Null when it isn't known: a marker of an older version.
+        /// </summary>
+        HashSet<uint>? Written => null;
         void Delete();
+        /// <summary>
+        /// This installation has given every plan its original back before, and changed none since: "Do nothing" found in a
+        /// plan now was put there by someone else.
+        /// </summary>
+        bool GaveBack => false;
+        /// <summary>Remember <see cref="GaveBack"/>; false forgets it.</summary>
+        void NoteGaveBack(bool everyPlan) { }
     }
 
     /// <summary>
@@ -36,8 +50,11 @@ namespace Scarlett.Services.Sleep
     /// power plan separately and Scarlett switches plans itself, so every plan is set to "Do nothing". The originals
     /// are written to a marker file before anything changes, so they can be put back after a crash, an update that
     /// killed both processes, or a restart. A marker that already exists keeps its originals: they were recorded
-    /// before the last run changed anything. "Do nothing" is never recorded as an original (it is most likely left
-    /// over from a run that lost its marker); a plan whose original isn't known goes back to Sleep.
+    /// before the last run changed anything. A plan found at "Do nothing" on both AC and battery is taken to be left over
+    /// from a Scarlett that was removed while it had the button (it always writes both), so its original isn't known and it
+    /// goes back to Sleep; unless this installation has given the button back since (<see cref="IPlanMarker.GaveBack"/>):
+    /// then it is the player's own choice and is kept. The guard is ready before the first plan is changed and until the
+    /// last one is back, for when no part of Scarlett is left to do it.
     /// </summary>
     internal sealed class PowerButtonPlans
     {
@@ -47,12 +64,14 @@ namespace Scarlett.Services.Sleep
 
         private readonly IPowerPlanStore _store;
         private readonly IPlanMarker _marker;
+        private readonly IPowerButtonGuard? _guard;
         private readonly object _gate = new();
 
-        public PowerButtonPlans(IPowerPlanStore store, IPlanMarker marker)
+        public PowerButtonPlans(IPowerPlanStore store, IPlanMarker marker, IPowerButtonGuard? guard = null)
         {
             _store = store;
             _marker = marker;
+            _guard = guard;
         }
 
         public bool HasMarker => _marker.Exists;
@@ -66,13 +85,15 @@ namespace Scarlett.Services.Sleep
             lock (_gate)
             {
                 var plans = _store.Plans();
-                var originals = _marker.Load() ?? new Dictionary<Guid, ButtonAction>();
+                var loaded = _marker.Load();
+                var originals = loaded ?? new Dictionary<Guid, ButtonAction>();
+                bool playersOwn = loaded == null && _marker.GaveBack;
                 bool added = false;
                 foreach (var plan in plans)
                 {
                     if (originals.ContainsKey(plan)) continue;
                     var now = _store.Read(plan);
-                    originals[plan] = new ButtonAction(Original(now?.Ac), Original(now?.Dc));
+                    originals[plan] = now == (DoNothing, DoNothing) && !playersOwn ? default : new ButtonAction(now?.Ac, now?.Dc);
                     added = true;
                     PowerButtonLog.Log($"plan {plan}: power button was AC {Describe(now?.Ac)}, DC {Describe(now?.Dc)}");
                 }
@@ -82,7 +103,10 @@ namespace Scarlett.Services.Sleep
                     return false;
                 }
 
+                if (loaded == null) _marker.NoteGaveBack(false);
+
                 var active = _store.ActivePlan();
+                _guard?.Arm(originals, active);
                 bool activeChanged = false;
                 foreach (var plan in plans)
                 {
@@ -101,7 +125,9 @@ namespace Scarlett.Services.Sleep
 
         /// <summary>
         /// Put the recorded originals back on every plan that still exists, apply the active plan, and delete the marker.
-        /// Without a marker nothing happens. A marker that can't be read puts Sleep back on plans left at "Do nothing".
+        /// Only where the button still does nothing, on AC and on battery apart: any other action was chosen after the guard
+        /// had given the button back, and stays. Without a marker nothing happens. A marker that can't be read puts Sleep
+        /// back on plans left at "Do nothing".
         /// </summary>
         public void Restore(string why)
         {
@@ -111,7 +137,7 @@ namespace Scarlett.Services.Sleep
                 if (originals == null) return;
                 PowerButtonLog.Log($"restoring the power button ({why})");
                 var plans = _store.Plans();
-                bool ok = true;
+                bool ok = true, all = originals.Count > 0;
                 if (originals.Count == 0)
                 {
                     PowerButtonLog.Log("the marker has no originals; plans left at do nothing go back to sleep");
@@ -125,18 +151,28 @@ namespace Scarlett.Services.Sleep
                 }
                 foreach (var (plan, original) in originals)
                 {
-                    if (!plans.Contains(plan)) { PowerButtonLog.Log($"plan {plan} no longer exists; skipped"); continue; }
+                    if (!plans.Contains(plan)) { all = false; PowerButtonLog.Log($"plan {plan} no longer exists; skipped"); continue; }
                     uint ac = original.Ac ?? Sleep, dc = original.Dc ?? Sleep;
-                    if (_store.Write(plan, ac, dc)) PowerButtonLog.Log($"plan {plan}: power button back to AC {ac}, DC {dc}");
+                    var found = _store.Read(plan);
+                    if (found is var (foundAc, foundDc))
+                    {
+                        if (foundAc != DoNothing) ac = foundAc;
+                        if (foundDc != DoNothing) dc = foundDc;
+                    }
+                    if (found == (ac, dc)) PowerButtonLog.Log($"plan {plan}: power button already at AC {ac}, DC {dc}");
+                    else if (_store.Write(plan, ac, dc)) PowerButtonLog.Log($"plan {plan}: power button back to AC {ac}, DC {dc}");
                     else { ok = false; PowerButtonLog.Log($"plan {plan}: couldn't put the power button back"); }
                 }
                 if (_store.ActivePlan() is Guid active) _store.Apply(active);
-                if (ok) _marker.Delete();
+                if (ok)
+                {
+                    _marker.Delete();
+                    if (all) _marker.NoteGaveBack(true);
+                    _guard?.Disarm();
+                }
                 else PowerButtonLog.Log("kept the marker to try again next time");
             }
         }
-
-        private static uint? Original(uint? value) => value is null or DoNothing ? null : value;
 
         private static string Describe(uint? value) => value?.ToString() ?? "unknown";
     }
@@ -165,7 +201,22 @@ namespace Scarlett.Services.Sleep
             return result;
         }
 
-        public bool Save(IReadOnlyDictionary<Guid, ButtonAction> originals)
+        public HashSet<uint>? Written
+        {
+            get
+            {
+                try
+                {
+                    if (!File.Exists(_path) || JsonNode.Parse(File.ReadAllText(_path))?["written"] is not JsonArray values) return null;
+                    return values.Select(Number).OfType<uint>().ToHashSet();
+                }
+                catch { return null; }
+            }
+        }
+
+        public bool Save(IReadOnlyDictionary<Guid, ButtonAction> originals) => Save(originals, null);
+
+        public bool Save(IReadOnlyDictionary<Guid, ButtonAction> originals, IReadOnlyCollection<uint>? written)
         {
             try
             {
@@ -173,6 +224,7 @@ namespace Scarlett.Services.Sleep
                 foreach (var (plan, action) in originals.OrderBy(p => p.Key))
                     plans[plan.ToString("D")] = new JsonObject { ["ac"] = action.Ac, ["dc"] = action.Dc };
                 var root = new JsonObject { ["version"] = 1, ["saved"] = DateTime.UtcNow.ToString("O"), ["plans"] = plans };
+                if (written != null) root["written"] = new JsonArray(written.Order().Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
                 string temp = _path + ".tmp";
                 using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -196,6 +248,20 @@ namespace Scarlett.Services.Sleep
         {
             try { File.Delete(_path); }
             catch (Exception ex) { PowerButtonLog.Log($"marker delete failed: {ex.Message}"); }
+        }
+
+        private string GaveBackPath => _path + ".returned";
+
+        public bool GaveBack => File.Exists(GaveBackPath);
+
+        public void NoteGaveBack(bool everyPlan)
+        {
+            try
+            {
+                if (!everyPlan) File.Delete(GaveBackPath);
+                else if (!File.Exists(_path)) File.WriteAllText(GaveBackPath, "");
+            }
+            catch (Exception ex) { PowerButtonLog.Log($"marker note failed: {ex.Message}"); }
         }
 
         private static uint? Number(JsonNode? node)

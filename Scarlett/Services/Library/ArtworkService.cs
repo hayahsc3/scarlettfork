@@ -103,6 +103,7 @@ namespace Scarlett.Services.Library
             Http.DefaultRequestHeaders.UserAgent.ParseAdd("Scarlett-Launcher/1.0");
             DropLooseMatches();
             DropSmallIconTiles();
+            DropLostThumbnails();
         }
 
         /// <summary>
@@ -153,7 +154,52 @@ namespace Scarlett.Services.Library
             catch (Exception ex) { DebugLogger.Log($"[Art] cache cleanup failed: {ex.Message}"); }
         }
 
-        public static string? ApiKey => SettingsStore.Clean(SettingsStore.Data.SteamGridDbApiKey);
+        /// <summary>
+        /// Once: delete the screenshot and artwork picker thumbnails older versions downloaded, which nothing finds again
+        /// (<see cref="ArtCacheNames.IsLostThumbnail"/>). In the background: there can be thousands, a set per restart.
+        /// </summary>
+        private static void DropLostThumbnails() => _ = Task.Run(() =>
+        {
+            var marker = Path.Combine(CacheDir, "stable-thumbnails-v1");
+            if (File.Exists(marker)) return;
+            try
+            {
+                int dropped = 0;
+                foreach (var f in Directory.EnumerateFiles(CacheDir))
+                {
+                    if (!ArtCacheNames.IsLostThumbnail(Path.GetFileName(f))) continue;
+                    // Not TryDelete: no picture on screen comes from these, so nothing has to be read again.
+                    try { File.Delete(f); dropped++; }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                }
+                File.WriteAllText(marker, "");
+                DebugLogger.Log($"[Art] {dropped} thumbnails from an older version deleted");
+            }
+            catch (Exception ex) { DebugLogger.Log($"[Art] thumbnail cleanup failed: {ex.Message}"); }
+        });
+
+        /// <summary>
+        /// The player's SteamGridDB key, or null for none. While Windows hasn't said whether there is one, null too, and it
+        /// counts as a request that failed: art looked for meanwhile isn't noted as not found (<see cref="RememberMiss"/>).
+        /// </summary>
+        public static string? ApiKey
+        {
+            get
+            {
+                if (SettingsStore.Clean(SettingsStore.Data.SteamGridDbApiKey) is { } key) return key;
+                if (KeyNotKnown) RequestFailed();
+                return null;
+            }
+        }
+
+        /// <summary>Windows hasn't said whether there is a key.</summary>
+        public static bool KeyNotKnown => SecretStore.Unreadable(SecretStore.SteamGridDb);
+
+        /// <summary>Windows says now whether there is a key: with one, the banners are looked for.</summary>
+        internal static void KeyAnswered()
+        {
+            if (ApiKey != null) FillHeroesSoon(FillAgainDelay);
+        }
 
         // ── Banner fill ─────────────────────────────────────────────────
 
@@ -300,14 +346,15 @@ namespace Scarlett.Services.Library
             var xbox = XboxChoiceAsync(game, kind, search);
             var steam = SteamChoiceAsync(game, kind, search);
             var launchBox = LaunchBoxChoicesAsync(kind, search ?? game.MatchName);
-            bool hasKey = ApiKey != null;
+            await SecretStore.ReadAsync(SecretStore.SteamGridDb);
+            bool hasKey = ApiKey != null, notKnown = KeyNotKnown;
             int rejectedBefore = Volatile.Read(ref _sgdbKeyRejections), failedBefore = Volatile.Read(ref _sgdbFailures);
             var community = !hasKey ? Task.FromResult(new List<ArtChoice>())
                 : search == null ? SgdbPickerChoicesAsync(game, kind) : SgdbSearchChoicesAsync(search, kind);
             var choices = await community;
             // Counted over the search's own time, so a background banner fill's request can count too: it asks the same
             // site with the same key, so what it met holds for this search as well.
-            var sgdb = !hasKey ? SgdbSearchState.NoKey
+            var sgdb = !hasKey ? notKnown ? SgdbSearchState.Unreachable : SgdbSearchState.NoKey
                 : Volatile.Read(ref _sgdbKeyRejections) != rejectedBefore ? SgdbSearchState.KeyRejected
                 : Volatile.Read(ref _sgdbFailures) != failedBefore && choices.Count == 0 ? SgdbSearchState.Unreachable
                 : SgdbSearchState.Searched;
@@ -972,7 +1019,8 @@ namespace Scarlett.Services.Library
             string? steam = null;
             using (var doc = await GetJsonAsync($"https://www.steamgriddb.com/api/v2/games/id/{gid}?platformdata=steam"))
             {
-                if (doc != null && doc.RootElement.TryGetProperty("data", out var d)
+                if (doc == null) return null; // no answer (offline, too many requests): asked again next time
+                if (doc.RootElement.TryGetProperty("data", out var d)
                     && d.TryGetProperty("external_platform_data", out var ext) && ext.TryGetProperty("steam", out var s)
                     && s.ValueKind == JsonValueKind.Array && s.GetArrayLength() > 0 && s[0].TryGetProperty("id", out var sid))
                     steam = sid.ValueKind == JsonValueKind.String ? sid.GetString() : sid.GetRawText();
@@ -1288,21 +1336,12 @@ namespace Scarlett.Services.Library
 
         private static ConcurrentDictionary<string, string> Overrides => ArtOverrides.Value;
 
-        private static ConcurrentDictionary<string, string> LoadOverrides()
-        {
-            try
-            {
-                if (File.Exists(OverridesPath)
-                    && JsonSerializer.Deserialize(File.ReadAllText(OverridesPath), ScarlettJsonContext.Default.DictionaryStringString) is { } saved)
-                    return new ConcurrentDictionary<string, string>(saved);
-            }
-            catch (Exception ex) { DebugLogger.Log($"[Art] read overrides failed: {ex.Message}"); }
-            return new();
-        }
+        private static ConcurrentDictionary<string, string> LoadOverrides() =>
+            new(SafeFile.Read(OverridesPath, text => JsonSerializer.Deserialize(text, ScarlettJsonContext.Default.DictionaryStringString)) ?? new());
 
         private static void SaveOverrides()
         {
-            try { File.WriteAllText(OverridesPath, JsonSerializer.Serialize(new Dictionary<string, string>(Overrides), ScarlettJsonContext.Default.DictionaryStringString)); }
+            try { SafeFile.Write(OverridesPath, JsonSerializer.Serialize(new Dictionary<string, string>(Overrides), ScarlettJsonContext.Default.DictionaryStringString)); }
             catch (Exception ex) { DebugLogger.Log($"[Art] save overrides failed: {ex.Message}"); }
         }
 

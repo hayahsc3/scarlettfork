@@ -70,9 +70,8 @@ namespace Scarlett.Surfaces
     /// <summary>
     /// The Library page's model: the rail's entries, by ID, with one picked, the sort and the store filter, the search, and
     /// what the picked entry lists. The rail is the collections registered on <c>library.collection</c> that show for it
-    /// (Hidden only when something is hidden), with two fixed pages among them by their order: Achievements (only while
-    /// time played shows), which lists the games with unlocks, and Downloads, whose list is the downloads' own (the view
-    /// keeps it). After every action and <see cref="LayOut"/> it announces each feed that changed
+    /// (Hidden only when something is hidden), with three fixed pages among them by their order: Achievements (only while
+    /// time played shows), which lists the games with unlocks, and Updates and Downloads, whose lists are the view's own. After every action and <see cref="LayOut"/> it announces each feed that changed
     /// (<see cref="SurfaceModel.FeedChanged"/>), as Home's model does; with nothing listening nothing is noted.
     /// </summary>
     internal sealed class LibraryViewModel : SurfaceModel
@@ -106,12 +105,12 @@ namespace Scarlett.Surfaces
         /// <summary>The contribution point's ID.</summary>
         public const string PointId = "library.collection";
 
-        /// <summary>The rail's entries' IDs: the built-in collections and the two fixed pages (Achievements and Downloads).</summary>
+        /// <summary>The rail's entries' IDs: the built-in collections and the fixed pages (Achievements, Updates and Downloads).</summary>
         public const string Installed = "installed", AllGames = "allGames", Emulated = "emulated", Achievements = "achievements",
-            Apps = "apps", Downloads = "downloads", Hidden = "hidden";
+            Apps = "apps", Updates = "updates", Downloads = "downloads", Hidden = "hidden";
 
         /// <summary>Where the fixed pages go among the collections, as order hints: a collection with the same hint comes first.</summary>
-        public const int AchievementsOrder = 300, DownloadsOrder = 500;
+        public const int AchievementsOrder = 300, UpdatesOrder = 500, DownloadsOrder = 500;
 
         /// <summary>The sorts, in the order Sort and filter lists them.</summary>
         public static readonly LibrarySort[] Sorts = { LibrarySort.Recent, LibrarySort.Alphabetical, LibrarySort.MostPlayed };
@@ -121,7 +120,7 @@ namespace Scarlett.Surfaces
         private readonly Func<IReadOnlyList<LibraryEntry>> _entries;
         private readonly Func<IReadOnlyList<Game>> _hidden;
         private readonly Func<List<(Game Game, AchievementGameSummary Summary)>?> _achievements;
-        private readonly Func<int> _downloads;
+        private readonly Func<int> _updates, _downloads;
         private readonly Action<LibraryEntry> _openEntry;
         private readonly Action<Game> _openGame, _openAchievements;
         private readonly Action _openRecentUnlocks, _addEmulated;
@@ -137,6 +136,7 @@ namespace Scarlett.Surfaces
         /// <param name="entries">Every title in the library with its copies (LibraryFeed), for the stores Sort and filter offers.</param>
         /// <param name="hidden">The hidden games and apps, for the rail's context.</param>
         /// <param name="achievements">The games with unlocks in the record, the latest first; null while time played and achievements are hidden.</param>
+        /// <param name="updates">How many games have an update.</param>
         /// <param name="downloads">How many downloads there are.</param>
         /// <param name="openEntry">Opens a title's page.</param>
         /// <param name="openGame">Opens a game's or app's page (Apps and Hidden list games, not titles).</param>
@@ -144,16 +144,20 @@ namespace Scarlett.Surfaces
         /// <param name="openRecentUnlocks">Opens the newest unlocks across every game.</param>
         /// <param name="addProgram">Adds a game (false) or an app (true).</param>
         /// <param name="addEmulated">Adds emulated games.</param>
+        /// <param name="sort">How the games are sorted at first: the player's last pick.</param>
+        /// <param name="sortPicked">Keeps another pick for the next start.</param>
         public LibraryViewModel(ContributionRegistry registry, ContributionPoint<LibraryCollection, LibraryRailContext> point,
             Func<IReadOnlyList<LibraryEntry>> entries, Func<IReadOnlyList<Game>> hidden,
-            Func<List<(Game Game, AchievementGameSummary Summary)>?> achievements, Func<int> downloads, Action<LibraryEntry> openEntry, Action<Game> openGame, Action<Game> openAchievements, Action openRecentUnlocks,
-            Action<bool> addProgram, Action addEmulated)
+            Func<List<(Game Game, AchievementGameSummary Summary)>?> achievements, Func<int> updates, Func<int> downloads, Action<LibraryEntry> openEntry, Action<Game> openGame, Action<Game> openAchievements, Action openRecentUnlocks,
+            Action<bool> addProgram, Action addEmulated, LibrarySort sort = LibrarySort.Recent, Action<LibrarySort>? sortPicked = null)
         {
+            Sort = sort;
             _registry = registry;
             _point = point;
             _entries = entries;
             _hidden = hidden;
             _achievements = achievements;
+            _updates = updates;
             _downloads = downloads;
             _openEntry = openEntry;
             _openGame = openGame;
@@ -182,10 +186,12 @@ namespace Scarlett.Surfaces
             AddAction(NextSection, _ => Step(+1));
             AddAction(SortBy, arg =>
             {
-                if (arg is not LibrarySort sort) return false;
+                if (arg is not LibrarySort picked) return false;
+                if (picked == Sort) return true;
                 var before = Note();
-                Sort = sort;
+                Sort = picked;
                 Tell(before);
+                sortPicked?.Invoke(picked);
                 return true;
             });
             AddAction(FilterStore, arg =>
@@ -215,7 +221,11 @@ namespace Scarlett.Surfaces
         /// <summary>The picked entry's ID; null before the rail is laid out.</summary>
         public string? Section => Index >= 0 && Index < Sections.Count ? Sections[Index] : null;
 
-        public LibrarySort Sort { get; private set; } = LibrarySort.Recent;
+        public LibrarySort Sort { get; private set; }
+
+        /// <summary>The sort a saved name stands for; Recently played for a name this Scarlett doesn't know.</summary>
+        public static LibrarySort SortNamed(string? name) =>
+            Array.Find(Sorts, sort => sort.ToString().Equals(name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The store the game lists are narrowed to, or null for every store.</summary>
         public GameSource? StoreFilter { get; private set; }
@@ -225,11 +235,11 @@ namespace Scarlett.Surfaces
 
         /// <summary>
         /// Sorting and the store filter apply to the picked entry: a collection that says so (the game lists, not Apps or
-        /// Hidden) and Downloads, but not Achievements.
+        /// Hidden) and Downloads, but not Achievements or Updates.
         /// </summary>
         public bool HasSort => Section switch
         {
-            null or Achievements => false,
+            null or Achievements or Updates => false,
             Downloads => true,
             string id => Collection(id)?.Sorted ?? false,
         };
@@ -255,6 +265,7 @@ namespace Scarlett.Surfaces
             _achievementCount = _achievementGames?.Count ?? 0;
             var fixedPages = new List<(string Id, int Order)>();
             if (_achievementGames != null) fixedPages.Add((Achievements, AchievementsOrder));
+            fixedPages.Add((Updates, UpdatesOrder));
             fixedPages.Add((Downloads, DownloadsOrder));
 
             var sections = new List<string>();
@@ -262,7 +273,7 @@ namespace Scarlett.Surfaces
             foreach (var collection in _registry.Visible(_point, new LibraryRailContext(_hidden().Count)))
             {
                 // A fixed page's ID belongs to the page, so a collection can't take its place.
-                if (collection.Id is Achievements or Downloads) continue;
+                if (collection.Id is Achievements or Updates or Downloads) continue;
                 while (next < fixedPages.Count && fixedPages[next].Order < collection.Order) sections.Add(fixedPages[next++].Id);
                 sections.Add(collection.Id);
             }
@@ -285,6 +296,7 @@ namespace Scarlett.Surfaces
         {
             switch (id)
             {
+                case Updates: return _updates();
                 case Downloads: return _downloads();
                 case Achievements: return _achievementCount;
             }
@@ -317,7 +329,7 @@ namespace Scarlett.Surfaces
 
         /// <summary>
         /// What the picked entry lists now, searched, filtered and sorted (Installed's before the rail is laid out), in its
-        /// collection's tile shape. Downloads lists nothing here; a collection that can't list is logged and lists nothing.
+        /// collection's tile shape. Updates and Downloads list nothing here; a collection that can't list is logged and lists nothing.
         /// </summary>
         public LibraryListing List()
         {
@@ -325,7 +337,7 @@ namespace Scarlett.Surfaces
             string id = Section ?? Installed;
             switch (id)
             {
-                case Downloads:
+                case Updates or Downloads:
                     return new LibraryListing(Array.Empty<LibraryTile>(), 0);
                 case Achievements:
                 {

@@ -1,3 +1,4 @@
+using Scarlett.Extensions;
 using Scarlett.Services;
 using System;
 using Xunit;
@@ -142,6 +143,31 @@ namespace Scarlett.Tests
             Assert.Equal(Nothing, DesktopModeRules.FallbackTarget(active: true, failedOver: Shell, Shell));
             Assert.Equal(Nothing, DesktopModeRules.FallbackTarget(active: true, failedOver: Game, Nothing));
             Assert.Equal(Nothing, DesktopModeRules.FallbackTarget(active: false, failedOver: Game, Shell));
+        }
+
+        [Theory]
+        [InlineData("windows.gaming:///home", "home")]
+        [InlineData("windows.gaming:///library", "library")]
+        [InlineData("WINDOWS.GAMING:///Home/", "home")]
+        [InlineData("windows.gaming:///store", null)]
+        [InlineData("scarlett://home", null)]
+        public void GameBarsButtonsNameTheirTab(string link, string? tab) =>
+            Assert.Equal(tab, StartArguments.GameBarTab(new Uri(link)));
+
+        [Theory]
+        [InlineData("windows.gaming:///home")]
+        [InlineData("windows.gaming:///library")]
+        public void StartedByAGameBarButtonScarlettComesToTheFront(string link) =>
+            Assert.True(DesktopModeRules.StartsInFront(fromLink: false, StartArguments.GameBarTab(new Uri(link)), livingRoom: false));
+
+        [Fact]
+        public void APlainStartLeavesTheFrontToWindows()
+        {
+            // Also the restart after a crash, which may come behind the game being played.
+            Assert.False(DesktopModeRules.StartsInFront(fromLink: false, gameBarTab: null, livingRoom: false));
+            // As before: a link or an opened file, and any start on a living-room PC.
+            Assert.True(DesktopModeRules.StartsInFront(fromLink: true, gameBarTab: null, livingRoom: false));
+            Assert.True(DesktopModeRules.StartsInFront(fromLink: false, gameBarTab: null, livingRoom: true));
         }
 
         [Theory]

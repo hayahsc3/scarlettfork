@@ -1,3 +1,4 @@
+using Scarlett.Services.MouseControls;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,39 +19,60 @@ namespace Scarlett.Services.Library
     {
         private const uint V27 = 0x07564427, V28 = 0x07564428, V29 = 0x07564429;
 
-        public sealed record App(string Name, string? Type, IReadOnlyDictionary<string, string>? LocalizedNames = null)
+        /// <param name="Controls">What Steam says about controllers and its own anti-cheat for it.</param>
+        public sealed record App(string Name, string? Type, IReadOnlyDictionary<string, string>? LocalizedNames = null, SteamControls Controls = default)
         {
             /// <summary>Steam calls it a game. Software ("Application"), tools, DLC, soundtracks and videos aren't.</summary>
             public bool IsGame => Type == null || Type.Equals("game", StringComparison.OrdinalIgnoreCase);
             public bool IsSoftware => Type != null && Type.Equals("application", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static (DateTime Written, Dictionary<string, App> Apps)? _all;
+        private static (string File, DateTime Written, long Length, Dictionary<string, App> Apps)? _all;
         private static readonly object Gate = new();
 
-        /// <summary>Every app in the file, read once per change of the file (both library scans use it).</summary>
+        /// <summary>
+        /// Every app in the file, read once per change of the file (both library scans use it). When it isn't there or can't be
+        /// opened (Steam is replacing it), what it said before, and the next call tries again; what can't be made out in it is as it said before.
+        /// </summary>
         public static Dictionary<string, App> All(string steamPath)
         {
             var file = Path.Combine(steamPath, "appcache", "appinfo.vdf");
-            var written = File.Exists(file) ? File.GetLastWriteTimeUtc(file) : default;
+            var info = new FileInfo(file);
+            var (written, length) = info.Exists ? (info.LastWriteTimeUtc, info.Length) : default;
             lock (Gate)
             {
-                if (_all is { } cached && cached.Written == written) return cached.Apps;
-                var apps = Read(steamPath, null);
-                _all = (written, apps);
+                var last = _all is { } kept && kept.File == file ? _all : null;
+                if (last is { } same && same.Written == written && same.Length == length) return same.Apps;
+                var apps = Read(steamPath, null, out bool opened, out bool whole);
+                if (!opened) return last?.Apps ?? apps;
+                if (!whole && last is { } before)
+                    foreach (var (id, app) in before.Apps) apps.TryAdd(id, app);
+                _all = (file, written, length, apps);
                 return apps;
             }
         }
 
         /// <summary>Name and type of each wanted app found in the file (all apps when <paramref name="wanted"/> is null).</summary>
-        public static Dictionary<string, App> Read(string steamPath, ICollection<string>? wanted)
+        public static Dictionary<string, App> Read(string steamPath, ICollection<string>? wanted) => Read(steamPath, wanted, out _, out _);
+
+        /// <param name="opened">False when the file isn't there or Windows wouldn't let it be read.</param>
+        /// <param name="whole">False when it couldn't be made out to its end.</param>
+        private static Dictionary<string, App> Read(string steamPath, ICollection<string>? wanted, out bool opened, out bool whole)
         {
+            opened = whole = false;
             var result = new Dictionary<string, App>();
             var file = Path.Combine(steamPath, "appcache", "appinfo.vdf");
             if (!File.Exists(file)) return result;
+            byte[] b;
+            try { b = File.ReadAllBytes(file); }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Steam] appinfo.vdf can't be opened: {ex.Message}");
+                return result;
+            }
+            opened = true;
             try
             {
-                var b = File.ReadAllBytes(file);
                 int i = 0;
                 uint magic = U32(b, ref i);
                 if (magic is not (V27 or V28 or V29)) { DebugLogger.Log($"[Steam] appinfo.vdf: unknown version 0x{magic:X8}"); return result; }
@@ -66,7 +88,7 @@ namespace Scarlett.Services.Library
                 while (i + 8 <= b.Length)
                 {
                     uint appId = U32(b, ref i);
-                    if (appId == 0) break;
+                    if (appId == 0) { whole = true; break; }
                     int size = (int)U32(b, ref i);
                     int next = i + size;
                     var id = appId.ToString();
@@ -76,12 +98,15 @@ namespace Scarlett.Services.Library
                         var root = Node(b, ref k, strings, next);
                         var common = (root.GetValueOrDefault("appinfo") as Dictionary<string, object>)?.GetValueOrDefault("common") as Dictionary<string, object>;
                         if (common?.GetValueOrDefault("name") is string name && name.Length > 0)
-                            result[id] = new App(name, common.GetValueOrDefault("type") as string, Localized(common));
+                            result[id] = new App(name, common.GetValueOrDefault("type") as string, Localized(common), SteamControls.FromAppInfo(common));
                     }
                     i = next;
                 }
             }
-            catch (Exception ex) { DebugLogger.Log($"[Steam] appinfo.vdf unreadable: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Steam] appinfo.vdf unreadable: {ex.Message}");
+            }
             return result;
         }
 

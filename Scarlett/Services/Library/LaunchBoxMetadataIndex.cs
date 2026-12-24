@@ -159,6 +159,7 @@ namespace Scarlett.Services.Library
                     Title = index.Title(g),
                     Description = description,
                     Screenshots = screenshots,
+                    Facts = GameFacts.Of(null, GameFacts.YearIn(FormatReleased(index.Released[g]))),
                     Fetched = DateTime.UtcNow,
                 };
             });

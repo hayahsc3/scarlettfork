@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Scarlett.Controls;
 using Scarlett.Models;
 using Scarlett.Services;
 using Scarlett.Theming;
@@ -67,6 +68,12 @@ namespace Scarlett.Pages
                 e.Handled = true;
                 if (!e.KeyStatus.WasKeyDown || button is PadButton.Left or PadButton.Right or PadButton.Up or PadButton.Down)
                     OnPad(button);
+            };
+            // Pages of choices have no Back button; their line says "B Back", and with the mouse that is one.
+            MouseChoice.OnBack(this, () => OnPad(PadButton.B));
+            Hint.Tapped += (_, e) =>
+            {
+                if (MouseChoice.IsMouse(e.PointerDeviceType) && Hint.Text.StartsWith(L10n.Get("AConfirmBBack"), StringComparison.Ordinal)) OnPad(PadButton.B);
             };
             Surface.SizeChanged += (_, e) => Surface.Padding = e.NewSize.Width < 840
                 ? new Thickness(24, 20, 24, 20) : new Thickness(56, 28, 56, 28);
@@ -589,9 +596,10 @@ namespace Scarlett.Pages
                 PadButton.Down => FocusNavigationDirection.Down,
                 _ => FocusNavigationDirection.None,
             };
-            if (direction != FocusNavigationDirection.None
-                && FocusManager.TryMoveFocus(direction, new FindNextElementOptions { SearchRoot = Surface }))
+            if (direction == FocusNavigationDirection.None) return;
+            if (FocusManager.TryMoveFocus(direction, new FindNextElementOptions { SearchRoot = Surface }))
                 UiSound.Play(ElementSoundKind.Focus);
+            else OnboardingPage.ScrollOn(PageScroll, button);
         }
     }
 }

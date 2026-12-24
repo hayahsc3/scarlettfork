@@ -1,5 +1,6 @@
 using Scarlett.Services;
 using System;
+using System.Linq;
 using Xunit;
 
 namespace Scarlett.Tests
@@ -83,5 +84,107 @@ namespace Scarlett.Tests
             Assert.Equal(BuiltInStep.TurnOff, Step(back));
             Assert.Equal(BuiltInStep.Wait, Step(back with { GameFrozen = true }));
         }
+
+        // ------------------------------------------------------------------ the pads Windows lists
+
+        private static readonly ListedPad AllyPad = new(0x0B05, 0x1B4C, () => "ASUS ROG Ally"), LegionPad = new(0x17EF, 0x61EB, () => "Legion Controller"),
+            Pad360 = new(0x045E, 0x028E, () => "Xbox 360 Controller for Windows"), XboxPad = new(0x045E, 0x0B13, () => "Xbox Wireless Controller");
+
+        private static bool IsHandhelds(ushort vendor, ushort product) => (vendor, product) is (0x0B05, 0x1B4C) or (0x17EF, 0x61EB);
+
+        private static string[] Names(int plugged360, string[] tied, params ListedPad[] pads) =>
+            ExternalControllerRules.Others(pads, tied, IsHandhelds, () => plugged360).Select(o => o.Name).ToArray();
+
+        [Fact]
+        public void AHandheldsOwnPadNeverCountsAsAnotherController()
+        {
+            Assert.Empty(Names(0, Array.Empty<string>(), AllyPad));
+            Assert.Empty(Names(0, Array.Empty<string>(), LegionPad));
+            // 0.2.5: the handheld's own pad, shown as a wired Xbox 360 one, turned the controls off and on for ever.
+            Assert.Empty(Names(0, Array.Empty<string>(), Pad360));
+            Assert.Equal(new[] { "Xbox Wireless Controller" }, Names(0, Array.Empty<string>(), AllyPad, XboxPad, Pad360));
+        }
+
+        [Fact]
+        public void OnlyAsManyXbox360PadsCountAsArePluggedIn()
+        {
+            // The handheld's own or a virtual one is listed beside the one plugged in.
+            Assert.Single(Names(1, Array.Empty<string>(), Pad360, Pad360));
+            Assert.Equal(2, Names(2, Array.Empty<string>(), Pad360, Pad360).Length);
+            Assert.Single(Names(3, Array.Empty<string>(), Pad360));
+        }
+
+        [Fact]
+        public void TheUsbDevicesAreOnlyLookedAtForAnXbox360PadAndOnce()
+        {
+            int asked = 0;
+            int Count() { asked++; return 1; }
+            Assert.Single(ExternalControllerRules.Others(new[] { AllyPad, XboxPad }, Array.Empty<string>(), IsHandhelds, Count));
+            Assert.Equal(0, asked);
+            Assert.Single(ExternalControllerRules.Others(new[] { Pad360, Pad360, Pad360 }, Array.Empty<string>(), IsHandhelds, Count));
+            Assert.Equal(1, asked);
+        }
+
+        [Fact]
+        public void APadThatDoesntCountIsNeverAskedForItsName()
+        {
+            // Windows can fail on a name, which ends the look: the controllers listed after it would be missed.
+            var unnamed = AllyPad with { Name = () => throw new InvalidOperationException("asked for the handheld's own pad's name") };
+            Assert.Equal(new[] { "Xbox Wireless Controller" }, Names(0, Array.Empty<string>(), unnamed, XboxPad));
+        }
+
+        [Fact]
+        public void APadThatWentWithTheBuiltInControlsDoesntCountAgain()
+        {
+            Assert.Empty(Names(1, new[] { "045E:028E" }, Pad360));
+            var other = Assert.Single(ExternalControllerRules.Others(new[] { Pad360, XboxPad }, new[] { "045E:028E" }, IsHandhelds, () => 1));
+            Assert.Equal(("045E:0B13", "Xbox Wireless Controller"), other); // the id as it is kept for the next look
+        }
+
+        // ------------------------------------------------------------------ the loop guard
+
+        [Fact]
+        public void AControllerGoneRightAfterTheSwitchWasTheBuiltInControls()
+        {
+            Assert.True(ExternalControllerRules.WentWithBuiltIn(held: true, otherConnected: false, anyCounted: true, sinceOff: TimeSpan.FromSeconds(1)));
+            // Unplugged later: a real one, which counts again when it is back.
+            Assert.False(ExternalControllerRules.WentWithBuiltIn(held: true, otherConnected: false, anyCounted: true, sinceOff: TimeSpan.FromSeconds(5)));
+            Assert.False(ExternalControllerRules.WentWithBuiltIn(held: true, otherConnected: true, anyCounted: true, sinceOff: TimeSpan.FromSeconds(1)));
+            Assert.False(ExternalControllerRules.WentWithBuiltIn(held: false, otherConnected: false, anyCounted: true, sinceOff: TimeSpan.FromSeconds(1)));
+            Assert.False(ExternalControllerRules.WentWithBuiltIn(held: true, otherConnected: false, anyCounted: false, sinceOff: TimeSpan.FromSeconds(1)));
+            Assert.False(ExternalControllerRules.WentWithBuiltIn(held: true, otherConnected: false, anyCounted: true, sinceOff: Never));
+        }
+
+        // ------------------------------------------------------------------ which Xbox 360 pads are plugged in from outside
+
+        private static string Judge(bool partOfThisPc, params string[] parents) => ExternalControllerRules.JudgeXbox360(partOfThisPc, parents, IsHandhelds);
+
+        private const string Hub = @"USB\VID_05E3&PID_0610\5&2F3A1B7&0&2", RootHub = @"USB\ROOT_HUB30\4&1A2B3C4D&0&0", HostController = @"PCI\VEN_1022&DEV_15B9\4&2E";
+
+        [Fact]
+        public void APadOnAUsbPortOrADocksHubIsFromOutside()
+        {
+            Assert.Equal("external", Judge(false, RootHub, HostController));
+            Assert.Equal("external", Judge(false, Hub, Hub, RootHub, HostController));
+        }
+
+        [Fact]
+        public void AVirtualPadHangsOffItsDriver()
+        {
+            string verdict = Judge(false, @"ROOT\SYSTEM\0002", @"HTREE\ROOT\0");
+            Assert.StartsWith("virtual", verdict);
+            Assert.NotEqual(ExternalControllerRules.External, verdict);
+        }
+
+        [Fact]
+        public void APadUnderTheHandheldsOwnControllerIsItsOwn()
+        {
+            Assert.StartsWith("handheld's own", Judge(false, @"USB\VID_0B05&PID_1B4C\0001", RootHub));
+            Assert.StartsWith("handheld's own", Judge(false, Hub, @"USB\VID_17EF&PID_61EB&MI_00\7&1", RootHub));
+            Assert.StartsWith("handheld's own", Judge(false, @"usb\vid_0b05&pid_1b4c\0001", RootHub));
+        }
+
+        [Fact]
+        public void ABuiltInDeviceIsPartOfThePc() => Assert.Equal("part of this PC", Judge(true, RootHub));
     }
 }

@@ -68,11 +68,7 @@ namespace Scarlett.Tests
         });
 
         [Fact]
-        public void ReduceMotionIsOffByDefault()
-        {
-            string settings = Source("Scarlett", "Models", "ScarlettSettingsData.cs");
-            Assert.Contains("public bool ReduceMotion { get; set; }" + Environment.NewLine, settings.ReplaceLineEndings());
-        }
+        public void ReduceMotionIsOffByDefault() => Assert.False(new Models.ScarlettSettingsData().ReduceMotion);
 
         [Fact]
         public void MotionComesFromTheSettingNotFromWindows()

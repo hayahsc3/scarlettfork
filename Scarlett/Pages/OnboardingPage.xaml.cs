@@ -16,6 +16,7 @@ using Scarlett.Theming;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
 using Step = Scarlett.Services.SetupFlow.Step;
@@ -57,6 +58,8 @@ namespace Scarlett.Pages
         private bool _showStore;
         private bool _showFriends;
         private bool _showPlayStats = true;
+        /// <summary>The Buttons page's answer: Armoury Crate controls the buttons. Saved in Finish, and only when the page was shown.</summary>
+        private bool _makerButtons;
         private string _homeLayout = "row";
         private string _homeTheme = "square";
         private string _updates = "notify"; // "auto", "notify" or "off"
@@ -82,6 +85,12 @@ namespace Scarlett.Pages
                 e.Handled = true;
                 if (!e.KeyStatus.WasKeyDown || button is PadButton.Left or PadButton.Right or PadButton.Up or PadButton.Down)
                     OnPad(button);
+            };
+            // Pages of choices have no Back button; their line says "B Back", and with the mouse that is one.
+            MouseChoice.OnBack(this, () => OnPad(PadButton.B));
+            Hint.Tapped += (_, e) =>
+            {
+                if (MouseChoice.IsMouse(e.PointerDeviceType) && Hint.Text.StartsWith(L10n.Get("AConfirmBBack"), StringComparison.Ordinal)) OnPad(PadButton.B);
             };
             Surface.SizeChanged += (_, e) => Surface.Padding = e.NewSize.Width < 840
                 ? new Thickness(24, 20, 24, 20) : new Thickness(56, 28, 56, 28);
@@ -113,6 +122,7 @@ namespace Scarlett.Pages
             _device = DeviceProfile.Get(settings.DeviceProfile);
             _devicePicker = _detected == null || _device != _detected;
             _autoSuspend = settings.AutoSuspendOnSwitch;
+            _makerButtons = settings.ArmouryCrateHasButtons;
             _homeLayout = settings.HomeQuickResume is "strip" or "dock" ? settings.HomeQuickResume : "row";
             _homeTheme = HomeTheme.FromId(settings.HomeTileStyle).Id;
             _updates = settings.AutoUpdate ? "auto" : settings.UpdateNotify ? "notify" : "off";
@@ -166,6 +176,7 @@ namespace Scarlett.Pages
             {
                 Step.Device => RenderDevice(),
                 Step.DeviceControl => RenderDeviceControl(),
+                Step.Buttons => RenderButtons(),
                 Step.LivingRoom => RenderLivingRoom(),
                 Step.QuickResume => RenderQuickResume(),
                 Step.Home => RenderHome(),
@@ -382,6 +393,35 @@ namespace Scarlett.Pages
         /// <summary>Where the Device control page asked the device to go: Scarlett (null) or a control app's id.</summary>
         private readonly record struct ControlRequest(string? Target);
 
+        /// <summary>
+        /// Armoury Crate keeps performance control: who controls the buttons, as Settings → Controller asks it (Scarlett
+        /// unless chosen otherwise). Nothing is written to the controller before setup is finished, whichever it is.
+        /// </summary>
+        private UIElement RenderButtons()
+        {
+            var page = Heading(L10n.Get("SetupButtonsTitle"), L10n.Get("SetupButtonsBody"));
+            var choices = new StackPanel { Spacing = 10, Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var (maker, title, description) in new[]
+            {
+                (false, "Scarlett", L10n.Get("SetupButtonsScarlettDescription")),
+                (true, "Armoury Crate", L10n.Get("SetupButtonsArmouryCrateDescription")),
+            })
+            {
+                var choice = Choice(title, description, _makerButtons == maker, () =>
+                {
+                    _makerButtons = maker;
+                    DebugLogger.Log($"[Onboarding] the buttons are to be controlled by {(maker ? "Armoury Crate" : "Scarlett")}");
+                    Next();
+                });
+                choices.Children.Add(choice);
+                if (_makerButtons == maker) _initialFocus = choice;
+            }
+            page.Children.Add(choices);
+            AddBack();
+            Hint.Text = L10n.Get("AConfirmBBack");
+            return Split(page, ShellPreview.Device(ControllerMapArt.Picture(new[] { GamepadInputId.BackLeft, GamepadInputId.BackRight })));
+        }
+
         private UIElement RenderQuickResume()
         {
             var page = Heading(L10n.Get("HowShouldQuickResumeWork"),
@@ -539,6 +579,9 @@ namespace Scarlett.Pages
             return toggle;
         }
 
+        /// <summary>The least room for a <see cref="DetailRow"/>'s icon and words beside its control, before the control goes under them.</summary>
+        private const double NarrowRowText = 170;
+
         internal static Border DetailRow(string title, string detail, string glyph, FrameworkElement right)
         {
             var row = new Grid { ColumnSpacing = 12 };
@@ -554,8 +597,33 @@ namespace Scarlett.Pages
             right.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(right, 2);
             row.Children.Add(right);
+            // A wide control on a narrow row (a large Interface size) left the words a column of one or two each: it goes
+            // under them instead. The row's width doesn't depend on where the control is, so this settles in one step.
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            // Both are asked: a choice stepped through can become longer than the one before it.
+            void Place()
+            {
+                bool under = row.ActualWidth - right.DesiredSize.Width < NarrowRowText;
+                if (under == (Grid.GetRow(right) == 1)) return;
+                Grid.SetRow(right, under ? 1 : 0);
+                Grid.SetColumn(right, under ? 1 : 2);
+                Grid.SetColumnSpan(right, under ? 2 : 1);
+                right.Margin = new Thickness(0, under ? 6 : 0, 0, 0);
+            }
+            row.SizeChanged += (_, _) => Place();
+            right.SizeChanged += (_, _) => Place();
             return new Border { Background = SurfaceBrush, Child = row, Padding = new Thickness(15, 7, 12, 7), CornerRadius = Shape.CornerLarge };
         }
+
+        /// <summary>Draws the page again once Windows has said whether it keeps <paramref name="secret"/>, if it is still the one shown.</summary>
+        private async Task ShowAgainOnceAnsweredAsync(string secret, UIElement shown, Func<bool>? wanted = null)
+        {
+            if ((await SecretStore.AnswerAsync(secret)).State != SecretState.Stored) return;
+            if (Visibility == Visibility.Visible && shown is FrameworkElement { IsLoaded: true } && wanted?.Invoke() != false) Render();
+        }
+
+        private static PasswordBox? KeyBoxOf(Panel page) => page.Children.OfType<PasswordBox>().FirstOrDefault();
 
         private UIElement RenderSteamGridDb()
         {
@@ -569,6 +637,9 @@ namespace Scarlett.Pages
                 AddBack();
                 return Split(page, ShellPreview.Artwork());
             }
+            // Windows hasn't said whether there is a key: the page says so once it has, unless one is being typed.
+            bool saving = false;
+            if (ArtworkService.KeyNotKnown) _ = ShowAgainOnceAnsweredAsync(SecretStore.SteamGridDb, page, () => !saving && KeyBoxOf(page)?.Password is not { Length: > 0 });
 
             page.Children.Add(Text(L10n.Get("SignSteamGridDBCreateAPIKeyPreferences"), TypeRamp.Subtitle, Muted));
             var keyBox = new PasswordBox
@@ -608,22 +679,28 @@ namespace Scarlett.Pages
             page.Children.Add(buttons);
             page.Children.Add(keyBox);
 
-            AddAction(L10n.Get("SaveKeyAndContinue"), () =>
+            AddAction(L10n.Get("SaveKeyAndContinue"), async () =>
             {
+                if (saving) return; // Windows may take its time over it
                 string key = keyBox.Password.Trim();
                 if (key.Length == 0 || key.Any(char.IsWhiteSpace))
                 {
                     Hint.Text = L10n.Get("PasteAPIKeyFromSteamGridDBSelect");
                     return;
                 }
-                if (!SecretStore.Set("SteamGridDB", key))
+                saving = true;
+                bool saved = await SecretStore.SetAsync(SecretStore.SteamGridDb, key);
+                saving = false;
+                if (saved) ArtworkService.ClearMisses();
+                if (!keyBox.IsLoaded) return; // skipped or left meanwhile
+                if (!saved)
                 {
                     Hint.Text = L10n.Get("WindowsCouldnSaveKeyTryAgain");
                     return;
                 }
-                ArtworkService.ClearMisses();
                 Next();
             }, primary: true);
+            EnterPresses(keyBox, _actions.Values.Last());
             AddAction(L10n.Get("SkipForNow"), Next);
             AddBack();
             page.Children.Add(Text(L10n.Get("ScarlettCanFetchArtworkFromStores"), TypeRamp.BodyLarge, Muted));
@@ -635,6 +712,9 @@ namespace Scarlett.Pages
             var settings = SettingsStore.Data;
             settings.DeviceProfile = _device.Id;
             settings.AutoSuspendOnSwitch = _autoSuspend;
+            // Armoury Crate only when that was the answer on the way here: Scarlett otherwise (the page wasn't needed).
+            // Nothing has to come off the controller: Scarlett wrote nothing to it so far, so Armoury Crate's mapping is on it.
+            settings.ArmouryCrateHasButtons = _makerButtons && _shown.Contains(Step.Buttons);
             settings.HomeQuickResume = _homeLayout;
             settings.HomeTileStyle = _homeTheme;
             settings.HideGamePass = !_showGamePass;
@@ -692,7 +772,7 @@ namespace Scarlett.Pages
 
         /// <summary>
         /// Judged by the device chosen here, which isn't saved until Finish, so not by DeviceProfile.IsLivingRoom (nor
-        /// PowerButtonService.CanRun or ShellPage.HoldShortcutSlots(), which go by it).
+        /// PowerButtonService.CanOwnButton or ShellPage.HoldShortcutSlots(), which go by it).
         /// </summary>
         private SetupFlow.Facts FactsFor(bool livingRoom) => new(
             LivingRoom: livingRoom,
@@ -702,7 +782,12 @@ namespace Scarlett.Pages
             Hibernate: _features.HibernateCanRun(livingRoom) && _features.WantsHibernate,
             SleepAnimation: _features.WantsSleepAnimation,
             EmulatedGames: _features.WantsEmulatedGames,
-            QuickAccess: _features.QuickAccessCanRun(livingRoom));
+            QuickAccess: _features.QuickAccessCanRun(livingRoom),
+            Buttons: AsksButtons);
+
+        /// <summary>Who controls the buttons is asked (<see cref="SetupFlow.AsksButtons"/>). A device without a Device control page has nothing to answer first.</summary>
+        private bool AsksButtons => SetupFlow.AsksButtons(GameControllerMapping.HardwareRemappingAvailable, ControlApps.Looked,
+            PowerService.ButtonsOwnerShown, !PowerService.HardwareSupported || _shown.Contains(Step.DeviceControl), PowerService.ButtonsOwner.CanChoose);
 
         /// <summary>The pages that are FeatureSteps', by their id there.</summary>
         private static string? FeatureId(Step step) => step switch
@@ -745,6 +830,14 @@ namespace Scarlett.Pages
         }
 
         private void AddBack() => AddAction(L10n.Get("Back"), Back);
+
+        /// <summary>Enter in a text box does what the page's own button does.</summary>
+        private void EnterPresses(PasswordBox box, Action action) => box.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter || e.KeyStatus.WasKeyDown || _busy || box.Password.Length == 0) return;
+            e.Handled = true;
+            action();
+        };
 
         private Button AddAction(string label, Action action, bool primary = false)
         {
@@ -850,9 +943,12 @@ namespace Scarlett.Pages
                 PadButton.Down => FocusNavigationDirection.Down,
                 _ => FocusNavigationDirection.None,
             };
-            if (direction == FocusNavigationDirection.None
-                || !FocusManager.TryMoveFocus(direction, new FindNextElementOptions { SearchRoot = Surface }))
+            if (direction == FocusNavigationDirection.None) return;
+            if (!FocusManager.TryMoveFocus(direction, new FindNextElementOptions { SearchRoot = Surface }))
+            {
+                ScrollOn(PageScroll, button);
                 return;
+            }
             // Down from the page lands on whichever action sits nearest under it, often Back. Go to the first one
             // (Continue) instead; Left and Right move along the actions from there.
             if (button == PadButton.Down && !ReferenceEquals(focused?.Parent, Actions) && XamlRoot is { } xamlRoot
@@ -861,6 +957,17 @@ namespace Scarlett.Pages
                 && !ReferenceEquals(first, landed))
                 first.Focus(FocusState.Keyboard);
             UiSound.Play(ElementSoundKind.Focus);
+        }
+
+        /// <summary>
+        /// Up or Down with nothing to move to: scrolls the page, so text that doesn't fit (a large Interface size) can be
+        /// read with a controller. The buttons under it keep the focus. The update screen's pages too.
+        /// </summary>
+        internal static void ScrollOn(ScrollViewer page, PadButton button)
+        {
+            if (button is not (PadButton.Up or PadButton.Down) || page.ScrollableHeight <= 0) return;
+            double by = button == PadButton.Up ? -120 : 120;
+            page.ChangeView(null, Math.Clamp(page.VerticalOffset + by, 0, page.ScrollableHeight), null);
         }
 
         /// <summary>

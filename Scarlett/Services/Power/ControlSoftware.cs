@@ -10,8 +10,10 @@ namespace Scarlett.Services.Power
     /// One known device control app as found on this PC. <paramref name="Maker"/>: the device maker's own software
     /// (Armoury Crate, Legion Space), which the device's <see cref="IPowerBackend"/> switches. <paramref name="Scripted"/>:
     /// Scarlett can switch the app off and back on itself; an app that isn't has to be closed by the player.
+    /// <paramref name="Off"/>: installed but switched off (its services are disabled), so it won't start by itself. Only
+    /// looked at for Armoury Crate.
     /// </summary>
-    internal readonly record struct ControlAppState(string Id, string Name, bool Installed, bool Running, bool Scripted, bool Maker = false);
+    internal readonly record struct ControlAppState(string Id, string Name, bool Installed, bool Running, bool Scripted, bool Maker = false, bool Off = false);
 
     /// <summary>What a device control app acts on. Lighting: the Ally's stick lights (see <see cref="ControlSoftware.LightingHeldBy"/>).</summary>
     [Flags] public enum ControlResource { None = 0, Power = 1, Controller = 2, Buttons = 4, Lighting = 8 }
@@ -196,6 +198,40 @@ namespace Scarlett.Services.Power
         /// isn't part of this.
         /// </summary>
         public static bool ThirdPartyHasButtons(ControlStatus status) => !status.Scarlett && !status.Owner.Maker && status.Owner.Running;
+
+        /// <summary>
+        /// Whether the maker's software (Armoury Crate) has the controller's button mapping, so Scarlett writes nothing to
+        /// the controller chip: the player chose that (<paramref name="chosen"/>), and it is the app that has the device.
+        /// Under Scarlett's performance control it is switched off, so Scarlett has the buttons whatever was chosen.
+        /// <paramref name="seen"/>: the last status, null until the apps have been looked for; until then a player who
+        /// chose it is taken at their word, so nothing is written over Armoury Crate's mapping as Scarlett starts. It
+        /// doesn't have to run yet, since at sign-in it often starts after Scarlett, but it can't be switched off: then
+        /// nothing would map the buttons. A status from when Scarlett still had the device says nothing about who has it
+        /// now, so it counts as no: a switch to the maker's software keeps the buttons by itself until the next look.
+        /// </summary>
+        public static bool MakerHasButtons(bool chosen, bool scarlettControl, ControlStatus? seen) =>
+            chosen && !scarlettControl && (seen == null || (!seen.Scarlett && MakerHasDevice(seen)));
+
+        private static bool MakerHasDevice(ControlStatus status) => status.Owner.Maker && (status.Owner.Running || (status.Owner.Installed && !status.Owner.Off));
+
+        /// <summary>
+        /// What Settings → Controller says about who controls the buttons: the app that does (null: Scarlett), and whether
+        /// it can be changed now. Only with the maker's software in control is there a choice: under Scarlett it is
+        /// switched off, and a third-party app that runs takes the buttons itself (<see cref="ThirdPartyHasButtons"/>).
+        /// </summary>
+        public static (string? App, bool CanChoose) ButtonsOwner(ControlStatus status, bool chosen)
+        {
+            if (ThirdPartyHasButtons(status)) return (status.Owner.Name, false);
+            return (MakerHasButtons(chosen, status.Scarlett, status) ? status.Owner.Name : null, !status.Scarlett && MakerHasDevice(status));
+        }
+
+        /// <summary>
+        /// The progress marker of a handoff to the maker's software after which Scarlett still has time to take its own
+        /// mapping off the controller: the prompt was approved, and the script waits a moment before it starts the
+        /// maker's services (ArmouryCrateScripts.GiveBackPause). At the next marker they are starting, and Scarlett could
+        /// write over their mapping.
+        /// </summary>
+        public static bool BeforeMakerStarts(string marker) => marker == "approved";
 
         /// <summary>
         /// Whether Scarlett should put the built-in controls back in gamepad mode (and its mapping back) when it comes to

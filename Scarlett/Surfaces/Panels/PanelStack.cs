@@ -72,6 +72,7 @@ namespace Scarlett.Surfaces
         public void Push(PadPanel p, Grid? host = null)
         {
             p.Back ??= Pop;
+            p.CoverPanelUnder(_panels.Count > 0); // each time: ≡ Options' panel is kept and shown again
             (host ?? _host).Children.Add(p);
             _panels.Add(p);
             _surfaces.OpenPanels(this, _panels.Count);

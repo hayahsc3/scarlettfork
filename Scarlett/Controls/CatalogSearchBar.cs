@@ -55,29 +55,12 @@ namespace Scarlett.Controls
             _box.LostFocus += (_, _) => { Highlight(); FocusChanged?.Invoke(); };
             _box.TextChanged += (_, _) => QueryChanged?.Invoke();
             _box.KeyDown += OnKeyDown;
-            // The bar outlives the shell it is built into, so the hint's keycap follows the pad's
-            // faces as they flip, not only as the bar is drawn.
-            Scarlett.Services.PadFace.Changed += OnPadFaceChanged;
-            Unloaded += (_, _) => Scarlett.Services.PadFace.Changed -= OnPadFaceChanged;
+            // A click beside the text, on the magnifier or the button's glyph, is a click on the box.
+            _frame.Tapped += (_, _) => { if (!IsEditing) _box.Focus(FocusState.Pointer); };
         }
-
-        /// <summary>The shell page this bar is in is torn down (a live rebuild): it stops following the pad's faces.</summary>
-        public void Release() => Scarlett.Services.PadFace.Changed -= OnPadFaceChanged;
 
         /// <summary>Puts <paramref name="query"/> in the box, as if typed (the search a rebuilt shell puts back).</summary>
         public void SetQuery(string query) => _box.Text = query;
-
-        /// <summary>The listener thread noticed the pad's faces flip; the hint is drawn on the UI thread's.</summary>
-        private void OnPadFaceChanged() => DispatcherQueue.TryEnqueue(RefreshHint);
-
-        private void RefreshHint()
-        {
-            int at = _row.Children.IndexOf(_hint);
-            _hint = PadPanel.Glyph("Y");
-            Grid.SetColumn(_hint, 2);
-            _row.Children.RemoveAt(at);
-            _row.Children.Insert(at, _hint);
-        }
 
         public void Begin()
         {

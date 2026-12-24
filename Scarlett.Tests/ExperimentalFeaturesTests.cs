@@ -21,14 +21,36 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void ListsTheZeroPointTwoPointEightSplit()
+        public void ListsTheZeroPointTwoPointNineSplit()
         {
-            // The features held back from Stable in 0.2.8. A feature graduates by leaving this list (and the enum).
+            // The features held back from Stable in 0.2.9. A feature graduates by leaving this list (and the enum).
             Assert.Equal(new[]
             {
-                ExperimentalFeature.SteamAccountPerGame, ExperimentalFeature.DiscordTiles, ExperimentalFeature.FrameTimeOverlay,
+                ExperimentalFeature.SteamAccountPerGame, ExperimentalFeature.DiscordTiles, ExperimentalFeature.DiscordPresence,
                 ExperimentalFeature.PcXboxButtonQuickAccess, ExperimentalFeature.XboxButtonSetup,
+                ExperimentalFeature.RestWhilePlaying,
+                ExperimentalFeature.GraphicsDriverRepair,
+                ExperimentalFeature.MouseControls,
+                ExperimentalFeature.SteamChat,
+                ExperimentalFeature.EpicChat,
+                ExperimentalFeature.QuickerTrackpad,
+                ExperimentalFeature.QuickLaunch,
+                ExperimentalFeature.PreloadLaunchers,
+                ExperimentalFeature.AutomaticGameUpdates,
+                ExperimentalFeature.TrackpadPalmRejection,
+                ExperimentalFeature.MouseWheelSecondary,
+                ExperimentalFeature.EnhancedSleepOtherPcs,
+                ExperimentalFeature.WindowsPower,
             }, ExperimentalFeatures.All);
+        }
+
+        [Fact]
+        public void QuickLaunchStaysOnTheExperimentalChannel()
+        {
+            // Power limits that boost graduated in 0.2.9; the raise while a game starts, which goes by the same limits, didn't.
+            Assert.DoesNotContain("PowerBoost", Enum.GetNames<ExperimentalFeature>());
+            Assert.False(ExperimentalFeatures.IsOn(ExperimentalFeature.QuickLaunch, UpdateChannel.Stable));
+            Assert.True(ExperimentalFeatures.IsOn(ExperimentalFeature.QuickLaunch, UpdateChannel.Experimental));
         }
 
         [Fact]

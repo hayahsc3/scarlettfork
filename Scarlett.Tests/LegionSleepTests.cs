@@ -101,6 +101,16 @@ namespace Scarlett.Tests
         public void TheGosAndGo2sSwitchableInterface(string instanceId, bool expected) =>
             Assert.Equal(expected, Go.IsSwitchableInterface(instanceId));
 
+        // In Turkish "i" isn't the small form of "I"; an id is the same id there too.
+        [Fact]
+        public void AnIdInSmallLettersIsTheSameIdOnATurkishPc() => RegionalSettings.With("tr-TR", () =>
+        {
+            Assert.True(GamepadInterfaceIds.Ally.IsGamepadCollection(@"hid\vid_0b05&pid_1abe&mi_02&ig_00\8&2f3a1b&0&0000"));
+            Assert.True(Go.IsGamepadCollection(@"hid\vid_17ef&pid_61eb&ig_02\9&1d2c3b4a&0&0000"));
+            Assert.True(Go.IsSwitchableInterface(@"usb\vid_17ef&pid_61eb&mi_00\8&2a1b3c4d&0&0000"));
+            Assert.False(Go.IsSwitchableInterface(@"usb\vid_17ef&pid_61eb&mi_02\8&2a1b3c4d&0&0002"));
+        });
+
         [Fact]
         public void OnAGo2TheGamepadsOwnInterfaceIsSwitched()
         {

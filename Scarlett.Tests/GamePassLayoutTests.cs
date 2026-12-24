@@ -74,14 +74,16 @@ namespace Scarlett.Tests
             Assert.Equal(18.0, top.ColumnSpacing);
             Assert.Equal(3, top.Children.Count);
 
-            // The title and the count in a row, 12 apart, the title centred down it.
-            var heading = Child(top, 0, "stack");
+            // The title and the count beside each other, 12 apart, the title centred down the row. The count has what is
+            // left, so it is cut with dots where the row is narrow (the XAML's stack let it run under All games).
+            var heading = Child(top, 0, "grid");
             Assert.Equal(PlanPlacement.None, heading.Placement);
-            Assert.Equal(PlanOrientation.Horizontal, heading.Orientation);
-            Assert.Equal(12.0, heading.Spacing);
+            Assert.Equal(new[] { Auto, Star(1) }, heading.Columns);
+            Assert.Null(heading.Rows);
+            Assert.Equal(12.0, heading.ColumnSpacing);
             Assert.Equal(2, heading.Children.Count);
             Assert.Equal(new PlanPlacement { AlignY = PlanAlignY.Center }, Child(heading, 0, "part", GamePassLayout.Title).Placement);
-            Assert.Equal(PlanPlacement.None, Child(heading, 1, "part", GamePassLayout.Count).Placement);
+            Assert.Equal(new PlanPlacement { Column = 1 }, Child(heading, 1, "part", GamePassLayout.Count).Placement);
 
             // X All games, centred down the row; the search bar, 360 wide.
             Assert.Equal(new PlanPlacement { Column = 1, AlignY = PlanAlignY.Center }, Child(top, 1, "part", GamePassLayout.AllGames).Placement);
@@ -96,10 +98,9 @@ namespace Scarlett.Tests
             Assert.Equal(new PlanPlacement { RowSpan = 2, AlignX = PlanAlignX.Center, AlignY = PlanAlignY.Center },
                 Child(root, 3, "part", GamePassLayout.Loading).Placement);
 
-            // Nothing else sets a stack's values, a padding or a "when".
-            Assert.All(root.DescendantsAndSelf().Where(n => !ReferenceEquals(n, heading)),
+            // Nothing sets a stack's values, a padding or a "when".
+            Assert.All(root.DescendantsAndSelf(),
                 n => Assert.True(n.Orientation == null && n.Spacing == null && n.When == null && n.Padding == null));
-            Assert.True(heading.When == null && heading.Padding == null);
         }
 
         [Fact]

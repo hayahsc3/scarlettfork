@@ -27,6 +27,9 @@ namespace Scarlett.Services.Power
         /// <summary>The last look (the maker's software alone until the first one). Never blocks.</summary>
         public static ControlAppState[] Current => _last?.Apps ?? new[] { MakerUnknown() };
 
+        /// <summary>The apps have been looked for at least once, so <see cref="Current"/> is what is on this PC.</summary>
+        public static bool Looked => _last != null;
+
         /// <summary>G-Helper's controller mode from the last look, while it runs (<see cref="GHelperScripts.ControllerMode"/>). Never blocks.</summary>
         public static int? GHelperControllerMode => _last?.GHelperControllerMode;
 
@@ -70,8 +73,13 @@ namespace Scarlett.Services.Power
             ? new(ControlSoftware.LegionSpace, "Legion Space", false, false, Scripted: true, Maker: true)
             : new(ControlSoftware.ArmouryCrate, "Armoury Crate", false, false, Scripted: true, Maker: true);
 
-        private static ControlAppState ArmouryCrateState() =>
-            new(ControlSoftware.ArmouryCrate, "Armoury Crate", ArmouryCrateServices.Installed, ArmouryCrateServices.Running, Scripted: true, Maker: true);
+        private static ControlAppState ArmouryCrateState()
+        {
+            bool installed = ArmouryCrateServices.Installed;
+            // Only asked where it is installed: the question answers "not installed" by throwing, at every look.
+            return new(ControlSoftware.ArmouryCrate, "Armoury Crate", installed, ArmouryCrateServices.Running, Scripted: true, Maker: true,
+                Off: installed && ArmouryCrateServices.SwitchedOff());
+        }
 
         private static ControlAppState LegionSpaceState()
         {

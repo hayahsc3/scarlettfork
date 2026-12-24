@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Scarlett.Models;
+using Scarlett.Services.MouseControls;
 using Scarlett.Services.Power;
 using System;
 using System.Collections.Generic;
@@ -45,7 +46,10 @@ namespace Scarlett.Services
             _ => Buttons.First(b => b.Id == id).Label,
         };
 
-        /// <summary>The controller output a button produces in a map (game = null: the default map). Missing = itself.</summary>
+        /// <summary>
+        /// The controller output a button produces in a map (game = null: the default map). Missing = itself. As stored:
+        /// it only applies while no other app has the mapping (<see cref="PowerService.AppHasMapping"/>).
+        /// </summary>
         internal static GamepadInputId OutputOf(Game? game, GamepadInputId id, bool inherit = true)
         {
             var self = AllyController.IsBackButton(id) ? GamepadInputId.Nothing : id;
@@ -92,7 +96,7 @@ namespace Scarlett.Services
         /// </summary>
         private static ChipFeel? FeelFor(Game? map)
         {
-            if (!ControllerFeelAvailable || PowerService.ThirdPartyHasButtons) return null;
+            if (!ControllerFeelAvailable || PowerService.AppHasMapping) return null;
             var settings = SettingsStore.Data;
             var zones = ControllerFeel.DeadZonesFor(map != null && settings.GameDeadZones.TryGetValue(map.Key, out var z) ? z : null,
                 settings.DefaultDeadZones, settings.GameDeadZones.Count > 0);
@@ -168,6 +172,50 @@ namespace Scarlett.Services
         /// </summary>
         internal static void WriteAfterSafeStart() => _instance?.RefreshContext(force: true);
 
+        /// <summary>The player just gave the buttons to Armoury Crate: Scarlett's mapping comes off the chip at the next write, whichever run of Scarlett wrote it.</summary>
+        internal static bool GiveBackOwed { get; set; }
+
+        /// <summary>
+        /// Take Scarlett's mapping off the controller, once: Armoury Crate gets the buttons (PowerService.MakerHasButtons).
+        /// Dead zones and vibration go back to the chip's own only where Scarlett ever set them. On a worker thread.
+        /// </summary>
+        /// <param name="handover">Armoury Crate's services are about to start: only worth doing at once, because later it
+        /// could go over their mapping. Otherwise a controller that doesn't answer is asked a few times.</param>
+        internal static void GiveBack(bool handover = false)
+        {
+            var asked = System.Diagnostics.Stopwatch.StartNew();
+            bool Wanted() => PowerService.MakerHasButtons && (!handover || asked.ElapsedMilliseconds < ArmouryCrateScripts.GiveBackPause - 200);
+            var settings = SettingsStore.Data;
+            var feel = !ControllerFeelAvailable ? null : new ChipFeel(
+                settings.DefaultDeadZones != null || settings.GameDeadZones.Count > 0 ? new StickDeadZones() : null,
+                settings.DefaultVibration != null || settings.GameVibration.Count > 0 ? ControllerFeel.VibrationDefault : null,
+                ControllerFeel.SetsTriggerMotors(AllyModel.Current?.BoardPrefix));
+            System.Threading.Interlocked.Increment(ref _givingBack);
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                try { AllyController.GiveBack(Wanted, feel, tries: handover ? 1 : 4); }
+                catch (Exception ex) { DebugLogger.Log("[Ally] giving the buttons back failed: " + ex.Message); }
+                finally { System.Threading.Interlocked.Decrement(ref _givingBack); }
+            });
+        }
+
+        /// <summary>A <see cref="GiveBack"/> is on its way: it marks the chip as Armoury Crate's itself, and would do nothing if that had been done before its turn.</summary>
+        private static int _givingBack;
+
+        /// <summary>Whether Armoury Crate had the buttons when the maps and keys were last read (<see cref="RefreshContext(bool, bool)"/>).</summary>
+        private bool _makerSeen;
+
+        /// <summary>
+        /// Who controls the device changed: when that gave Armoury Crate the buttons or took them away, the chip is written
+        /// (or left) and Scarlett's keys and secondary functions read again. False when nothing changed. UI thread.
+        /// </summary>
+        internal static bool FollowMaker()
+        {
+            if (_instance is not { } m || m._makerSeen == PowerService.MakerHasButtons) return false;
+            m.RefreshContext(force: true);
+            return true;
+        }
+
         private Game? _chipGame;
         private bool _chipInGame;
         /// <summary>The chip was last written with the back paddles typing for desktop controls (see <see cref="DesktopPaddle"/>).</summary>
@@ -183,12 +231,29 @@ namespace Scarlett.Services
         /// is then written as outside games, not with the game's map (see <see cref="RefreshContext(bool)"/>). Off puts
         /// everything back as it was. UI thread.
         /// </summary>
-        internal static void SetDesktop(bool on)
+        /// <param name="settings">The map they run on: the Desktop map, or a game's Mouse controls.</param>
+        internal static void SetDesktop(bool on, DesktopControlsSettings? settings = null)
         {
-            if (_desktop == on) return;
+            if (on && settings != null)
+            {
+                // The paddles are written again when another map runs that uses them differently.
+                bool same = _desktopSettings is { } before && PaddleDoes(before, GamepadInputId.BackLeft) == PaddleDoes(settings, GamepadInputId.BackLeft)
+                    && PaddleDoes(before, GamepadInputId.BackRight) == PaddleDoes(settings, GamepadInputId.BackRight);
+                _desktopSettings = settings;
+                if (_desktop && same) return;
+            }
+            else if (_desktop == on) return;
             _desktop = on;
+            // Beside Armoury Crate, which may have put the chip in its Desktop mode since Scarlett last wrote to it: the next
+            // write sets the gamepad mode again, or a game's mouse controls would get no buttons and the paddles would go to
+            // the wrong mode's table. Not where Armoury Crate has the buttons: Scarlett writes nothing then.
+            if (on && !PowerService.ScarlettControl && !PowerService.MakerHasButtons) AllyController.ForgetMode();
             _instance?.RefreshContext(force: true);
         }
+
+        private static DesktopControlsSettings? _desktopSettings;
+
+        private static bool PaddleDoes(DesktopControlsSettings settings, GamepadInputId id) => DesktopMap.KindOf(DesktopMap.Get(settings, id)) != DesktopFunctionKind.Nothing;
 
         /// <summary>
         /// What the chip sends for a back paddle while desktop controls are on: its stand-in key when its Desktop map
@@ -196,7 +261,7 @@ namespace Scarlett.Services
         /// Secondary-function paddles are left out by the caller: they keep their stand-in key everywhere.
         /// </summary>
         private static AllyController.Output DesktopPaddle(GamepadInputId id) =>
-            DesktopMap.KindOf(DesktopMap.Get(SettingsStore.Data.DesktopControls ?? new DesktopControlsSettings(), id)) != DesktopFunctionKind.Nothing
+            PaddleDoes(_desktopSettings ?? SettingsStore.Data.DesktopControls ?? new DesktopControlsSettings(), id)
                 ? new AllyController.Output(GamepadInputId.Nothing, SentinelOf(id))
                 : new AllyController.Output(GamepadInputId.Nothing, 0);
         private DateTime _chipAt, _lastTick;
@@ -206,13 +271,16 @@ namespace Scarlett.Services
         /// every button is itself except the back buttons, which keep the default map's setting. A back paddle set to
         /// Secondary function types only its stand-in key, everywhere.
         /// </summary>
-        private void ApplyChip(Game? game, bool inGame, bool force = false)
+        private void ApplyChip(Game? game, bool inGame, bool force = false, bool resend = true)
         {
             // A safe start (SafeStart): the chip keeps what the run before wrote. Nothing is recorded as written either,
             // so the paddles' keep-back (which needs it) stays off; the write at exit is skipped too (RestoreChipForExit).
             if (_exited || SafeStart.Active) return;
-            if (!force && inGame == _chipInGame && game?.Key == _chipGame?.Key) return;
-            _chipGame = game; _chipInGame = inGame; _chipAt = DateTime.UtcNow;
+            bool samePlace = inGame == _chipInGame && game?.Key == _chipGame?.Key;
+            if (!force && samePlace) return;
+            _chipGame = game; _chipInGame = inGame;
+            _chipAt = Devices.AllyChipWrites.CountFrom(_chipAt, DateTime.UtcNow, everything: force && resend, samePlace);
+            if (HardwareRemappingAvailable && !MayWriteChip()) return;
             // Triggers: the game's own (or the default) while it's in front; the default everywhere else.
             var triggers = !TriggerRangesAvailable ? null
                 : _rawTriggers > 0 ? new TriggerRange()
@@ -233,7 +301,7 @@ namespace Scarlett.Services
                 if (triggers != null || feel != null)
                     _ = System.Threading.Tasks.Task.Run(() =>
                     {
-                        try { AllyController.Apply(null, triggers, force, feel); }
+                        try { AllyController.Apply(null, triggers, force && resend, feel); }
                         catch (Exception ex) { DebugLogger.Log("[Ally] trigger ranges failed: " + ex.Message); }
                     });
                 _chipOutputs = null;
@@ -256,13 +324,39 @@ namespace Scarlett.Services
             _chipOutputs = snapshot;
             _ = System.Threading.Tasks.Task.Run(() =>
             {
-                try { AllyController.Apply(id => snapshot[id], triggers, force, feel); }
+                try { AllyController.Apply(id => snapshot[id], triggers, force && resend, feel); }
                 catch (Exception ex) { DebugLogger.Log("[Ally] mapping failed: " + ex.Message); }
             });
             // A hold in progress ends with the context: the buttons are written as this map has them (above), and the
             // next poll starts keeping them back again if the paddle is still held.
             EndSilence();
             _silenceAsked = false;
+        }
+
+        /// <summary>
+        /// Whether Scarlett may write the Ally's controller chip now. Not before first-run setup is finished: until then
+        /// nobody has chosen anything in Scarlett, and the player's Armoury Crate mapping is on it (finishing setup saves
+        /// the settings, which writes the chip). Not while Armoury Crate has the buttons, not even the triggers: Scarlett's
+        /// mapping is taken off once when the player chooses that (<see cref="GiveBackOwed"/>) or hands the device over
+        /// (PowerService.BeginHandingButtons). Found out any other way, Armoury Crate already runs and may have written
+        /// the player's mapping, so what is on the chip stays.
+        /// </summary>
+        private bool MayWriteChip()
+        {
+            bool maker = PowerService.MakerHasButtons;
+            if (!maker) AllyController.LeftToMaker = false;
+            if (!maker && SettingsStore.Data.OnboardingCompleted) return true;
+            LogOnce(ref _paddleLog, maker ? "[Keys] Armoury Crate has the buttons: Scarlett's maps, paddle keys and secondary functions are off"
+                : "[Keys] first-run setup isn't finished: nothing is written to the controller yet");
+            if (maker)
+            {
+                if (GiveBackOwed) GiveBack();
+                else if (System.Threading.Volatile.Read(ref _givingBack) == 0) AllyController.LeftToMaker = true;
+            }
+            GiveBackOwed = false;
+            _chipOutputs = null;
+            EndSilence();
+            return false;
         }
 
         // ------------------------------------------------------------------ keeping a button's own press back (SecondarySilence)
@@ -281,6 +375,8 @@ namespace Scarlett.Services
         private volatile int _silenceToken;
         /// <summary>Whether the buttons can be kept back was asked for this press of the paddle (once per press: see UpdateSilence).</summary>
         private bool _silenceAsked;
+        /// <summary>After a sleep the paddle has to be seen let go once: its key-up can be lost with the controller, and would hold the buttons back for good.</summary>
+        private bool _silenceWaits;
         private string? _silenceBlockedLog;
         private int _silenceLogs;
         private const int SilenceLogBudget = 12;
@@ -291,8 +387,8 @@ namespace Scarlett.Services
         /// </summary>
         private void UpdateSilence(bool layerHeld)
         {
-            if (!layerHeld) _silenceAsked = false;
-            if (layerHeld && !_silenceWanted && !_silenceAsked)
+            if (!layerHeld) _silenceAsked = _silenceWaits = false;
+            if (layerHeld && !_silenceWanted && !_silenceAsked && !_silenceWaits)
             {
                 _silenceAsked = true;
                 var plan = _silencePlan;
@@ -338,23 +434,28 @@ namespace Scarlett.Services
                     bool want = _silenceWanted;
                     int token = _silenceToken;
                     var normal = _chipOutputs;
+                    var plan = _silencePlan;
                     try
                     {
                         if (normal != null)
                         {
-                            var outputs = want ? SecondarySilence.Outputs(normal, _silencePlan, key => new AllyController.Output(GamepadInputId.Nothing, key)) : normal.ToDictionary(e => e.Key, e => e.Value);
+                            var outputs = want ? SecondarySilence.Outputs(normal, plan, key => new AllyController.Output(GamepadInputId.Nothing, key)) : normal.ToDictionary(e => e.Key, e => e.Value);
                             var watch = System.Diagnostics.Stopwatch.StartNew();
-                            bool ok = AllyController.Apply(id => outputs.TryGetValue(id, out var o) ? o : new AllyController.Output(id, 0));
+                            bool ok = AllyController.Apply(id => outputs.TryGetValue(id, out var o) ? o : new AllyController.Output(id, 0),
+                                heldTriggers: want ? (SecondarySilence.Trigger(plan, GamepadInputId.LT), SecondarySilence.Trigger(plan, GamepadInputId.RT)) : null);
                             if (_silenceLogs < SilenceLogBudget)
                             {
                                 _silenceLogs++;
                                 DebugLogger.Log(want
-                                    ? $"[Keys] kept back from the game while the paddle is held: {string.Join(", ", _silencePlan.Keys)} ({watch.ElapsedMilliseconds} ms{(ok ? "" : ", NOT WRITTEN")})"
+                                    ? $"[Keys] kept back from the game while the paddle is held: {string.Join(", ", plan.Keys)} ({watch.ElapsedMilliseconds} ms{(ok ? "" : ", NOT WRITTEN")})"
                                     : $"[Keys] the buttons are the map's again ({watch.ElapsedMilliseconds} ms{(ok ? "" : ", NOT WRITTEN")})");
                             }
                         }
                     }
                     catch (Exception ex) { DebugLogger.Log("[Keys] keeping the buttons back failed: " + ex.Message); }
+                    // Another app or Armoury Crate took the buttons meanwhile, or the write failed: the triggers come back
+                    // all the same. What fails here is tried again by the upkeep (Maintain).
+                    if (!want) ReturnTriggers();
                     _silenceWritten = want && normal != null;
                     // The keys stop being taken only once the chip no longer types them (a press in between would reach the game).
                     if (!want) SecondaryKeyHook.Stop(token);
@@ -363,6 +464,19 @@ namespace Scarlett.Services
                 }
             });
         }
+
+        /// <summary>The triggers themselves again, if a hold is over and they aren't (AllyController.ReturnTriggers). On a worker thread.</summary>
+        private static void ReturnTriggers()
+        {
+            if (!AllyController.TriggersAway) return;
+            try { AllyController.ReturnTriggers(); }
+            catch (Exception ex) { DebugLogger.Log("[Ally] putting the triggers back failed: " + ex.Message); }
+        }
+
+        /// <summary>Buttons that can be kept back: those the chip remaps, with the triggers on the Experimental channel.</summary>
+        private static IReadOnlyCollection<GamepadInputId> Silenceable => ControllerMap.TriggersKeptBack ? WithTriggers : AllyController.Remappable;
+        private static readonly HashSet<GamepadInputId> WithTriggers = new(AllyController.Remappable) { GamepadInputId.LT, GamepadInputId.RT };
+
         // ------------------------------------------------------------------ log
         // What each step of a button key or secondary function did, so a report of "nothing happens" shows which step
         // stopped: what the paddles were written as, which context and bindings are live, the press as each source saw
@@ -385,6 +499,9 @@ namespace Scarlett.Services
             o.Pad != GamepadInputId.Nothing ? o.Pad.ToString()
             : o.Key == 0x7C ? "F13 stand-in" : o.Key == 0x7D ? "F14 stand-in"
             : o.Key != 0 ? $"key 0x{o.Key:X2}" : "nothing";
+
+        /// <summary>Everything this class types and what for: equal means a held key is still wanted by the same button.</summary>
+        private string BoundKeys => SecondaryLayer.Signature(_bindings, _sentinels, _chords);
 
         private static string KeysText(IReadOnlyList<ushort> keys) => string.Join("+", keys.Select(k => $"0x{k:X2}"));
 
@@ -419,7 +536,13 @@ namespace Scarlett.Services
         private readonly HashSet<GamepadInputId> _backsDown = new();
         /// <summary>XInput masks whose secondary Windows action already ran during this press.</summary>
         private uint _actionsFired;
+        /// <summary>The mouse wheel as a secondary function.</summary>
+        private readonly SecondaryWheel _wheel = new();
+        /// <summary>The triggers pressed at the last poll, for <see cref="SecondaryWheel.TriggerPressed"/>.</summary>
+        private uint _triggersDown;
         private int _pid;
+        /// <summary>Desktop controls were on when the bindings were last made.</summary>
+        private bool _boundDesktop;
         private bool _ready, _exited;
 
         /// <summary>
@@ -449,10 +572,25 @@ namespace Scarlett.Services
             }
             SettingsStore.Changed += Reload;
             ForegroundMonitor.Changed += RefreshContext;
+            GameControlsService.Checked += OnGameChecked;
+            // A run before this one ended with the triggers kept from a game: put back first of all, also in a safe start.
+            if (HardwareRemappingAvailable && Devices.AllyTriggerReturn.LeftBehind)
+            {
+                AllyController.TriggersFoundAway();
+                _ = System.Threading.Tasks.Task.Run(ReturnTriggers);
+            }
             Reload();
             _lastTick = DateTime.UtcNow;
             _maintenance.Start();
         }
+
+        /// <summary>A game was looked at for anti-cheat: whether the wheel may turn in the one in front is known now.</summary>
+        private void OnGameChecked(string key) => _dispatcher.TryEnqueue(() =>
+        {
+            if (_instance == this && _wheelWaits && _chipGame?.Key == key) RefreshContext(force: true, resend: false);
+        });
+        /// <summary>The game in front has the wheel as a secondary, and isn't known to allow it yet.</summary>
+        private bool _wheelWaits;
 
         internal static void MenuContextChanged()
         {
@@ -463,26 +601,42 @@ namespace Scarlett.Services
 
         private void Reload()
         {
-            if (_dispatcher.HasThreadAccess) RefreshContext(force: true);
-            else _dispatcher.TryEnqueue(() => { if (_instance == this) RefreshContext(force: true); });
+            if (_dispatcher.HasThreadAccess) SettingsSaved();
+            else _dispatcher.TryEnqueue(() => { if (_instance == this) SettingsSaved(); });
         }
+
+        /// <summary>
+        /// The settings were saved: the maps and keys are read again, and the chip gets only what differs from what it was
+        /// last sent. Most saves have nothing to do with the controller, and they used to send it everything again.
+        /// </summary>
+        private void SettingsSaved() => RefreshContext(force: true, resend: false);
 
         private void Maintain()
         {
             var now = DateTime.UtcNow;
             // A gap in the upkeep is a wake: the chip may have come up again in its own mode (AllyChipWrites).
-            if (HardwareRemappingAvailable && now - _lastTick > TimeSpan.FromSeconds(5)) AllyController.ForgetMode();
-            if (TriggerRangesAvailable && (now - _lastTick > TimeSpan.FromSeconds(5) || now - _chipAt > TimeSpan.FromMinutes(2)))
+            if (HardwareRemappingAvailable && now - _lastTick > Devices.AllyChipWrites.Slept)
+            {
+                AllyController.ForgetMode();
+                _silenceWaits = true;
+                EndSilence();
+            }
+            // The rewrite every two minutes waits while a mapped key or a paddle is held: writing the chip ends a paddle's hold.
+            if (TriggerRangesAvailable && Devices.AllyChipWrites.RewriteDue(now, _lastTick, _chipAt, () => _held.Count > 0 || BackButtons.Any(BackDown)))
                 RefreshContext(force: true);
             else if (_chipGame == null && _pid > 4 && _pid != Environment.ProcessId)
                 RefreshContext(); // the foreground game may have appeared in the library since the last lookup
             _lastTick = now;
+            // Whatever kept the triggers from coming back (the chip wasn't there, or refused): asked until they are.
+            if (AllyController.TriggersAway && !_silenceWanted) _ = System.Threading.Tasks.Task.Run(ReturnTriggers);
         }
 
         private int ContextPid => _menuOpen() ? Environment.ProcessId : GameSession.ForegroundProcessId;
         private void RefreshContext() => RefreshContext(force: false);
 
-        private void RefreshContext(bool force)
+        /// <param name="force">Also when the place in front is the same as before.</param>
+        /// <param name="resend">With force: the chip gets everything again, not only what changed (it may have lost it).</param>
+        private void RefreshContext(bool force, bool resend = true)
         {
             int pid = ContextPid;
             // Desktop controls on (outside games, or in a game they were turned on for): the controller is mouse and
@@ -493,19 +647,26 @@ namespace Scarlett.Services
             // and other apps keeps the back buttons' keys held rather than cutting a combination short.
             if (!force && game == null && _chipGame == null && !_chipInGame && _pid != 0) { _pid = pid; return; }
 
-            Release();
+            // The same place as before: with the same keys too, whatever is held stays held (a setting was saved, or the chip
+            // is only written again). Letting go would stop a sprint until every mapped button was pressed again.
+            bool samePlace = pid == _pid && game?.Key == _chipGame?.Key && (game != null) == _chipInGame && _desktop == _boundDesktop;
+            var before = samePlace ? BoundKeys : null;
             _pid = pid;
+            _boundDesktop = _desktop;
             if (pid != Environment.ProcessId) { _rawTriggers = 0; _feelPreview = 0; }
-            ApplyChip(game, game != null, force);
+            ApplyChip(game, game != null, force, resend);
             _bindings.Clear();
             _sentinels.Clear();
             _chords.Clear();
             // With desktop controls on, the paddles are DesktopControlsService's (see SetDesktop): the default map's key
             // for them isn't typed as well.
             bool desktop = _desktop && game == null && HardwareRemappingAvailable && !PowerService.ThirdPartyHasButtons;
+            // Armoury Crate has the buttons: none of Scarlett's maps apply, so nothing is typed for them either.
+            bool maker = _makerSeen = PowerService.MakerHasButtons;
             // Outside games the chip keeps the default map's back buttons (see ApplyChip), so their stand-in keys follow it.
             foreach (var (button, _, _) in Buttons)
             {
+                if (maker) break;
                 // A Secondary-function paddle only switches the layer: its own button and key wait until the role is removed.
                 if (IsSecondaryPaddle(button)) continue;
                 if (desktop && AllyController.IsBackButton(button)) continue;
@@ -528,23 +689,45 @@ namespace Scarlett.Services
             // it is in front, the Global map's everywhere else. They do nothing while no paddle has the role. The button
             // is seen on the controller as what the chip sends for it: the game's map while a game is in front, the
             // button itself everywhere else.
+            _wheelWaits = false;
             if (SecondaryLayerActive)
-                _chords.AddRange(SecondaryLayer.Build(SecondariesOf(game),
-                    other => Buttons.FirstOrDefault(b => b.Id == (game != null ? OutputOf(game, other) : other)).Mask));
+            {
+                var secondaries = SecondariesOf(game);
+                _chords.AddRange(SecondaryLayer.Build(secondaries,
+                    other => Buttons.FirstOrDefault(b => b.Id == (game != null ? OutputOf(game, other) : other)).Mask,
+                    wheel: secondaries.Values.Any(f => MouseLayouts.IsWheel(f.Mouse)) && WheelAllowed(game, pid)));
+            }
+            if (before == null || before != BoundKeys) Release();
             // The buttons to keep back while the paddle is held (only where Scarlett writes the chip), and the hook that
             // takes their stand-in keys, set while there are any.
-            _silencePlan = HardwareRemappingAvailable && !PowerService.ThirdPartyHasButtons && SettingsStore.Data.SecondaryHidesOwnPress
-                ? SecondarySilence.Plan(_chords, AllyController.Remappable) : new Dictionary<GamepadInputId, ushort>();
+            _silencePlan = HardwareRemappingAvailable && !PowerService.AppHasMapping && SettingsStore.Data.SecondaryHidesOwnPress
+                ? SecondarySilence.Plan(_chords, Silenceable) : new Dictionary<GamepadInputId, ushort>();
             SecondaryKeyHook.Arm(_silencePlan.Count > 0);
+            // Who brings the triggers back should Scarlett end is there before the first hold, which wouldn't wait for it.
+            if (_silencePlan.Keys.Any(SecondarySilence.IsTrigger)) _ = System.Threading.Tasks.Task.Run(Devices.AllyTriggerReturn.Prepare);
             // XInput gave Scarlett nothing on the Ally, with a game in front and with Scarlett itself in front: the
             // controller's raw reports reach Scarlett either way (BackgroundGamepad, as gyro aim and desktop controls).
             BackgroundGamepad.SetMappingActive(_bindings.Count > 0 || _chords.Count > 0);
             LogOnce(ref _contextLog, $"[Keys] {(game != null ? "game " + game.Name : pid == Environment.ProcessId ? "Scarlett" : "outside games")}: "
                 + $"{_bindings.Count} button keys, {_sentinels.Count} paddle keys, {_chords.Count} secondary functions"
                 + (SecondaryLayerActive ? "" : " (no paddle or back button set to Secondary function)")
-                + string.Concat(_chords.Select(c => $"; {c.Button} → {(c.Action ?? KeysText(c.Keys))}")));
+                + string.Concat(_chords.Select(c => $"; {c.Button} → {(c.Wheel != 0 ? WheelText(c.Wheel) : c.Action ?? KeysText(c.Keys))}")));
             if (_bindings.Count == 0 && _sentinels.Count == 0 && _chords.Count == 0) _timer.Stop();
             else if (!_timer.IsRunning) _timer.Start();
+        }
+
+        private static string WheelText(int way) => way > 0 ? "wheel up" : "wheel down";
+
+        /// <summary>
+        /// Whether the wheel may turn in what is in front (SecondaryWheel.Allowed). A game is looked at for anti-cheat as it
+        /// first comes in front, off this thread; <see cref="OnGameChecked"/> reads the map again when that is done.
+        /// </summary>
+        private bool WheelAllowed(Game? game, int pid)
+        {
+            bool on = ControllerMap.WheelAvailable;
+            var known = on && game != null ? GameControlsService.KnownRunning(game, pid)?.Allowed : null;
+            _wheelWaits = on && game != null && known == null;
+            return SecondaryWheel.Allowed(on, game != null, known);
         }
 
         /// <summary>
@@ -580,10 +763,10 @@ namespace Scarlett.Services
         /// <summary>
         /// Whether the secondary layer is on: this hardware has it and at least one paddle is set to Secondary function,
         /// or, on a device whose own back buttons hold the layer (<see cref="DeviceLayerAvailable"/>), at least one of
-        /// those has the role.
+        /// those has the role. Off while Armoury Crate has the buttons: the paddles are its own then.
         /// </summary>
         internal static bool SecondaryLayerActive =>
-            (HardwareRemappingAvailable && SecondaryLayer.HasPaddle(SettingsStore.Data.SecondaryPaddles)) || DeviceLayerActive;
+            (HardwareRemappingAvailable && !PowerService.MakerHasButtons && SecondaryLayer.HasPaddle(SettingsStore.Data.SecondaryPaddles)) || DeviceLayerActive;
 
         /// <summary>
         /// Whether a Secondary-function paddle is held right now, asked at the moment a device button's press arrives
@@ -634,6 +817,8 @@ namespace Scarlett.Services
         /// <summary>The key the chip types for a back button: its own key, or the stand-in for one Scarlett sends.</summary>
         private static int ChipKey(Game? map, GamepadInputId id) => UsesSentinel(map, id) ? SentinelOf(id) : KeyOf(map, id);
 
+        private const uint LeftTrigger = 1 << 16, RightTrigger = 1 << 17;
+
         private void PollMappings()
         {
             if (_pid != ContextPid) { RefreshContext(); return; }
@@ -655,26 +840,31 @@ namespace Scarlett.Services
                     if (XInputGetState(slot, out var state) == 0)
                     {
                         xinput |= state.Buttons;
-                        if (state.LeftTrigger > 127) xinput |= 1 << 16;
-                        if (state.RightTrigger > 127) xinput |= 1 << 17;
+                        if (Pressed(state.LeftTrigger / 255.0, LeftTrigger)) xinput |= LeftTrigger;
+                        if (Pressed(state.RightTrigger / 255.0, RightTrigger)) xinput |= RightTrigger;
                     }
                 var reading = BackgroundGamepad.Current;
                 raw = GyroAimService.XInputButtons(reading.Buttons);
-                if (reading.LeftTrigger > 0.5) raw |= 1 << 16;
-                if (reading.RightTrigger > 0.5) raw |= 1 << 17;
+                if (Pressed(reading.LeftTrigger, LeftTrigger)) raw |= LeftTrigger;
+                if (Pressed(reading.RightTrigger, RightTrigger)) raw |= RightTrigger;
             }
             uint pressed = xinput | raw;
+            // Without the wheel a trigger is let go at half its travel, where it is pressed.
+            _triggersDown = ControllerMap.WheelAvailable ? pressed & (LeftTrigger | RightTrigger) : 0;
+            bool Pressed(double pull, uint trigger) => SecondaryWheel.TriggerPressed(pull, (_triggersDown & trigger) != 0);
             // Buttons kept back from the game type stand-in keys instead, which the hook takes and reports.
             if (_silenceWanted) pressed |= SecondarySilence.PressedMask(_chords, _silencePlan, SecondaryKeyHook.IsDown);
             LogPress(layerHeld, xinput, raw);
 
             _desired.Clear();
             _desired.AddRange(SecondaryLayer.Wanted(_bindings, _sentinels, _chords, layerHeld, _backsDown, pressed));
+            double now = Environment.TickCount64 / 1000.0;
+            int notch = _wheel.Turn(_chords, layerHeld, pressed, now);
             var actions = SecondaryLayer.ActionsToRun(_chords, layerHeld, pressed, ref _actionsFired);
             if (!_ready)
             {
                 // A button held while leaving the editor must be released before it can type into the game.
-                _ready = _desired.Count == 0 && (pressed & _actionsFired) == 0;
+                _ready = _desired.Count == 0 && (pressed & _actionsFired) == 0 && !_wheel.Held;
                 return;
             }
             // A key two held bindings share stays down until neither wants it.
@@ -690,6 +880,16 @@ namespace Scarlett.Services
                     LogSent(key, down: true, GameSession.SetMappedKey(key, down: true));
                     _held.Add(key);
                 }
+            // Scarlett's own screens have no use for the wheel: it would scroll whatever the hidden pointer is over.
+            if (notch != 0 && _pid != Environment.ProcessId)
+            {
+                bool sent = GameSession.Wheel(notch * DesktopPointer.Notch, horizontal: false);
+                if (_pressLogs < PressLogBudget)
+                {
+                    _pressLogs++;
+                    DebugLogger.Log($"[Keys] {WheelText(notch)}" + (sent ? "" : " NOT SENT (SendInput took nothing)"));
+                }
+            }
             if (actions.Count > 0 && _pressLogs < PressLogBudget)
             {
                 _pressLogs++;
@@ -709,6 +909,8 @@ namespace Scarlett.Services
         {
             for (int i = _held.Count - 1; i >= 0; i--) GameSession.SetMappedKey(_held[i], down: false);
             _held.Clear();
+            _wheel.Stop();
+            _triggersDown = 0;
             _ready = false;
         }
 
@@ -720,7 +922,7 @@ namespace Scarlett.Services
         /// </summary>
         private void RestoreChipForExit()
         {
-            if (SafeStart.Active || !HardwareRemappingAvailable || PowerService.ThirdPartyHasButtons
+            if (SafeStart.Active || !HardwareRemappingAvailable || PowerService.AppHasMapping || !SettingsStore.Data.OnboardingCompleted
                 || (!_chipDesktop && !_silenceWanted && !_silenceWritten && !BackButtons.Any(b => UsesSentinel(null, b)))) return;
             var snapshot = AllyController.Remappable.Concat(BackButtons).Distinct().ToDictionary(id => id, id =>
             {
@@ -738,6 +940,7 @@ namespace Scarlett.Services
         {
             SettingsStore.Changed -= Reload;
             ForegroundMonitor.Changed -= RefreshContext;
+            GameControlsService.Checked -= OnGameChecked;
             _maintenance.Stop();
             _timer.Stop();
             BackgroundGamepad.SetMappingActive(false);
@@ -748,6 +951,9 @@ namespace Scarlett.Services
             for (int i = 0; i < 50 && Volatile.Read(ref _silenceWriter) != 0; i++) Thread.Sleep(10);
             RestoreChipForExit();
             _exited = true;
+            // The triggers whatever the write above did or was held back by. If they won't, the guard goes on trying.
+            ReturnTriggers();
+            Devices.AllyTriggerReturn.Close(back: !AllyController.TriggersAway);
             SecondaryKeyHook.Arm(false);
         }
 

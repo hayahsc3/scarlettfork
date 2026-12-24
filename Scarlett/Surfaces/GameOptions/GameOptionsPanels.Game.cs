@@ -6,6 +6,7 @@ using Scarlett.Services;
 using Scarlett.Services.Downloads;
 using Scarlett.Services.Library;
 using Scarlett.Services.Power;
+using Scarlett.Services.Updates;
 using Scarlett.Surfaces.Themes;
 using Scarlett.Theming;
 using System;
@@ -33,6 +34,11 @@ namespace Scarlett.Surfaces
             if (_uninstalling is { } running)
             {
                 _host.ShowToast(L10n.Format("Uninstalling0", running.Name), NoticeKind.Working);
+                return;
+            }
+            if (!DownloadManager.LetGoForUninstall(g))
+            {
+                _host.ShowToast(L10n.Format("0IsStillUpdating", g.Name), NoticeKind.Error);
                 return;
             }
             _uninstalling = g;
@@ -74,11 +80,11 @@ namespace Scarlett.Surfaces
             };
             box.KeyDown += (_, e) =>
             {
-                if (e.Key != Windows.System.VirtualKey.Enter) return;
+                if (e.Key != Windows.System.VirtualKey.Enter || e.KeyStatus.WasKeyDown) return; // not the Enter still held from opening this
                 e.Handled = true;
                 SaveRename(copies, box.Text);
             };
-            var p = new PadPanel(PanelSide.Right, L10n.Get("Rename"), g.Name, 440) { Extra = box };
+            var p = new PadPanel(PanelSide.Right, L10n.Get("Rename"), g.Name, 440) { Extra = box.StartsTyping() };
             p.Closed += OnScreenKeyboard.Hide;
             var rows = new List<PadRow>
             {
@@ -164,6 +170,83 @@ namespace Scarlett.Surfaces
             }
             int selected = chosen == null ? 0 : Math.Max(0, accounts.ToList().FindIndex(a => a.SteamId == chosen) + 1);
             p.List.SetRows(rows, selected);
+            p.SetHints(("A", L10n.Get("Select")), ("B", L10n.Get("Back")));
+            _host.OpenPanel(p);
+        }
+
+        private static string BehindScarlettName(BehindScarlettChoice choice) => choice switch
+        {
+            BehindScarlettChoice.Freeze => L10n.Get("BehindScarlettFreeze"),
+            BehindScarlettChoice.PressEsc => L10n.Get("BehindScarlettEsc"),
+            BehindScarlettChoice.KeepRunning => L10n.Get("BehindScarlettRun"),
+            _ => L10n.Get("BehindScarlettNormal"),
+        };
+
+        /// <summary>
+        /// What the game does while the menu or Scarlett is in front of it (BehindScarlettRules). Freeze says why when the
+        /// game can't be frozen (anti-cheat): it then does as Use normal.
+        /// </summary>
+        private void OpenBehindScarlett(Game g)
+        {
+            var options = (PadPanel)_host.TopPanel!;
+            var chosen = BehindScarlett.For(g);
+            var p = new PadPanel(PanelSide.Right, L10n.Get("WhenScarlettIsOpen"), g.Name, 440);
+            PadRow Row(BehindScarlettChoice choice, string glyph, string detail) => new()
+            {
+                Label = BehindScarlettName(choice),
+                Detail = detail,
+                Glyph = choice == chosen ? "\uE73E" : glyph,
+                Invoke = () =>
+                {
+                    if (ThemePreview.Holds(PreviewGate.SaveSetting)) return;
+                    BehindScarlett.Choose(g, choice);
+                    p.Back?.Invoke();
+                    options.List.RefreshValues();
+                },
+            };
+            var rows = new[]
+            {
+                Row(BehindScarlettChoice.Normal, "\uE713", L10n.Format("BehindScarlettNormalDetail0", L10n.Get("PauseWhenTheMenuOpens"))),
+                Row(BehindScarlettChoice.Freeze, "\uE769", QuickResume.Blocker(g) is { } blocker
+                    ? L10n.Format("BehindScarlettFreezeBlocked0", blocker) : L10n.Get("BehindScarlettFreezeDetail")),
+                Row(BehindScarlettChoice.PressEsc, "\uE765", L10n.Get("BehindScarlettEscDetail")),
+                Row(BehindScarlettChoice.KeepRunning, "\uE768", BehindScarlett.IsStreaming(g)
+                    ? L10n.Get("BehindScarlettRunStreamingDetail") : L10n.Get("BehindScarlettRunDetail")),
+            };
+            p.List.SetRows(rows, (int)chosen);
+            p.SetHints(("A", L10n.Get("Select")), ("B", L10n.Get("Back")));
+            _host.OpenPanel(p);
+        }
+
+        /// <summary>The game's own choice about updates by themselves, in words.</summary>
+        private static string AutoUpdateName(bool? own) =>
+            L10n.Get(own switch { true => "AutoUpdateAlways", false => "AutoUpdateNever", _ => "GamePresetUseNormal" });
+
+        /// <summary>≡ Options → Automatic updates: as Settings says, always or never.</summary>
+        private void OpenAutoUpdate(Game g)
+        {
+            var options = (PadPanel)_host.TopPanel!;
+            bool? chosen = GameUpdates.OwnChoice(g);
+            var p = new PadPanel(PanelSide.Right, L10n.Get("AutomaticUpdates"), g.Name, 440);
+            PadRow Row(bool? own, string glyph, string detail) => new()
+            {
+                Label = AutoUpdateName(own),
+                Detail = L10n.Get(detail),
+                Glyph = own == chosen ? "\uE73E" : glyph,
+                Invoke = () =>
+                {
+                    if (ThemePreview.Holds(PreviewGate.SaveSetting)) return;
+                    GameUpdates.Choose(g, own);
+                    p.Back?.Invoke();
+                    options.List.RefreshValues();
+                },
+            };
+            p.List.SetRows(new[]
+            {
+                Row(null, "\uE713", !SettingsStore.Data.AutomaticGameUpdates ? "AutoUpdateNormalOff" : g.Source == GameSource.Steam ? "AutoUpdateNormalOnSteam" : "AutoUpdateNormalOn"),
+                Row(true, "\uE896", "AutoUpdateAlwaysDetail"),
+                Row(false, "\uE711", g.Source == GameSource.Steam ? "AutoUpdateNeverSteamDetail" : "AutoUpdateNeverDetail"),
+            }, chosen switch { null => 0, true => 1, false => 2 });
             p.SetHints(("A", L10n.Get("Select")), ("B", L10n.Get("Back")));
             _host.OpenPanel(p);
         }

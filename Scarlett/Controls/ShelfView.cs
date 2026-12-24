@@ -3,6 +3,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Scarlett.Models;
 using Scarlett.Services;
@@ -61,6 +62,14 @@ namespace Scarlett.Controls
         private readonly StackPanel _content = new() { Padding = new Thickness(0, GlowTop, 0, 0) };
         private readonly StackPanel _rows = new() { Spacing = 8, Padding = new Thickness(0, 0, 0, 24) };
         private readonly TextBlock _empty = new() { FontSize = TypeRamp.Subtitle, Opacity = 0.75, TextWrapping = TextWrapping.WrapWholeWords, Margin = new Thickness(6, 30, 6, 0), Visibility = Visibility.Collapsed };
+        // While the shelves load, in the middle of the view: the spinner Game Pass shows, with what is loading under it.
+        private readonly ProgressRing _loadingRing = new() { Width = 44, Height = 44, IsActive = false, Foreground = Palette.Paint(Palette.Text) };
+        private readonly TextBlock _loadingText = new() { FontSize = TypeRamp.Subtitle, Foreground = Palette.Paint(Palette.TextSecondary), HorizontalAlignment = HorizontalAlignment.Center };
+        private readonly StackPanel _loading = new()
+        {
+            Spacing = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false, Visibility = Visibility.Collapsed,
+        };
         private readonly List<Row> _data = new();
         // The tiles whose art is shown: those in view and those next to the view (ShelfWindow).
         private readonly HashSet<Tile> _visible = new();
@@ -142,6 +151,11 @@ namespace Scarlett.Controls
             Unloaded += (_, _) => HideArtwork();
             Children.Add(_scroll);
             Children.Add(_empty);
+            _loading.Children.Add(_loadingRing);
+            _loading.Children.Add(_loadingText);
+            Children.Add(_loading);
+            MouseChoice.On(this, PointAt);
+            _scroll.ViewChanged += (_, e) => { if (!e.IsIntermediate) _wheeling = false; };
         }
 
         internal void SetHeader(FrontBlock header)
@@ -173,6 +187,46 @@ namespace Scarlett.Controls
             QueueArtwork();
         }
 
+        /// <summary>The mouse chose this tile: without a sound, and nothing scrolls.</summary>
+        private void SelectWithMouse(int row, int col)
+        {
+            _inHeader = false;
+            (_row, _col) = (row, col);
+            SelectedWithPointer?.Invoke();
+            UpdateRing(true, scroll: false);
+        }
+
+        /// <summary>Chooses the tile at this point of the shelves, where the mouse rests.</summary>
+        private void PointAt(Windows.Foundation.Point at)
+        {
+            for (int r = 0; r < _data.Count; r++)
+            {
+                if (!MouseChoice.IsAt(_data[r].Scroll, this, at)) continue;
+                for (int c = 0; c < _data[r].Tiles.Count; c++)
+                {
+                    var tile = _data[r].Tiles[c];
+                    if (!MouseChoice.IsAt(tile.Border, this, at)) continue;
+                    if (!ReferenceEquals(_ringed, tile)) SelectWithMouse(r, c);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>The wheel over a row scrolls the page: a row that can only go sideways took it for itself. A sideways wheel, or Shift, moves the row.</summary>
+        private void OnRowWheel(object sender, PointerRoutedEventArgs e)
+        {
+            var turn = e.GetCurrentPoint(this).Properties;
+            if (turn.IsHorizontalMouseWheel || (e.KeyModifiers & Windows.System.VirtualKeyModifiers.Shift) != 0) return;
+            _wheelTo = Math.Clamp((_wheeling ? _wheelTo : _scroll.VerticalOffset) - turn.MouseWheelDelta, 0, _scroll.ScrollableHeight);
+            _wheeling = true;
+            _scroll.ChangeView(null, _wheelTo, null);
+            e.Handled = true;
+        }
+
+        /// <summary>Where quick turns of the wheel add up to, until the scroll has got there.</summary>
+        private double _wheelTo;
+        private bool _wheeling;
+
         private void SelectWithPointer()
         {
             // Moving out of search or the page header already plays the content focus sound.
@@ -187,7 +241,9 @@ namespace Scarlett.Controls
         /// appearing (a load, or search cleared) puts the page straight back at the top.</param>
         private void ScrollToHeader(bool animate = false) => _scroll.ChangeView(null, 0, null, disableAnimation: !animate);
 
-        public void SetShelves(IEnumerable<Shelf> shelves, string emptyText, Func<StoreItem, string?> badge)
+        /// <param name="emptyText">Said when there are no shelves.</param>
+        /// <param name="loading">The shelves are on their way: a spinner over this text, instead of <paramref name="emptyText"/>, while there are none.</param>
+        public void SetShelves(IEnumerable<Shelf> shelves, string emptyText, Func<StoreItem, string?> badge, string? loading = null)
         {
             HideShelfArtwork();
             _rows.Children.Clear();
@@ -207,7 +263,11 @@ namespace Scarlett.Controls
             _row = Math.Min(_row, Math.Max(0, _data.Count - 1));
             _col = _data.Count == 0 ? 0 : Math.Min(_col, _data[_row].Tiles.Count - 1);
             _empty.Text = emptyText;
-            _empty.Visibility = _toBuild.Count == 0 && !_hasHeader ? Visibility.Visible : Visibility.Collapsed;
+            bool nothing = _toBuild.Count == 0 && !_hasHeader;
+            _empty.Visibility = nothing && loading == null ? Visibility.Visible : Visibility.Collapsed;
+            _loadingText.Text = loading ?? "";
+            _loading.Visibility = nothing && loading != null ? Visibility.Visible : Visibility.Collapsed;
+            SpinWhileShowing();
             UpdateRing(false);
             QueueArtwork();
             if (_built < _toBuild.Count) QueueBuild(afterGap: false);
@@ -287,9 +347,11 @@ namespace Scarlett.Controls
             var padding = new Thickness(RowInset, 4 + GlowTop, RowInset, 4 + GlowBottom);
             var tiles = new StackPanel { Orientation = Orientation.Horizontal, Spacing = TileGap, Padding = padding };
             var glows = new StackPanel { Orientation = Orientation.Horizontal, Spacing = TileGap, Padding = padding };
+            var both = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { glows, tiles } };
+            both.PointerWheelChanged += OnRowWheel;
             var hs = new ScrollViewer
             {
-                Content = new Grid { Children = { glows, tiles } }, Margin = new Thickness(0, -GlowTop, 0, -GlowBottom),
+                Content = both, Margin = new Thickness(0, -GlowTop, 0, -GlowBottom),
                 HorizontalScrollMode = ScrollMode.Enabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
                 VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             };
@@ -309,17 +371,16 @@ namespace Scarlett.Controls
                     tile.Glow.SetArt(tile.Artwork.Path);
                     if (!_inHeader && _row == r && _col == c) NotifyArt();
                 };
-                tile.Border.Tapped += (_, _) =>
+                tile.Border.OnTaps(mouse =>
                 {
-                    if (!_inHeader && ReferenceEquals(_ringed, tile)) Activated?.Invoke(item);
-                    else
-                    {
-                        _inHeader = false;
-                        _row = r; _col = c;
-                        SelectWithPointer();
-                        UpdateRing(true);
-                    }
-                };
+                    if (mouse && !ReferenceEquals(_ringed, tile)) SelectWithMouse(r, c);
+                    if (mouse || (!_inHeader && ReferenceEquals(_ringed, tile))) { Activated?.Invoke(item); return false; }
+                    _inHeader = false;
+                    _row = r; _col = c;
+                    SelectWithPointer();
+                    UpdateRing(true);
+                    return true;
+                });
                 glows.Children.Add(tile.Glow.Element);
                 tiles.Children.Add(tile.Border);
                 row.Tiles.Add(tile);
@@ -330,6 +391,9 @@ namespace Scarlett.Controls
             _data.Add(row);
         }
 
+        /// <summary>The spinner turns only while it can be seen: behind another tab it would keep the screen busy.</summary>
+        private void SpinWhileShowing() => _loadingRing.IsActive = _active && _loading.Visibility == Visibility.Visible;
+
         /// <param name="keepArtwork">Inactive but likely back soon: keep the decoded art (see CoverGrid.SetActive).</param>
         internal void SetActive(bool active, bool keepArtwork = false)
         {
@@ -339,6 +403,7 @@ namespace Scarlett.Controls
                 return;
             }
             _active = active;
+            SpinWhileShowing();
             if (active)
             {
                 // Shown before SetShelves' last rows came: the ones in view are built now, so the page never shows half built.

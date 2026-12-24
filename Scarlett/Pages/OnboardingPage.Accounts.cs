@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Scarlett.Controls;
 using Scarlett.Services;
 using Scarlett.Services.Downloads;
@@ -47,10 +48,12 @@ namespace Scarlett.Pages
 
             page.Children.Add(DetailRow(L10n.Get("XboxAndGamePass"), L10n.Get("UsesTheAccountSignedInToTheXboxApp"), "\uE713",
                 Text(DetectXboxApp() ? L10n.Get("XboxAppDetected") : L10n.Get("XboxAppNotDetected"), 14, Muted)));
+            if (XboxFriends.SignInUnreadable) _ = ShowAgainOnceAnsweredAsync(XboxFriends.SignInSecret, page);
             // The Xbox account itself (friends and achievements), as Settings → Accounts signs in to it.
             if (XboxFriends.Available)
                 page.Children.Add(DetailRow(L10n.Get("XboxFriends"), L10n.Get("SetupXboxAccountDetail"), "\uE77B",
-                    XboxFriends.SignedIn ? Text(L10n.Get("Linked"), 14, Muted) : MakeButton(L10n.Get("SignInToXbox"), () => ShowAccount(AccountPage.Xbox))));
+                    XboxFriends.SignedIn ? Text(L10n.Get("Linked"), 14, Muted)
+                    : XboxFriends.SignInUnreadable ? Text(L10n.Get("Checking"), 14, Muted) : MakeButton(L10n.Get("SignInToXbox"), () => ShowAccount(AccountPage.Xbox))));
             AddAction(L10n.Get("Continue"), Next, primary: true);
             AddBack();
             return page;
@@ -181,6 +184,7 @@ namespace Scarlett.Pages
                 codeBox.Password = "";
                 return await Legendary.SignInWithCodeAsync(code);
             }, L10n.Get("EpicCouldntAcceptTheCode"), from: AccountPage.EpicCode), primary: true);
+            EnterPresses(codeBox, _actions.Values.Last());
             AddAction(L10n.Get("Back"), Back);
             return page;
         }
@@ -189,6 +193,8 @@ namespace Scarlett.Pages
         {
             if (_busy) return;
             _busy = true;
+            // The button pressed loses the focus while it is disabled, and gets it back when the sign-in didn't go through.
+            var pressed = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as Button : null;
             foreach (var button in _actions.Keys) button.IsEnabled = false;
             Hint.Text = L10n.Get("ConnectingToEpicGames");
             try
@@ -210,6 +216,12 @@ namespace Scarlett.Pages
             {
                 _busy = false;
                 foreach (var button in _actions.Keys) button.IsEnabled = true;
+                if (!_epicLinked && pressed != null)
+                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                    {
+                        // Not once the page has been left: its buttons are gone then.
+                        if (_actions.ContainsKey(pressed)) pressed.Focus(FocusState.Keyboard);
+                    });
             }
 
             if (_epicLinked && IsShowingAccount(from))

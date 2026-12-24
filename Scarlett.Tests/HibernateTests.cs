@@ -265,6 +265,23 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void TheNewestWakeSaysWhetherItWasThePowerButton()
+        {
+            static string Wake(int id, int reason) => $"<Event xmlns='x'><System><EventID>{id}</EventID></System><EventData><Data Name='Reason'>{reason}</Data></EventData></Event>";
+            Assert.True(SleepEvidence.WakeByPowerButton(Wake(507, 1)));
+            Assert.False(SleepEvidence.WakeByPowerButton(Wake(507, 12)));
+            Assert.True(SleepEvidence.WakeByPowerButton(Wake(107, 0))); // back from hibernate
+            // The button after the charger: newest first, so the charger's wake before it doesn't count.
+            Assert.True(SleepEvidence.WakeByPowerButton(Wake(507, 1) + Wake(507, 12)));
+            Assert.Null(SleepEvidence.WakeByPowerButton(""));
+            Assert.Null(SleepEvidence.WakeByPowerButton(null));
+        }
+
+        [Fact]
+        public void TheWakeQueryStartsAtTheTimeItIsGiven() =>
+            Assert.Contains("@SystemTime>='2026-12-06T20:15:30.000Z'", SleepEvidence.WakeQueryArguments(new DateTime(2026, 12, 6, 20, 15, 30, DateTimeKind.Utc)));
+
+        [Fact]
         public void TheQueryAsksForEventsSinceTheSleepBegan()
         {
             string arguments = SleepEvidence.HibernateQueryArguments(new DateTime(2026, 12, 6, 20, 15, 30, DateTimeKind.Utc));
@@ -438,6 +455,20 @@ namespace Scarlett.Tests
             plans.Restore("test");
             Assert.Equal((600u, 10800u), store.Values[A]);
             Assert.Equal((0u, 0u), store.Values[B]);
+            Assert.False(plans.HasMarker);
+        }
+
+        [Fact]
+        public void APlanWithOnlyOneOfItsTimeoutsChangedIsPutBackToo()
+        {
+            var (plans, store, _) = Setup();
+            store.Values[A] = (600, 60); // on battery it already has what Scarlett writes
+            store.Values[B] = (60, 600); // and this one plugged in
+            Assert.True(plans.Set(60, 60));
+            Assert.Equal(((60u, 60u), (60u, 60u)), (store.Values[A], store.Values[B]));
+            plans.Restore("test");
+            Assert.Equal((600u, 60u), store.Values[A]);
+            Assert.Equal((60u, 600u), store.Values[B]);
             Assert.False(plans.HasMarker);
         }
 

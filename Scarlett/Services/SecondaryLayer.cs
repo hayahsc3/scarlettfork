@@ -1,4 +1,5 @@
 using Scarlett.Models;
+using Scarlett.Services.MouseControls;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,7 +9,7 @@ namespace Scarlett.Services
     /// <summary>
     /// The secondary layer: one or both back paddles set to "Secondary function"; while one is held, the other buttons
     /// perform their secondary function (a key or combination, held as long as the button; or a Windows action, run once
-    /// when the button goes down). This is the part that decides what is wanted; GameControllerMapping reads the
+    /// when the button goes down; or the mouse wheel, see <see cref="SecondaryWheel"/>). This is the part that decides what is wanted; GameControllerMapping reads the
     /// controller, presses the keys and runs the actions. It grew out of the unreleased "back button shortcuts" (a back
     /// button held with another button sends keys) and keeps their mechanism: a paddle in the role has the controller
     /// chip type F13 / F14, which is the only sign Scarlett gets that it is held, and the other button is read through
@@ -20,14 +21,24 @@ namespace Scarlett.Services
     /// </summary>
     internal static class SecondaryLayer
     {
-        /// <summary>While the layer is held, the button whose controller output shows up in XInput as Mask sends Keys or runs Action.</summary>
-        public readonly record struct Chord(GamepadInputId Button, uint Mask, IReadOnlyList<ushort> Keys, string? Action);
+        /// <summary>While the layer is held, the button whose controller output shows up in XInput as Mask sends Keys, runs Action or turns the wheel (1 up, -1 down, 0 not at all).</summary>
+        public readonly record struct Chord(GamepadInputId Button, uint Mask, IReadOnlyList<ushort> Keys, string? Action, int Wheel = 0);
+
+        /// <summary>
+        /// Everything Scarlett types itself for a map, as one text: the same text means every held key is still wanted by
+        /// the button holding it, so writing the map again needn't let go of any.
+        /// </summary>
+        public static string Signature(IReadOnlyDictionary<uint, IReadOnlyList<ushort>> bindings,
+            IReadOnlyDictionary<GamepadInputId, IReadOnlyList<ushort>> sentinels, IEnumerable<Chord> chords) =>
+            string.Join(";", bindings.OrderBy(b => b.Key).Select(b => $"b{b.Key}={string.Join("+", b.Value)}")
+                .Concat(sentinels.OrderBy(s => s.Key).Select(s => $"s{s.Key}={string.Join("+", s.Value)}"))
+                .Concat(chords.Select(c => $"c{c.Button}/{c.Mask}={string.Join("+", c.Keys)}:{c.Action}:{c.Wheel}")));
 
         public static bool IsPaddle(GamepadInputId id) => id is GamepadInputId.BackLeft or GamepadInputId.BackRight;
 
-        /// <summary>Whether a value is a usable secondary: a key, or a Windows action this version knows (not "none").</summary>
+        /// <summary>Whether a value is a usable secondary: a key, a Windows action this version knows (not "none"), or the mouse wheel.</summary>
         public static bool IsSet(SecondaryFunction? f) =>
-            f != null && (KeyCombo.Key(f.Key) != 0 || IsKnownAction(f.Action));
+            f != null && (KeyCombo.Key(f.Key) != 0 || IsKnownAction(f.Action) || MouseLayouts.IsWheel(f.Mouse));
 
         public static bool IsKnownAction(string? action) =>
             action != null && action != HoldShortcuts.Nothing && Array.IndexOf(HoldShortcuts.Actions, action) >= 0;
@@ -40,7 +51,7 @@ namespace Scarlett.Services
         public static SecondaryFunction NothingHere() => new() { Action = HoldShortcuts.Nothing };
 
         /// <summary>Whether a value is a game's own <see cref="NothingHere"/>.</summary>
-        public static bool IsNothingHere(SecondaryFunction? f) => f != null && KeyCombo.Key(f.Key) == 0 && f.Action == HoldShortcuts.Nothing;
+        public static bool IsNothingHere(SecondaryFunction? f) => f != null && KeyCombo.Key(f.Key) == 0 && f.Action == HoldShortcuts.Nothing && !MouseLayouts.IsWheel(f.Mouse);
 
         /// <summary>
         /// A button's secondary in a game: the game's own entry when it has one (a function, or <see cref="NothingHere"/>),
@@ -81,7 +92,7 @@ namespace Scarlett.Services
 
         /// <summary>
         /// Set or (null / nothing in it) remove a button's secondary function. Paddles can't have one, and a value
-        /// holding both a key and an action keeps only the key. <paramref name="gameMap"/>: the secondaries are a game's
+        /// holding more than one kind keeps only the first of key, action and wheel. <paramref name="gameMap"/>: the secondaries are a game's
         /// own, where <see cref="NothingHere"/> is kept (it hides the Global map's); elsewhere it removes the entry too.
         /// </summary>
         public static void Set(Dictionary<GamepadInputId, SecondaryFunction> secondaries, GamepadInputId button, SecondaryFunction? value,
@@ -92,6 +103,8 @@ namespace Scarlett.Services
                 secondaries[button] = new SecondaryFunction { Key = value.Key };
             else if (value != null && IsKnownAction(value.Action))
                 secondaries[button] = new SecondaryFunction { Action = value.Action };
+            else if (value != null && MouseLayouts.IsWheel(value.Mouse))
+                secondaries[button] = new SecondaryFunction { Mouse = value.Mouse };
             else if (gameMap && IsNothingHere(value))
                 secondaries[button] = NothingHere();
             else secondaries.Remove(button);
@@ -100,9 +113,11 @@ namespace Scarlett.Services
         /// <summary>
         /// The chords to watch for, from the secondaries of the map in front (<see cref="InEffect"/>). maskOf gives the
         /// XInput bit a button shows up as in the current map (0: it can't be seen, for example a button set to send
-        /// nothing there), so those are skipped, as is a game's <see cref="NothingHere"/>.
+        /// nothing there), so those are skipped, as is a game's <see cref="NothingHere"/>. wheel: whether the mouse wheel
+        /// may turn here (<see cref="SecondaryWheel.Allowed"/>); where it may not, its buttons make no chord, so they
+        /// stay themselves and aren't kept from the game either.
         /// </summary>
-        public static List<Chord> Build(IReadOnlyDictionary<GamepadInputId, SecondaryFunction> secondaries, Func<GamepadInputId, uint> maskOf)
+        public static List<Chord> Build(IReadOnlyDictionary<GamepadInputId, SecondaryFunction> secondaries, Func<GamepadInputId, uint> maskOf, bool wheel = false)
         {
             var chords = new List<Chord>();
             foreach (var (button, f) in secondaries)
@@ -110,9 +125,9 @@ namespace Scarlett.Services
                 if (IsPaddle(button) || !IsSet(f)) continue;
                 uint mask = maskOf(button);
                 if (mask == 0) continue;
-                chords.Add(KeyCombo.Key(f.Key) != 0
-                    ? new Chord(button, mask, KeyCombo.Keys(f.Key), null)
-                    : new Chord(button, mask, Array.Empty<ushort>(), f.Action));
+                if (KeyCombo.Key(f.Key) != 0) chords.Add(new Chord(button, mask, KeyCombo.Keys(f.Key), null));
+                else if (IsKnownAction(f.Action)) chords.Add(new Chord(button, mask, Array.Empty<ushort>(), f.Action));
+                else if (wheel) chords.Add(new Chord(button, mask, Array.Empty<ushort>(), null, f.Mouse == MouseLayouts.WheelUp ? 1 : -1));
             }
             return chords;
         }

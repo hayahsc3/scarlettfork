@@ -61,6 +61,14 @@ namespace Scarlett.Controls
             return taken;
         }
 
+        /// <summary>The pictures no tile shows go now, not as the row is built again: Home let go of its tiles to rest (HomeSurface.ReleaseArt).</summary>
+        internal static void DropIdle()
+        {
+            foreach (string key in Idle)
+                if (Entries.Remove(key, out var gone)) gone.Art.Dispose();
+            Idle.Clear();
+        }
+
         internal static void Return(Lease lease)
         {
             lease.Opened = null;

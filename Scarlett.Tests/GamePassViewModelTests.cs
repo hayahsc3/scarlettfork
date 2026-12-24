@@ -288,8 +288,9 @@ namespace Scarlett.Tests
             Assert.Equal(-1, h.Model.ComingIndex);
             Assert.True(h.Model.Run(GamePassViewModel.Open, new StoreItem { Id = GamePassViewModel.ViewAllId(0) }));
             Assert.Empty(h.OpenedShelves[0].Games);
-            Assert.True(h.Model.Run(GamePassViewModel.OpenAll));
-            Assert.Empty(h.OpenedShelves[^1].Games);
+            // Every game waits for the catalog: its grid isn't filled in later.
+            Assert.False(h.Model.Run(GamePassViewModel.OpenAll));
+            Assert.Single(h.OpenedShelves);
         }
 
         // ── Change notice ───────────────────────────────────────────────

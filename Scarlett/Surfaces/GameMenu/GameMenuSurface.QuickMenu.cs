@@ -139,6 +139,7 @@ namespace Scarlett.Surfaces
             try
             {
                 var (display, pixelsPerUnit, _) = GameSurfaceWindow.Measure(target);
+                _menuRoom = pixelsPerUnit > 0 ? display.Width / pixelsPerUnit : 0;
                 _menuSidebarWidth = QuickMenu.SidebarWidth(pixelsPerUnit > 0 ? display.Width / pixelsPerUnit : double.NaN, SidebarMinWidth, SidebarMaxWidth);
                 if (_quickWindow == null)
                 {
@@ -217,7 +218,7 @@ namespace Scarlett.Surfaces
                 RefreshPresentation();
                 _menuTimer ??= CreateMenuTimer();
                 _menuTimer.Start();
-                RefreshMenuState();
+                RefreshStateOnOpening();
                 if (!_quickForegroundWatched)
                 {
                     ForegroundMonitor.Changed += OnQuickForegroundChanged;
@@ -575,6 +576,9 @@ namespace Scarlett.Surfaces
             if (_quickWindow == null) return;
             _quickWindow.Hide();
             _quickWindow.Content = null;
+            // The frame is kept for the next opening, not the rows of the tab it closed on (the Game tab's are kept apart).
+            _quickCard?.Body.Children.Clear();
+            _quickCard?.FullMenu?.Children.Clear();
         }
 
         /// <summary>
@@ -636,6 +640,7 @@ namespace Scarlett.Surfaces
             _cardHintsNormal = _cardHintsBoard = _cardHintsEdit = _cardHintsPanel = null;
             _cardHintsHost = null;
             _menuGrabbed = null;
+            ForgetLevels();
             _menuTabMarks.Clear();
             _menuReadouts.Clear();
             _menuSheets.Clear();
@@ -663,6 +668,8 @@ namespace Scarlett.Surfaces
             if (_quickWindow != null) GameSurfaceWindow.DisplayChanged -= OnQuickDisplayChanged;
             _quickWindow?.Dispose();
             _quickWindow = null;
+            _quickCard = null; // what is kept of the card belongs to that window
+            _quickWindowGame = null;
         }
 
         /// <summary>Put the sidebar back at the left of the game's display, as wide as it should be there (after a display mode change).</summary>
@@ -672,11 +679,12 @@ namespace Scarlett.Surfaces
             try
             {
                 var (display, pixelsPerUnit, _) = GameSurfaceWindow.Measure(_menuHwnd);
+                _menuRoom = pixelsPerUnit > 0 ? display.Width / pixelsPerUnit : 0;
                 double width = QuickMenu.SidebarWidth(pixelsPerUnit > 0 ? display.Width / pixelsPerUnit : double.NaN, SidebarMinWidth, SidebarMaxWidth);
                 if (Math.Abs(width - _menuSidebarWidth) > 0.5)
                 {
                     _menuSidebarWidth = width;
-                    if (_menuSidebar != null) _menuSidebar.Width = width;
+                    if (_menuSidebar != null) _menuSidebar.Width = CardWidth;
                     FitMenuList();
                 }
                 var bounds = _quickWindow.ShowSidebar(_menuHwnd, QuickWindowWidth);
@@ -800,8 +808,17 @@ namespace Scarlett.Surfaces
             else OpenControllerMap(game, inGames);
         }
 
-        /// <summary>The quick menu's frame: the card, in its own window beside the game or app.</summary>
-        private void BuildQuickSidebar(Grid visuals) => BuildSidebarFrame(visuals);
+        /// <summary>
+        /// The quick menu's frame: the card, in its own window beside the game or app. The one last built is put back when
+        /// it would come out the same (PutBackQuickCard); otherwise it is built, and kept.
+        /// </summary>
+        private void BuildQuickSidebar(Grid visuals)
+        {
+            if (PutBackQuickCard(visuals)) return;
+            int epoch = System.Threading.Volatile.Read(ref _homeCardEpoch);
+            BuildSidebarFrame(visuals);
+            _quickCard = KeptFrame(epoch, visuals, dim: null, _quickFullMenuHost);
+        }
 
         /// <summary>A tab's heading part on the card, in the cards' heading style (BuildMenuSettings).</summary>
         private static TextBlock QuickTabHeading(string title) => new()

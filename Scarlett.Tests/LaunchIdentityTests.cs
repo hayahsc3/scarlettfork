@@ -138,6 +138,41 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void TheToolThatDownloadsEpicGamesIsNotAnyOfThem()
+        {
+            // Games installed through Scarlett are started by Legendary, which downloads and updates them too. Download
+            // mode froze an update of Fortnite: its downloader counted as the game running.
+            const string tool = @"C:\Users\me\AppData\Local\Packages\Scarlett\LocalState\tools\legendary-0.21.1.exe";
+            var game = new Game { Source = GameSource.Epic, SourceId = "Fortnite", LaunchKind = LaunchKind.Exe,
+                LaunchTarget = tool, InstallDir = @"C:\Games\Epic\Fortnite" };
+            const string own = @"C:\Games\Epic\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe";
+            Assert.Empty(LaunchIdentity.Programs(game));
+            Assert.False(Matches(game, tool, exact: false)); // what Quick Resume freezes and closing a game ends
+            Assert.False(Runs(game, tool));                  // what Home lists as running
+            Assert.True(Matches(game, own, exact: false));
+            Assert.True(Runs(game, own));
+            // Also once the game has been seen to run.
+            game.RunsAs = own;
+            Assert.False(Matches(game, tool, exact: false));
+            Assert.True(Runs(game, own));
+        }
+
+        [Fact]
+        public void AStoreGamesOwnStartProgramStillCounts()
+        {
+            var game = new Game { Source = GameSource.Gog, SourceId = "1", LaunchKind = LaunchKind.Exe,
+                LaunchTarget = @"d:\gog\thing\bin\thing.exe", InstallDir = @"D:\GOG\Thing\" };
+            Assert.Equal(new[] { game.LaunchTarget }, LaunchIdentity.Programs(game));
+            // A folder that only begins alike is another one.
+            game.LaunchTarget = @"D:\GOG\Thing Two\thing.exe";
+            Assert.Empty(LaunchIdentity.Programs(game));
+            // An emulated game runs as its emulator, which is never in the game's folder.
+            var emulated = new Game { Source = GameSource.Emulated, SourceId = @"D:\Roms\a.iso", LaunchKind = LaunchKind.Exe,
+                LaunchTarget = @"D:\Emulators\Dolphin\Dolphin.exe", InstallDir = @"D:\Roms" };
+            Assert.Equal(new[] { emulated.LaunchTarget }, LaunchIdentity.Programs(emulated));
+        }
+
+        [Fact]
         public void AStoreGamesLauncherInTheGamesFolderBelongsToTheTitleButIsNotTheGameRunning()
         {
             // Silver Palace: its launcher is installed in the game's own folder and stays running after the game ends.

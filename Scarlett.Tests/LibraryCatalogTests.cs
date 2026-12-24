@@ -142,7 +142,67 @@ namespace Scarlett.Tests
                 (owned ?? []).GroupBy(item => item.Source).ToDictionary(group => group.Key, group => group.ToList()));
 
         private static Game Installed(string name, GameSource source, string id, long lastPlayed = 0) =>
-            new() { Name = name, Source = source, SourceId = id, LastPlayed = lastPlayed };
+            new() { Key = $"{source}:{id}".ToLowerInvariant(), Name = name, Source = source, SourceId = id, LastPlayed = lastPlayed };
+
+        [Fact]
+        public void AGameStartedFromAPageThatHoldsAnOlderCopyLeadsRecentlyPlayed()
+        {
+            // The page's copy is from before the last scan, which found nothing new and so didn't have the page built again.
+            var onThePage = Installed("The Witcher 3", GameSource.Xbox, "witcher", lastPlayed: 10);
+            var library = new List<Game>
+            {
+                Installed("Hades II", GameSource.Steam, "hades", lastPlayed: 500),
+                Installed("The Witcher 3", GameSource.Xbox, "witcher", lastPlayed: 10),
+            };
+            var home = HomeRow(library);
+            Assert.Equal(new[] { "Hades II" }, home());
+
+            LibraryCatalog.MarkPlayed(onThePage, library, 900);
+
+            Assert.Equal(new[] { "The Witcher 3" }, home());
+            Assert.Equal((900L, 900L, 500L), (onThePage.LastPlayed, library[1].LastPlayed, library[0].LastPlayed));
+        }
+
+        /// <summary>Home's row with room for one game, over the library's own copies (LibraryService.Recent).</summary>
+        private static System.Func<string[]> HomeRow(List<Game> library) => () =>
+            library.OrderByDescending(g => g.LastPlayed).ThenByDescending(g => g.Added).Take(1).Select(g => g.Name).ToArray();
+
+        [Fact]
+        public void SoftwareStaysUnderAppsWhenSteamCantSayWhatItIs()
+        {
+            var software = Installed("Lossless Scaling", GameSource.Steam, "993090");
+            software.IsApp = true;
+            var before = new[] { software, Installed("Hades II", GameSource.Steam, "1145350") };
+
+            Assert.True(LibraryCatalog.IsApp(null, software.Key, before));
+            Assert.False(LibraryCatalog.IsApp(null, before[1].Key, before));
+            Assert.False(LibraryCatalog.IsApp(null, "steam:1", before)); // never seen: a game, as most are
+            // What Steam says counts over what was listed before.
+            Assert.False(LibraryCatalog.IsApp(false, software.Key, before));
+            Assert.True(LibraryCatalog.IsApp(true, before[1].Key, before));
+        }
+
+        [Fact]
+        public void AScanThatOnlyMovesATitleToAppsIsAChange()
+        {
+            // Listed as a game by a scan that couldn't read Steam's file, and kept that way in the cache: the next scan has
+            // to be saved and shown, or it stays among the games at every start.
+            Game Listed(bool app) { var g = Installed("Lossless Scaling", GameSource.Steam, "993090"); g.IsApp = app; return g; }
+
+            Assert.False(LibraryCatalog.SameScan(new[] { Listed(false) }, new[] { Listed(true) }));
+            Assert.True(LibraryCatalog.SameScan(new[] { Listed(true) }, new[] { Listed(true) }));
+        }
+
+        [Fact]
+        public void AScanThatFindsAGameElsewhereIsAChange()
+        {
+            Game At(string folder) { var g = Installed("Hades II", GameSource.Gog, "1"); g.InstallDir = folder; g.LaunchTarget = folder + @"\Hades.exe"; return g; }
+            var other = Installed("Celeste", GameSource.Steam, "504230");
+
+            Assert.False(LibraryCatalog.SameScan(new[] { At(@"C:\Games"), other }, new[] { At(@"D:\Games"), other }));
+            Assert.True(LibraryCatalog.SameScan(new[] { At(@"C:\Games"), other }, new[] { other, At(@"C:\Games") })); // the order says nothing
+            Assert.False(LibraryCatalog.SameScan(new[] { other }, new[] { other, At(@"C:\Games") }));
+        }
 
         private static StoreItem Owned(string title, GameSource source, string id) =>
             new() { Title = title, Source = source, Id = id };

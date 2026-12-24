@@ -17,11 +17,11 @@ namespace Scarlett.Layout
         /// <summary>
         /// The art behind everything (with its two scrims), Back, the title block (chips, logo or name, status), the buttons,
         /// the download in their place, the loading screen, the Performance strip (the game's preset as tiles), the
-        /// screenshots and trailers, and the description.
+        /// times to beat, the screenshots and trailers, and the description.
         /// </summary>
         public const string Art = "gamepage.art", Back = "gamepage.back", Title = "gamepage.title", Buttons = "gamepage.buttons",
             Download = "gamepage.download", Launch = "gamepage.launch", Performance = "gamepage.performance", Media = "gamepage.media",
-            Description = "gamepage.description";
+            Description = "gamepage.description", Times = "gamepage.times";
 
         /// <summary>The page's own hint bar, placed as the smart primitive "hints".</summary>
         public const string Hints = "hints";
@@ -33,13 +33,14 @@ namespace Scarlett.Layout
         public const string ButtonsRegion = "buttons", PerformanceRegion = "performance", MediaRegion = "media", AboutRegion = "about";
 
         /// <summary>The parts a game page layout can place.</summary>
-        public static readonly IReadOnlyList<string> Parts = new[] { Art, Back, Title, Buttons, Download, Launch, Performance, Description, Media };
+        public static readonly IReadOnlyList<string> Parts = new[] { Art, Back, Title, Buttons, Download, Launch, Performance, Times, Description, Media };
 
         /// <summary>
-        /// The parts a game page layout may leave out: the Performance strip came after themes could have a game page of
-        /// their own, so a layout without it is still whole, and the page then shows no strip. Placed, it is placed once.
+        /// The parts a game page layout may leave out, as they came after themes could have a game page of their own: without
+        /// the Performance strip the page shows none, and without the times to beat it says the time in a chip by the title.
+        /// Placed, each is placed once.
         /// </summary>
-        public static readonly IReadOnlyList<string> OptionalParts = new[] { Performance };
+        public static readonly IReadOnlyList<string> OptionalParts = new[] { Performance, Times };
 
         /// <summary>The parts every game page layout places.</summary>
         private static readonly IReadOnlyList<string> RequiredParts = Without(Parts, OptionalParts);
@@ -108,6 +109,14 @@ namespace Scarlett.Layout
             return false;
         }
 
+        /// <summary>The plan places the times to beat, which take no cursor: without them the page says the time in a chip.</summary>
+        public static bool PlacesTimes(LayoutPlan plan)
+        {
+            foreach (var node in plan.Root.DescendantsAndSelf())
+                if (node.Type == "part" && node.Name == Times) return true;
+            return false;
+        }
+
         /// <summary>
         /// Where <paramref name="move"/> goes from the region <paramref name="from"/>: the first of its targets that is
         /// showing, or null when it names none (the cursor stays). Nothing goes on to the frame: the page covers it.
@@ -124,6 +133,7 @@ namespace Scarlett.Layout
         /// The game page as Scarlett Default's layout arranges it, written in code for when that layout can't be used, so
         /// it looks and works as it does with it: the art filling the page; Back 56 in and 26 down; the title block 72 in
         /// and 100 down, 680 wide; the buttons 72 in and 352 down, and the download 340 down, 580 wide, in their place; the
+        /// times to beat 56 from the right and 320 down, 440 wide, their foot level with the buttons'; the
         /// loading screen at the bottom left, 72 in at each side and 76 up, 660 wide; at the bottom, 72 in and 56 from the
         /// right and the bottom, the Performance strip over the description and the media, 14 apart, those two in a
         /// 460-pixel column and the rest, 40 apart, the media at the column's foot; the hints at the bottom right, 56 in
@@ -146,6 +156,7 @@ namespace Scarlett.Layout
                     Part(Title, TopLeft(72, 100, 680)),
                     buttons with { Moves = Moves(("down", new[] { PerformanceRegion, MediaRegion, AboutRegion })) },
                     Part(Download, TopLeft(72, 340, 580)),
+                    Part(Times, new PlanPlacement { AlignX = PlanAlignX.Right, AlignY = PlanAlignY.Top, Margin = new PlanThickness(0, 320, 56, 0), Width = 440 }),
                     Part(Launch, new PlanPlacement { AlignX = PlanAlignX.Left, AlignY = PlanAlignY.Bottom, Margin = new PlanThickness(72, 0, 72, 76), Width = 660 }),
                     new PlanNode("stack", At)
                     {

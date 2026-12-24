@@ -1,0 +1,434 @@
+{
+  "OnboardingCompleted": true,
+  "WelcomeTourCompleted": true,
+  "LastSeenVersion": "0.2.6",
+  "SeenUpdateSteps": [
+    "enhanced-sleep",
+    "hold-shortcuts"
+  ],
+  "DiscordInviteOff": true,
+  "DeviceProfile": "legion-go-2",
+  "LivingRoomDisplay": 42,
+  "InterfaceSize": 110,
+  "SettingsLayout": "hub",
+  "AccentColor": "theme",
+  "ThemeColors": {
+    "scarlett.default": {
+      "Highlight": "pink"
+    },
+    "scarlett.blades": {
+      "Highlight": "theme",
+      "Background": "slate"
+    }
+  },
+  "X20DeviceProfileMigrated": true,
+  "AutoSuspendOnSwitch": false,
+  "EnhancedSleep": true,
+  "SleepAnimation": "moon",
+  "DownloadMode": "charger",
+  "Hibernate": "adaptive",
+  "HibernateBudget": 2.5,
+  "IdleSleepBattery": 5,
+  "IdleSleepPlugged": 0,
+  "HideGamePass": true,
+  "HideStore": true,
+  "HideFriends": true,
+  "HidePlayStats": true,
+  "AchievementPopups": "always",
+  "AchievementPopupStyle": "tile",
+  "AchievementPopupPosition": "top-left",
+  "LinkedSteamId": "76561190000000001",
+  "DefaultControllerMap": {
+    "X": 82,
+    "DPadUp": 353
+  },
+  "GameControllerMaps": {
+    "steam:1030300": {
+      "BackRight": 32,
+      "RB": 0
+    }
+  },
+  "DefaultPadRemap": {
+    "BackLeft": "DPadLeft",
+    "BackRight": "Nothing"
+  },
+  "GamePadRemaps": {
+    "xbox:Example.Racer_8wekyb3d8bbwe": {
+      "A": "B",
+      "LStick": "RStick"
+    }
+  },
+  "DefaultTriggers": {
+    "Left": 35,
+    "Right": 0
+  },
+  "GameTriggers": {
+    "steam:1030300": {
+      "Left": 10,
+      "Right": 60
+    }
+  },
+  "DefaultDeadZones": {
+    "LeftInner": 5,
+    "LeftOuter": 95,
+    "RightInner": 8,
+    "RightOuter": 90
+  },
+  "GameDeadZones": {
+    "steam:1030300": {
+      "LeftInner": 12,
+      "LeftOuter": 99,
+      "RightInner": 3,
+      "RightOuter": 98
+    }
+  },
+  "DefaultVibration": 60,
+  "GameVibration": {
+    "steam:367520": 0
+  },
+  "BackButtonsSeeded": true,
+  "StickLighting": {
+    "On": false,
+    "Brightness": 2,
+    "Colour": "custom:12,240,100",
+    "Effect": "breathing"
+  },
+  "XboxButtonLight": false,
+  "StickLightingWay": "windows",
+  "LastCustomStickColour": "custom:200,10,30",
+  "DynamicLightingRemembered": {
+    "DeviceKey": "VID_0B05&PID_1B4C",
+    "Device": 1,
+    "Global": -1
+  },
+  "LegionController": {
+    "VibrationSetOn": "Legion Go 2",
+    "LightsOriginal": "unreadable",
+    "VibrationOriginal": 2,
+    "VibrationWritten": true,
+    "TouchpadSetOn": "Legion Go 2",
+    "TouchpadOn": false,
+    "BackButtonsMapped": [
+      "y1"
+    ]
+  },
+  "SecondaryPaddles": [
+    "BackLeft"
+  ],
+  "SecondaryFunctions": {
+    "Y": {
+      "Key": 323,
+      "Action": null
+    },
+    "DPadDown": {
+      "Key": 0,
+      "Action": "taskview"
+    }
+  },
+  "SecondaryHidesOwnPress": false,
+  "GameSecondaryFunctions": {
+    "steam:1030300": {
+      "X": {
+        "Key": 0,
+        "Action": "none"
+      },
+      "B": {
+        "Key": 113,
+        "Action": null
+      }
+    }
+  },
+  "BuiltInControlsOffForOtherController": false,
+  "DefaultGyro": {
+    "Enabled": true,
+    "HoldButton": "LB",
+    "Sensitivity": 140,
+    "VerticalScale": 80,
+    "InvertHorizontal": true,
+    "InvertVertical": true,
+    "TurnAxis": "Roll",
+    "WithStick": "Both"
+  },
+  "GameGyro": {
+    "steam:1030300": {
+      "Enabled": true,
+      "HoldButton": "Nothing",
+      "Sensitivity": 60,
+      "VerticalScale": 120,
+      "InvertHorizontal": false,
+      "InvertVertical": true,
+      "TurnAxis": "Yaw",
+      "WithStick": "Pause"
+    }
+  },
+  "DesktopControls": {
+    "Enabled": false,
+    "PointerSpeed": 70,
+    "ScrollSpeed": 30,
+    "LeftStick": "arrows",
+    "RightStick": "none",
+    "Map": {
+      "A": {
+        "Key": 0,
+        "Mouse": "right",
+        "Action": null
+      },
+      "View": {
+        "Key": 27,
+        "Mouse": null,
+        "Action": null
+      },
+      "Menu": {
+        "Key": 0,
+        "Mouse": null,
+        "Action": "keyboard"
+      }
+    },
+    "OffApps": [
+      "steam.exe"
+    ],
+    "OnApps": [
+      "vlc.exe"
+    ],
+    "OnGames": [
+      "manual:3f2a"
+    ],
+    "IntroShown": true,
+    "AimAssistStrength": 40,
+    "AimAssist": "low",
+    "AimAssistOutline": false
+  },
+  "SteamGridDbApiKey": "the-players-sgdb-key",
+  "IsThereAnyDealKey": "the-players-itad-key",
+  "Clock24h": true,
+  "ProfileName": "Alex",
+  "GameNames": {
+    "steam:367520": "Hollow Knight (modded)"
+  },
+  "GameLaunchOptions": {
+    "steam:1030300": "-novid -w 1920"
+  },
+  "HiddenGames": [
+    "steam:228980"
+  ],
+  "UpdateNotify": false,
+  "AutoUpdate": true,
+  "DriversCheckedAt": "2026-12-12T08:30:00Z",
+  "DriversAnnounced": [
+    "gfx@32.0.1"
+  ],
+  "Sounds": false,
+  "RecentCount": 15,
+  "DisabledSources": [
+    "Epic",
+    "Gog"
+  ],
+  "LaunchBoxMetadataEnabled": true,
+  "DefaultWatts": 0,
+  "EpicInstallPath": "D:\\Games\\Epic",
+  "LaunchGogViaGalaxy": true,
+  "ChargeLimit": 80,
+  "PowerButtonLight": false,
+  "PowerButtonLightSetOn": "Legion Go 2",
+  "GameWatts": {},
+  "ScarlettPowerControl": true,
+  "DeviceControlApp": "ghelper",
+  "DeviceControlKeep": [
+    "ghelper"
+  ],
+  "GHelperPath": "C:\\Tools\\GHelper.exe",
+  "GHelperMouseModeNoticeDismissed": true,
+  "DefaultWattsBattery": 13,
+  "DefaultWattsPlugged": 25,
+  "GameWattsBattery": {},
+  "GameWattsPlugged": {},
+  "DefaultFrameLimit": 60,
+  "GameFrameLimit": {},
+  "GamePresets": {
+    "steam:367520": {
+      "On": true,
+      "WattsBattery": 9,
+      "WattsPlugged": 17,
+      "FrameLimit": 40,
+      "Values": {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRate": 60,
+        "Rsr": true,
+        "RsrSharpness": 75,
+        "Fsr4": false,
+        "FrameGen": true,
+        "CpuBoost": false,
+        "FanMode": "silent"
+      }
+    }
+  },
+  "GamePresetApplied": "steam:367520",
+  "GamePresetNormal": {
+    "Width": 1920,
+    "Height": 1200,
+    "RefreshRate": 144,
+    "Rsr": false,
+    "RsrSharpness": 50,
+    "Fsr4": true,
+    "FrameGen": false,
+    "CpuBoost": true,
+    "FanMode": "auto"
+  },
+  "OverlayStyle": "compact",
+  "OverlayPos": "bottom-left",
+  "OverlaySize": "L",
+  "OverlayItems": [
+    "fps",
+    "gpu",
+    "bat"
+  ],
+  "OverlayStyleItems": {
+    "row": [
+      "fps",
+      "apu"
+    ],
+    "full": [
+      "cpu",
+      "ram",
+      "fan"
+    ]
+  },
+  "OverlayFpsAdded": true,
+  "FpsSetupDone": true,
+  "InGameMenu": false,
+  "GameMenuLayout": "rail",
+  "InGameMenuPause": false,
+  "QuickAccessReplacesGameBar": true,
+  "QuickTabOrder": [
+    "system",
+    "com.example.timer/main",
+    "game"
+  ],
+  "QuickTabsHidden": [
+    "friends"
+  ],
+  "DeviceButtons": {
+    "Version": 2,
+    "InGames": {
+      "y2": {
+        "Press": {
+          "Key": 32
+        }
+      }
+    },
+    "OutsideGames": {
+      "commandCenter": {
+        "Hold": {
+          "Action": "taskmgr"
+        },
+        "Secondary": {
+          "Action": "screenshot"
+        }
+      },
+      "y3": {
+        "Press": {
+          "Pad": "LB"
+        }
+      }
+    },
+    "Games": {
+      "steam:1030300": {
+        "library": {
+          "Press": {
+            "Action": "none"
+          }
+        }
+      }
+    },
+    "LayerButtons": [
+      "m3",
+      "y1"
+    ]
+  },
+  "XboxButtonMenu": false,
+  "WindowsXboxButtonBefore": -1,
+  "WindowsViewAndMenuBefore": 1,
+  "WindowsLeftEdgeBefore": -1,
+  "Suspended": [
+    {
+      "Key": "steam:367520",
+      "Name": "Hollow Knight",
+      "Pids": [
+        4312,
+        5120
+      ],
+      "Starts": [
+        134100000000000001,
+        134100000000000002
+      ],
+      "At": "2026-11-02T21:15:30.1234567Z",
+      "Paused": true,
+      "FreedBytes": 2147483648,
+      "CommitBytes": 3221225472,
+      "Thumb": "C:\\clips\\hk.jpg",
+      "HeroFrame": "C:\\clips\\hk-hero.jpg",
+      "Clip": "C:\\clips\\hk",
+      "FrozenForSleep": true,
+      "WindowPid": 5120,
+      "WindowStart": 134100000000000002
+    }
+  ],
+  "NoSuspend": [
+    "steam:730"
+  ],
+  "LosslessScalingGames": [
+    "steam:367520"
+  ],
+  "LosslessFrameGen": {
+    "steam:367520": 3
+  },
+  "ManualPower": [
+    "default|battery",
+    "steam:367520|plugged"
+  ],
+  "LastManualWatts": {
+    "default|battery": 11
+  },
+  "PowerLevelOf": {
+    "default|battery": "silent",
+    "steam:367520|plugged": "perf"
+  },
+  "PowerLevelPreset": "asus",
+  "PowerLevelWatts": {
+    "turbo": 28
+  },
+  "CpuBoostOff": true,
+  "CpuBoostBefore": {
+    "381b4222-f694-41f0-9685-ff5bb260df2e": "2,1"
+  },
+  "FanMode": "silent",
+  "CommandCenterTiles": [
+    {
+      "Id": "power",
+      "Wide": true
+    },
+    {
+      "Id": "vol",
+      "Wide": false
+    }
+  ],
+  "HomeQuickResume": "dock",
+  "HomeTileStyle": "portrait",
+  "HideHomeGameLogos": true,
+  "HideEmulatedCartridges": true,
+  "CustomEmulators": [
+    {
+      "Id": "custom-mesen",
+      "Name": "Mesen",
+      "Exe": "C:\\Emu\\Mesen.exe",
+      "Arguments": "--fullscreen {rom}"
+    }
+  ],
+  "MinimalHomeUi": true,
+  "XboxArtworkUpdateSeen": true,
+  "QuickResumeClips": false,
+  "QuickResumeClipsWhere": "home",
+  "QuickResumeClipOffset": 20,
+  "QuickResumeFrameHero": true
+}

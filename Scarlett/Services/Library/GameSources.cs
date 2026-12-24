@@ -4,8 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace Scarlett.Services.Library
@@ -13,11 +11,16 @@ namespace Scarlett.Services.Library
     /// <summary>Reads each store's own install records. Every scanner is best effort: a failure skips that store.</summary>
     internal static partial class GameSources
     {
-        public static List<Game> ScanAll()
+        /// <param name="last">
+        /// The games found last time. Steam rewrites its own files as it starts, and one that can't be read just then fails
+        /// the whole Steam scan: the installed games known are kept until the next scan instead of leaving the Library.
+        /// The Epic launcher marks a game it is updating the same as one it is still downloading: the known ones stay.
+        /// </param>
+        public static List<Game> ScanAll(IReadOnlyList<Game> last)
         {
             var all = new List<Game>();
             foreach (var (name, scan) in new (string, Func<IEnumerable<Game>>)[]
-                     { ("Steam", ScanSteam), ("Xbox", ScanXbox), ("Epic", ScanEpic), ("GOG", ScanGog) })
+                     { ("Steam", ScanSteam), ("Xbox", ScanXbox), ("Epic", () => ScanEpic(last)), ("GOG", ScanGog) })
             {
                 if (SettingsStore.Data.DisabledSources.Contains(name)) continue;
                 try
@@ -29,6 +32,7 @@ namespace Scarlett.Services.Library
                 catch (Exception ex)
                 {
                     DebugLogger.Log($"[Library] {name} scan failed: {ex.Message}");
+                    if (name == "Steam") all.AddRange(last.Where(g => g.Source == GameSource.Steam));
                 }
             }
             return all;
@@ -54,29 +58,22 @@ namespace Scarlett.Services.Library
             var vdfPath = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
             if (File.Exists(vdfPath))
             {
-                var root = VdfNode.Parse(File.ReadAllText(vdfPath)).Child("libraryfolders");
-                foreach (var lib in root?.Children.Values ?? Enumerable.Empty<VdfNode>())
-                {
-                    var path = lib.Get("path");
-                    if (string.IsNullOrEmpty(path)) continue;
-                    var apps = Path.Combine(path.Replace("\\\\", "\\"), "steamapps");
+                foreach (var apps in SteamManifest.LibraryFolders(File.ReadAllText(vdfPath)))
                     if (Directory.Exists(apps) && !result.Contains(apps, StringComparer.OrdinalIgnoreCase))
                         result.Add(apps);
-                }
             }
             return result;
         }
 
-        // Tools and runtimes that Steam installs alongside games.
-        private static readonly HashSet<string> SteamToolIds = new()
-        {
-            "228980", "1070560", "1391110", "1628350", "1493710", "2180100", "961940", "1826330", "250820", "1887720", "2805730", "3658110",
-        };
+        /// <summary>The updates Steam's manifests spoke of at the last scan, by game key.</summary>
+        internal static IReadOnlyDictionary<string, Updates.GameUpdate> SteamUpdates { get; private set; } = new Dictionary<string, Updates.GameUpdate>();
 
         private static IEnumerable<Game> ScanSteam()
         {
             var steam = SteamPath();
             if (steam == null) yield break;
+            var updates = new Dictionary<string, Updates.GameUpdate>();
+            bool? running = null; // looked up for the first game with an update
             var cache = Path.Combine(steam, "appcache", "librarycache");
             var info = SteamAppInfo.All(steam);
 
@@ -85,37 +82,30 @@ namespace Scarlett.Services.Library
                 foreach (var acf in Directory.EnumerateFiles(appsDir, "appmanifest_*.acf"))
                 {
                     VdfNode? st;
-                    try { st = VdfNode.Parse(File.ReadAllText(acf)).Child("AppState"); }
+                    SteamManifest.Installed? app;
+                    try { app = SteamManifest.Read(st = SteamManifest.Record(File.ReadAllText(acf)), info); }
                     catch { continue; }
-                    if (st == null) continue;
+                    if (st == null || app == null) continue;
 
-                    var id = st.Get("appid");
-                    var name = st.Get("name");
-                    if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(name)) continue;
-                    if (SteamToolIds.Contains(id) || name.StartsWith("Proton", StringComparison.OrdinalIgnoreCase)
-                        || name.StartsWith("Steam Linux Runtime", StringComparison.OrdinalIgnoreCase)
-                        || name.Contains("Redistributable", StringComparison.OrdinalIgnoreCase)) continue;
-                    // Steam's type for the app: software goes to Apps; tools, DLC and the rest aren't listed.
-                    var kind = info.GetValueOrDefault(id);
-                    if (kind is { IsGame: false, IsSoftware: false }) continue;
-                    // StateFlags bit 4 = fully installed
-                    if (!int.TryParse(st.Get("StateFlags"), out var flags) || (flags & 4) == 0) continue;
+                    var id = app.AppId;
+                    if (Updates.SteamUpdate.Due(Updates.SteamUpdate.Flags(st.Get("StateFlags")))
+                        && Updates.SteamUpdate.Read(id, st.Get, running ??= Downloads.SteamInstaller.SteamRunning()) is { } update)
+                        updates[update.Key] = update;
 
-                    var installDir = Path.Combine(appsDir, "common", st.Get("installdir") ?? "");
-                    long.TryParse(st.Get("LastPlayed"), out var lastPlayed);
+                    var installDir = Path.Combine(appsDir, "common", app.Folder);
                     var artDir = Path.Combine(cache, id);
 
                     yield return new Game
                     {
                         Key = "steam:" + id,
                         Source = GameSource.Steam,
-                        IsApp = kind?.IsSoftware == true,
+                        IsApp = LibraryCatalog.IsApp(app.IsSoftware, "steam:" + id, LibraryService.Scanned),
                         SourceId = id,
-                        Name = Clean(name),
+                        Name = Clean(app.Name),
                         InstallDir = installDir,
                         LaunchKind = LaunchKind.Uri,
                         LaunchTarget = "steam://rungameid/" + id,
-                        LastPlayed = lastPlayed,
+                        LastPlayed = app.LastPlayed,
                         Added = Directory.Exists(installDir) ? ToUnix(Directory.GetCreationTimeUtc(installDir)) : 0,
                         LocalCover = FindArt(artDir, "library_600x900", ".jpg") ?? FindArt(artDir, "library_capsule", ".jpg"),
                         LocalLandscape = FindArt(artDir, "header", ".jpg") ?? FindArt(artDir, "library_header", ".jpg"),
@@ -124,6 +114,7 @@ namespace Scarlett.Services.Library
                     };
                 }
             }
+            SteamUpdates = updates;
         }
 
         /// <summary>Steam stores art either directly in the app folder or in hashed subfolders.</summary>
@@ -153,9 +144,6 @@ namespace Scarlett.Services.Library
 
         // ── Xbox / Microsoft Store (GDK games) ─────────────────────────────
 
-        [GeneratedRegex(@"\bDLC\d*\b|Game Stub|Launch Tracker", RegexOptions.IgnoreCase)]
-        private static partial Regex XboxAddOnPattern();
-
         private static IEnumerable<Game> ScanXbox()
         {
             var pm = new Windows.Management.Deployment.PackageManager();
@@ -181,7 +169,7 @@ namespace Scarlett.Services.Library
                         configName = pkg.DisplayName;
                     var name = Clean(configName ?? "");
                     if (name.Length == 0 || name.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase)) name = pkg.Id.Name;
-                    if (XboxAddOnPattern().IsMatch(name) || XboxAddOnPattern().IsMatch(pkg.Id.Name)) continue;
+                    if (XboxPackageNames.IsAddOn(name, pkg.Id.Name)) continue;
 
                     var entry = pkg.GetAppListEntries().FirstOrDefault();
                     if (entry == null) continue;
@@ -223,55 +211,49 @@ namespace Scarlett.Services.Library
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             "Epic", "EpicGamesLauncher", "Data", "Manifests");
 
-        private static IEnumerable<Game> ScanEpic()
+        private static IEnumerable<Game> ScanEpic(IReadOnlyList<Game> last)
         {
+            // Installed by Epic's launcher: one Scarlett installed isn't being updated by it, whatever it is downloading.
+            var installed = last.Where(g => g.Source == GameSource.Epic && g.LaunchKind == LaunchKind.Uri)
+                .Select(g => g.SourceId).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var legendary = Scarlett.Services.Downloads.Legendary.InstalledGames()
                 .ToDictionary(game => game.SourceId, StringComparer.OrdinalIgnoreCase);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var manifests = Directory.Exists(EpicManifestDir) ? Directory.EnumerateFiles(EpicManifestDir, "*.item") : Array.Empty<string>();
+            var recorded = new List<(Game Game, bool Finished)>();
             foreach (var file in manifests)
             {
-                Game? game = null;
                 try
                 {
-                    using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                    var r = doc.RootElement;
-                    string S(string p) => r.TryGetProperty(p, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-                    bool B(string p) => r.TryGetProperty(p, out var v) && v.ValueKind == JsonValueKind.True;
-
-                    if (B("bIsIncompleteInstall")) continue;
-                    var appName = S("AppName");
-                    var main = S("MainGameAppName");
-                    if (!string.IsNullOrEmpty(main) && !main.Equals(appName, StringComparison.OrdinalIgnoreCase)) continue; // DLC
-                    var isGame = r.TryGetProperty("AppCategories", out var cats) && cats.ValueKind == JsonValueKind.Array
-                                 && cats.EnumerateArray().Any(c => c.GetString() == "games");
-                    if (!isGame) continue;
-
-                    var install = S("InstallLocation");
-                    game = new Game
+                    // Not finished: a first download, or an update of a game that was here before, which stays.
+                    if (EpicManifest.Read(File.ReadAllText(file), installed.Contains) is not { } found) continue;
+                    if (!found.Finished && !Directory.Exists(found.Dir)) continue;
+                    recorded.Add((new Game
                     {
-                        Key = "epic:" + appName,
+                        Key = "epic:" + found.AppName,
                         Source = GameSource.Epic,
-                        SourceId = appName,
-                        Name = Clean(S("DisplayName")),
-                        InstallDir = install,
+                        SourceId = found.AppName,
+                        Name = Clean(found.Name),
+                        InstallDir = found.Dir,
                         LaunchKind = LaunchKind.Uri,
-                        LaunchTarget = $"com.epicgames.launcher://apps/{S("CatalogNamespace")}%3A{S("CatalogItemId")}%3A{appName}?action=launch&silent=true",
-                        Added = Directory.Exists(install) ? ToUnix(Directory.GetCreationTimeUtc(install)) : 0,
-                    };
+                        LaunchTarget = found.LaunchTarget,
+                        Added = Directory.Exists(found.Dir) ? ToUnix(Directory.GetCreationTimeUtc(found.Dir)) : 0,
+                    }, found.Finished));
                 }
                 catch (Exception ex)
                 {
                     DebugLogger.Log($"[Library] Epic manifest {Path.GetFileName(file)} skipped: {ex.Message}");
                 }
-                if (game != null && seen.Add(game.SourceId))
-                {
-                    legendary.Remove(game.SourceId);
-                    yield return game;
-                }
+            }
+            // A finished install before an unfinished record of the same game.
+            foreach (var (game, _) in recorded.OrderByDescending(r => r.Finished))
+            {
+                if (!seen.Add(game.SourceId)) continue;
+                legendary.Remove(game.SourceId);
+                yield return game;
             }
             // The new Epic Games Launcher: it removes the manifests above and keeps its installs elsewhere.
-            foreach (var found in EpicNewLauncherGames())
+            foreach (var found in EpicNewLauncherGames(installed))
             {
                 if (!seen.Add(found.AppName)) continue;
                 legendary.Remove(found.AppName);
@@ -283,20 +265,20 @@ namespace Scarlett.Services.Library
                     Name = Clean(found.Name),
                     InstallDir = found.Dir,
                     LaunchKind = LaunchKind.Uri,
-                    LaunchTarget = $"com.epicgames.launcher://apps/{found.Namespace}%3A{found.ItemId}%3A{found.AppName}?action=launch&silent=true",
+                    LaunchTarget = EpicManifest.LaunchTarget(found.Namespace, found.ItemId, found.AppName),
                     Added = Directory.Exists(found.Dir) ? ToUnix(Directory.GetCreationTimeUtc(found.Dir)) : 0,
                 };
             }
             foreach (var game in legendary.Values) yield return game;
         }
 
-        private static List<EpicNewLauncher.InstalledGame> EpicNewLauncherGames()
+        private static List<EpicNewLauncher.InstalledGame> EpicNewLauncherGames(HashSet<string> installed)
         {
             try
             {
-                var games = EpicNewLauncher.InstalledGames(EpicNewLauncher.DataDir, EpicInstalledAppName, out int unfinished);
+                var games = EpicNewLauncher.InstalledGames(EpicNewLauncher.DataDir, EpicInstalledAppName, out int unfinished, installed.Contains);
                 if (games.Count > 0 || unfinished > 0)
-                    DebugLogger.Log($"[Library] Epic: {games.Count} from the new launcher{(unfinished > 0 ? $", {unfinished} left out until the launcher finishes installing or updating" : "")}");
+                    DebugLogger.Log($"[Library] Epic: {games.Count} from the new launcher{(unfinished > 0 ? $", {unfinished} left out until the launcher finishes installing" : "")}");
                 return games;
             }
             catch (Exception ex)

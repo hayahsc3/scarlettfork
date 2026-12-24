@@ -25,6 +25,7 @@ namespace Scarlett.Services
         RsrSharpness,
         Fsr4,
         FrameGen,
+        StopBoosting,
         CpuBoost,
         FanMode,
         /// <summary>Copy another game's preset into this one.</summary>
@@ -38,7 +39,7 @@ namespace Scarlett.Services
     /// <summary>
     /// What this device can be set to now, for the values a preset holds: the display modes it lists (width, height,
     /// refresh rate; null when they couldn't be read, and then the display values are kept as they are), whether the
-    /// graphics driver has RSR, FSR 4 and AFMF, whether CPU boost can be set, and the fan mode ids it has (null: none).
+    /// graphics driver has RSR, FSR 4 and AFMF, whether CPU boost can be set, the fan mode ids it has (null: none), and whether its power limits can boost, so that it can be stopped.
     /// </summary>
     internal sealed record PresetChoices(
         IReadOnlyList<(int W, int H, int Hz)>? Modes,
@@ -46,7 +47,8 @@ namespace Scarlett.Services
         bool Fsr4,
         bool FrameGen,
         bool CpuBoost,
-        IReadOnlyList<string>? FanModes);
+        IReadOnlyList<string>? FanModes,
+        bool StopBoosting = false);
 
     /// <summary>
     /// A preset's power on one power source as it applies: the way, the limit (W) for Manual, Dynamic's saved target (0:
@@ -55,7 +57,7 @@ namespace Scarlett.Services
     internal readonly record struct PowerView(PowerWay Way, int Watts, int Fps, int PlayMinutes, bool Normal);
 
     /// <summary>What one part of a preset's summary line names (GamePresetText words it).</summary>
-    internal enum SummaryKind { Power, FrameLimit, Resolution, RefreshRate, Rsr, Fsr4, FrameGen, CpuBoost, FanMode }
+    internal enum SummaryKind { Power, FrameLimit, Resolution, RefreshRate, Rsr, Fsr4, FrameGen, StopBoosting, CpuBoost, FanMode }
 
     /// <summary>
     /// One part of a preset's summary line: the power on a source (<see cref="Power"/>, <see cref="Plugged"/>), a frame
@@ -94,7 +96,7 @@ namespace Scarlett.Services
         public static readonly PresetRow[] ValueRows =
         {
             PresetRow.Battery, PresetRow.Plugged, PresetRow.FrameLimit, PresetRow.Resolution, PresetRow.RefreshRate, PresetRow.Rsr,
-            PresetRow.RsrSharpness, PresetRow.Fsr4, PresetRow.FrameGen, PresetRow.CpuBoost, PresetRow.FanMode,
+            PresetRow.RsrSharpness, PresetRow.Fsr4, PresetRow.FrameGen, PresetRow.StopBoosting, PresetRow.CpuBoost, PresetRow.FanMode,
         };
 
         /// <summary>
@@ -112,6 +114,7 @@ namespace Scarlett.Services
             PresetRow.RsrSharpness => p.Values.RsrSharpness == null,
             PresetRow.Fsr4 => p.Values.Fsr4 == null,
             PresetRow.FrameGen => p.Values.FrameGen == null,
+            PresetRow.StopBoosting => p.Values.StopBoosting == null,
             PresetRow.CpuBoost => p.Values.CpuBoost == null,
             PresetRow.FanMode => p.Values.FanMode == null,
             _ => false,
@@ -135,6 +138,7 @@ namespace Scarlett.Services
                 case PresetRow.RsrSharpness: v.RsrSharpness = null; break;
                 case PresetRow.Fsr4: v.Fsr4 = null; break;
                 case PresetRow.FrameGen: v.FrameGen = null; break;
+                case PresetRow.StopBoosting: v.StopBoosting = null; break;
                 case PresetRow.CpuBoost: v.CpuBoost = null; break;
                 case PresetRow.FanMode: v.FanMode = null; break;
             }
@@ -289,6 +293,7 @@ namespace Scarlett.Services
             if (!choices.Fsr4) v.Fsr4 = null;
             if (!choices.FrameGen) v.FrameGen = null;
             if (!choices.CpuBoost) v.CpuBoost = null;
+            if (!choices.StopBoosting) v.StopBoosting = null;
             if (v.FanMode != null && (choices.FanModes == null || !choices.FanModes.Contains(v.FanMode))) v.FanMode = null;
             return v;
         }
@@ -338,7 +343,7 @@ namespace Scarlett.Services
         /// The parts of a preset's summary line, in order: the power on battery, then plugged in where it differs (only
         /// where Scarlett controls power, <paramref name="power"/>), then each value the preset holds that differs from the
         /// normal settings now (<paramref name="normal"/>, <paramref name="normalLimit"/>): frame rate limit, resolution,
-        /// refresh rate, RSR, FSR 4, AFMF, CPU boost, fan mode. Values the device can't be set to are left out (pass
+        /// refresh rate, RSR, FSR 4, AFMF, Stop boosting, CPU boost, fan mode. Values the device can't be set to are left out (pass
         /// <see cref="Usable"/>'s).
         /// </summary>
         public static List<SummaryPart> Summary(GamePreset p, PresetValues usable, PresetValues normal, int? normalLimit,
@@ -357,6 +362,7 @@ namespace Scarlett.Services
             if (usable.Rsr is bool rsr && rsr != normal.Rsr) parts.Add(new SummaryPart(SummaryKind.Rsr, On: rsr));
             if (usable.Fsr4 is bool fsr4 && fsr4 != normal.Fsr4) parts.Add(new SummaryPart(SummaryKind.Fsr4, On: fsr4));
             if (usable.FrameGen is bool frameGen && frameGen != normal.FrameGen) parts.Add(new SummaryPart(SummaryKind.FrameGen, On: frameGen));
+            if (usable.StopBoosting is bool stop && stop != normal.StopBoosting) parts.Add(new SummaryPart(SummaryKind.StopBoosting, On: stop));
             if (usable.CpuBoost is bool boost && boost != normal.CpuBoost) parts.Add(new SummaryPart(SummaryKind.CpuBoost, On: boost));
             if (usable.FanMode is string fan && fan != normal.FanMode) parts.Add(new SummaryPart(SummaryKind.FanMode, Id: fan));
             return parts;

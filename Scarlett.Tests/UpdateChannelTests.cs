@@ -137,6 +137,50 @@ namespace Scarlett.Tests
             Assert.Equal(State.MissingInstaller, Check(List(Release("v0.2.8.1", prerelease: true, installer: false)), "0.2.8.0").State);
         }
 
+        [Theory]
+        [InlineData("\"uploaded\"", "\"starter\"")]                   // still being uploaded
+        [InlineData("\"digest\": \"sha256:", "\"other\": \"sha256:")] // no digest
+        [InlineData("sha256:", "sha512:")]
+        [InlineData("cdef\"", "\"")]                                  // a digest cut short
+        [InlineData("sha256:0123", "sha256:zzzz")]
+        [InlineData("\"size\": 1000", "\"size\": 0")]
+        [InlineData("ScarlettSetup-", "Setup-")]
+        public void AnInstallerThatCantBeCheckedIsNotOffered(string good, string bad)
+        {
+            string release = Release("v0.2.9"), broken = release.Replace(good, bad);
+            Assert.NotEqual(release, broken);
+            var (state, offered) = Check(broken, "0.2.8.0");
+            Assert.Equal(State.MissingInstaller, state);
+            Assert.Null(offered);
+        }
+
+        [Fact]
+        public void TheInstallerIsTheOneForThisProcessor()
+        {
+            string both = Release("v0.2.9").Replace("\"assets\": [", $$"""
+                "assets": [{ "name": "ScarlettSetup-0.2.9-arm64.exe", "state": "uploaded", "digest": "sha256:{{new string('a', 64)}}", "size": 2000 },
+                """);
+            using var doc = JsonDocument.Parse(both);
+            UpdateCheck.Release For(Architecture processor) => UpdateCheck.ReadAnswer(doc.RootElement, new Version(0, 2, 8, 0), processor).Item2!;
+            Assert.EndsWith("-x64.exe", For(Architecture.X64).InstallerUrl.AbsoluteUri);
+            Assert.Equal((1000L, (byte)0x01, (byte)0xEF), (For(Architecture.X64).Size, For(Architecture.X64).Sha256[0], For(Architecture.X64).Sha256[31]));
+            Assert.EndsWith("-arm64.exe", For(Architecture.Arm64).InstallerUrl.AbsoluteUri);
+            Assert.Equal(2000, For(Architecture.Arm64).Size);
+
+            // A release for the other processor only: said, not installed.
+            using var x64 = JsonDocument.Parse(Release("v0.2.9"));
+            Assert.Equal(State.MissingInstaller, UpdateCheck.ReadAnswer(x64.RootElement, new Version(0, 2, 8, 0), Architecture.Arm64).Item1);
+        }
+
+        [Fact]
+        public void AReleaseWithATagOfItsOwnKindDoesNotHideTheOthers()
+        {
+            var list = List(Release("nightly", prerelease: true), Release("v0.2.9").Replace("\"v0.2.9\"", "null"), Release("v9.9"), Release("v0.2.8.4", prerelease: true));
+            var (state, release) = Check(list, "0.2.8.3");
+            Assert.Equal(State.Available, state);
+            Assert.Equal(new Version(0, 2, 8, 4), release!.Version);
+        }
+
         [Fact]
         public void NamesTheNewestTagInTheLog()
         {

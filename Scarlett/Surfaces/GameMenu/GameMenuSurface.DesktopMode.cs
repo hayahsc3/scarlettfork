@@ -66,7 +66,8 @@ namespace Scarlett.Surfaces
         {
             if (LibraryService.Games.FirstOrDefault(x => x.Key == key) is not { } next)
             {
-                _ = QuickResume.ResumeAsync(key, ResumeTransitionTime);
+                // It left the library while it was frozen: no resume screen, as that shows the library's art.
+                _ = ResumeOrSayAsync(key, QuickResume.Games.FirstOrDefault(x => x.Key == key)?.Name, TimeSpan.Zero);
                 return;
             }
             _ = _host.ResumeSuspendedAsync(next); // suspends a game running behind Home first, when Settings say so

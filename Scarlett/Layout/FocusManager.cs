@@ -121,6 +121,7 @@ namespace Scarlett.Layout
         private readonly Func<LayoutWhen, bool>? _holds;
         private readonly Func<string, int>? _places;
         private readonly Func<string, FocusRect?>? _bounds;
+        private readonly Func<string, bool>? _empty;
 
         /// <param name="regions">The regions, by their IDs (the first of two with one ID is kept).</param>
         /// <param name="start">The region the screen starts on: where showing a tab, and a move into it that names no entry, put the cursor.</param>
@@ -130,9 +131,10 @@ namespace Scarlett.Layout
         /// <param name="places">How many places a region has (the hero's buttons: 2 while Options shows); without it, one each.</param>
         /// <param name="spatial">Whether a move a region doesn't name goes to the nearest region on screen that way.</param>
         /// <param name="bounds">Where a region is on screen now (null when it can't be told); asked only for a spatial move.</param>
+        /// <param name="empty">Whether a region has nothing in it to put the cursor on now (a list with no items); without it, none is.</param>
         public FocusGraph(IEnumerable<FocusRegion> regions, string? start, IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>>? enter = null,
             Func<string, bool>? showing = null, Func<LayoutWhen, bool>? holds = null, Func<string, int>? places = null,
-            bool spatial = false, Func<string, FocusRect?>? bounds = null)
+            bool spatial = false, Func<string, FocusRect?>? bounds = null, Func<string, bool>? empty = null)
         {
             foreach (var region in regions) _regions.TryAdd(region.Id, region);
             Start = start;
@@ -142,6 +144,7 @@ namespace Scarlett.Layout
             _places = places;
             Spatial = spatial;
             _bounds = bounds;
+            _empty = empty;
         }
 
         /// <summary>
@@ -149,12 +152,12 @@ namespace Scarlett.Layout
         /// entries and whether it asks for spatial moves; <paramref name="bounds"/> tells where a region is on screen.
         /// </summary>
         public static FocusGraph FromPlan(LayoutPlan plan, string? start = null, Func<string, bool>? showing = null, Func<LayoutWhen, bool>? holds = null,
-            Func<string, int>? places = null, Func<string, FocusRect?>? bounds = null)
+            Func<string, int>? places = null, Func<string, FocusRect?>? bounds = null, Func<string, bool>? empty = null)
         {
             var regions = new List<FocusRegion>();
             foreach (var region in plan.Regions)
                 if (region.Id != null) regions.Add(new FocusRegion(region.Id, region.Name, region.Moves));
-            return new FocusGraph(regions, plan.FocusStart ?? start, plan.FocusEnter, showing, holds, places, plan.FocusSpatial, bounds);
+            return new FocusGraph(regions, plan.FocusStart ?? start, plan.FocusEnter, showing, holds, places, plan.FocusSpatial, bounds, empty);
         }
 
         public string? Start { get; }
@@ -180,11 +183,21 @@ namespace Scarlett.Layout
         /// <summary>How many places a region has, at least one.</summary>
         public int Places(string id) => _places == null ? 1 : Math.Max(1, _places(id));
 
-        /// <summary>Whether a move can go to this target now: the region is here, is showing, and the move's <c>when</c> holds.</summary>
-        public bool Takes(MoveTarget target) =>
+        /// <summary>Whether a move can go to this target now: the region is here, is showing with something in it, and the move's <c>when</c> holds.</summary>
+        public bool Takes(MoveTarget target) => Open(target) && !Empty(target.Id);
+
+        /// <summary>As <see cref="Takes"/>, but for a region with nothing in it now: a move goes on through it.</summary>
+        public bool TakesNothing(MoveTarget target) => Open(target) && Empty(target.Id);
+
+        /// <summary>Whether the cursor can be seen on a region now: it is here, is showing, and has something in it.</summary>
+        public bool Holds(string id) => _regions.ContainsKey(id) && Showing(id) && !Empty(id);
+
+        private bool Open(MoveTarget target) =>
             _regions.ContainsKey(target.Id) && Showing(target.Id) && (target.When == null || _holds == null || _holds(target.When));
 
         private bool Showing(string id) => _showing == null || _showing(id);
+
+        private bool Empty(string id) => _empty != null && _empty(id);
 
         /// <summary>
         /// Where a spatial <paramref name="move"/> goes from <paramref name="from"/>: the nearest other showing region on
@@ -199,7 +212,7 @@ namespace Scarlett.Layout
             if (_bounds(from) is not { IsEmpty: false } origin) return null;
             var best = new SpatialMove.Choice();
             foreach (var other in _regions.Values)
-                if (other.Id != from && Showing(other.Id) && _bounds(other.Id) is { } rect) best.Offer(origin, move, other.Id, rect);
+                if (other.Id != from && Holds(other.Id) && _bounds(other.Id) is { } rect) best.Offer(origin, move, other.Id, rect);
             return best.Id;
         }
     }
@@ -218,6 +231,8 @@ namespace Scarlett.Layout
     /// region doesn't name it; a move to the content lands in the showing screen, where the screen's
     /// <c>focus.enter</c> says for that move, otherwise on the region it starts on.</item>
     /// <item>A move that names nothing the cursor can take leaves it where it is.</item>
+    /// <item>A list with no items has nothing to show the cursor on: a move passes it by for the next target, or goes on
+    /// through it the way it was going. Only <c>back</c> still lands there, so B always leads out.</item>
     /// </list>
     /// Landing on a region by Left puts the cursor on its last place (Options, coming to the hero's buttons from the
     /// panel), any other move on its first. Nothing here runs per frame: a press is a few dictionary lookups and the
@@ -248,6 +263,13 @@ namespace Scarlett.Layout
 
         /// <summary>The cursor is on this region of the showing screen.</summary>
         public bool On(string region) => !Cursor.InFrame && Cursor.Region == region;
+
+        /// <summary>
+        /// Where the cursor goes when it can't be seen where it is (its region of the screen hid, or its list emptied, with
+        /// the cursor on it): where the screen starts. Null while it can be seen, and when the start is no better.
+        /// </summary>
+        public FocusSpot? Lost => !Cursor.InFrame && Screen is { Start: string start } screen && screen.Region(Cursor.Region) != null
+            && !screen.Holds(Cursor.Region) && screen.Holds(start) ? new FocusSpot(false, start) : null;
 
         /// <summary>Puts the cursor on a spot. What else a move does (the rings, the footer, the sound) is the shell's.</summary>
         public void Put(FocusSpot spot) => Cursor = spot;
@@ -286,7 +308,7 @@ namespace Scarlett.Layout
         {
             if (!from.InFrame && Screen != null && Screen.Region(from.Region) is { } region)
             {
-                if (region.Moves.TryGetValue(move, out var named) && First(Screen, named) is string target)
+                if (region.Moves.TryGetValue(move, out var named) && First(Screen, named, move) is string target)
                     return new FocusSpot(false, target, Land(Screen, target, move));
                 // A direction the region doesn't name, in a spatial variant: the nearest region on screen that way.
                 if (Screen.Nearest(from.Region, move) is string near)
@@ -321,7 +343,7 @@ namespace Scarlett.Layout
         public FocusSpot? Enter(string move)
         {
             if (Screen == null) return null;
-            if (Screen.Enter.TryGetValue(move, out var targets) && First(Screen, targets) is string target)
+            if (Screen.Enter.TryGetValue(move, out var targets) && First(Screen, targets, move) is string target)
                 return new FocusSpot(false, target, Land(Screen, target, move));
             return Start;
         }
@@ -337,10 +359,29 @@ namespace Scarlett.Layout
             _ => null,
         };
 
-        private static string? First(FocusGraph graph, IReadOnlyList<MoveTarget> targets)
+        /// <summary>
+        /// The first target that takes the cursor. When none does, the move goes on the same way from each target that is
+        /// a list with no items, in order, so what lies past them is still reached. B takes the first target that is
+        /// showing, items or not: skipping one would send B on to another region, and two that name each other as the way
+        /// round an empty list would pass the cursor between them for ever.
+        /// </summary>
+        private static string? First(FocusGraph graph, IReadOnlyList<MoveTarget> targets, string move, HashSet<string>? passed = null)
         {
+            bool empty = false;
             for (int i = 0; i < targets.Count; i++)
+            {
                 if (graph.Takes(targets[i])) return targets[i].Id;
+                if (!graph.TakesNothing(targets[i])) continue;
+                if (move == Back) return targets[i].Id;
+                empty = true;
+            }
+            if (!empty) return null;
+            // Only a move into an empty list gets here, so only that allocates. Each list is passed once: they may name each other.
+            passed ??= new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < targets.Count; i++)
+                if (graph.TakesNothing(targets[i]) && passed.Add(targets[i].Id)
+                    && graph.Region(targets[i].Id)!.Moves.TryGetValue(move, out var on) && First(graph, on, move, passed) is string past)
+                    return past;
             return null;
         }
 

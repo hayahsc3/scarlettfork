@@ -93,12 +93,14 @@ namespace Scarlett.Services.Sleep
                     screen.GoDark();
                     await Task.Delay(TimeSpan.FromSeconds(3));
                 }
+                DropBlack();
                 await screen.FadeOutAsync();
             }
             catch (Exception ex) { DebugLogger.Log($"[Sleep] dev preview failed: {ex}"); }
             finally
             {
                 try { EdgeSwipeBlock.Release(); } catch { }
+                DropBlack();
                 try { _surface?.Hide(); if (_surface != null) _surface.Content = null; } catch { }
                 _screen = null;
                 _previewing = false;

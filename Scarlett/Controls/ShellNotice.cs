@@ -49,11 +49,12 @@ namespace Scarlett.Controls
         public bool Showing { get; private set; }
 
         /// <summary>Show <paramref name="text"/> as a notification of <paramref name="kind"/>, replacing the one showing.</summary>
-        public void Show(string text, NoticeKind kind = NoticeKind.Info)
+        /// <param name="names">It names a person: the log says only that it was shown.</param>
+        public void Show(string text, NoticeKind kind = NoticeKind.Info, bool names = false)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             var stay = NoticeRules.Duration(kind, text);
-            if (kind == NoticeKind.Error) DebugLogger.Log($"[Notice] error: {text}");
+            if (kind == NoticeKind.Error) DebugLogger.Log($"[Notice] error: {(names ? "about a friend" : text)}");
             _text = text;
             _kind = kind;
             _until = DateTime.UtcNow + stay;
@@ -136,7 +137,7 @@ namespace Scarlett.Controls
             }
             catch (Exception ex)
             {
-                DebugLogger.Log($"[Notice] couldn't show \"{_text}\": {ex.Message}");
+                DebugLogger.Log($"[Notice] couldn't show a notice ({_kind}, {_text?.Length} characters): {ex.Message}");
                 TakeDown();
             }
         }

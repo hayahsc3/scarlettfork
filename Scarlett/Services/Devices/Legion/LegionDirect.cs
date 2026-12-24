@@ -9,7 +9,8 @@ namespace Scarlett.Services.Devices
     /// <summary>
     /// The helper's requests (<see cref="LegionHelperProtocol"/>), answered inside Scarlett itself: for when Windows lets
     /// this process call Lenovo's firmware interface (it usually doesn't, see <see cref="LenovoWmi"/>). Same requests, same
-    /// checks and same answers as the helper script, so the rest of Scarlett doesn't care which one answers.
+    /// checks and same answers as the helper script, so the rest of Scarlett doesn't care which one answers. All but
+    /// "limits" and Lenovo's slow and fast limits: here nothing would take a boost off after a crash, so this way never boosts.
     /// </summary>
     internal sealed class LegionDirect
     {

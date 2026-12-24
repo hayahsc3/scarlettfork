@@ -152,6 +152,7 @@ namespace Scarlett.Tests
             AssertOnlyError(Validate(Home(Cards.Replace("\"activate\": \"home.quick-resume.open\"", "\"activate\": \"library.open\""))), At + ".activate");
             AssertOnlyError(Validate(Home(Cards.Replace("\"spacing\": 12", "\"focusAnchor\": 2, \"spacing\": 12"))), At + ".focusAnchor");
             AssertOnlyError(Validate(Home(Cards.Replace("\"spacing\": 12", "\"showFocusTitle\": true, \"spacing\": 12"))), At + ".showFocusTitle");
+            AssertOnlyError(Validate(Home(Cards.Replace("\"spacing\": 12", "\"quickResumeLabels\": \"bottom\", \"spacing\": 12"))), At + ".quickResumeLabels");
         }
 
         [Fact]

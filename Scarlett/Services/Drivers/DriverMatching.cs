@@ -8,7 +8,10 @@ namespace Scarlett.Services.Drivers
     /// <param name="Class">Its device class in capitals ("DISPLAY", "NET").</param>
     /// <param name="HardwareIds">Its hardware IDs, then its compatible IDs, most specific first.</param>
     /// <param name="InfName">Its driver package in the driver store ("oem42.inf"), for the copy kept before an update.</param>
-    internal sealed record InstalledDevice(string InstanceId, string Name, string Class, string? Version, IReadOnlyList<string> HardwareIds, string? InfName = null)
+    /// <param name="Made">The driver's own date, from its INF.</param>
+    /// <param name="Problem">Windows' problem code for the device (0: none).</param>
+    internal sealed record InstalledDevice(string InstanceId, string Name, string Class, string? Version, IReadOnlyList<string> HardwareIds, string? InfName = null,
+        DateTime? Made = null, int? Problem = null)
     {
         public Version? ParsedVersion => DriverVersion.Parse(Version);
     }

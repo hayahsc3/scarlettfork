@@ -52,6 +52,28 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void TheQuickRateShowsAFallFirstAndLeavesOneHitchOut()
+        {
+            // 40 fps, then half a second at 25: the last second still reads about 31, the last half second 25.
+            var tally = Tally();
+            long now = Present(tally, Game, FrameSource.Dxgi, Chain, 10_000, 41, 25);
+            for (int i = 1; i <= 13; i++) tally.Add(Game, FrameSource.Dxgi, Chain, now + i * 40);
+            now += 13 * 40;
+            Assert.InRange(tally.RateOf(Game, now, TimeSpan.FromSeconds(1), 5)!.Value.Rate, 29, 33);
+            Assert.InRange(tally.QuickRateOf(Game, now, TimeSpan.FromMilliseconds(500), 5)!.Value, 24.5, 25.5);
+
+            // 40 fps with one frame of 150 ms in it: the second loses five frames, the quick rate none.
+            var hitch = Tally();
+            now = Present(hitch, Game, FrameSource.Dxgi, Chain, 10_000, 41, 25);
+            now = Present(hitch, Game, FrameSource.Dxgi, Chain, now + 150, 9, 25);
+            Assert.InRange(hitch.RateOf(Game, now, TimeSpan.FromSeconds(1), 5)!.Value.Rate, 30, 37);
+            Assert.InRange(hitch.QuickRateOf(Game, now, TimeSpan.FromMilliseconds(500), 5)!.Value, 39, 41);
+
+            // Too few frames say nothing.
+            Assert.Null(hitch.QuickRateOf(Game, now + 400, TimeSpan.FromMilliseconds(500), 5));
+        }
+
+        [Fact]
         public void TheTimeBetweenPresentsIsTheFrameTime()
         {
             var tally = Tally();

@@ -178,7 +178,7 @@ namespace Scarlett.Pages
             _shellActive = true;
             SetLauncherForeground(GameSession.IsForeground(App.MainHwnd));
             UpdateStatus();
-            Focus(FocusState.Programmatic);
+            TakeKeyboardFocus();
         }
 
         /// <summary>

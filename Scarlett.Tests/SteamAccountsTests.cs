@@ -175,6 +175,21 @@ namespace Scarlett.Tests
             Assert.True(SteamAccounts.NeedsSwitch(true, 12345, bob));
         }
 
+        [Theory]
+        [InlineData(Bob, true, 39734274u, "AsItIs", null)]           // signed in to it now
+        [InlineData(Bob, true, 39734273u, "Switch", Bob)]
+        [InlineData(Bob, true, 0u, "Switch", Bob)]                   // Steam at its sign-in
+        [InlineData(Bob, false, 39734274u, "Switch", Bob)]           // Steam closed: the value is left from before
+        [InlineData(Alice, true, 39734274u, "NeedsRememberMe", Alice)]
+        [InlineData(Alice, true, 39734273u, "AsItIs", null)]         // signed in now, so no saved sign-in is needed
+        [InlineData("76561198000000009", true, 39734274u, "Gone", null)]
+        public void A_game_starts_on_the_account_chosen_for_it_or_says_why_not(string chosen, bool running, uint active, string answer, string? account)
+        {
+            var (got, switchTo) = SteamAccounts.ForLaunch(SteamAccounts.Parse(LoginUsers), chosen, running, active);
+            Assert.Equal(answer, got.ToString());
+            Assert.Equal(account, switchTo?.SteamId);
+        }
+
         [Fact]
         public void Forgetting_the_active_user_clears_a_value_left_behind()
         {

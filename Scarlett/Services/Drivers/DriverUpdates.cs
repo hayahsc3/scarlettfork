@@ -21,27 +21,37 @@ namespace Scarlett.Services.Drivers
     internal enum InstallStep { Waiting, Downloading, Checking, Approve, Installing, Installed, NeedsRestart, Failed }
 
     /// <summary>A driver's install as its row shows it: the step, how much is downloaded, and how it ended.</summary>
-    internal sealed record InstallState(InstallStep Step, double? Fraction = null, DriverScriptResult? Result = null);
+    /// <param name="Now">The version the device has since, as read after the installer.</param>
+    internal sealed record InstallState(InstallStep Step, double? Fraction = null, DriverScriptResult? Result = null, string? Now = null, int? Problem = null);
+
+    /// <summary>A driver a restart finished: what the device has now.</summary>
+    /// <param name="Kept">The driver from before, when the new one doesn't work and it can be put back.</param>
+    internal sealed record DriverAfterRestart(string Title, string InstanceId, DriverVerdict Verdict, string Now, KeptDriver? Kept);
 
     /// <summary>An install ended: each driver's result by name, how many were held back and why, and whether a restart finishes it.</summary>
-    internal sealed record DriverBatchOutcome(IReadOnlyList<(string Name, DriverScriptResult Result)> Results, int Held, DriverInstallBlock HeldFor, bool RestartNeeded, bool PutBack);
-
-    /// <summary>A driver kept before an update (Program Files\Scarlett\DriverBackups), which can be put back.</summary>
-    internal sealed record KeptDriver(string Name, string Title, string Device, string Version, string ReplacedBy, DateTime? Made);
+    internal sealed record DriverBatchOutcome(IReadOnlyList<(string Name, DriverScriptResult Result, string? Now)> Results, int Held, DriverInstallBlock HeldFor, bool RestartNeeded, bool PutBack, bool Repair = false, bool RestorePoint = true, int? Problem = null);
 
     /// <summary>
     /// Settings → Updates and about → Drivers on a ROG Ally or Legion Go (design agreed with the user 2026-12-12): once a
     /// day the maker's catalog (ASUS's support API, Lenovo's) and Windows Update's drivers are checked against the drivers
-    /// the handheld has. Newer ones are announced with a toast and the dot on Settings and installed only when chosen,
+    /// the handheld has. Newer ones are announced with a toast and the dot on Settings, downloaded ahead on the charger with
+    /// no game running (DriverUpdates.Fetch.cs) and installed only when chosen,
     /// in the background with one admin prompt for one driver or all of them (<see cref="DriverScripts"/>), never during a
     /// game or with one frozen in Quick Resume, only on the charger at 30% or more. Scarlett never restarts the handheld
-    /// by itself, and never installs a BIOS: a newer one is only listed, with the maker's page.
+    /// by itself, and never installs a BIOS: a newer one is only listed, with the maker's page. After an install and after
+    /// the restart it asks for, the device is read again, and that is what the page says is running (<see cref="DriverChecks"/>).
     /// </summary>
-    internal static class DriverUpdates
+    internal static partial class DriverUpdates
     {
         internal enum State { NotChecked, Checking, UpToDate, Available, Failed }
 
         private static readonly TimeSpan Interval = TimeSpan.FromDays(1);
+        // The maker didn't answer: sooner than a day, not every hour.
+        private static readonly TimeSpan RetryInterval = TimeSpan.FromHours(4);
+        private static DateTime _retryAt = DateTime.MinValue;
+        /// <summary>A check has matched the maker's list against this handheld: the offers are all there are.</summary>
+        private static bool _offersRead;
+        private static IReadOnlyList<DriverPackage> _makerListed = Array.Empty<DriverPackage>();
         private static readonly HttpClient Http = CreateClient();
         private static readonly SemaphoreSlim OneCheck = new(1, 1);
         private static readonly Lazy<(DriverSource Source, string Model, string Bios)?> Device = new(Detect);
@@ -55,6 +65,13 @@ namespace Scarlett.Services.Drivers
         public static BiosOffer? Bios { get; private set; }
         /// <summary>The handheld's graphics (the AMD display adapter) as the last check found it, for its version on the page.</summary>
         public static InstalledDevice? Graphics { get; private set; }
+        /// <summary>The maker's own newest driver for <see cref="Graphics"/>, as its list last gave it.</summary>
+        public static DriverPackage? GraphicsListed { get; private set; }
+        /// <summary>The maker's list came, with drivers in it. False: what it last gave is still used, and nothing is "the newest".</summary>
+        public static bool MakerAnswered { get; private set; } = true;
+        public static bool WindowsUpdateAnswered { get; private set; } = true;
+        /// <summary>AMD Software's own version; null when it isn't installed.</summary>
+        public static string? AmdSoftwareVersion { get; private set; }
         public static DateTime? CheckedAt => SettingsStore.Data.DriversCheckedAt;
         /// <summary>The check or the list changed (raised on whatever thread finished the check).</summary>
         public static event Action? Changed;
@@ -71,14 +88,16 @@ namespace Scarlett.Services.Drivers
         public static async Task<State> CheckAsync(bool force = false)
         {
             if (Device.Value is not { } device) return Status;
-            if (!force && Status != State.NotChecked && CheckedAt is { } last && DateTime.UtcNow - last < Interval) return Status;
+            if (!force && Fresh()) return Status;
             // Not while drivers install: the list would change under the rows following them.
             if (Installing) return Status;
             await OneCheck.WaitAsync().ConfigureAwait(false);
             try
             {
-                if (!force && Status != State.NotChecked && CheckedAt is { } again && DateTime.UtcNow - again < Interval) return Status;
-                var previous = Status;
+                if (!force && Fresh()) return Status;
+#if DEBUG
+                if (Pretend()) return Status;
+#endif
                 Status = State.Checking;
                 Changed?.Invoke();
                 var watch = Stopwatch.StartNew();
@@ -86,32 +105,35 @@ namespace Scarlett.Services.Drivers
                 var windowsTask = Task.Run(ReadWindowsUpdate);
                 IReadOnlyList<DriverPackage> maker;
                 BiosOffer? bios;
-                try { (maker, bios) = await ReadMakerAsync(device).ConfigureAwait(false); }
-                catch (Exception ex)
-                {
-                    DebugLogger.Log($"[Drivers] {device.Source} catalog for {device.Model}: {ex.GetType().Name} {ex.Message}");
-                    (maker, bios) = (Array.Empty<DriverPackage>(), null);
-                }
+                (maker, bios) = await ReadMakerListAsync(device).ConfigureAwait(false);
                 var devices = await devicesTask.ConfigureAwait(false);
                 var windows = await windowsTask.ConfigureAwait(false);
+                MakerAnswered = maker.Count > 0;
+                WindowsUpdateAnswered = windows != null;
+                if (!MakerAnswered) _retryAt = DateTime.UtcNow + RetryInterval;
                 if (devices.Count == 0 || (maker.Count == 0 && windows == null))
                 {
                     DebugLogger.Log($"[Drivers] check failed: {devices.Count} devices read, {maker.Count} maker drivers, Windows Update {(windows == null ? "not answering" : "answered")}");
-                    // A failed check keeps what the last one found.
-                    Status = previous is State.Available or State.UpToDate ? previous : State.Failed;
+                    // A failed check keeps the drivers the last one found, but doesn't say there are none.
+                    Status = Offers.Count > 0 ? State.Available : State.Failed;
                     return Status;
                 }
                 // One installed since Scarlett started may still read as the old version until the handheld restarts.
-                var done = Done.Select(o => o.Key).ToHashSet();
+                var done = Done.Select(o => o.Key).Concat(SettingsStore.Data.DriversAwaitingRestart.Where(a => a.Boot == BootNow()).Select(a => a.Key)).ToHashSet();
+                if (MakerAnswered) (_makerListed, Bios) = (maker, bios);
+                else (maker, bios) = (_makerListed, Bios);
                 Offers = DriverMatching.Match(maker.Concat(windows ?? Array.Empty<DriverPackage>()), devices).Where(o => !done.Contains(o.Key)).ToList();
+                _offersRead = MakerAnswered;
                 Graphics = DriverMatching.GraphicsDevice(devices);
-                Bios = bios;
-                Status = Offers.Count > 0 ? State.Available : State.UpToDate;
-                SettingsStore.Data.DriversCheckedAt = DateTime.UtcNow;
+                GraphicsListed = Graphics == null ? null : DriverChecks.Listed(maker, Graphics);
+                AmdSoftwareVersion = Graphics == null ? null : ReadAmdSoftwareVersion();
+                // Without the maker's list there is no telling that nothing is newer.
+                Status = Offers.Count > 0 ? State.Available : MakerAnswered ? State.UpToDate : State.Failed;
+                if (MakerAnswered) SettingsStore.Data.DriversCheckedAt = DateTime.UtcNow;
                 DebugLogger.Log($"[Drivers] checked {device.Source} {device.Model} in {watch.ElapsedMilliseconds} ms: {devices.Count} devices, "
-                    + $"{maker.Count} maker drivers, {windows?.Count.ToString() ?? "no"} from Windows Update; offering "
+                    + $"{(MakerAnswered ? $"{maker.Count} maker drivers" : $"no answer from the maker (its last {maker.Count} drivers used)")}, {windows?.Count.ToString() ?? "no"} from Windows Update; offering "
                     + (Offers.Count == 0 ? "nothing" : string.Join("; ", Offers.Select(o => $"{o.Package.Source} {o.Package.Title} {o.Device.Version} → {DriverMatching.ShownVersion(o.Package)}")))
-                    + (Graphics != null ? $"; graphics {Graphics.Version}" : "")
+                    + (Graphics != null ? $"; graphics {Graphics.Version} ({Graphics.InfName}, made {Graphics.Made:yyyy-MM-dd}, problem {Graphics.Problem}), the maker lists {GraphicsListed?.Version ?? "none"}" : "")
                 + (bios != null ? $"; BIOS {bios.Installed} → {bios.Version} (link only)" : ""));
                 return Status;
             }
@@ -122,11 +144,18 @@ namespace Scarlett.Services.Drivers
             }
         }
 
+        private static bool Fresh() => Status != State.NotChecked
+            && ((CheckedAt is { } last && DateTime.UtcNow - last < Interval && MakerAnswered) || DateTime.UtcNow < _retryAt);
+
         /// <summary>
         /// Why a driver can't be installed now (read on the UI thread). <paramref name="ignoreBusy"/>: for the install
         /// running, which asks whether it may go on.
         /// </summary>
-        public static DriverInstallBlock Block(bool ignoreBusy = false) => DriverMatching.Block(
+        public static DriverInstallBlock Block(bool ignoreBusy = false) =>
+#if DEBUG
+            _pretend != null ? DriverInstallBlock.None :
+#endif
+            DriverMatching.Block(
             gameRunning: PowerService.ForegroundGame != null,
             gameFrozen: QuickResume.HasSuspendedGames,
             pluggedIn: PowerService.Source == PowerSource.Plugged,
@@ -161,8 +190,13 @@ namespace Scarlett.Services.Drivers
             get { lock (Gate) return _finished.ToList(); }
         }
 
-        /// <summary>A driver installed since Scarlett started needs a restart to finish.</summary>
-        public static bool RestartPending { get; private set; }
+        /// <summary>A driver installed since Windows started needs a restart to finish, also when Scarlett has restarted since.</summary>
+        public static bool RestartPending
+        {
+            get => _restartPending || SettingsStore.Data.DriversAwaitingRestart.Any(a => a.Boot == BootNow());
+            private set => _restartPending = value;
+        }
+        private static bool _restartPending;
 
         /// <summary>A row's step changed (raised on any thread): the rows are redrawn, not rebuilt.</summary>
         public static event Action? Progress;
@@ -180,6 +214,9 @@ namespace Scarlett.Services.Drivers
         /// </summary>
         public static bool Install(IReadOnlyList<DriverOffer> offers)
         {
+#if DEBUG
+            if (_pretend != null) return false;
+#endif
             if (offers.Count == 0 || Interlocked.Exchange(ref _installing, 1) == 1) return false;
             _ = RunBatchAsync(offers.ToList());
             return true;
@@ -188,6 +225,9 @@ namespace Scarlett.Services.Drivers
         /// <summary>Puts back a kept driver in the background, with one admin prompt. False when an install is already running.</summary>
         public static bool RollBack(KeptDriver kept)
         {
+#if DEBUG
+            if (_pretend != null) return false;
+#endif
             if (Interlocked.Exchange(ref _installing, 1) == 1) return false;
             _ = RollBackAsync(kept);
             return true;
@@ -209,7 +249,7 @@ namespace Scarlett.Services.Drivers
             var run = Guid.NewGuid();
             // The graphics driver last: the screen may go dark while it installs, and the others are done by then.
             var order = offers.OrderBy(o => o.Package.Kind == DriverKind.Graphics ? 1 : 0).ToList();
-            var results = new Dictionary<string, DriverScriptResult>();
+            var results = new Dictionary<string, (DriverScriptResult Result, string? Now)>();
             var heldFor = DriverInstallBlock.None;
             // Windows' own sleep timers wait too (Scarlett's idle sleep does while Installing).
             using var awake = Sleep.StayAwakeRequest.Create("Scarlett is installing drivers");
@@ -217,6 +257,7 @@ namespace Scarlett.Services.Drivers
             lock (Gate) foreach (var o in order) States[o.Key] = new(InstallStep.Waiting);
             Changed?.Invoke();
             Progress?.Invoke();
+            await StopFetchAsync(); // a download ahead gives way; this one goes on from what it has
             DebugLogger.Log($"[Drivers] installing {string.Join("; ", order.Select(o => $"{o.Package.Source} {o.Package.Title} {o.Package.Version}"))}");
             try
             {
@@ -230,16 +271,16 @@ namespace Scarlett.Services.Drivers
                     else
                     {
                         SetState(offer.Key, new(InstallStep.Downloading));
-                        var file = await DownloadAsync(offer.Package, f => SetState(offer.Key, new(InstallStep.Downloading, f)), CancellationToken.None);
-                        if (file == null) { Ended(offer, DriverScriptResult.DownloadFailed); continue; }
+                        var (file, wrong) = await DownloadAsync(offer.Package, f => SetState(offer.Key, new(InstallStep.Downloading, f)), CancellationToken.None);
+                        if (file == null) { Ended(offer, wrong ? DriverScriptResult.HashMismatch : DriverScriptResult.DownloadFailed, null); continue; }
                         SetState(offer.Key, new(InstallStep.Checking));
                         string? signer = await Task.Run(() => Authenticode.ValidSigner(file));
-                        if (signer == null) { TryDelete(file); Ended(offer, DriverScriptResult.BadSignature); continue; }
+                        if (signer == null) { TryDelete(file); Ended(offer, DriverScriptResult.BadSignature, null); continue; }
                         if (!DriverScripts.SignerAllowed(signer, offer.Package.Source, offer.Package.Kind))
                         {
                             DebugLogger.Log($"[Drivers] {offer.Package.Title} {offer.Package.Version} is signed by '{DriverScripts.Organisation(signer)}': not one {offer.Package.Source} packages may carry");
                             TryDelete(file);
-                            Ended(offer, DriverScriptResult.WrongSigner);
+                            Ended(offer, DriverScriptResult.WrongSigner, null);
                             continue;
                         }
                         item = new(offer, file);
@@ -248,7 +289,7 @@ namespace Scarlett.Services.Drivers
                     if (DriverScripts.ItemScript(item) == null)
                     {
                         DebugLogger.Log($"[Drivers] {offer.Package.Title}: a value can't safely go into the install script");
-                        Ended(offer, DriverScriptResult.CouldNotStart);
+                        Ended(offer, DriverScriptResult.CouldNotStart, null);
                         continue;
                     }
                     ready.Add(item);
@@ -262,7 +303,7 @@ namespace Scarlett.Services.Drivers
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Drivers] install: {ex}");
-                foreach (var o in order) if (!results.ContainsKey(o.Key)) Ended(o, DriverScriptResult.Failed);
+                foreach (var o in order) if (!results.ContainsKey(o.Key)) Ended(o, DriverScriptResult.Failed, null);
             }
             finally
             {
@@ -270,10 +311,10 @@ namespace Scarlett.Services.Drivers
                 Finish(order, results, heldFor);
             }
 
-            void Ended(DriverOffer offer, DriverScriptResult result)
+            void Ended(DriverOffer offer, DriverScriptResult result, string? now)
             {
-                results[offer.Key] = result;
-                SetState(offer.Key, StateAfter(offer, result));
+                results[offer.Key] = (result, now);
+                SetState(offer.Key, StateAfter(offer, result, now));
             }
         }
 
@@ -281,13 +322,14 @@ namespace Scarlett.Services.Drivers
         /// The one elevated script for <paramref name="items"/>, its result file read each second for each driver's step.
         /// The hold file is made when something stops the rest (returned); the driver installing then finishes.
         /// </summary>
-        private static async Task<DriverInstallBlock> RunElevatedAsync(List<DriverBatchItem> items, Guid run, string holdFile, Action<DriverOffer, DriverScriptResult> ended)
+        private static async Task<DriverInstallBlock> RunElevatedAsync(List<DriverBatchItem> items, Guid run, string holdFile, Action<DriverOffer, DriverScriptResult, string?> ended)
         {
             var heldFor = DriverInstallBlock.None;
-            if (DriverScripts.InstallBatch(items, run, holdFile) is not { } script || ElevatedCommand.Arguments(script) is not { } arguments)
+            using var staged = DriverScripts.InstallBatch(items, run, holdFile) is { } script ? ElevatedScripts.Stage(script, "[Drivers] install") : null;
+            if (staged == null)
             {
-                DebugLogger.Log($"[Drivers] the install script for {items.Count} drivers can't be started (too long, or a value isn't safe)");
-                foreach (var i in items) ended(i.Offer, DriverScriptResult.CouldNotStart);
+                DebugLogger.Log($"[Drivers] the install script for {items.Count} drivers can't be started (a value isn't safe, or it couldn't be written)");
+                foreach (var i in items) ended(i.Offer, DriverScriptResult.CouldNotStart, null);
                 return heldFor;
             }
             foreach (var i in items) SetState(i.Offer.Key, new(InstallStep.Approve));
@@ -296,7 +338,7 @@ namespace Scarlett.Services.Drivers
             try
             {
                 // Off the UI thread: Process.Start waits for the admin prompt.
-                process = await Task.Run(() => Process.Start(new ProcessStartInfo("powershell.exe", arguments)
+                process = await Task.Run(() => Process.Start(new ProcessStartInfo("powershell.exe", staged.Arguments)
                 {
                     UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden,
                 }));
@@ -307,7 +349,7 @@ namespace Scarlett.Services.Drivers
             {
                 var result = DriverScripts.ResultOf(startError, null);
                 DebugLogger.Log($"[Drivers] install: {result} (start error {startError})");
-                foreach (var i in items) ended(i.Offer, result);
+                foreach (var i in items) ended(i.Offer, result, null);
                 return heldFor;
             }
             using (process)
@@ -323,7 +365,11 @@ namespace Scarlett.Services.Drivers
                     {
                         var state = DriverScripts.ItemState(lines, n);
                         var offer = items[n].Offer;
-                        if (state.Result is { } done) SetState(offer.Key, StateAfter(offer, done));
+                        if (state.Result is { } raw)
+                        {
+                            var (done, now) = Conclude(offer, raw, lines, n);
+                            SetState(offer.Key, StateAfter(offer, done, now));
+                        }
                         else if (state.Started)
                         {
                             SetState(offer.Key, new(InstallStep.Installing));
@@ -349,28 +395,52 @@ namespace Scarlett.Services.Drivers
             for (int n = 0; n < items.Count; n++)
             {
                 var state = DriverScripts.ItemState(final, n);
-                if (state.Result is { } done) ended(items[n].Offer, done);
+                if (state.Result is { } raw)
+                {
+                    var (done, now) = Conclude(items[n].Offer, raw, final, n);
+                    ended(items[n].Offer, done, now);
+                }
                 // Not reached: held back, or the script stopped before it (its own exit code says why).
                 else if (!state.Held)
-                    ended(items[n].Offer, state.Started || exitCode == 0 ? DriverScriptResult.Failed : DriverScripts.ResultOf(null, exitCode));
+                    ended(items[n].Offer, state.Started || exitCode == 0 ? DriverScriptResult.Failed : DriverScripts.ResultOf(null, exitCode), null);
             }
             DebugLogger.Log($"[Drivers] install script ended (exit {exitCode})"
                 + (final.Count > 0 ? " · " + string.Join(", ", final.Select(kv => $"{kv.Key}={kv.Value}")) : ""));
             return heldFor;
         }
 
-        private static InstallState StateAfter(DriverOffer offer, DriverScriptResult result) => result switch
+        /// <summary>
+        /// How a driver's install really ended: an installer's "done" is checked against the version the device had
+        /// afterwards. One that waits for a restart is judged after it (<see cref="AfterRestartAsync"/>).
+        /// </summary>
+        private static (DriverScriptResult Result, string? Now) Conclude(DriverOffer offer, DriverScriptResult result, IReadOnlyDictionary<string, string> lines, int n)
         {
-            DriverScriptResult.InstalledNeedsRestart => new(InstallStep.NeedsRestart, Result: result),
-            DriverScriptResult.Installed => new(offer.Package.NeedsRestart ? InstallStep.NeedsRestart : InstallStep.Installed, Result: result),
-            _ => new(InstallStep.Failed, Result: result),
+            var (now, problem) = DriverScripts.ItemDevice(lines, n);
+            if (result is not (DriverScriptResult.Installed or DriverScriptResult.InstalledNeedsRestart)) return (result, now);
+            bool restart = result == DriverScriptResult.InstalledNeedsRestart || offer.Package.NeedsRestart;
+            // It didn't work before either: nothing was put back, and it isn't "installed".
+            if (!restart && DriverChecks.Broken(problem)) return (DriverScriptResult.LeftBroken, now);
+            // Its version says nothing about this one, so none is shown.
+            if (!DriverChecks.Judged(offer.Package)) return (result, null);
+            return (DriverChecks.Judge(offer.Device.Version, now, DriverMatching.ShownVersion(offer.Package), problem, restart) switch
+            {
+                DriverVerdict.Unchanged => DriverScriptResult.Unchanged,
+                _ => result,
+            }, now);
+        }
+
+        private static InstallState StateAfter(DriverOffer offer, DriverScriptResult result, string? now) => result switch
+        {
+            DriverScriptResult.InstalledNeedsRestart => new(InstallStep.NeedsRestart, Result: result, Now: now),
+            DriverScriptResult.Installed => new(offer.Package.NeedsRestart ? InstallStep.NeedsRestart : InstallStep.Installed, Result: result, Now: now),
+            _ => new(InstallStep.Failed, Result: result, Now: now),
         };
 
         /// <summary>
         /// After a batch: installed drivers leave the offers for the done list; one declined, held back or not reached
         /// shows Install again; a failed one keeps its reason on its row.
         /// </summary>
-        private static void Finish(List<DriverOffer> order, Dictionary<string, DriverScriptResult> results, DriverInstallBlock heldFor)
+        private static void Finish(List<DriverOffer> order, Dictionary<string, (DriverScriptResult Result, string? Now)> results, DriverInstallBlock heldFor)
         {
             var installed = new HashSet<string>();
             bool restart = false;
@@ -378,8 +448,9 @@ namespace Scarlett.Services.Drivers
             {
                 foreach (var o in order)
                 {
-                    if (!results.TryGetValue(o.Key, out var r) || r == DriverScriptResult.Declined) { States.Remove(o.Key); continue; }
-                    var state = StateAfter(o, r);
+                    if (!results.TryGetValue(o.Key, out var r) || r.Result == DriverScriptResult.Declined) { States.Remove(o.Key); continue; }
+                    restart |= r.Result is DriverScriptResult.EarlierPutBackNeedsRestart or DriverScriptResult.LeftBroken;
+                    var state = StateAfter(o, r.Result, r.Now);
                     States[o.Key] = state;
                     if (state.Step is InstallStep.Installed or InstallStep.NeedsRestart)
                     {
@@ -396,11 +467,14 @@ namespace Scarlett.Services.Drivers
                 foreach (var o in order)
                     if (installed.Contains(o.Key) && o.Package.Source != DriverSource.WindowsUpdate && o.Package.Sha256 is { } sha) TryDelete(DownloadPath(sha));
             }
+            if (Graphics is { } gpu && order.FirstOrDefault(o => o.Device.InstanceId == gpu.InstanceId) is { } g && results.TryGetValue(g.Key, out var after) && after.Now is { } version)
+                Graphics = gpu with { Version = version, Made = version == gpu.Version ? gpu.Made : null };
+            Remember(order, results);
             RestartPending |= restart;
             int held = order.Count(o => !results.ContainsKey(o.Key));
-            var outcome = new DriverBatchOutcome(order.Where(o => results.ContainsKey(o.Key)).Select(o => (o.Package.Title, results[o.Key])).ToList(),
+            var outcome = new DriverBatchOutcome(order.Where(o => results.ContainsKey(o.Key)).Select(o => (o.Package.Title, results[o.Key].Result, results[o.Key].Now)).ToList(),
                 held, heldFor, restart, PutBack: false);
-            DebugLogger.Log($"[Drivers] install done: {string.Join(", ", outcome.Results.Select(r => $"{r.Name} {r.Result}"))}"
+            DebugLogger.Log($"[Drivers] install done: {string.Join(", ", outcome.Results.Select(r => $"{r.Name} {r.Result}{(r.Now != null ? $" (the device has {r.Now})" : "")}"))}"
                 + (held > 0 ? $"; {held} held back ({heldFor})" : ""));
             Volatile.Write(ref _installing, 0);
             Changed?.Invoke();
@@ -416,21 +490,37 @@ namespace Scarlett.Services.Drivers
             SetState(key, new(InstallStep.Approve));
             Changed?.Invoke();
             DriverScriptResult result;
+            string? now = null;
             try
             {
                 var run = Guid.NewGuid();
-                result = DriverScripts.RollBack(kept.Name, run) is { } script
-                    ? await RunAsync(script, run, $"put back {kept.Device} {kept.Version}", () => SetState(key, new(InstallStep.Installing))).ConfigureAwait(false)
-                    : DriverScriptResult.NoBackup;
+                if (DriverScripts.RollBack(kept.Name, run) is { } script)
+                {
+                    (result, var lines) = await RunAsync(script, run, $"put back {kept.Device} {kept.Version}", () => SetState(key, new(InstallStep.Installing)));
+                    now = lines.TryGetValue("now", out var read) && read.Length > 0 ? read : null;
+                }
+                else result = DriverScriptResult.NoBackup;
             }
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Drivers] put back {kept.Device}: {ex}");
                 result = DriverScriptResult.Failed;
             }
-            bool restart = result == DriverScriptResult.InstalledNeedsRestart;
+            bool restart = result is DriverScriptResult.InstalledNeedsRestart or DriverScriptResult.LeftBroken;
+            bool put = result is DriverScriptResult.Installed or DriverScriptResult.InstalledNeedsRestart;
+            if (put || restart)
+            {
+                // What was said of the driver it replaces no longer holds.
+                lock (Gate) States.Remove(RepairKey);
+                if (restart) AwaitRestart(new() { Title = name, InstanceId = kept.InstanceId, Before = now, Offered = kept.Version, Judged = true, HadMakersDriver = true });
+                else Forget(kept.InstanceId);
+                SettingsStore.Save();
+                if (Graphics is { } gpu && Same(gpu.InstanceId, kept.InstanceId) && now != null) Graphics = gpu with { Version = now, Made = now == gpu.Version ? gpu.Made : null };
+            }
             lock (Gate)
             {
+                if (put)
+                    foreach (var o in _finished.Where(o => Same(o.Device.InstanceId, kept.InstanceId)).ToList()) { _finished.Remove(o); States.Remove(o.Key); }
                 if (result is DriverScriptResult.Installed or DriverScriptResult.InstalledNeedsRestart or DriverScriptResult.Declined) States.Remove(key);
                 else States[key] = new(InstallStep.Failed, Result: result);
             }
@@ -438,13 +528,18 @@ namespace Scarlett.Services.Drivers
             Volatile.Write(ref _installing, 0);
             Changed?.Invoke();
             Progress?.Invoke();
-            InstallEnded?.Invoke(new DriverBatchOutcome(new[] { (name, result) }, 0, DriverInstallBlock.None, restart, PutBack: true));
+            InstallEnded?.Invoke(new DriverBatchOutcome(new[] { (name, result, now) }, 0, DriverInstallBlock.None, restart, PutBack: true));
+            // The driver it replaced is an offer again.
+            if (put && !restart) _ = CheckAsync(force: true);
         }
 
         /// <summary>The drivers kept before updates, newest first.</summary>
         public static IReadOnlyList<KeptDriver> Kept()
         {
             var list = new List<KeptDriver>();
+#if DEBUG
+            if (_pretend != null) return _pretendKept;
+#endif
             try
             {
                 string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), DriverScripts.ScarlettFolder, DriverScripts.BackupsFolder);
@@ -458,7 +553,7 @@ namespace Scarlett.Services.Drivers
                         string Text(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
                         if (Text("infFile").Length == 0) continue;
                         list.Add(new KeptDriver(Path.GetFileName(dir), Text("title"), Text("device"), Text("version"), Text("replacedBy"),
-                            DateTime.TryParse(Text("made"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var made) ? made : null));
+                            DateTime.TryParse(Text("made"), null, System.Globalization.DateTimeStyles.RoundtripKind, out var made) ? made : null, Text("instanceId")));
                     }
                     catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
                 }
@@ -467,26 +562,26 @@ namespace Scarlett.Services.Drivers
             return list.OrderByDescending(k => k.Made).ToList();
         }
 
-        private static async Task<DriverScriptResult> RunAsync(string script, Guid run, string what, Action approved)
+        private static async Task<(DriverScriptResult Result, IReadOnlyDictionary<string, string> Lines)> RunAsync(string script, Guid run, string what, Action approved, Action? eachSecond = null)
         {
-            if (ElevatedCommand.Arguments(script) is not { } arguments)
-            {
-                DebugLogger.Log($"[Drivers] the {what} script ({script.Length} characters) is too long for Windows to start");
-                return DriverScriptResult.CouldNotStart;
-            }
+            using var staged = ElevatedScripts.Stage(script, $"[Drivers] {what}");
+            if (staged == null) return (DriverScriptResult.CouldNotStart, new Dictionary<string, string>());
             int? startError = null, exitCode = null;
             try
             {
                 // Off the UI thread: Process.Start waits for the admin prompt.
-                using var p = await Task.Run(() => Process.Start(new ProcessStartInfo("powershell.exe", arguments)
+                using var p = await Task.Run(() => Process.Start(new ProcessStartInfo("powershell.exe", staged.Arguments)
                 {
                     UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden,
-                })).ConfigureAwait(false);
+                }));
                 if (p == null) startError = -1;
                 else
                 {
                     approved();
-                    await p.WaitForExitAsync().ConfigureAwait(false);
+                    var exited = p.WaitForExitAsync();
+                    if (eachSecond != null)
+                        while (await Task.WhenAny(exited, Task.Delay(1000)) != exited) eachSecond();
+                    await exited;
                     exitCode = p.ExitCode;
                 }
             }
@@ -495,7 +590,7 @@ namespace Scarlett.Services.Drivers
             var lines = ReadResultFile(run);
             DebugLogger.Log($"[Drivers] {what}: {result}{(exitCode is { } c ? $" (exit {c})" : startError is { } e ? $" (start error {e})" : "")}"
                 + (lines.Count > 0 ? " · " + string.Join(", ", lines.Select(kv => $"{kv.Key}={kv.Value}")) : ""));
-            return result;
+            return (result, lines);
         }
 
         private static IReadOnlyDictionary<string, string> ReadResultFile(Guid run)
@@ -503,7 +598,10 @@ namespace Scarlett.Services.Drivers
             try
             {
                 string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), DriverScripts.ScarlettFolder, DriverScripts.ResultsFolder, run.ToString("D") + ".txt");
-                return File.Exists(path) ? DriverScripts.ReadResult(File.ReadAllLines(path)) : new Dictionary<string, string>();
+                if (!File.Exists(path)) return new Dictionary<string, string>();
+                // Shared, so the script can go on writing it.
+                using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                return DriverScripts.ReadResult(reader.ReadToEnd().Split('\n'));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new Dictionary<string, string>(); }
         }
@@ -529,13 +627,33 @@ namespace Scarlett.Services.Drivers
             return (lenovo, LenovoCatalog.Bios(listed, device.Bios));
         }
 
+        /// <summary>
+        /// <see cref="ReadMakerAsync"/>, asked twice: Lenovo's list has come back empty with no error (seen on a Legion Go 2,
+        /// 2026-12-13, and from a PC), and full a moment later. No drivers when neither gave any.
+        /// </summary>
+        private static async Task<(IReadOnlyList<DriverPackage>, BiosOffer?)> ReadMakerListAsync((DriverSource Source, string Model, string Bios) device)
+        {
+            for (int n = 0; n < 2; n++)
+            {
+                if (n > 0) await Task.Delay(3000).ConfigureAwait(false);
+                try
+                {
+                    var (drivers, bios) = await ReadMakerAsync(device).ConfigureAwait(false);
+                    if (drivers.Count > 0) return (drivers, bios);
+                    DebugLogger.Log($"[Drivers] {device.Source} catalog for {device.Model}: no drivers in the answer");
+                }
+                catch (Exception ex) { DebugLogger.Log($"[Drivers] {device.Source} catalog for {device.Model}: {ex.GetType().Name} {ex.Message}"); }
+            }
+            return (Array.Empty<DriverPackage>(), null);
+        }
+
         /// <summary>Every device with a driver, with its hardware and compatible IDs (two WMI reads, a few seconds).</summary>
         private static IReadOnlyList<InstalledDevice> ReadDevices()
         {
             try
             {
-                var ids = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-                using (var entities = new ManagementObjectSearcher("SELECT PNPDeviceID, HardwareID, CompatibleID FROM Win32_PnPEntity"))
+                var ids = new Dictionary<string, (List<string> Ids, int? Problem)>(StringComparer.OrdinalIgnoreCase);
+                using (var entities = new ManagementObjectSearcher("SELECT PNPDeviceID, HardwareID, CompatibleID, ConfigManagerErrorCode FROM Win32_PnPEntity"))
                     foreach (ManagementObject e in entities.Get())
                         using (e)
                         {
@@ -543,16 +661,16 @@ namespace Scarlett.Services.Drivers
                             var all = new List<string>();
                             if (e["HardwareID"] is string[] hw) all.AddRange(hw);
                             if (e["CompatibleID"] is string[] compatible) all.AddRange(compatible);
-                            ids[id] = all;
+                            ids[id] = (all, e["ConfigManagerErrorCode"] is { } code ? Convert.ToInt32(code) : null);
                         }
                 var devices = new List<InstalledDevice>();
-                using (var drivers = new ManagementObjectSearcher("SELECT DeviceID, DeviceName, DeviceClass, DriverVersion, InfName FROM Win32_PnPSignedDriver"))
+                using (var drivers = new ManagementObjectSearcher("SELECT DeviceID, DeviceName, DeviceClass, DriverVersion, DriverDate, InfName FROM Win32_PnPSignedDriver"))
                     foreach (ManagementObject d in drivers.Get())
                         using (d)
                         {
-                            if (d["DeviceID"] is not string id || !ids.TryGetValue(id, out var hardware) || hardware.Count == 0) continue;
+                            if (d["DeviceID"] is not string id || !ids.TryGetValue(id, out var entity) || entity.Ids.Count == 0) continue;
                             devices.Add(new InstalledDevice(id, d["DeviceName"] as string ?? "", (d["DeviceClass"] as string ?? "").ToUpperInvariant(),
-                                d["DriverVersion"] as string, hardware, d["InfName"] as string));
+                                d["DriverVersion"] as string, entity.Ids, d["InfName"] as string, DriverVersion.WmiDate(d["DriverDate"] as string), entity.Problem));
                         }
                 return devices;
             }
@@ -604,6 +722,9 @@ namespace Scarlett.Services.Drivers
         /// <summary>The maker's catalog to read: an Ally's model code ("RC73XA") or a Legion's machine type ("83N0").</summary>
         private static (DriverSource, string, string)? Detect()
         {
+#if DEBUG
+            if (_pretend != null) return (DriverSource.Lenovo, "83N0", "");
+#endif
             try
             {
                 using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
@@ -629,35 +750,52 @@ namespace Scarlett.Services.Drivers
         private static string DownloadPath(string sha) =>
             Path.Combine(Windows.Storage.ApplicationData.Current.TemporaryFolder.Path, "Drivers", sha + ".exe");
 
-        /// <summary>The maker's installer, downloaded and its SHA-256 compared with the catalog's; null when it doesn't match.</summary>
-        private static async Task<string?> DownloadAsync(DriverPackage package, Action<double?> progress, CancellationToken token)
+        /// <summary>
+        /// The maker's installer, downloaded and its SHA-256 compared with the catalog's; no file, and Wrong, when it doesn't match. A part
+        /// left by an earlier try is gone on from; the hash covers the whole file either way.
+        /// </summary>
+        private static async Task<(string? File, bool Wrong)> DownloadAsync(DriverPackage package, Action<double?> progress, CancellationToken token)
         {
-            if (package.Url is not { } url || package.Sha256 is not { } sha) return null;
+            if (package.Url is not { } url || package.Sha256 is not { } sha) return (null, false);
             string path = DownloadPath(sha);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (File.Exists(path) && await HashAsync(path, token).ConfigureAwait(false) == sha) return path;
+            if (File.Exists(path) && await HashAsync(path, token).ConfigureAwait(false) == sha) return (path, false);
             string part = path + ".part";
             try
             {
-                using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+                using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                long had = File.Exists(part) ? new FileInfo(part).Length : 0;
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                if (had > 0) request.Headers.Range = new RangeHeaderValue(had, null);
+                using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+                // Nothing after what is there, or a file that changed: from the start at the next try.
+                if (response.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable) TryDelete(part);
                 response.EnsureSuccessStatusCode();
                 // Redirects stay on the maker's host (the catalog's own rule).
                 string host = package.Source == DriverSource.Asus ? AsusCatalog.DownloadHost : LenovoCatalog.DownloadHost;
                 if (response.RequestMessage?.RequestUri is { } final && (final.Scheme != Uri.UriSchemeHttps || !final.Host.Equals(host, StringComparison.OrdinalIgnoreCase)))
                 {
                     DebugLogger.Log($"[Drivers] {package.Title}: the download went to {final.Host}, not {host}");
-                    return null;
+                    return (null, false);
                 }
-                long? total = response.Content.Headers.ContentLength ?? package.Size;
-                using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                bool goesOn = had > 0 && response.StatusCode == System.Net.HttpStatusCode.PartialContent && response.Content.Headers.ContentRange?.From == had;
+                if (!goesOn && response.StatusCode == System.Net.HttpStatusCode.PartialContent) { TryDelete(part); return (null, false); }
+                if (!goesOn) had = 0;
+                long? total = response.Content.Headers.ContentLength + had ?? package.Size;
                 await using (var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
-                await using (var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true))
+                await using (var output = new FileStream(part, goesOn ? FileMode.Open : FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, useAsync: true))
                 {
                     var buffer = new byte[1 << 16];
-                    long done = 0, lastShown = 0;
+                    long done = had, lastShown = 0;
                     int read;
-                    while ((read = await input.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
+                    if (goesOn)
+                        while ((read = await output.ReadAsync(buffer, token).ConfigureAwait(false)) > 0) sha256.AppendData(buffer, 0, read);
+                    // HttpClient's own time limit ends with the headers: a connection that went quiet would be waited for without end.
+                    using var quiet = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    while (true)
                     {
+                        quiet.CancelAfter(TimeSpan.FromSeconds(90));
+                        if ((read = await input.ReadAsync(buffer, quiet.Token).ConfigureAwait(false)) <= 0) break;
                         await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
                         sha256.AppendData(buffer, 0, read);
                         done += read;
@@ -669,16 +807,17 @@ namespace Scarlett.Services.Drivers
                 {
                     DebugLogger.Log($"[Drivers] {package.Title} {package.Version}: SHA-256 {got} is not the catalog's {sha}");
                     TryDelete(part);
-                    return null;
+                    // One gone on from an earlier part may be that part's fault: fetched whole the next time.
+                    return (null, !goesOn);
                 }
                 File.Move(part, path, overwrite: true);
-                return path;
+                return (path, false);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
             {
-                DebugLogger.Log($"[Drivers] downloading {package.Title} {package.Version}: {ex.GetType().Name} {ex.Message}");
-                TryDelete(part);
-                return null;
+                // What has come is kept: the next try goes on from it.
+                if (!token.IsCancellationRequested) DebugLogger.Log($"[Drivers] downloading {package.Title} {package.Version}: {ex.GetType().Name} {ex.Message}");
+                return (null, false);
             }
         }
 

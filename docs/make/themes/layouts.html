@@ -105,14 +105,16 @@
   "variants": {
     "default": {
       "type": "grid",
-      "columns": [430, "*"],
-      "columnSpacing": 28,
+      "rows": ["auto", "*"],
+      "rowSpacing": 14,
       "focus": { "start": "main" },
       "children": [
-        { "type": "grid", "rows": ["auto", "*"], "rowSpacing": 12, "children": [
-          { "type": "part", "name": "friends.filters", "alignY": "center" },
-          { "type": "part", "name": "friends.list", "id": "main", "row": 1 } ] },
-        { "type": "part", "name": "friends.spotlight", "column": 1 }
+        { "type": "grid", "columns": ["*", "auto"], "columnSpacing": 16, "children": [
+          { "type": "part", "name": "friends.title", "alignY": "center" },
+          { "type": "part", "name": "friends.filters", "column": 1, "alignY": "center" } ] },
+        { "type": "grid", "row": 1, "columns": [380, "*"], "columnSpacing": 16, "children": [
+          { "type": "part", "name": "friends.list", "id": "main" },
+          { "type": "part", "name": "friends.spotlight", "column": 1 } ] }
       ]
     }
   }
@@ -120,14 +122,15 @@
       <ol>
         <li><code>"surface": "friends"</code>: this file lays out the Friends tab.</li>
         <li><code>"variants"</code> has only <code>default</code>, so every device uses it.</li>
-        <li>The root is a <code>grid</code> with two columns. The first is 430 pixels wide; the second, <code>"*"</code>, takes whatever room is left. <code>columnSpacing</code> keeps 28 pixels between them.</li>
+        <li>The root is a <code>grid</code> with two rows. <code>"auto"</code> is as tall as its content needs; <code>"*"</code> takes whatever room is left. <code>rowSpacing</code> keeps 14 pixels between them.</li>
         <li><code>"focus": { "start": "main" }</code> says the cursor starts on the node whose <code>id</code> is <code>main</code>.</li>
-        <li>The first child is another grid, in column 0 (a child without <code>column</code> or <code>row</code> goes in the first cell). It has two rows: <code>"auto"</code> is as tall as its content needs, <code>"*"</code> takes the rest.</li>
-        <li>In its first row is the part <code>friends.filters</code>, the service chips, centred down its row with <code>"alignY": "center"</code>.</li>
-        <li>In its second row (<code>"row": 1</code>, counted from 0) is the part <code>friends.list</code>, the list of friends. It has the <code>id</code> <code>main</code>, so it is where the cursor starts.</li>
-        <li>In the root's second column is the part <code>friends.spotlight</code>, the panel about the picked friend.</li>
+        <li>The first child is another grid, in row 0 (a child without <code>row</code> or <code>column</code> goes in the first cell). It has two columns: the first takes the room the second leaves.</li>
+        <li>In it are the part <code>friends.title</code>, the page's name with how many friends are playing and online, and, in the second column (<code>"column": 1</code>, counted from 0), the part <code>friends.filters</code>, the service chips. <code>"alignY": "center"</code> centres both down the row.</li>
+        <li>The second child is a grid in the root's second row, with a column 380 pixels wide and the rest of the width beside it.</li>
+        <li>In its first column is the part <code>friends.list</code>, the list of friends. It has the <code>id</code> <code>main</code>, so it is where the cursor starts.</li>
+        <li>In its second column is the part <code>friends.spotlight</code>, the panel about the picked friend with their messages.</li>
       </ol>
-      <p>Everything on this screen is a <strong>part</strong>: Scarlett builds the chips, the list and the panel, and the layout only says where they go. Swap <code>"columns": [430, "*"]</code> for <code>["*", 430]</code> and move <code>"column": 1</code> from the spotlight to the inner grid, and the list moves to the right of the screen.</p>
+      <p>Everything on this screen is a <strong>part</strong>: Scarlett builds the title, the chips, the list and the panel, and the layout only says where they go. Swap <code>"columns": [380, "*"]</code> for <code>["*", 380]</code> and move <code>"column": 1</code> from the spotlight to the list, and the list moves to the right of the screen.</p>
 
       <h2 id="nodes">What every node has</h2>
       <p>Every node is a JSON object with a <code>type</code>. These keys work on every node type:</p>

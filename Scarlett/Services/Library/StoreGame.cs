@@ -11,7 +11,9 @@ namespace Scarlett.Services.Library
         public decimal? Price { get; set; }            // in your currency; null = unknown
         public string? PriceText { get; set; }
         public decimal? Regular { get; set; }
-        public string? RegularText { get; set; }       // before discount
+        private string? _regularText;
+        /// <summary>The price before a discount; none when a store sends a zero for it (<see cref="StorePrice.BeforeDiscount"/>).</summary>
+        public string? RegularText { get => _regularText; set => _regularText = StorePrice.BeforeDiscount(value); }
         public string? CheckoutUri { get; set; }
         public StoreItem? Item { get; set; }           // for installing (owned / Game Pass)
         public bool GamePass { get; set; }
@@ -35,6 +37,8 @@ namespace Scarlett.Services.Library
         public List<StoreOffer> Offers { get; } = new();
         public List<MetadataMedia> Screenshots { get; } = new();
         public List<MetadataVideo> Videos { get; } = new();
+        /// <summary>Developer, year and genres, from the record the description came from.</summary>
+        public GameFacts? Facts { get; set; }
         public bool Enriched { get; set; }
         /// <summary>
         /// The description and media came from the player's pick (another store's record, or none at all), so Steam's

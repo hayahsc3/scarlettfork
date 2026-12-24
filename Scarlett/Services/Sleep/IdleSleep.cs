@@ -12,8 +12,9 @@ namespace Scarlett.Services.Sleep
     /// (<see cref="UserActivity"/>), on battery and plugged in separately. 30 seconds before, a notice counts down over
     /// everything; any input cancels it and the idle time starts again. At 0 the normal Enhanced sleep flow runs
     /// (<see cref="SleepCoordinator.Request(string)"/>): games frozen, download mode as its setting has it. Something
-    /// asking Windows to keep the screen on (a video) holds it off, except while a game runs. Windows' own screen and
-    /// sleep timers are left alone. Decisions: <see cref="IdleSleepRules"/>. UI thread only.
+    /// asking Windows to keep the screen on (a video) holds it off, except while a game runs, and so does a working
+    /// download where there is no download mode. Windows' own screen and sleep timers are left alone. Decisions:
+    /// <see cref="IdleSleepRules"/>. UI thread only.
     /// </summary>
     internal static class IdleSleep
     {
@@ -28,7 +29,8 @@ namespace Scarlett.Services.Sleep
         // sleep flow ending); _noticeAt is when the notice began (0: none); _cancelledAt when input last cancelled it.
         private static long _restartedAt, _noticeAt, _cancelledAt, _lastLook;
         private static DateTime _lastLookWall;
-        private static bool _heldByDisplay;
+        // What holds idle sleep off now, for the log; null: nothing.
+        private static string? _heldBy;
         private static bool _watching;
         // The screen is off (Windows' own timeout, or on the way into standby): nothing is counted or shown.
         private static bool _screenOff;
@@ -82,7 +84,7 @@ namespace Scarlett.Services.Sleep
         /// <summary>The minutes chosen for the power source now; 0 when idle sleep is off or Enhanced sleep is.</summary>
         private static int MinutesNow()
         {
-            if (!PowerButtonService.Enabled) return 0;
+            if (!SleepGate.Enabled) return 0;
             var d = SettingsStore.Data;
             bool battery = PowerService.Source == PowerSource.Battery;
             return IdleSleepRules.MinutesFor(battery ? d.IdleSleepBattery : d.IdleSleepPlugged, battery);
@@ -121,17 +123,17 @@ namespace Scarlett.Services.Sleep
 
             var limit = IdleSleepRules.Limit(true, minutes);
             var idle = Stopwatch.GetElapsedTime(IdleSleepRules.CountFrom(UserActivity.LastInputTimestamp, _restartedAt), now);
-            // The screen request is only asked about once it could matter.
+            // The screen request and the downloads are only asked about once they could matter.
             var step = IdleSleepRules.Decide(limit, idle, flowActive: false, displayHolds: false);
             if (step == IdleSleepStep.Wait) return;
-            if (DisplayHolds())
+            if (HeldBy() is { } holds)
             {
-                if (!_heldByDisplay) DebugLogger.Log($"[Sleep] idle sleep: {idle.TotalMinutes:0} min idle, held off: something asks Windows to keep the screen on");
-                _heldByDisplay = true;
+                if (_heldBy != holds) DebugLogger.Log($"[Sleep] idle sleep: {idle.TotalMinutes:0} min idle, held off: {holds}");
+                _heldBy = holds;
                 return;
             }
-            if (_heldByDisplay) DebugLogger.Log("[Sleep] idle sleep: nothing asks to keep the screen on any more");
-            _heldByDisplay = false;
+            if (_heldBy != null) DebugLogger.Log("[Sleep] idle sleep: nothing holds it off any more");
+            _heldBy = null;
             StartNotice(idle, minutes);
         }
 
@@ -160,10 +162,10 @@ namespace Scarlett.Services.Sleep
                 return;
             }
             // Time is up. Something may have started keeping the screen on meanwhile (a video started by itself).
-            if (DisplayHolds())
+            if (HeldBy() is { } holds)
             {
-                _heldByDisplay = true;
-                Cancel("something asks Windows to keep the screen on now");
+                _heldBy = holds;
+                Cancel($"{holds} now");
                 return;
             }
             Stop();
@@ -198,9 +200,15 @@ namespace Scarlett.Services.Sleep
         private static void Restart(long now)
         {
             _restartedAt = now;
-            _heldByDisplay = false;
+            _heldBy = null;
             if (_noticeAt != 0) Stop();
         }
+
+        /// <summary>What holds idle sleep off now, in words for the log, or null.</summary>
+        private static string? HeldBy() =>
+            DisplayHolds() ? "something asks Windows to keep the screen on"
+            : IdleSleepRules.DownloadsHold(PowerButtonService.CanOwnButton, SleepCoordinator.DownloadsWorking()) ? "a download is under way"
+            : null;
 
         /// <summary>
         /// Whether a request to keep the screen on holds idle sleep off (IdleSleepRules.DisplayRequestHolds). Windows

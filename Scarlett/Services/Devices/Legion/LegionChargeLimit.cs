@@ -11,7 +11,7 @@ namespace Scarlett.Services.Devices
     internal sealed class LegionChargeLimit : IChargeLimit
     {
         public int[] Choices => LegionCharge.Percentages;
-        public bool Set(int percent) => LegionFirmware.SetCharge(percent);
+        public bool Set(int percent, System.Action<bool> answered) => LegionFirmware.SetCharge(percent, answered);
         public string? UnsupportedReasonKey => !PowerService.ScarlettControl ? "NeedsScarlettPerformanceControl" : LegionLink.UnavailableReasonKey;
         public string DescriptionKey => LegionModel.CurrentIsExperimental ? "LegionChargeLimitDescription" : "LegionChargeLimitSupportedDescription";
     }

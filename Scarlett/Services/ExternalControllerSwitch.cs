@@ -68,9 +68,9 @@ namespace Scarlett.Services
         private static readonly HashSet<string> _hinted = new();
         // The loop guard: the USB ids counted when the built-in controls last went off, and when that switch ended
         // (Stopwatch; 0: none under way or ended). A "controller" that is gone within TiedWindow of it went with the
-        // built-in controls: it is part of them (a handheld whose own gamepad Windows shows under other ids), and its
-        // ids don't count again in this run (_tied). On the worker only.
-        private static readonly TimeSpan TiedWindow = TimeSpan.FromSeconds(5);
+        // built-in controls (ExternalControllerRules.WentWithBuiltIn), and its ids don't count again in this run
+        // (_tied). On the worker only.
+        private static readonly TimeSpan TiedWindow = ExternalControllerRules.TiedWindow;
         private static HashSet<string> _offFor = new();
         private static long _offEndedAt;
         private static readonly HashSet<string> _tied = new();
@@ -269,7 +269,7 @@ namespace Scarlett.Services
                 bool held = ControllerPowerHold.Active;
                 // The loop guard: the controller counted went with the built-in controls when they went off, so it was
                 // them. Back on at once, and those ids no longer count in this run.
-                if (held && !_otherConnected && _offFor.Count > 0 && _offEndedAt != 0 && Stopwatch.GetElapsedTime(_offEndedAt) < TiedWindow)
+                if (ExternalControllerRules.WentWithBuiltIn(held, _otherConnected, anyCounted: _offFor.Count > 0, sinceOff: Since(ref _offEndedAt)))
                 {
                     foreach (var id in _offFor) _tied.Add(id);
                     DebugLogger.Log($"[ExternalController] {string.Join(", ", _offFor)} went with the built-in controls: part of them, not counted again in this run");
@@ -440,24 +440,19 @@ namespace Scarlett.Services
             var found = new List<(string Id, string Name)>();
             try
             {
-                int? external360 = null;
-                foreach (var pad in Gamepad.Gamepads)
-                {
-                    var raw = RawGameController.FromGameController(pad);
-                    if (raw == null) continue;
-                    ushort vid = raw.HardwareVendorId, pid = raw.HardwareProductId;
-                    string id = $"{vid:X4}:{pid:X4}";
-                    if (_tied.Contains(id)) continue;
-                    bool xbox360 = vid == 0x045E && pid == 0x028E;
-                    // 045E:028E is a real pad's, a virtual one's or a handheld's own: the devices say which (asked once per look).
-                    if (xbox360) external360 ??= Xbox360Pads.ExternalCount();
-                    if (!ExternalControllerRules.IsOtherController(vid, pid, IsBuiltIn(vid, pid), real360: external360 > 0)) continue;
-                    if (xbox360 && external360-- <= 0) continue;
-                    found.Add((id, raw.DisplayName ?? ""));
-                }
+                // Added one by one, so a list that breaks off still gives the ones before.
+                foreach (var other in ExternalControllerRules.Others(Listed(), _tied, IsBuiltIn, Xbox360Pads.ExternalCount)) found.Add(other);
             }
             catch (Exception ex) { DebugLogger.Log($"[ExternalController] couldn't list the gamepads: {ex.Message}"); }
             return found;
+        }
+
+        /// <summary>The gamepads Windows lists now.</summary>
+        private static IEnumerable<ListedPad> Listed()
+        {
+            foreach (var pad in Gamepad.Gamepads)
+                if (RawGameController.FromGameController(pad) is { } raw)
+                    yield return new ListedPad(raw.HardwareVendorId, raw.HardwareProductId, () => raw.DisplayName ?? "");
         }
 
         /// <summary>The XInput slots (players 1 to 4) with a controller in them, for the log: "1, 2", or "none".</summary>

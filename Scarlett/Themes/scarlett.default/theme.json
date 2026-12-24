@@ -137,6 +137,8 @@
     "gameMenu.quickPowerTileHeight": 140,
     "gameMenu.quickSliderKnobSize": 14,
     "gameMenu.quickSliderBarHeight": 6,
+    "gameMenu.levelColumnWidth": 52,
+    "gameMenu.levelTrackWidth": 14,
     "achievementPopup.edge": 28,
     "achievementPopup.side": 24,
     "keyPicker.keySize": 58,

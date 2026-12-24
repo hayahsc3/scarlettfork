@@ -183,6 +183,21 @@ namespace Scarlett.Services
         }
 
         /// <summary>
+        /// The process's frame rate over its frames of the last <paramref name="window"/> with the longest left out, so one
+        /// hitch in a short window doesn't read as a fall. Null with fewer than <paramref name="atLeast"/> frames left.
+        /// </summary>
+        public double? QuickRateOf(int pid, long now, TimeSpan window, int atLeast)
+        {
+            if (Chosen(pid, now) is not { } stream) return null;
+            long since = now - Ticks(window);
+            int count = 0;
+            double sum = 0, longest = 0;
+            foreach (var frame in stream.Frames)
+                if (frame.At > since) { count++; sum += frame.Ms; longest = Math.Max(longest, frame.Ms); }
+            return count - 1 >= atLeast && sum > longest ? 1000 * (count - 1) / (sum - longest) : null;
+        }
+
+        /// <summary>
         /// Which graphics events the process presented through in the last <see cref="Recent"/>: what Scarlett's frame
         /// limiter goes by (it limits DirectX 10–12 games only), without touching the game.
         /// </summary>

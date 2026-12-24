@@ -4,6 +4,21 @@ using Xunit;
 
 namespace Scarlett.Tests
 {
+    public sealed class LegendaryLaunchCheckTests
+    {
+        [Theory]
+        [InlineData(0, "", null)]
+        // It has started the game: what it logged on the way doesn't matter.
+        [InlineData(0, "[cli] WARNING: Login failed once, trying again", null)]
+        [InlineData(1, "[cli] INFO: Logging in...\n[cli] INFO: Checking for updates...\n[cli] ERROR: Game is out of date, please update or launch with update check skipping!", LegendaryRefusal.OutOfDate)]
+        [InlineData(1, "[cli] INFO: Logging in...\n[cli] ERROR: Login failed, cannot continue!", LegendaryRefusal.SignIn)]
+        [InlineData(1, "Traceback (most recent call last):\n  File \"legendary\\core.py\", line 218, in _login\nValueError: No saved credentials", LegendaryRefusal.SignIn)]
+        [InlineData(1, "[cli] ERROR: Game Salt is not currently installed!", LegendaryRefusal.Other)]
+        [InlineData(1, null, LegendaryRefusal.Other)]
+        internal void WhyAGameDidntStart(int code, string? output, LegendaryRefusal? expected) =>
+            Assert.Equal(expected, LegendaryLaunchCheck.Read(code, output));
+    }
+
     public sealed class LegendaryInstallCheckTests
     {
         private const string App = "Catnip";
@@ -16,6 +31,12 @@ namespace Scarlett.Tests
         [Fact]
         public void ARealInstallIsSuccess() =>
             Assert.Null(LegendaryInstallCheck.Failure(0, "Finished installation process", "", Installed(App, @"C:\Games\Epic\Borderlands3"), App, Exists));
+
+        [Fact]
+        public void AnUpdateWhoseDownloaderFailedIsntDoneThoughTheGameIsInstalled() =>
+            Assert.Equal(LegendaryInstallCheck.NotInstalledMessage, LegendaryInstallCheck.Failure(0, "",
+                "[cli] INFO: Installation failed after 3.10 seconds.\n[cli] WARNING: The following exception occurred while waiting for the downloader to finish: OSError().",
+                Installed(App, @"C:\Games\Epic\Borderlands3"), App, Exists));
 
         [Fact]
         public void TheLockIsReportedAsAnotherDownloadEvenWithExitCodeZero()
@@ -75,14 +96,20 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void ADiskSpaceRefusalIsACleanSentence()
+        public void ADiskSpaceRefusalIsACleanSentence() => RegionalSettings.With("en-US", () =>
         {
             Assert.Equal("Not enough disk space", LegendaryInstallCheck.Failure(1, "out", "[cli] INFO: x\r\n[cli] ERROR: Not enough free disk space\r\n\r\n", null, App, Exists));
             Assert.Equal("Not enough disk space: needs about 45.7 GB, 1.2 GB free",
                 LegendaryInstallCheck.Failure(1, " ! Failure: Not enough available disk space! 1.23 GiB < 45.67 GiB\n", "[cli] CRITICAL: Installation cannot proceed, exiting.", null, App, Exists));
             Assert.Equal("Not enough disk space: needs about 2 GB, 500 MB free",
                 LegendaryInstallCheck.Failure(1, "", "[cli] CRITICAL: Not enough available disk space! 500.00 MiB < 2048.00 MiB", null, App, Exists));
-        }
+        });
+
+        // Legendary always writes a point; the player reads the number as their PC writes it.
+        [Fact]
+        public void TheSentenceWritesNumbersAsThePlayersPcDoes() => RegionalSettings.With("de-DE", () =>
+            Assert.Equal("Not enough disk space: needs about 45,7 GB, 1,2 GB free",
+                LegendaryInstallCheck.Failure(1, " ! Failure: Not enough available disk space! 1.23 GiB < 45.67 GiB\n", "", null, App, Exists)));
 
         [Fact]
         public void TheIgnoredSpaceWarningIsNotAFailureReason() =>
@@ -100,17 +127,30 @@ namespace Scarlett.Tests
     public sealed class SteamWaitTests
     {
         [Fact]
-        public void ShowsTheGameByName() => Assert.Equal("Starts when Haste closes", SteamWait.Status("Haste", false));
+        public void ShowsTheGameByName() => Assert.Equal("Starts when Haste closes", Status("Haste", false));
 
         [Fact]
-        public void SaysWhenTheGameIsSuspended() => Assert.Equal("Starts when Haste closes (it is suspended)", SteamWait.Status("Haste", true));
+        public void SaysWhenTheGameIsSuspended() => Assert.Equal("Starts when Haste closes (it is suspended)", Status("Haste", true));
 
         [Theory]
         [InlineData(null, false)]
         [InlineData("", true)]
         [InlineData("  ", false)]
         public void FallsBackWhenTheNameIsUnknown(string? name, bool suspended) =>
-            Assert.Equal("Starts when your game closes", SteamWait.Status(name, suspended));
+            Assert.Equal("Starts when your game closes", Status(name, suspended));
+
+        private static string Status(string? name, bool suspended, SteamWaitReason reason = SteamWaitReason.GameCloses) =>
+            SteamWait.Status(name, suspended, reason, EnglishStrings.Get);
+
+        [Fact]
+        public void SaysWhenTheSignInIsWhatIsMissing()
+        {
+            Assert.Equal("Steam sign-in expired · Starts when Haste closes (it is suspended)", Status("Haste", true, SteamWaitReason.SignInExpired));
+            Assert.Equal("Not signed in to Steam · Starts when your game closes", Status(null, false, SteamWaitReason.NotSignedIn));
+            Assert.Equal("Steam is holding this until Haste closes", Status("Haste", true, SteamWaitReason.HeldBySteam));
+            Assert.Equal("Queued in Steam", Status("Haste", true, SteamWaitReason.QueuedInSteam));
+            Assert.Equal("Steam is holding this until your game closes", Status("", false, SteamWaitReason.HeldBySteam));
+        }
 
         [Fact]
         public void ARunningAppIdWithoutSteamIsStale()
@@ -159,14 +199,14 @@ namespace Scarlett.Tests
         public void NoHresultIsNotDiskFull() => Assert.False(DownloadFailures.IsDiskFull(null));
 
         [Fact]
-        public void TheSentenceUsesWhicheverFiguresAreKnown()
+        public void TheSentenceUsesWhicheverFiguresAreKnown() => RegionalSettings.With("en-US", () =>
         {
             const double GB = 1L << 30;
             Assert.Equal("Not enough disk space: needs about 42 GB, 12.5 GB free", DownloadFailures.DiskSpace(42 * GB, 12.5 * GB));
             Assert.Equal("Not enough disk space: needs about 42 GB", DownloadFailures.DiskSpace(42 * GB, null));
             Assert.Equal("Not enough disk space: 3 GB free", DownloadFailures.DiskSpace(0, 3 * GB));
             Assert.Equal("Not enough disk space", DownloadFailures.DiskSpace(null, null));
-        }
+        });
 
         [Fact]
         public void SteamsDiskFullResultIsRecognised()

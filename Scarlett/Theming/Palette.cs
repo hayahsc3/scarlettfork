@@ -162,8 +162,6 @@ namespace Scarlett.Theming
         }
 
         // The user's choices (ScarlettSettingsData.AccentColor and HighlightColor)
-        /// <summary>The accent choice that follows Windows' accent color (the default).</summary>
-        public const string WindowsAccentChoice = "windows";
         /// <summary>Highlight choices besides a swatch: white (the default) and the accent.</summary>
         public const string WhiteHighlight = "white", AccentHighlight = "accent";
 

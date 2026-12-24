@@ -130,7 +130,7 @@ namespace Scarlett.Tests
             LibraryCollections.Register(registry, LibraryCollections.Point, () => LibraryCatalog.Build(games, hidden, owned), () => new List<Game>(),
                 () => hidden, _ => null, key => key);
             var model = new LibraryViewModel(registry, LibraryCollections.Point, () => LibraryCatalog.Build(games, hidden, owned), () => hidden,
-                () => null, () => 0, entry => opened.Add(entry.Name), game => opened.Add(game.Name), _ => { }, () => { }, _ => { }, () => { });
+                () => null, () => 0, () => 0, entry => opened.Add(entry.Name), game => opened.Add(game.Name), _ => { }, () => { }, _ => { }, () => { });
             model.LayOut();
             Assert.True(model.Run(LibraryViewModel.SelectSection, model.Sections.ToList().IndexOf(LibraryViewModel.Installed)));
 

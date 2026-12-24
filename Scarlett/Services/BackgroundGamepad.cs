@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Windows.Gaming.Input;
@@ -25,12 +26,8 @@ namespace Scarlett.Services
     /// </summary>
     internal static class BackgroundGamepad
     {
-        /// <summary>A controller's state: X / Y are the left stick, RightX / RightY the right one (up positive, as XInput).</summary>
-        internal readonly record struct Reading(GamepadButtons Buttons, double X, double Y, double LeftTrigger, double RightTrigger,
-            double RightX = 0, double RightY = 0);
-
         private static readonly object Lock = new();
-        private static readonly Dictionary<IntPtr, Reading> Readings = new();
+        private static readonly PadReadings Readings = new();
         private static readonly Dictionary<IntPtr, Device?> Devices = new();
         private static volatile bool _active;
         private static volatile bool _menuInput;
@@ -46,9 +43,14 @@ namespace Scarlett.Services
         // Scarlett's own screens, in front: read next to Windows.Gaming.Input, to notice (and get past) the times it
         // lists the controller and reads nothing from it (ControllerInput).
         private static volatile bool _frontInput;
+        /// <summary>The right stick this far out of its middle is in use: past any stick's drift.</summary>
+        private const double RightStickUsed = 0.2;
+        // When the right stick and A, B, X, Y were last seen in use (or being let go), Stopwatch milliseconds. Under Lock.
+        private static double _stickAt = double.NegativeInfinity, _faceAt = double.NegativeInfinity;
+        private static int _stickUses; // how often the right stick left its middle. Under Lock.
+
         /// <summary>Set when a report shows the controller in use (or just let go): desktop controls' thread waits on it.</summary>
         private static readonly AutoResetEvent Arrived = new(false);
-        private static int _chordSeen;
         private static int _logged;
 
         // Developer: with the raw button log on, every report is looked at for what Scarlett doesn't read from it
@@ -161,67 +163,61 @@ namespace Scarlett.Services
             if (_active == active) return;
             _active = active;
             if (!active)
-            {
                 lock (Lock) Readings.Clear();
-                Interlocked.Exchange(ref _chordSeen, 0);
-            }
             // Nothing to start or stop: DualSenseInput's listener hears the pads whatever this says — the flags
             // below only decide whether Offer decodes a report it is handed. Having a window of its own here would
             // steal the gamepad classes' one registration per process away from DualSenseInput (and RIDEV_REMOVE
             // below would take them away for good), leaving a PlayStation pad deaf for the life of the process.
         }
 
-        private const GamepadButtons MenuChord = GamepadButtons.Menu | GamepadButtons.View;
-
-        /// <summary>
-        /// View and Menu are down together, or were since the last call: a quick press can start and end between
-        /// two polls, so every report that shows it is remembered until asked for.
-        /// </summary>
+        /// <summary>View and Menu are down together, or were since the last call (<see cref="PadReadings.TakeMenuChord"/>).</summary>
         internal static bool TakeMenuChord()
         {
-            bool seen = Interlocked.Exchange(ref _chordSeen, 0) != 0;
-            lock (Lock)
-            {
-                foreach (var reading in Readings.Values)
-                    if ((reading.Buttons & MenuChord) == MenuChord) return true;
-            }
-            return seen;
+            lock (Lock) return Readings.TakeMenuChord();
         }
 
         /// <summary>Every listened-to controller's latest state, combined.</summary>
-        public static Reading Current
+        public static PadReading Current
+        {
+            get { lock (Lock) return Readings.Combined; }
+        }
+
+        /// <summary>
+        /// What the right hand does on the controllers now, and when it last did: what a touch on a trackpad under the right
+        /// stick is judged by (PalmRules). Only as true as what is listened to: Scarlett in front, or desktop controls on.
+        /// </summary>
+        internal static RightHand RightHand
         {
             get
             {
+                bool stick = false, face = false;
                 lock (Lock)
                 {
-                    GamepadButtons buttons = 0;
-                    double x = 0, y = 0, lt = 0, rt = 0, rx = 0, ry = 0;
-                    foreach (var r in Readings.Values)
+                    foreach (var reading in Readings.Values)
                     {
-                        buttons |= r.Buttons;
-                        if (Math.Abs(r.X) > Math.Abs(x)) x = r.X;
-                        if (Math.Abs(r.Y) > Math.Abs(y)) y = r.Y;
-                        if (Math.Abs(r.RightX) > Math.Abs(rx)) rx = r.RightX;
-                        if (Math.Abs(r.RightY) > Math.Abs(ry)) ry = r.RightY;
-                        lt = Math.Max(lt, r.LeftTrigger);
-                        rt = Math.Max(rt, r.RightTrigger);
+                        stick |= UsesRightStick(reading);
+                        face |= UsesFace(reading);
                     }
-                    return new Reading(buttons, x, y, lt, rt, rx, ry);
+                    return new RightHand(stick, face, _stickAt, _faceAt, _stickUses);
                 }
             }
         }
 
+        private static bool UsesRightStick(PadReading r) => Math.Abs(r.RightX) > RightStickUsed || Math.Abs(r.RightY) > RightStickUsed;
+
+        private static bool UsesFace(PadReading r) => (r.Buttons & (GamepadButtons.A | GamepadButtons.B | GamepadButtons.X | GamepadButtons.Y)) != 0;
+
         /// <summary>
-        /// One raw report, handed over by DualSenseInput's listener — the process's one window for the gamepad and
+        /// One message of raw reports, handed over by DualSenseInput's listener — the process's one window for the gamepad and
         /// joystick classes, since Raw Input delivers a class to no more than one window per process. Decoded into
         /// <see cref="Readings"/> while any feature has this listening, and dropped otherwise, as before.
         /// </summary>
-        internal static void Offer(IntPtr handle)
+        /// <returns>Whether the report shows the controller in use; No while nobody listens.</returns>
+        internal static PadUse Offer(RawReports reports)
         {
-            if (!_active) return;
-            try { Read(handle); }
-            catch (Exception ex) { if (_logged++ < 3) DebugLogger.Log($"[Pad] report failed: {ex.Message}"); }
+            if (!_active) return PadUse.No;
+            try { return Read(reports); }
+            catch (Exception ex) { if (_logged++ < 3) DebugLogger.Log($"[Pad] report failed: {ex.Message}"); return PadUse.Maybe; }
         }
 
         /// <summary>
@@ -233,74 +229,49 @@ namespace Scarlett.Services
         {
             lock (Lock)
             {
-                Readings.Remove(handle);
+                Readings.Forget(handle);
                 if (Devices.Remove(handle, out var device)) device?.Release();
             }
         }
 
-        private static void Read(IntPtr handle)
+        private static PadUse Read(RawReports reports)
         {
-            uint size = 0, header = (uint)Marshal.SizeOf<RAWINPUTHEADER>();
-            GetRawInputData(handle, RidInput, IntPtr.Zero, ref size, header);
-            if (size == 0) return;
-            var buffer = Marshal.AllocHGlobal((int)size);
-            try
+            if (DeviceFor(reports.Device) is not { } device) return PadUse.No;
+            // Every report of the batch: a tap can begin and end inside one.
+            if (_probeInput)
+                for (int i = 0; i < reports.Count; i++) device.Probe(reports[i].ToArray());
+            if (_xboxInput && device.HasXboxButton)
             {
-                if (GetRawInputData(handle, RidInput, buffer, ref size, header) != size) return;
-                var head = Marshal.PtrToStructure<RAWINPUTHEADER>(buffer);
-                if (head.dwType != 2 /* RIM_TYPEHID */) return;
-                if (DeviceFor(head.hDevice) is not { } device) return;
-
-                int sizeHid = Marshal.ReadInt32(buffer, (int)header);
-                int count = Marshal.ReadInt32(buffer, (int)header + 4);
-                if (sizeHid <= 0 || count <= 0) return;
-                if (_probeInput)
-                {
-                    // Every report of the batch: a tap can begin and end inside one.
-                    for (int i = 0; i < count; i++)
-                    {
-                        var one = new byte[sizeHid];
-                        Marshal.Copy(buffer + (int)header + 8 + sizeHid * i, one, 0, sizeHid);
-                        device.Probe(one);
-                    }
-                }
-                var report = new byte[sizeHid];
-                if (_xboxInput && device.HasXboxButton)
-                {
-                    // Every report of the batch but the last, which is read below: a tap can begin and end inside one.
-                    for (int i = 0; i < count - 1; i++)
-                    {
-                        Marshal.Copy(buffer + (int)header + 8 + sizeHid * i, report, 0, sizeHid);
-                        if (device.Pressed(report, XboxButtonUsage)) Interlocked.Exchange(ref _xboxPressed, 1);
-                    }
-                }
-                // The latest report is the last one in the batch.
-                Marshal.Copy(buffer + (int)header + 8 + sizeHid * (count - 1), report, 0, sizeHid);
-                var reading = device.Decode(report, _menuInput || _gyroInput || _desktopInput || _idleInput || _frontInput);
-                if (_xboxInput && device.HasXboxButton)
-                {
-                    bool xbox = device.Pressed(report, XboxButtonUsage);
-                    if (xbox) Interlocked.Exchange(ref _xboxPressed, 1);
-                    Volatile.Write(ref _xboxDown, xbox ? 1 : 0);
-                }
-                bool wake;
-                lock (Lock)
-                {
-                    if (!_active) return;
-                    wake = InUse(reading) || (Readings.TryGetValue(head.hDevice, out var before) && (InUse(before) || before.Buttons != reading.Buttons));
-                    Readings[head.hDevice] = reading;
-                }
-                if (wake && _desktopInput) Arrived.Set();
-                if (InUse(reading)) UserActivity.Note();
-                if ((reading.Buttons & MenuChord) == MenuChord) Interlocked.Exchange(ref _chordSeen, 1);
+                // The last one is read below.
+                for (int i = 0; i < reports.Count - 1; i++)
+                    if (device.Pressed(reports[i].ToArray(), XboxButtonUsage)) Interlocked.Exchange(ref _xboxPressed, 1);
             }
-            finally { Marshal.FreeHGlobal(buffer); }
+            // The latest report is the last one in the batch.
+            bool full = _menuInput || _gyroInput || _desktopInput || _idleInput || _frontInput;
+            var reading = device.Reports.Read(reports.Latest, full);
+            if (_xboxInput && device.HasXboxButton)
+            {
+                bool xbox = device.Pressed(device.Reports.Report, XboxButtonUsage);
+                if (xbox) Interlocked.Exchange(ref _xboxPressed, 1);
+                Volatile.Write(ref _xboxDown, xbox ? 1 : 0);
+            }
+            bool wake;
+            lock (Lock)
+            {
+                if (!_active) return PadUse.No;
+                bool known = Readings.Last(reports.Device, out var before);
+                wake = Readings.Store(reports.Device, reading);
+                if (UsesRightStick(reading) && !(known && UsesRightStick(before))) _stickUses++;
+                // The report that lets go counts too: from there on the hand is free.
+                double now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
+                if (UsesRightStick(reading) || (known && UsesRightStick(before))) _stickAt = now;
+                if (UsesFace(reading) || (known && UsesFace(before))) _faceAt = now;
+            }
+            if (wake && _desktopInput) Arrived.Set();
+            if (reading.InUse) UserActivity.Note();
+            if (reading.InUse || Volatile.Read(ref _xboxDown) != 0) return PadUse.Yes;
+            return full ? PadUse.No : PadUse.Maybe; // not every watch reads the sticks, triggers and D-pad
         }
-
-        /// <summary>A reading that shows the controller in use: a button, a trigger or a stick past a small dead zone.</summary>
-        private static bool InUse(Reading r) =>
-            r.Buttons != 0 || r.LeftTrigger > 0.3 || r.RightTrigger > 0.3
-            || Math.Abs(r.X) > 0.12 || Math.Abs(r.Y) > 0.12 || Math.Abs(r.RightX) > 0.12 || Math.Abs(r.RightY) > 0.12;
 
         private static Device? DeviceFor(IntPtr handle)
         {
@@ -320,7 +291,14 @@ namespace Scarlett.Services
             private readonly Dictionary<(ushort Page, ushort Usage), (ushort Link, int Min, int Max)> _values = new();
             private readonly ushort[] _usages = new ushort[32];
 
-            private Device(IntPtr preparsed) => _preparsed = preparsed;
+            private Device(IntPtr preparsed)
+            {
+                _preparsed = preparsed;
+                Reports = new RepeatDecoder(Decode);
+            }
+
+            /// <summary>Reads this controller's reports, a repeated one without decoding it again.</summary>
+            public RepeatDecoder Reports { get; }
 
             /// <summary>An ASUS controller: where button 11 is known to be the Xbox button.</summary>
             public bool HasXboxButton { get; private set; }
@@ -387,37 +365,19 @@ namespace Scarlett.Services
                 return device;
             }
 
-            private byte[] _report = Array.Empty<byte>();
             private int _logged;
             private bool _wasMoved;
 
-            public Reading Decode(byte[] report, bool full)
+            private PadReading Decode(byte[] report, bool full)
             {
-                _report = report;
                 GamepadButtons buttons = 0;
                 uint count = (uint)_usages.Length;
                 if (HidP_GetUsages(0, 0x09, 0, _usages, ref count, _preparsed, report, (uint)report.Length) == HidpStatusSuccess)
                 {
-                    for (int i = 0; i < count; i++)
-                    {
-                        buttons |= _usages[i] switch
-                        {
-                            1 => GamepadButtons.A,
-                            2 => GamepadButtons.B,
-                            3 => GamepadButtons.X,
-                            4 => GamepadButtons.Y,
-                            5 => GamepadButtons.LeftShoulder,
-                            6 => GamepadButtons.RightShoulder,
-                            7 => GamepadButtons.View,
-                            8 => GamepadButtons.Menu,
-                            9 => GamepadButtons.LeftThumbstick,
-                            10 => GamepadButtons.RightThumbstick,
-                            _ => GamepadButtons.None,
-                        };
-                    }
+                    for (int i = 0; i < count; i++) buttons |= PadButtonNumbers.Xbox(_usages[i]);
                 }
 
-                if (!full) return new Reading(buttons, 0, 0, 0, 0);
+                if (!full) return new PadReading(buttons, 0, 0, 0, 0);
 
                 // D-pad: a hat switch, 0 = up, going clockwise in eighths; anything outside the range = centered.
                 if (Value(0x39) is (int hat, var (min, max)) && HatSwitch.Direction(hat, min, max) is int direction)
@@ -439,7 +399,7 @@ namespace Scarlett.Services
                     DebugLogger.Log($"[Pad] background input: usages [{string.Join(",", _usages[..(int)count])}] hat {Value(0x39)?.Value} stick {x:0.00},{y:0.00} right stick {rx:0.00},{ry:0.00} triggers {lt:0.00},{rt:0.00} -> {buttons}");
                 }
                 _wasMoved = moved;
-                return new Reading(buttons, x, y, lt, rt, rx, ry);
+                return new PadReading(buttons, x, y, lt, rt, rx, ry);
             }
 
             // ── Raw probe (developer) ───────────────────────────────────
@@ -527,7 +487,7 @@ namespace Scarlett.Services
             private (int Value, (int Min, int Max) Range)? Value(ushort usage, ushort page = 0x01)
             {
                 if (!_values.TryGetValue((page, usage), out var control)) return null;
-                return HidP_GetUsageValue(0, page, control.Link, usage, out uint value, _preparsed, _report, (uint)_report.Length) == HidpStatusSuccess
+                return HidP_GetUsageValue(0, page, control.Link, usage, out uint value, _preparsed, Reports.Report, (uint)Reports.Report.Length) == HidpStatusSuccess
                     ? ((int)value, (control.Min, control.Max)) : null;
             }
 
@@ -548,13 +508,9 @@ namespace Scarlett.Services
             }
         }
 
-        private const uint RidInput = 0x10000003, RidiDeviceName = 0x20000007, RidiPreparsedData = 0x20000005;
+        private const uint RidiDeviceName = 0x20000007, RidiPreparsedData = 0x20000005;
         private const int HidpStatusSuccess = 0x00110000;
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RAWINPUTHEADER { public uint dwType, dwSize; public IntPtr hDevice, wParam; }
-
-        [DllImport("user32.dll")] private static extern uint GetRawInputData(IntPtr handle, uint command, IntPtr data, ref uint size, uint headerSize);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint GetRawInputDeviceInfo(IntPtr device, uint command, IntPtr data, ref uint size);
         [DllImport("hid.dll")] private static extern int HidP_GetCaps(IntPtr preparsed, byte[] caps);
         [DllImport("hid.dll")] private static extern int HidP_GetValueCaps(int reportType, byte[] caps, ref ushort length, IntPtr preparsed);

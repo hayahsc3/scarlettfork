@@ -1,0 +1,114 @@
+{
+  "OnboardingCompleted": true,
+  "WelcomeTourCompleted": true,
+  "DeviceProfile": "RC73X",
+  "AutoSuspendOnSwitch": false,
+  "HideGamePass": true,
+  "HideStore": true,
+  "LinkedSteamId": "76561190000000001",
+  "DefaultControllerMap": {
+    "X": 82,
+    "DPadUp": 353
+  },
+  "GameControllerMaps": {
+    "steam:1030300": {
+      "BackRight": 32,
+      "RB": 0
+    }
+  },
+  "DefaultPadRemap": {
+    "BackLeft": "DPadLeft",
+    "BackRight": "Nothing"
+  },
+  "GamePadRemaps": {
+    "xbox:Example.Racer_8wekyb3d8bbwe": {
+      "A": "B",
+      "LStick": "RStick"
+    }
+  },
+  "BackButtonsSeeded": true,
+  "SteamGridDbApiKey": "the-players-sgdb-key",
+  "IsThereAnyDealKey": "the-players-itad-key",
+  "Clock24h": true,
+  "Sounds": false,
+  "RecentCount": 15,
+  "DisabledSources": [
+    "Epic",
+    "Gog"
+  ],
+  "DefaultWatts": 18,
+  "EpicInstallPath": "D:\\Games\\Epic",
+  "ChargeLimit": 80,
+  "GameWatts": {
+    "steam:1030300": 12,
+    "manual:3f2a": 0
+  },
+  "ScarlettPowerControl": true,
+  "DefaultWattsBattery": 13,
+  "DefaultWattsPlugged": 25,
+  "GameWattsBattery": {
+    "steam:367520": 9
+  },
+  "GameWattsPlugged": {
+    "steam:367520": 17
+  },
+  "OverlayStyle": "compact",
+  "OverlayPos": "bottom-left",
+  "OverlaySize": "L",
+  "OverlayItems": [
+    "fps",
+    "gpu",
+    "bat"
+  ],
+  "OverlayStyleItems": {
+    "row": [
+      "fps",
+      "apu"
+    ],
+    "full": [
+      "cpu",
+      "ram",
+      "fan"
+    ]
+  },
+  "OverlayFpsAdded": true,
+  "FpsSetupDone": true,
+  "InGameMenu": false,
+  "InGameMenuPause": false,
+  "Suspended": [
+    {
+      "Key": "steam:367520",
+      "Name": "Hollow Knight",
+      "Pids": [
+        4312,
+        5120
+      ],
+      "Starts": [
+        134100000000000001,
+        134100000000000002
+      ],
+      "At": "2026-11-02T21:15:30.1234567Z",
+      "Paused": true,
+      "FreedBytes": 2147483648,
+      "CommitBytes": 3221225472,
+      "Thumb": "C:\\clips\\hk.jpg",
+      "HeroFrame": "C:\\clips\\hk-hero.jpg",
+      "Clip": "C:\\clips\\hk"
+    }
+  ],
+  "NoSuspend": [
+    "steam:730"
+  ],
+  "ManualPower": [
+    "default|battery",
+    "steam:367520|plugged"
+  ],
+  "LastManualWatts": {
+    "default|battery": 11
+  },
+  "HomeQuickResume": "dock",
+  "QuickResumeClips": false,
+  "QuickResumeClipsWhere": "home",
+  "QuickResumeClipOffset": 20,
+  "QuickResumeFrameHero": true
+}

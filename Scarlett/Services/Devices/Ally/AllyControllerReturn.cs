@@ -47,6 +47,8 @@ namespace Scarlett.Services.Devices
                 {
                     bool gamepad = AllyController.GamepadPresent();
                     bool leftOff = !gamepad && AllyController.LeftOff();
+                    // Armoury Crate having the buttons (PowerService.MakerHasButtons) doesn't count: a controller gone
+                    // from Windows is brought back under it too, and switching it on writes no mapping.
                     bool heldOff = ControlsPower.IsOff || ControllerPowerHold.Active || PowerService.ThirdPartyHasButtons;
                     lock (Gate) step = AllyControllerReturnRules.Decide(State, TimeSpan.FromMilliseconds(Environment.TickCount64), gamepad, leftOff, heldOff);
                     if (step.Why.Length > 0 && step.Why != _lastSaid) DebugLogger.Log($"[Ally] controller: {step.Why}");

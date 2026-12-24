@@ -39,6 +39,11 @@ namespace Scarlett.Services.Library
         private static readonly object _lock = new();
 
         public static event Action? Changed;
+        /// <summary>
+        /// Epic or Xbox answered with no list for a game, or couldn't be asked: nothing new to show, but a page waiting for
+        /// the list has its answer (<see cref="AchievementsState"/>).
+        /// </summary>
+        public static event Action? NoAchievementList;
 
         // ── Playtime ───────────────────────────────────────────────────
 
@@ -88,26 +93,31 @@ namespace Scarlett.Services.Library
         private static async Task RefreshAsync()
         {
             var fresh = new Dictionary<string, long>();
-            try { await Task.Run(() => ReadSteamPlaytime(fresh)); }
+            bool steamOk = false;
+            try { steamOk = await Task.Run(() => ReadSteamPlaytime(fresh)); }
             catch (Exception ex) { DebugLogger.Log($"[Playtime] Steam read failed: {ex.Message}"); }
             bool epicOk = false;
             try { epicOk = await ReadEpicPlaytimeAsync(fresh); }
             catch (Exception ex) { DebugLogger.Log($"[Playtime] Epic read failed: {ex.GetType().Name} {ex.Message}"); }
-            // Keep Epic's last known numbers when its service can't be reached (offline, signed out).
-            if (!epicOk) foreach (var (k, v) in _launcher) if (k.StartsWith("epic:", StringComparison.Ordinal)) fresh.TryAdd(k, v);
+            // Keep Steam's last known numbers when its file can't be read (Steam writes it as a game closes, which is when this
+            // runs), and Epic's when its service can't be reached (offline, signed out).
+            if (!steamOk) PlaytimeRules.Keep(fresh, _launcher, "steam:");
+            if (!epicOk) PlaytimeRules.Keep(fresh, _launcher, "epic:");
             _launcher = new ConcurrentDictionary<string, long>(fresh);
             Store(LauncherPath, fresh);
-            DebugLogger.Log($"[Playtime] launcher totals: {fresh.Count(k => k.Key.StartsWith("steam:"))} Steam, {fresh.Count(k => k.Key.StartsWith("epic:"))} Epic{(epicOk ? "" : " (cached)")}");
+            DebugLogger.Log($"[Playtime] launcher totals: {fresh.Count(k => k.Key.StartsWith("steam:"))} Steam{(steamOk ? "" : " (cached)")}, {fresh.Count(k => k.Key.StartsWith("epic:"))} Epic{(epicOk ? "" : " (cached)")}");
             Changed?.Invoke();
         }
 
-        private static void ReadSteamPlaytime(Dictionary<string, long> into)
+        /// <summary>False when the file isn't there, or has no games in it (it is being written).</summary>
+        private static bool ReadSteamPlaytime(Dictionary<string, long> into)
         {
-            if (SteamConfig() is not string config) return;
+            if (SteamConfig() is not string config) return false;
             var apps = VdfNode.Parse(File.ReadAllText(config)).Child("UserLocalConfigStore")?.Child("Software")?.Child("Valve")?.Child("Steam")?.Child("apps");
-            if (apps == null) return;
+            if (apps == null) return false;
             foreach (var (id, app) in apps.Children)
                 if (long.TryParse(app.Get("Playtime"), out var minutes) && minutes > 0) into["steam:" + id] = minutes * 60;
+            return true;
         }
 
         private static async Task<bool> ReadEpicPlaytimeAsync(Dictionary<string, long> into)
@@ -155,7 +165,18 @@ namespace Scarlett.Services.Library
             BeginWatch(g, viaLegendary);
         }
 
-        private static void OnTick()
+        private static bool _ticking;
+
+        private static async void OnTick()
+        {
+            if (_ticking) return; // the last look is still under way: the next tick counts this one's time too
+            _ticking = true;
+            try { await CountAsync(); }
+            catch (Exception ex) { DebugLogger.Log($"[Playtime] check failed: {ex.Message}"); }
+            finally { _ticking = false; }
+        }
+
+        private static async Task CountAsync()
         {
             var now = DateTime.UtcNow;
             // A game started some other way (the Xbox app, a shortcut) that's in front: time it too.
@@ -165,12 +186,19 @@ namespace Scarlett.Services.Library
                 BeginWatch(front, viaLegendary: false);
             }
 
+            if (_sessions.Count == 0) return;
+            // Listing and opening every process takes a while: off the UI thread, once for all sessions.
+            var sessions = _sessions.Values.ToList();
+            var up = await Task.Run(() => PowerService.RunningAmong(sessions.Select(s => s.Game).ToList()));
+
             bool ended = false, added = false;
-            foreach (var s in _sessions.Values.ToList())
+            foreach (var s in sessions)
             {
-                bool running = PowerService.IsGameRunning(s.Game);
+                // Started again meanwhile: a new session, which the next tick counts from its own start.
+                if (!_sessions.TryGetValue(s.Game.Key, out var current) || current != s) continue;
+                bool running = up.Contains(s.Game.Key);
                 // Sleep or a long stall: count at most one tick and a half, so a night asleep isn't playtime.
-                var elapsed = TimeSpan.FromTicks(Math.Min((now - s.LastTick).Ticks, Tick.Ticks * 3 / 2));
+                var elapsed = PlaytimeRules.Elapsed(now - s.LastTick, Tick);
                 s.LastTick = now;
                 if (running)
                 {
@@ -250,6 +278,23 @@ namespace Scarlett.Services.Library
             return list;
         }
 
+        /// <summary>The games (by key) whose last read of Epic's or Xbox's list failed.</summary>
+        private static readonly ConcurrentDictionary<string, byte> _listFailed = new();
+
+        /// <summary>Why <see cref="Achievements"/> has nothing for a game: still on its way, signed out, couldn't be read, or there are none.</summary>
+        public static AchievementListState AchievementsState(Game g) => g.Source switch
+        {
+            GameSource.Epic => AchievementListRules.StateOf(EpicLinked, _epicLoading.ContainsKey(g.SourceId), _listFailed.ContainsKey(g.Key)),
+            // Signed in, but the account's id not known yet: Xbox can't be asked until the sign-in is renewed.
+            GameSource.Xbox when XboxFriends.XuidUnreadable => AchievementListState.Loading,
+            GameSource.Xbox => AchievementListRules.StateOf(XboxFriends.SignedIn, _xboxLoading.ContainsKey(g.SourceId),
+                _listFailed.ContainsKey(g.Key) || XboxFriends.Xuid == null),
+            _ => AchievementListState.None,
+        };
+
+        /// <summary>Scarlett has an Epic sign-in (Legendary's), valid or not.</summary>
+        private static bool EpicLinked => File.Exists(Path.Combine(Downloads.Legendary.ConfigDir, "user.json"));
+
         /// <summary>How many achievements are unlocked out of how many, or null.</summary>
         public static (int Unlocked, int Total)? AchievementSummary(Game g) =>
             Achievements(g) is { Count: > 0 } a ? (a.Count(x => x.Unlocked), a.Count) : null;
@@ -296,27 +341,27 @@ namespace Scarlett.Services.Library
         /// <summary>Each game's definitions, by AppName: they don't change while it's played, so the live check asks only for unlocks.</summary>
         private static readonly ConcurrentDictionary<string, List<EpicDefinition>> _epicDefinitions = new();
         private static readonly ConcurrentDictionary<string, byte> _epicLoading = new();
-        private static readonly TimeSpan EpicFresh = TimeSpan.FromMinutes(10);
         /// <summary>Whether Epic answers the definitions with icons: null until it has been asked.</summary>
         private static bool? _epicIcons;
 
-        /// <summary>What's known now; fetches in the background (and raises Changed) when it's missing or old.</summary>
+        /// <summary>What's known now; fetches in the background (and raises Changed) when it's missing or old. Nothing while signed out.</summary>
         private static List<Achievement>? EpicAchievements(Game g)
         {
+            if (!EpicLinked) return null; // asked now, "none" would be kept and still said after signing in
             string key = g.SourceId;
             _epic.TryGetValue(key, out var hit);
-            if ((hit.Fetched == default || DateTime.UtcNow - hit.Fetched > EpicFresh) && _epicLoading.TryAdd(key, 0))
+            if ((hit.Fetched == default || DateTime.UtcNow - hit.Fetched > AchievementListRules.KeepFor(_listFailed.ContainsKey(g.Key))) && _epicLoading.TryAdd(key, 0))
                 _ = Task.Run(async () =>
                 {
                     List<Achievement>? list = hit.List;
-                    try { list = await FetchEpicAchievementsAsync(g); }
-                    catch (Exception ex) { DebugLogger.Log($"[Achievements] Epic {g.Name}: {ex.GetType().Name} {ex.Message}"); }
+                    try { list = await FetchEpicAchievementsAsync(g); _listFailed.TryRemove(g.Key, out _); }
+                    catch (Exception ex) { _listFailed[g.Key] = 0; DebugLogger.Log($"[Achievements] Epic {g.Name}: {ex.GetType().Name} {ex.Message}"); }
                     finally
                     {
-                        _epic[key] = (DateTime.UtcNow, list);
+                        if (list != null || EpicLinked) _epic[key] = (DateTime.UtcNow, list); // signed out meanwhile: no answer to keep
                         _epicLoading.TryRemove(key, out _);
                     }
-                    if (list != null) Changed?.Invoke();
+                    if (list != null) Changed?.Invoke(); else NoAchievementList?.Invoke();
                 });
             return hit.List;
         }
@@ -328,7 +373,11 @@ namespace Scarlett.Services.Library
         private static async Task<List<Achievement>?> FetchEpicAchievementsAsync(Game g, bool definitionsKnown = false, string how = "Epic list")
         {
             if (EpicNamespace(g) is not string sandbox) return null;
-            if (await EpicFriends.SessionAsync() is not { } session) return null;
+            if (await EpicFriends.SessionAsync() is not { } session)
+            {
+                if (EpicLinked) throw new InvalidOperationException("the Epic sign-in couldn't be renewed"); // offline, or refused
+                return null;
+            }
             var (token, account) = session;
             if (!definitionsKnown || !_epicDefinitions.TryGetValue(g.SourceId, out var definitions))
             {
@@ -432,7 +481,6 @@ namespace Scarlett.Services.Library
         // that read it, so a different Xbox account never sees the last one's list.
         private static readonly ConcurrentDictionary<string, (string Xuid, DateTime Fetched, List<Achievement>? List)> _xbox = new();
         private static readonly ConcurrentDictionary<string, byte> _xboxLoading = new();
-        private static readonly TimeSpan XboxFresh = TimeSpan.FromMinutes(10);
 
         /// <summary>What's known now; fetches in the background (and raises Changed) when it's missing or old. Nothing while signed out.</summary>
         private static List<Achievement>? XboxAchievementList(Game g)
@@ -441,18 +489,18 @@ namespace Scarlett.Services.Library
             string key = g.SourceId;
             _xbox.TryGetValue(key, out var hit);
             if (hit.Xuid != xuid) hit = default;
-            if ((hit.Fetched == default || DateTime.UtcNow - hit.Fetched > XboxFresh) && _xboxLoading.TryAdd(key, 0))
+            if ((hit.Fetched == default || DateTime.UtcNow - hit.Fetched > AchievementListRules.KeepFor(_listFailed.ContainsKey(g.Key))) && _xboxLoading.TryAdd(key, 0))
                 _ = Task.Run(async () =>
                 {
                     List<Achievement>? list = hit.List;
-                    try { list = await FetchXboxAchievementsAsync(g, xuid); }
-                    catch (Exception ex) { DebugLogger.Log($"[Achievements] Xbox {g.Name}: {ex.GetType().Name} {ex.Message}"); }
+                    try { list = await FetchXboxAchievementsAsync(g, xuid); _listFailed.TryRemove(g.Key, out _); }
+                    catch (Exception ex) { _listFailed[g.Key] = 0; DebugLogger.Log($"[Achievements] Xbox {g.Name}: {ex.GetType().Name} {ex.Message}"); }
                     finally
                     {
                         _xbox[key] = (xuid, DateTime.UtcNow, list);
                         _xboxLoading.TryRemove(key, out _);
                     }
-                    if (list != null) Changed?.Invoke();
+                    if (list != null) Changed?.Invoke(); else NoAchievementList?.Invoke();
                 });
             return hit.List;
         }
@@ -485,20 +533,12 @@ namespace Scarlett.Services.Library
 
         // ── Files ──────────────────────────────────────────────────────
 
-        private static Dictionary<string, long> Load(string path)
-        {
-            try
-            {
-                if (File.Exists(path))
-                    return JsonSerializer.Deserialize(File.ReadAllText(path), ScarlettJsonContext.Default.DictionaryStringInt64) ?? new();
-            }
-            catch (Exception ex) { DebugLogger.Log($"[Playtime] read {Path.GetFileName(path)} failed: {ex.Message}"); }
-            return new();
-        }
+        private static Dictionary<string, long> Load(string path) =>
+            SafeFile.Read(path, text => JsonSerializer.Deserialize(text, ScarlettJsonContext.Default.DictionaryStringInt64)) ?? new();
 
         private static void Store(string path, Dictionary<string, long> data)
         {
-            try { File.WriteAllText(path, JsonSerializer.Serialize(data, ScarlettJsonContext.Default.DictionaryStringInt64)); }
+            try { SafeFile.Write(path, JsonSerializer.Serialize(data, ScarlettJsonContext.Default.DictionaryStringInt64)); }
             catch (Exception ex) { DebugLogger.Log($"[Playtime] save {Path.GetFileName(path)} failed: {ex.Message}"); }
         }
     }

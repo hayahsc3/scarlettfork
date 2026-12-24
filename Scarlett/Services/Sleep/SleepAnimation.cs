@@ -60,6 +60,17 @@ namespace Scarlett.Services.Sleep
             _ => "SleepAnimationLightsOut",
         };
 
+        /// <summary>
+        /// When, from its start, the animation has the whole screen black (milliseconds): the ones that cover the game
+        /// themselves make the black solid then, the others have faded it in. From here on nothing of the game may show.
+        /// </summary>
+        public static int SolidMs(this SleepAnimation animation) => animation switch
+        {
+            SleepAnimation.LightsOut => 340,
+            SleepAnimation.Button => 600,
+            _ => 240,
+        };
+
         /// <summary>The one after (direction 1) or before (-1) this one, going round at the ends.</summary>
         public static SleepAnimation Step(SleepAnimation from, int direction)
         {

@@ -66,6 +66,8 @@ namespace Scarlett.Services
             NormalPowerChanged(); // presets whose power follows the normal settings take them as they are now
             PowerService.Changed += Soon;
             PowerService.ControlChanged += _ => Soon();
+            AmdGraphics.Retried += OnRetried;
+            AmdGraphics.Changed += OnGraphicsChanged;
             _settle = ui.CreateTimer();
             _settle.Interval = TimeSpan.FromSeconds(20);
             _settle.IsRepeating = false;
@@ -189,6 +191,13 @@ namespace Scarlett.Services
         {
             var d = SettingsStore.Data;
             if (parts == PresetPart.None || d.GamePresetApplied is not string key || SafeStart.Active) return;
+            // Turned down for now and tried again soon: the driver doesn't have it yet, so it is kept once it does.
+            if (GraphicsName(parts) is { } name)
+            {
+                lock (StateGate) _keepLater[name] = (key, parts, forGame); // first, so its end isn't missed
+                if (AmdGraphics.IsPending(name)) return;
+                lock (StateGate) _keepLater.Remove(name);
+            }
             // Read here, on the UI thread: this follows a change the player just made in a menu, never a resume.
             var live = ReadLive();
             if (forGame)
@@ -205,6 +214,62 @@ namespace Scarlett.Services
             }
             SettingsStore.Save();
             Changed?.Invoke();
+        }
+
+        // Changes of the player's that the driver takes later (AmdGraphics.Retried), by its name for them. Under StateGate.
+        private static readonly Dictionary<string, (string Key, PresetPart Parts, bool ForGame)> _keepLater = new();
+
+        private static string? GraphicsName(PresetPart parts) => parts switch
+        {
+            PresetPart.Rsr or PresetPart.RsrSharpness => AmdGraphics.RsrName,
+            PresetPart.Fsr4 => AmdGraphics.Fsr4Name,
+            PresetPart.FrameGen => AmdGraphics.FrameGenName,
+            _ => null,
+        };
+
+        /// <summary>A change the driver first turned down ended (any thread): the player's own is kept now if it was taken.</summary>
+        private static void OnRetried(string name, string? error)
+        {
+            (string Key, PresetPart Parts, bool ForGame) later;
+            lock (StateGate) if (!_keepLater.Remove(name, out later)) return;
+            if (error != null) return;
+            _ui?.TryEnqueue(() => { if (SettingsStore.Data.GamePresetApplied == later.Key) Keep(later.Parts, later.ForGame); });
+        }
+
+        private static PresetValues Meant(PresetValues live, IReadOnlyDictionary<string, AmdGraphics.Asked> dropped)
+        {
+            if (dropped.Count == 0) return live;
+            var meant = live.Copy();
+            if (dropped.TryGetValue(AmdGraphics.RsrName, out var rsr))
+            {
+                meant.Rsr = rsr.On ?? meant.Rsr;
+                meant.RsrSharpness = rsr.Sharpness ?? meant.RsrSharpness;
+            }
+            if (dropped.TryGetValue(AmdGraphics.Fsr4Name, out var fsr4)) meant.Fsr4 = fsr4.On ?? meant.Fsr4;
+            if (dropped.TryGetValue(AmdGraphics.FrameGenName, out var frameGen)) meant.FrameGen = frameGen.On ?? meant.FrameGen;
+            return meant;
+        }
+
+        private static bool RsrUnread => !DeviceProfile.IsLivingRoom && AmdGraphics.Read().Rsr.Waiting;
+
+        /// <summary>
+        /// Under <see cref="StateGate"/>. The normal settings were taken while the driver couldn't say how it had RSR: how
+        /// it was found once it could, so the game's RSR doesn't stay on after it. True when they changed.
+        /// </summary>
+        private static bool NoteNormalRsr()
+        {
+            var d = SettingsStore.Data;
+            if (d.GamePresetApplied == null || d.GamePresetNormal is not { Rsr: null } normal || AmdGraphics.RsrFound is not { } found) return false;
+            normal.Rsr = found.On;
+            normal.RsrSharpness = found.Sharpness;
+            return true;
+        }
+
+        private static void OnGraphicsChanged()
+        {
+            bool noted;
+            lock (StateGate) noted = NoteNormalRsr();
+            if (noted) SettingsStore.Save();
         }
 
         // ── Putting presets in force ────────────────────────────────────
@@ -274,7 +339,7 @@ namespace Scarlett.Services
                 SettingsStore.Save();
                 Changed?.Invoke();
             }
-            var game = PowerService.ForegroundGame;
+            var game = PowerService.ProfileGame;
             string? want = GamePresetRules.Wanted(InForceHere, game?.Key, game == null ? null : PresetOf(game));
             if (want == null && !_ready) return;
             // The preset's values as they are now: the worker doesn't read the presets, which the UI thread changes.
@@ -337,34 +402,53 @@ namespace Scarlett.Services
         {
             var d = SettingsStore.Data;
             var read = Stopwatch.StartNew();
+            // One the driver turned down before mustn't come after these. Dropped before the read, so it sees what is left.
+            var dropped = AmdGraphics.DropPresetChanges();
+            lock (StateGate) _keepLater.Clear();
             var live = ReadLive();
             if (read.ElapsedMilliseconds > SlowMs) DebugLogger.Log($"[GamePreset] reading the settings in use took {read.ElapsedMilliseconds} ms");
             var choices = job.Values == null ? null : Choices(live);
-            PresetValues target;
-            lock (StateGate)
-            {
-                var normal = GamePresetRules.Normal(d.GamePresetApplied, d.GamePresetNormal, live, d.GamePresetUnfinished);
-                // What the device can't be set to now (a mode the display doesn't list, a fan mode it doesn't have) is the normal one.
-                target = GamePresetRules.Target(job.Values == null ? null : GamePresetEdits.Usable(job.Values, choices!, normal), normal);
-                d.GamePresetApplied = want;
-                d.GamePresetNormal = normal.Copy(); // kept while the normal settings are written back too, until they are
-                d.GamePresetUnfinished = true;
-            }
-            SettingsStore.Save();
+            lock (StateGate) NoteNormalRsr();
+            // Outside a preset, a change still waiting on the driver is the normal setting, not what the driver has: the
+            // last game's AFMF going off, or one the player just turned on.
+            PresetSwitch.Run(want, job.Values, choices, Meant(live, dropped),
+                change: step => { lock (StateGate) SaveSwitch(d, step(SwitchState(d))); },
+                save: SettingsStore.Save,
+                write: (target, normal) => WriteSwitch(want, job, target, normal, live));
+        }
+
+        /// <summary>The switch's writes to the device, from <paramref name="live"/> to <paramref name="target"/>.</summary>
+        private static void WriteSwitch(string? want, Job job, PresetValues target, PresetValues normal, PresetValues live)
+        {
+            bool rsrDue = job.Values?.Rsr == true || want == null || normal.Rsr == true;
             DebugLogger.Log(want != null
                 ? $"[GamePreset] {job.Name ?? want}'s preset in force ({GamePresetRules.Describe(target)})"
                 : $"[GamePreset] normal settings back ({GamePresetRules.Describe(target)})");
             bool refreshChanged = Write(GamePresetRules.Changes(target, live));
+            // The driver can't say yet how it has RSR (the Legion Go 2's without AMD Software's service): asked for all the
+            // same, and written once it can. Not for a preset that only keeps off what is off.
+            if (rsrDue && live.Rsr == null && RsrUnread && (job.Values?.Rsr ?? target.Rsr) is bool rsr)
+                AmdGraphics.SetRsr(rsr, rsr ? job.Values?.RsrSharpness ?? target.RsrSharpness : null, background: true);
             bool owed = RefreshPaceRules.OwedAfterSwitch(_paceResetOwed, toGamePreset: want != null, refreshChanged);
             if (owed && !_paceResetOwed)
                 DebugLogger.Log("[GamePreset] the refresh rate changed under a game: Scarlett's window gets its frame pace back when it is next in front");
             _paceResetOwed = owed;
-            lock (StateGate)
-            {
-                d.GamePresetUnfinished = false;
-                if (want == null) d.GamePresetNormal = null;
-            }
-            SettingsStore.Save();
+        }
+
+        /// <summary>What the settings say about the last switch: under <see cref="StateGate"/> where the worker may be changing it.</summary>
+        private static PresetSwitch.State SwitchState(ScarlettSettingsData d) =>
+            new(Applied: d.GamePresetApplied, Unfinished: d.GamePresetUnfinished, Normal: d.GamePresetNormal);
+
+        /// <summary>
+        /// The other way round. Another save of the settings can fall in between, and shouldn't find a switch unfinished
+        /// without the normal settings: so "unfinished" comes last when a switch starts, and goes first when it ends.
+        /// </summary>
+        private static void SaveSwitch(ScarlettSettingsData d, PresetSwitch.State state)
+        {
+            if (!state.Unfinished) d.GamePresetUnfinished = false;
+            d.GamePresetApplied = state.Applied;
+            d.GamePresetNormal = state.Normal;
+            if (state.Unfinished) d.GamePresetUnfinished = true;
         }
 
         /// <summary>
@@ -396,11 +480,7 @@ namespace Scarlett.Services
         }
 
         /// <summary>The normal settings: those kept while a preset is in force, otherwise what the device has.</summary>
-        private static PresetValues NormalNow()
-        {
-            var d = SettingsStore.Data;
-            return (d.GamePresetApplied != null || d.GamePresetUnfinished) && d.GamePresetNormal is { } kept ? kept.Copy() : ReadLive();
-        }
+        private static PresetValues NormalNow() => PresetSwitch.Kept(SwitchState(SettingsStore.Data)) ?? ReadLive();
 
         /// <summary>
         /// What the device has now, as a preset holds it: the display mode Windows keeps (a game's own full-screen mode
@@ -433,6 +513,7 @@ namespace Scarlett.Services
             {
                 try { values.CpuBoost = CpuBoost.Get(); }
                 catch (Exception ex) { DebugLogger.Log($"[GamePreset] CPU boost not read: {ex.Message}"); }
+                if (PowerService.CanBoost) values.StopBoosting = SettingsStore.Data.StopBoosting;
                 if (Handheld.Current.Thermal is { Available: true } thermal) values.FanMode = thermal.Normalize(SettingsStore.Data.FanMode);
             }
             return values;
@@ -466,11 +547,13 @@ namespace Scarlett.Services
                 // it had when the preset was made), written to the display Scarlett is on (CommandCenterBridge.SetDisplayMode).
                 refreshChanged = Part("display mode", () => CommandCenterBridge.SetDisplayMode(changes.Width ?? 0, changes.Height ?? 0, changes.RefreshRate ?? 0))
                     && changes.RefreshRate != null;
-            if (changes.Rsr != null || changes.RsrSharpness != null) Part("RSR", () => AmdGraphics.SetRsr(changes.Rsr, changes.RsrSharpness));
-            if (changes.Fsr4 is bool fsr4) Part("FSR 4", () => AmdGraphics.SetFsr4(fsr4));
-            if (changes.FrameGen is bool frameGen) Part("AFMF", () => AmdGraphics.SetFrameGen(frameGen));
+            if (changes.Rsr != null || changes.RsrSharpness != null) Part("RSR", () => AmdGraphics.SetRsr(changes.Rsr, changes.RsrSharpness, background: true));
+            if (changes.Fsr4 is bool fsr4) Part("FSR 4", () => AmdGraphics.SetFsr4(fsr4, background: true));
+            if (changes.FrameGen is bool frameGen) Part("AFMF", () => AmdGraphics.SetFrameGen(frameGen, background: true));
             if (changes.CpuBoost is bool boost)
                 Part("CPU boost", () => PowerService.ScarlettControl ? CpuBoost.Set(boost) : "Scarlett doesn't control performance");
+            // Saved and put in force on the UI thread, as the power limits are.
+            if (changes.StopBoosting is bool stop) Part("Stop boosting", () => OnUi(() => PowerService.SetStopBoosting(stop)));
             if (changes.FanMode is string fans)
                 Part("fan mode", () => OnUi(() => Handheld.Current.Thermal is { Available: true } thermal ? thermal.Set(fans) : "no fan modes here"));
             return refreshChanged;
@@ -529,10 +612,10 @@ namespace Scarlett.Services
 
         /// <summary>
         /// The game's preset is the one in force now: it is on, presets are in force here, this isn't a safe start, and its
-        /// game is the one running (PowerService.ForegroundGame).
+        /// game is the one running or being started (PowerService.ProfileGame).
         /// </summary>
         public static bool InForceNow(Game g) =>
-            InForceHere && !SafeStart.Active && IsOn(g) && PowerService.ForegroundGame?.Key == g.Key;
+            InForceHere && !SafeStart.Active && IsOn(g) && PowerService.ProfileGame?.Key == g.Key;
 
         /// <summary>
         /// The normal settings now, for the editor and the summary: those kept while a preset is in force, otherwise what
@@ -544,8 +627,7 @@ namespace Scarlett.Services
         private static PresetValues? KeptNormal()
         {
             var d = SettingsStore.Data;
-            lock (StateGate)
-                return (d.GamePresetApplied != null || d.GamePresetUnfinished) && d.GamePresetNormal is { } kept ? kept.Copy() : null;
+            lock (StateGate) return PresetSwitch.Kept(SwitchState(d));
         }
 
         /// <summary>
@@ -622,7 +704,7 @@ namespace Scarlett.Services
             IReadOnlyList<string>? fans = null;
             if (live.FanMode != null && Handheld.Current.Thermal is { Available: true } thermal)
                 fans = thermal.Choices.Select(c => c.Id).ToList();
-            return new PresetChoices(modes, live.Rsr != null, live.Fsr4 != null, live.FrameGen != null, live.CpuBoost != null, fans);
+            return new PresetChoices(modes, live.Rsr != null, live.Fsr4 != null, live.FrameGen != null, live.CpuBoost != null, fans, live.StopBoosting != null);
         }
 
         /// <summary>A preset's values as they would apply here: what the device can't be set to now is the normal one (GamePresetEdits.Usable).</summary>
@@ -748,7 +830,7 @@ namespace Scarlett.Services
         public static PresetChange SetOnFromHome(Game g, bool on)
         {
             if (on == IsOn(g) || ThemePreview.Holds(PreviewGate.SaveSetting)) return default;
-            bool running = InForceHere && !SafeStart.Active && PowerService.ForegroundGame?.Key == g.Key;
+            bool running = InForceHere && !SafeStart.Active && PowerService.ProfileGame?.Key == g.Key;
             if (on) TurnOn(g);
             else PresetOf(g)!.On = false;
             if (on) SyncNormalPower(PresetOf(g)!);
@@ -878,6 +960,10 @@ namespace Scarlett.Services
         /// <summary>CPU boost for the game, chosen from Home.</summary>
         public static PresetChange SetCpuBoost(Game g, bool on) =>
             ThemePreview.Holds(PreviewGate.Power) ? default : EditValues(g, "CPU boost " + (on ? "on" : "off"), v => v.CpuBoost = on);
+
+        /// <summary>Stop boosting for the game, chosen from Home.</summary>
+        public static PresetChange SetStopBoosting(Game g, bool on) =>
+            ThemePreview.Holds(PreviewGate.Power) ? default : EditValues(g, "Stop boosting " + (on ? "on" : "off"), v => v.StopBoosting = on);
 
         /// <summary>The game's fan mode (an id of IThermalControl.Choices), chosen from Home.</summary>
         public static PresetChange SetFanMode(Game g, string id) =>

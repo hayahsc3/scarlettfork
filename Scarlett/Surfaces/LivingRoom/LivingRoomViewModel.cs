@@ -18,7 +18,7 @@ namespace Scarlett.Surfaces
             RunningGameActionsFeed = "livingroom.running-game.actions", DisplayFeed = "livingroom.display";
 
         // Quick settings' pages, as QuickSettingsFeed lists them: each is also the action that opens it.
-        public const string AudioOutput = "livingroom.audio-output", LauncherDisplay = "livingroom.launcher-display",
+        public const string LauncherDisplay = "livingroom.launcher-display",
             WiFi = "livingroom.wifi", Bluetooth = "livingroom.bluetooth", Controllers = "livingroom.controllers";
 
         // What can be done to a running game, as RunningGameActionsFeed lists them: each is also an action, given the game.
@@ -30,7 +30,7 @@ namespace Scarlett.Surfaces
             OpenRunningGame = "livingroom.running-game.open", SelectDisplay = "livingroom.display.select",
             OpenCheckout = "livingroom.checkout.open";
 
-        private static readonly string[] QuickSettingsPages = { AudioOutput, LauncherDisplay, WiFi, Bluetooth, Controllers };
+        private static readonly string[] QuickSettingsPages = { LauncherDisplay, WiFi, Bluetooth, Controllers };
         private static readonly string[] GameActions = { ReturnToGame, AskToClose, ForceClose };
 
         private readonly Func<IReadOnlyList<Game>> _running;

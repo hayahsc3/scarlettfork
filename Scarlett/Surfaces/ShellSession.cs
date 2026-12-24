@@ -11,8 +11,8 @@ namespace Scarlett.Surfaces
     /// <summary>
     /// What outlives a shell page (docs/theme-packages.md, section 3): owned by MainWindow and handed to every
     /// <see cref="Pages.ShellPage"/> it builds, so a page built again for a new theme finds what is slow to get back
-    /// where the last one left it. The five feeds (the library grouped into titles, the Store's and Game Pass's catalogues,
-    /// friends), the contribution registry (whose plugin contributions stay; Scarlett's own are registered again by each
+    /// where the last one left it. The six feeds (the library grouped into titles, the Store's and Game Pass's catalogues,
+    /// friends, their messages), the contribution registry (whose plugin contributions stay; Scarlett's own are registered again by each
     /// page), the toast's window, and whether the services the first page starts have been started.
     /// <para>
     /// Nothing here holds the page: the feeds reach it only through the hooks below, which each page sets as it is made
@@ -25,6 +25,7 @@ namespace Scarlett.Surfaces
         {
             HomeFeed = new HomeFeed(text => ShowToast?.Invoke(text, NoticeKind.Error));
             FriendsFeed = new FriendsFeed(() => LoadSteamSession?.Invoke() ?? Task.CompletedTask);
+            ChatFeed = new ChatFeed(DispatcherQueue.GetForCurrentThread(), ChatServices());
             GamePassFeed = new GamePassFeed();
             StoreFeed = new StoreFeed(GamePassFeed.CatalogAsync, GamePassFeed.InstalledIds);
             LibraryFeed = new LibraryFeed();
@@ -46,6 +47,24 @@ namespace Scarlett.Surfaces
 
         /// <summary>Friends from every linked service.</summary>
         public FriendsFeed FriendsFeed { get; }
+
+        /// <summary>Friends' messages, on the services that can be read here.</summary>
+        public ChatFeed ChatFeed { get; }
+
+        private static IChatService[] ChatServices()
+        {
+#if DEBUG
+            if (DevPreview.FriendsFile is string preview)
+                return [new PreviewChat(preview, FriendService.Xbox, on: () => Services.Library.XboxChat.TurnedOn), new PreviewChat(preview, FriendService.Steam, on: () => Services.Library.SteamChat.TurnedOn, offered: () => Services.Library.SteamChat.Offered),
+                    new PreviewChat(preview, FriendService.Epic, on: () => Services.Library.EpicChat.TurnedOn, offered: () => Services.Library.EpicChat.Offered)];
+#endif
+            var services = new System.Collections.Generic.List<IChatService>();
+            if (ChatSwitches.Xbox) services.Add(new Services.Library.XboxChat());
+            services.Add(new Services.Library.SteamChat());
+            if (ChatSwitches.Epic) services.Add(new Services.Library.EpicChat());
+            _ = Services.Library.EpicChat.TidyAsync();
+            return services.ToArray();
+        }
 
         /// <summary>What Scarlett's screens and plugins contribute. A page's teardown takes Scarlett's own out; the next page registers them again.</summary>
         public ContributionRegistry Contributions { get; } = new();

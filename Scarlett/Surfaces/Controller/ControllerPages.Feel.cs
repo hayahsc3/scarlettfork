@@ -26,7 +26,7 @@ namespace Scarlett.Surfaces
         private static bool VibrationAdjustable => FeelAdjustable || VibrationOnly != null;
 
         /// <summary>While the app in control has the button mapping, it sets these too; Scarlett's apply once it's back.</summary>
-        private static string? FeelNote() => PowerService.ThirdPartyHasButtons ? L10n.Get("FeelSetByAppInControl") : null;
+        private static string? FeelNote() => PowerService.AppHasMapping ? L10n.Get("FeelSetByAppInControl") : null;
 
         // ── Stick dead zones ────────────────────────────────────────────
 
@@ -45,6 +45,7 @@ namespace Scarlett.Surfaces
                 PreviewDetail = L10n.Get("StickDeadZonesDescription"),
                 Value = () => DeadZonesSummary(map, onlyLeft),
                 Note = FeelNote,
+                Blocked = SetByMaker,
                 Invoke = () => OpenStickDeadZones(onlyLeft),
             };
         }
@@ -120,6 +121,7 @@ namespace Scarlett.Surfaces
                 {
                     Label = L10n.Get("UseTheDefaultDeadZones"), Glyph = "",
                     PreviewDetail = L10n.Get("UseTheDefaultDeadZonesDescription"),
+                    Blocked = SetByMaker,
                     Invoke = () => { SettingsStore.Data.GameDeadZones.Remove(game.Key); SettingsStore.Save(); },
                 });
             return rows;
@@ -200,6 +202,7 @@ namespace Scarlett.Surfaces
             Value = () => DeadZoneValue(map, left, outer),
             Fraction = () => ControllerFeel.DeadZoneFraction(DeadZoneOf(DeadZones(map), left, outer), outer),
             Note = FeelNote,
+            Blocked = SetByMaker,
             Adjust = step => AdjustDeadZone(map, left, outer, step),
         };
 
@@ -274,6 +277,7 @@ namespace Scarlett.Surfaces
                 Value = () => VibrationValue(map),
                 Fraction = () => Vibration(map) / 100.0,
                 Note = () => FeelNote() ?? (VibrationOnly?.NoteKey is string note ? L10n.Get(note) : null),
+                Blocked = SetByMaker,
                 Adjust = step => AdjustVibration(map, step),
             };
             if (map is Game game && GameControllerMapping.VibrationOf(game, inherit: false) != null)
@@ -281,6 +285,7 @@ namespace Scarlett.Surfaces
                 {
                     Label = L10n.Get("UseTheDefaultVibration"), Glyph = "",
                     PreviewDetail = L10n.Get("UseTheDefaultVibrationDescription"),
+                    Blocked = SetByMaker,
                     Invoke = () => { SettingsStore.Data.GameVibration.Remove(game.Key); SettingsStore.Save(); },
                 };
         }
@@ -347,6 +352,7 @@ namespace Scarlett.Surfaces
         /// <summary>The entry's second line: both actuation points, then the vibration strength and the touchpad, where the controller takes them.</summary>
         private static string AdjustSummary()
         {
+            if (ControllerMap.LeftToMaker) return L10n.Get("SetInArmouryCrate");
             var parts = new List<string>();
             if (TriggersSummary() is { Length: > 0 } triggers) parts.Add(triggers);
             if (VibrationAdjustable) parts.Add(L10n.Format("VibrationSummary", VibrationText(Vibration(ControllerMap.PadMap))));

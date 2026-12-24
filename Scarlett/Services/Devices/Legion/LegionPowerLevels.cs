@@ -7,8 +7,8 @@ namespace Scarlett.Services.Devices
     /// <summary>
     /// The power levels on a Legion Go, experimental (rules: <see cref="LegionPowerLevelRules"/>): Silent, Performance and
     /// Turbo take the sustained watts the firmware gives Lenovo's own Quiet, Balanced and Performance modes by default,
-    /// or the ROG Ally's 13 / 17 / 25 W; each level can be set apart in Settings → Performance. Every level runs in
-    /// Lenovo's Custom mode at exactly its watts (LegionPower). Kept in ScarlettSettingsData.PowerLevelPreset and
+    /// or the ROG Ally's 13 / 17 / 25 W; each level can be set apart in Settings → Performance. Which of
+    /// Lenovo's modes a level runs in is LegionPower's to say (<see cref="LegionBoost.OwnMode"/>). Kept in ScarlettSettingsData.PowerLevelPreset and
     /// PowerLevelWatts. UI thread.
     /// </summary>
     internal sealed class LegionPowerLevels : IPowerLevels
@@ -39,7 +39,7 @@ namespace Scarlett.Services.Devices
         public string[] Presets => LegionPowerLevelRules.Presets;
         public string Preset => SavedPreset;
         public string PresetKey(string preset) => preset == LegionPowerLevelRules.Asus ? "PowerLevelsAsus" : "PowerLevelsLenovo";
-        public string DescriptionKey => _model.IsExperimental ? "LegionPowerLevelsDescription" : "LegionPowerLevelsSupportedDescription";
+        public string DescriptionKey => _model.IsExperimental ? "LegionPowerLevelsBoostDescription" : "LegionPowerLevelsSupportedBoostDescription";
 
         public int? Watts(string level)
         {
@@ -104,7 +104,7 @@ namespace Scarlett.Services.Devices
         /// <summary>The power button takes its colour from the level: it stays in force over Home with games frozen.</summary>
         public bool HoldsOverHome => true;
 
-        /// <summary>Every level runs in Custom at its watts: nothing to say under a level's row.</summary>
+        /// <summary>Nothing to say under a level's row.</summary>
         public string? LevelNoteKey(string level) => null;
 
         /// <summary>A level's name for the log: "Silent", "Performance", "Turbo".</summary>

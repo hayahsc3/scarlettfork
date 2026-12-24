@@ -97,5 +97,15 @@ namespace Scarlett.Tests
                 }
             }
         }
+
+        [Theory]
+        [InlineData(1180, 2, 276)] // room for everything: as drawn
+        [InlineData(836, 2, 276)]
+        [InlineData(705, 2, 210)]  // Blades at 125 %: the featured card had 129 left
+        [InlineData(400, 2, 200)]  // never narrower than this
+        [InlineData(500, 1, 228)]
+        [InlineData(0, 2, 276)]    // not measured yet
+        public void SideColumnsGiveWayBeforeTheFeaturedCard(double width, int sides, double expected) =>
+            Assert.Equal(expected, FrontNavigation.SideWidthIn(width, sides));
     }
 }

@@ -92,7 +92,7 @@ namespace Scarlett.Pages
             ColorsId = FeatureStepIds.Colors, QuickAccessId = FeatureStepIds.QuickAccess, PanelOffId = FeatureStepIds.PanelOff,
             LegionControlId = FeatureStepIds.LegionControl, LegionPowerLevelsId = FeatureStepIds.LegionPowerLevels,
             LegionSleepId = FeatureStepIds.LegionEnhancedSleep, LegionControllerReconnectId = FeatureStepIds.LegionControllerReconnect,
-            SystemButtonId = FeatureStepIds.SystemButton;
+            SystemButtonId = FeatureStepIds.SystemButton, PowerBoostId = FeatureStepIds.PowerBoost;
 
         internal static readonly Step[] Catalogue =
         {
@@ -157,6 +157,11 @@ namespace Scarlett.Pages
                 steps => steps.WantsLegionControllerReconnect, steps => steps.RenderLegionControllerReconnect(), _ => { }),
             // Achievements are new: whether pop-ups show over games, their style and position. Every device.
             new(AchievementPopupsId, _ => true, _ => true, steps => steps.RenderAchievementPopups(), steps => steps.ApplyAchievementPopups()),
+            // 0.2.9: power levels boost, which reverses the exact limits players had: said once, with Stop boosting on the
+            // same page (FeatureSteps.PowerBoost.cs). Update screen only. Before the system button's page, whose Restart now
+            // ends the screen.
+            new(PowerBoostId, steps => steps.PowerBoostCanRun(steps._host.LivingRoom), _ => true,
+                steps => steps.RenderPowerBoost(), steps => steps.ApplyPowerBoost()),
             // 0.2.4: Quick access in place of Game Bar, recommended. On a handheld with buttons that open Game Bar (the
             // switch changes nothing anywhere else).
             new(QuickAccessId, steps => steps.QuickAccessCanRun(steps._host.LivingRoom), _ => true,
@@ -253,6 +258,7 @@ namespace Scarlett.Pages
             _popupPosition = AchievementPopupLook.PositionFor(settings.AchievementPopupPosition);
             _inviteOff = settings.DiscordInviteOff;
             _quickAccess = null;
+            _stopBoosting = null;
             _quickAccessBefore = settings.QuickAccessReplacesGameBar;
             _accent = _accentAtStart = ColorChoices.Accents[ColorChoices.IndexOf(ColorChoices.Accents, Appearance.Accent)];
             _highlight = _highlightAtStart = ColorChoices.Highlights[ColorChoices.IndexOf(ColorChoices.Highlights, Appearance.Highlight)];
@@ -270,11 +276,12 @@ namespace Scarlett.Pages
         // ── Enhanced sleep ──────────────────────────────────────────────
 
         /// <summary>
-        /// Where Enhanced sleep can work (PowerButtonService.CanRun), for a device that may not be saved yet. Setup
+        /// Where Enhanced sleep has its pages: with Scarlett's power button (PowerButtonService.CanOwnButton), which they
+        /// are about, for a device that may not be saved yet. Any other PC finds it in Settings (SleepGate.CanRun). Setup
         /// also shows it in a dev preview of a handheld it runs on, to be looked at in a VM; the service does nothing there.
         /// </summary>
         internal bool SleepCanRun(bool livingRoom) =>
-            PowerButtonService.CanRunAs(livingRoom) || (_setup && !livingRoom && PreviewHasSleep);
+            PowerButtonService.CanOwnButtonAs(livingRoom) || (_setup && !livingRoom && PreviewHasSleep);
 
         /// <summary>A dev preview of an Ally or a Legion Go (DevPreview), whose handheld has Enhanced sleep's power button.</summary>
         private static bool PreviewHasSleep =>
@@ -372,7 +379,7 @@ namespace Scarlett.Pages
         /// </summary>
         internal bool SleepCompatCanRun(bool livingRoom)
         {
-            try { return Handheld.Current.Family == HandheldFamily.Ally && PowerButtonService.CanRunAs(livingRoom) && PowerButtonAccessService.NeedsTrace; }
+            try { return Handheld.Current.Family == HandheldFamily.Ally && PowerButtonService.CanOwnButtonAs(livingRoom) && PowerButtonAccessService.NeedsTrace; }
             catch (Exception ex)
             {
                 DebugLogger.Log($"{_log} couldn't tell whether this device needs Enhanced sleep's power events: {ex.Message}");

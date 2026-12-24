@@ -31,7 +31,7 @@ namespace Scarlett.Surfaces
                 },
                 new PadRow
                 {
-                    Label = a.Unlocked ? L10n.Get("AchievementUnlocked") : L10n.Get("AchievementLocked"),
+                    Label = a.Unlocked ? L10n.Get("AchievementStatusUnlocked") : L10n.Get("AchievementStatusLocked"),
                     Value = a.UnlockedAt is DateTimeOffset at && a.Unlocked ? () => at.LocalDateTime.ToString("d MMM yyyy", CultureInfo.CurrentCulture) : null,
                     Glyph = a.Unlocked ? "\uE930" : "\uE72E",
                 },

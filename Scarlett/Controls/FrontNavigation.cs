@@ -13,6 +13,20 @@ namespace Scarlett.Controls
         internal const int Height = 336, Gap = 12, SpotHeight = (Height - Gap) / 2;
         internal const int PanelPadding = 12, PanelHeaderHeight = 28, RowGap = 4, RowHeight = 66;
 
+        /// <summary>A side column's width, and how narrow it may get so that the featured card stays a card.</summary>
+        internal const int SideWidth = 276, SideWidthMin = 200, FeatureWidthMin = 260;
+
+        /// <summary>
+        /// How wide each column beside the featured card is, in a block this wide. Where the screen is narrow (a large
+        /// Interface size, a theme with things at both sides) the side columns give way first: at their full width they
+        /// left the featured card a strip that cut its title to two letters.
+        /// </summary>
+        internal static double SideWidthIn(double width, int sides)
+        {
+            if (width <= 0 || sides <= 0) return SideWidth;
+            return Math.Clamp(Math.Floor((width - FeatureWidthMin - sides * Gap) / sides), SideWidthMin, SideWidth);
+        }
+
         internal static (FrontPosition Position, FrontExit Exit) Move(
             IReadOnlyList<(FrontColumnKind Kind, int Count)> columns, FrontPosition current, FrontDirection direction)
         {

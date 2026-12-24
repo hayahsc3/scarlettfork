@@ -193,6 +193,21 @@ namespace Scarlett.Services.Library
         public static bool NeedsSwitch(bool steamRunning, uint activeUser, SteamAccount account) =>
             !(steamRunning && account.AccountId != 0 && activeUser == account.AccountId);
 
+        /// <summary>What a launch with a chosen account comes to: Steam as it is, a switch first, or why it can't start.</summary>
+        internal enum LaunchAccount { AsItIs, Switch, Gone, NeedsRememberMe }
+
+        /// <summary>
+        /// Which account Steam must be switched to before a game whose chosen account is <paramref name="chosen"/> starts;
+        /// with it for all but <see cref="LaunchAccount.AsItIs"/> and <see cref="LaunchAccount.Gone"/>. An account signed in
+        /// to now is used as it is, also without Remember me.
+        /// </summary>
+        public static (LaunchAccount Answer, SteamAccount? Account) ForLaunch(IReadOnlyList<SteamAccount> accounts, string chosen, bool steamRunning, uint activeUser)
+        {
+            if (accounts.FirstOrDefault(a => a.SteamId == chosen) is not { } account) return (LaunchAccount.Gone, null);
+            if (!NeedsSwitch(steamRunning, activeUser, account)) return (LaunchAccount.AsItIs, null);
+            return (account.Remembered ? LaunchAccount.Switch : LaunchAccount.NeedsRememberMe, account);
+        }
+
         /// <summary>Steam is signed in to <paramref name="account"/> now.</summary>
         public static bool SignedInAs(ISteamRegistry registry, SteamAccount account) =>
             account.AccountId != 0 && registry.ActiveUser == account.AccountId;

@@ -31,7 +31,7 @@ namespace Scarlett.Surfaces
             touchpad.Set(!touchpad.On);
         }
 
-        /// <summary>The Adjust page's Touchpad section: one On / Off row.</summary>
+        /// <summary>The Adjust page's Touchpad section: On / Off, and on a Legion Go 2 Quicker trackpad and Palm rejection (Experimental channel).</summary>
         private static IEnumerable<PadRow> TouchpadRows()
         {
             if (Touchpad is not { } touchpad) yield break;
@@ -44,6 +44,21 @@ namespace Scarlett.Surfaces
                 Blocked = () => TouchpadBlocked(touchpad),
                 Note = () => touchpad.NoteKey is { } note ? L10n.Get(note) : null,
                 Adjust = _ => ToggleTouchpad(touchpad),
+            };
+            var d = SettingsStore.Data;
+            if (TrackpadStart.Offered) yield return new PadRow
+            {
+                Label = L10n.Get("QuickerTrackpad"),
+                PreviewDetail = L10n.Get("QuickerTrackpadDescription"),
+                IsOn = () => d.QuickerTrackpad,
+                Adjust = _ => { d.QuickerTrackpad = !d.QuickerTrackpad; SettingsStore.Save(); },
+            };
+            if (TrackpadStart.PalmOffered) yield return new PadRow
+            {
+                Label = L10n.Get("TrackpadPalmRejection"),
+                PreviewDetail = L10n.Get("TrackpadPalmRejectionDescription"),
+                IsOn = () => d.TrackpadPalmRejection,
+                Adjust = _ => { d.TrackpadPalmRejection = !d.TrackpadPalmRejection; SettingsStore.Save(); },
             };
         }
     }

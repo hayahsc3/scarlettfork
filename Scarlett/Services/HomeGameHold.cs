@@ -17,15 +17,20 @@ namespace Scarlett.Services
     ///     which can hand the focus back to the game under Scarlett's window.
     ///   - While Scarlett is in front the game is held, with the in-game menu's freeze (GameSession.TryFreezeWindow): it
     ///     stays in memory, is not in Quick Resume, and goes on where it was. The focus alone does not stop every game:
-    ///     Steam reads the controller in the background and can pass it on. It follows the menu's pause setting, and a
-    ///     game Quick Resume can't freeze (anti-cheat, turned off for it) keeps running.
+    ///     Steam reads the controller in the background and can pass it on. It follows the menu's pause setting, or the
+    ///     game's own choice (≡ Options → When Scarlett is open, BehindScarlett), and a game Quick Resume can't freeze
+    ///     (anti-cheat) keeps running.
     /// The game is let go before anything brings it to the front, closes it or suspends it, when another program is in
     /// front, and when the screen goes off, so sleep finds it as it always did. Windows lets it go if Scarlett ends.
     /// The rules are in <see cref="HomeHoldRules"/>. The UI thread, except where noted.
     /// </summary>
     internal static class HomeGameHold
     {
-        private sealed record Held(string Key, string Name, IntPtr Window, int Pid, IDisposable Freeze);
+        private sealed record Held(Game Game, IntPtr Window, int Pid, IDisposable Freeze)
+        {
+            public string Key => Game.Key;
+            public string Name => Game.Name;
+        }
 
         private static readonly object Lock = new();
         private static readonly SeenInFront Seen = new(); // under Lock
@@ -94,7 +99,6 @@ namespace Scarlett.Services
             var front = Front(out int pid);
             if (front is HomeFront.Game or HomeFront.Other)
                 lock (Lock) Seen.Add(pid);
-            bool pauseOn = SettingsStore.Data.InGameMenuPause;
             Held? held;
             lock (Lock)
             {
@@ -105,8 +109,9 @@ namespace Scarlett.Services
             if (held != null)
             {
                 _settle?.Stop();
+                bool pauseOn = BehindScarlett.Holds(held.Game);
                 if (HomeHoldRules.StaysHeld(pauseOn, front, retaking: _focus?.IsRunning == true)) return;
-                Release(!pauseOn ? "the pause setting is off" : front == HomeFront.Game ? "it is in front" : "another program is in front");
+                Release(!pauseOn ? "the settings let it run now" : front == HomeFront.Game ? "it is in front" : "another program is in front");
                 if (!pauseOn) lock (Lock) _triedKey = null; // turned on again, still in Scarlett: held again
                 return;
             }
@@ -159,7 +164,7 @@ namespace Scarlett.Services
         {
             if (PowerService.ForegroundGame is not { IsApp: false } game || QuickResume.IsSuspended(game.Key)) return null;
             lock (Lock) if (_triedKey == game.Key) return null;
-            return HomeHoldRules.MayHold(SettingsStore.Data.InGameMenuPause, front, _menuOverGame?.Invoke() == true, GameTakesScreen,
+            return HomeHoldRules.MayHold(BehindScarlett.Holds(game), front, _menuOverGame?.Invoke() == true, GameTakesScreen,
                 asleep: _screenOff || Sleep.SleepCoordinator.Active, DesktopMode.Active) ? game : null;
         }
 
@@ -193,7 +198,7 @@ namespace Scarlett.Services
                     GetWindowThreadProcessId(window, out uint pid);
                     var freeze = GameSession.TryFreezeWindow(window);
                     held = freeze != null;
-                    if (freeze != null) _held = new Held(game.Key, game.Name, window, (int)pid, freeze);
+                    if (freeze != null) _held = new Held(game, window, (int)pid, freeze);
                 }
                 DebugLogger.Log(held ? $"[HomeHold] holding {game.Name} while Scarlett is in front" : $"[HomeHold] {game.Name} could not be held: it keeps running behind Scarlett");
             }

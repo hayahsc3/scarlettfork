@@ -19,7 +19,8 @@ namespace Scarlett.Surfaces
     /// first, then what is unlocked (newest first) and what is locked, each with its icon where the store gives one and
     /// the store's progress on a locked one that has it. A hidden one that is still locked shows neither its name nor its
     /// picture. Read from PlayStats, which already holds them (Steam's files, Epic's and Xbox's lists), so the tab asks no
-    /// store itself; when Epic's or Xbox's list is still on its way the tab says so and fills in when PlayStats reports it.
+    /// store itself; when Epic's or Xbox's list is still on its way the tab says so and fills in when PlayStats reports it,
+    /// and when there is nothing to wait for (none, signed out, couldn't be read) it says that instead.
     /// </summary>
     internal sealed partial class GameMenuSurface
     {
@@ -67,10 +68,23 @@ namespace Scarlett.Surfaces
             var all = PlayStats.Achievements(game);
             if (all is not { Count: > 0 })
             {
-                // Epic's and Xbox's lists come on their own a moment after they are first asked for.
-                bool coming = game.Source is GameSource.Epic or GameSource.Xbox && all == null;
-                if (coming) WaitForAchievements();
-                yield return AchievementNote(L10n.Get(coming ? "AchievementsNotReady" : "NoAchievementsForThisGame"));
+                // Epic's and Xbox's lists come on their own a moment after they are first asked for. Listened for first and
+                // read again after, so an answer that comes in between isn't missed.
+                if (game.Source is GameSource.Epic or GameSource.Xbox && all == null)
+                {
+                    WaitForAchievements();
+                    all = PlayStats.Achievements(game);
+                }
+            }
+            if (all is not { Count: > 0 })
+            {
+                yield return AchievementNote(L10n.Get(PlayStats.AchievementsState(game) switch
+                {
+                    AchievementListState.Loading => "AchievementsNotReady",
+                    AchievementListState.SignedOut => game.Source == GameSource.Epic ? "SignInToEpicGamesInSettingsFirst" : "SignInToXboxForAchievements",
+                    AchievementListState.Failed => "AchievementsCouldntLoad",
+                    _ => "NoAchievementsForThisGame",
+                }));
                 yield break;
             }
 
@@ -206,7 +220,7 @@ namespace Scarlett.Surfaces
             return L10n.Format("AchievementProgress", Number(a.Current ?? 0), Number(a.Target ?? 0));
         }
 
-        /// <summary>Draws the tab again when PlayStats reports a list that was still loading, if the tab is still the one showing.</summary>
+        /// <summary>Draws the tab again when PlayStats reports a list that was still loading, or that there is none, if the tab is still the one showing.</summary>
         private void WaitForAchievements()
         {
             if (_achievementsWaiting) return;
@@ -215,6 +229,7 @@ namespace Scarlett.Surfaces
             once = () =>
             {
                 PlayStats.Changed -= once;
+                PlayStats.NoAchievementList -= once;
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     _achievementsWaiting = false;
@@ -222,6 +237,7 @@ namespace Scarlett.Surfaces
                 });
             };
             PlayStats.Changed += once;
+            PlayStats.NoAchievementList += once;
         }
     }
 }

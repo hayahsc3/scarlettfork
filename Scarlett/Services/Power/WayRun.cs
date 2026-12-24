@@ -155,6 +155,93 @@ namespace Scarlett.Services.Power
     }
 
     /// <summary>
+    /// How a way starts for a game that was frozen (Quick Resume, sleep) and runs again: from the last limit that held its
+    /// target instead of the game's own saved one, since the game comes back in the scene it was left in, and for
+    /// <see cref="WakeFor"/> without a raise while the GPU has room (DynamicPower.Next, waking). In memory only: a game
+    /// that was closed, or a restart of Scarlett, starts from the saved limit. No clock of its own, so it can be tested.
+    /// </summary>
+    internal sealed class ResumeStart
+    {
+        /// <summary>A limit held the target once it stood this long with it met...</summary>
+        internal static readonly TimeSpan Stands = TimeSpan.FromSeconds(30);
+        /// <summary>...and no more than one reading in this many was under it: at the highest limit nothing raises any more.</summary>
+        internal const int LowInMost = 3;
+        /// <summary>Samples further apart than this (a menu, another program in front) start the time a limit stood over.</summary>
+        internal static readonly TimeSpan Gap = TimeSpan.FromSeconds(3);
+        /// <summary>A resumed game must be in front with the way at work within this long; later it is a start like any other.</summary>
+        internal static readonly TimeSpan InFrontWithin = TimeSpan.FromMinutes(1);
+        /// <summary>A game is waking up for this long from there.</summary>
+        internal static readonly TimeSpan WakeFor = TimeSpan.FromSeconds(10);
+
+        /// <summary>What held: for which profile (game and power source), target and saved limit, and the limit.</summary>
+        private readonly record struct Held(string Profile, int Target, int ProfileWatts, int Limit);
+
+        private readonly Dictionary<string, Held> _held = new();
+        private readonly Dictionary<string, DateTime> _resumed = new();
+        private bool _wakes;
+        private DateTime? _wakingFrom;
+        private (string Profile, int Target, int Limit) _standing;
+        private DateTime _since, _last;
+        private int _readings, _low;
+
+        /// <summary>The game was unfrozen.</summary>
+        internal void Resumed(string game, DateTime now) => _resumed[game] = now;
+
+        /// <summary>
+        /// A way starts for this game and profile: the limit to start from (<paramref name="profileWatts"/>, or what held),
+        /// and whether the game was just resumed. What held counts only for the same profile, target and saved limit.
+        /// </summary>
+        internal (int Watts, bool Resumed) Begin(string game, string profile, int target, int profileWatts, DateTime now)
+        {
+            _wakes = false;
+            _wakingFrom = null;
+            _readings = 0;
+            bool resumed = _resumed.Remove(game, out var at) && now - at >= TimeSpan.Zero && now - at <= InFrontWithin;
+            if (!resumed)
+            {
+                // Started anew, or the way came back for another reason: the scene is not the one the limit held in.
+                _held.Remove(game);
+                return (profileWatts, false);
+            }
+            _wakes = true;
+            return (_held.TryGetValue(game, out var held) && held.Profile == profile && held.Target == target && held.ProfileWatts == profileWatts
+                ? held.Limit : profileWatts, true);
+        }
+
+        /// <summary>
+        /// Whether the game is still waking up from a resume, asked before each reading is judged.
+        /// <paramref name="runSince"/>: when the way last began to run; the time counts from the first run after the resume,
+        /// and a menu opened meanwhile does not start it again.
+        /// </summary>
+        internal bool Waking(DateTime now, DateTime runSince)
+        {
+            if (!_wakes) return false;
+            _wakingFrom ??= runSince;
+            _wakes = now - _wakingFrom < WakeFor;
+            return _wakes;
+        }
+
+        /// <summary>
+        /// One reading at a limit in force: <paramref name="low"/>, under the target's band; <paramref name="met"/>, the rule
+        /// has the target met now (DynamicPower.Met).
+        /// </summary>
+        internal void Sample(string game, string profile, int target, int profileWatts, int limit, bool low, bool met, DateTime now)
+        {
+            if (_readings == 0 || _standing != (profile, target, limit) || now - _last > Gap || now < _last)
+            {
+                _standing = (profile, target, limit);
+                _since = now;
+                _readings = 0;
+                _low = 0;
+            }
+            _last = now;
+            _readings++;
+            if (low) _low++;
+            if (met && now - _since >= Stands && _low * LowInMost <= _readings) _held[game] = new Held(profile, target, profileWatts, limit);
+        }
+    }
+
+    /// <summary>
     /// Counts a way's limit changes minute by minute, to tell a limit that follows the game from one that hunts: a way
     /// may move once per settled write for a few seconds when the scene changes, but more than <see cref="Many"/>
     /// changes in each of <see cref="Minutes"/> minutes running is the limit going up and down without end. The caller
@@ -200,6 +287,52 @@ namespace Scarlett.Services.Power
             _since = double.NaN;
             _moves = 0;
             _busy = 0;
+        }
+    }
+
+    /// <summary>
+    /// What a minute of Dynamic was like, for the one log line it gets: the mean limit, the share of its readings under
+    /// the target by more than the rule's band, and the lowest one. Without a reading (a loading screen) a sample counts
+    /// for the watts alone.
+    /// </summary>
+    internal sealed class MinuteNote
+    {
+        private int _samples, _rates, _under, _watts, _target;
+        private double _lowest = double.PositiveInfinity;
+
+        internal void Add(double? fps, int target, int watts)
+        {
+            // Another target: the readings before it were held to another line.
+            if (target != _target)
+            {
+                Reset();
+                _target = target;
+            }
+            _samples++;
+            _watts += watts;
+            if (fps is not double rate) return;
+            _rates++;
+            if (rate < DynamicPower.LowestInBand(target)) _under++;
+            _lowest = Math.Min(_lowest, rate);
+        }
+
+        /// <summary>Whether any reading of the minute was under the target.</summary>
+        internal bool Under => _under > 0;
+
+        /// <summary>"12.4 W on average, 5 % of the time under 30 fps, lowest 26.7", and the minute starts over.</summary>
+        internal string Take()
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string said = _samples == 0 ? "" : ((double)_watts / _samples).ToString("0.0", inv) + " W on average"
+                + (_rates > 0 ? $", {(int)Math.Round(100.0 * _under / _rates)} % of the time under {_target} fps, lowest {_lowest.ToString("0.0", inv)}" : "");
+            Reset();
+            return said;
+        }
+
+        internal void Reset()
+        {
+            _samples = _rates = _under = _watts = _target = 0;
+            _lowest = double.PositiveInfinity;
         }
     }
 

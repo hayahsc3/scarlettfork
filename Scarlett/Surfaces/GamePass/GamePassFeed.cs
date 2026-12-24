@@ -58,10 +58,15 @@ namespace Scarlett.Surfaces
         private sealed record InstalledSet(IReadOnlyList<Game> From, HashSet<string> Ids);
         private static volatile InstalledSet? _installed;
 
-        /// <summary>Loads the catalog once; <paramref name="force"/> fetches it again.</summary>
+        private DateTime _loadedAt;
+
+        /// <summary>
+        /// Loads the catalog once, and again on a later visit while there is none (<see cref="StoreReload.LoadsGamePass"/>);
+        /// <paramref name="force"/> fetches it again.
+        /// </summary>
         public async void Load(bool force = false)
         {
-            if (Loading || (Requested && !force)) return;
+            if (!StoreReload.LoadsGamePass(Loading, Requested, force, Catalog.Count, DateTime.UtcNow - _loadedAt)) return;
             Requested = true;
             Ready = false;
             Changed?.Invoke();
@@ -77,6 +82,7 @@ namespace Scarlett.Surfaces
                 Extras = missing.Count > 0 ? await StoreCatalog.GamePassExtrasAsync(missing, force) : new();
             }
             catch (Exception ex) { DebugLogger.Log($"[GamePass] load failed: {ex.Message}"); }
+            _loadedAt = DateTime.UtcNow;
             Ready = true;
             long done = FrameProbe.Stamp();
             Changed?.Invoke();
@@ -111,9 +117,19 @@ namespace Scarlett.Surfaces
         /// <summary>Settings' store refresh: the next <see cref="Load"/> fetches the catalog again.</summary>
         public void Invalidate() => Requested = false;
 
-        /// <summary>The catalog for the Store's Game Pass shelf: the one loaded here, or fetched (fetched again when forced).</summary>
-        public Task<List<StoreItem>> CatalogAsync(bool force) =>
-            Requested && Ready ? Task.FromResult(Catalog) : FetchCatalogAsync(force);
+        /// <summary>
+        /// The catalog for the Store's Game Pass shelf: the one loaded here, or fetched (fetched again when forced). Throws
+        /// when it couldn't be read and none was saved, so the Store counts its load as short and tries again. A list that
+        /// was read and is empty (it is saved like any other) is an answer.
+        /// </summary>
+        public async Task<List<StoreItem>> CatalogAsync(bool force)
+        {
+            if (Requested && Ready && Catalog.Count > 0) return Catalog;
+            var catalog = await FetchCatalogAsync(force);
+            if (catalog.Count == 0 && !File.Exists(Path.Combine(Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path, "catalog", "gamepass3.json")))
+                throw new InvalidOperationException("the Game Pass catalog couldn't be read");
+            return catalog;
+        }
 
         public void RefreshBadges() => BadgesChanged?.Invoke();
 

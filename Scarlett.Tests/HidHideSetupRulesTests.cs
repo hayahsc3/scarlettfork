@@ -459,19 +459,30 @@ namespace Scarlett.Tests
         [Fact]
         public void ScarlettsEntriesCanBeRemovedWhateverTheState()
         {
-            Assert.True(R.Removable(S.SetUp, Ours, Record()));
-            Assert.True(R.Removable(S.SetUpPendingRestart, Ours, Record()));
+            Assert.True(R.Removable(S.SetUp, true, Ours, Record()));
+            Assert.True(R.Removable(S.SetUpPendingRestart, true, Ours, Record()));
             // A repair that didn't take: inverse mode off, the pad still hidden; the state reads NotSetUp.
             var stuck = State(true, false, PadPaths, Shell);
             Assert.Equal(S.NotSetUp, Assess(stuck, Record()));
-            Assert.True(R.Removable(S.NotSetUp, stuck, Record()));
+            Assert.True(R.Removable(S.NotSetUp, true, stuck, Record()));
             // Only the programs left: still Scarlett's to take out.
-            Assert.True(R.Removable(S.NotSetUp, State(true, false, apps: Shell), Record()));
+            Assert.True(R.Removable(S.NotSetUp, true, State(true, false, apps: Shell), Record()));
             // Nothing of Scarlett's there, or no record of its set-up: nothing to remove.
-            Assert.False(R.Removable(S.NotSetUp, State(false, false), Record(inverse: false, cloak: false)));
-            Assert.False(R.Removable(S.SetUpElsewhere, Ours, null));
-            Assert.False(R.Removable(S.NotSetUp, stuck, Record(HidHideChange.Removed)));
-            Assert.False(R.Removable(S.Unknown, null, Record()));
+            Assert.False(R.Removable(S.NotSetUp, true, State(false, false), Record(inverse: false, cloak: false)));
+            Assert.False(R.Removable(S.SetUpElsewhere, true, Ours, null));
+            Assert.False(R.Removable(S.NotSetUp, true, stuck, Record(HidHideChange.Removed)));
+            Assert.False(R.Removable(S.Unknown, true, null, Record()));
+        }
+
+        [Fact]
+        public void NothingIsRemovedWhileHidHidesToolDoesNotAnswer()
+        {
+            // A set-up waiting for its restart reads as pending whatever the tool says. Removing it with the settings unread
+            // would take the record away and leave the entries.
+            Assert.False(R.Removable(S.SetUpPendingRestart, true, null, Record()));
+            Assert.False(R.Removable(S.SetUp, true, null, Record()));
+            // HidHide itself is gone: only the record is left, and it may go.
+            Assert.True(R.Removable(S.SetUpPendingRestart, false, null, Record()));
         }
 
         [Fact]

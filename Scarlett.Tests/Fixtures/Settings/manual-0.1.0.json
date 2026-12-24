@@ -1,0 +1,40 @@
+[
+  {
+    "Key": "manual:3f2a",
+    "Source": "Manual",
+    "SourceId": "3f2a",
+    "Name": "Chrome",
+    "IsApp": true,
+    "StoreId": null,
+    "InstallDir": "C:\\Program Files\\Google",
+    "LaunchKind": "Exe",
+    "LaunchTarget": "C:\\Program Files\\Google\\chrome.exe",
+    "LaunchArgs": "--kiosk",
+    "WorkingDir": "C:\\Program Files\\Google",
+    "LastPlayed": 1760000000,
+    "Added": 1750000000,
+    "LocalCover": "C:\\art\\cover.png",
+    "LocalLandscape": "C:\\art\\wide.png",
+    "LocalHero": "C:\\art\\hero.png",
+    "LocalLogo": "C:\\art\\logo.png"
+  },
+  {
+    "Key": "manual:77b1",
+    "Source": "Manual",
+    "SourceId": "77b1",
+    "Name": "Celeste",
+    "IsApp": false,
+    "StoreId": null,
+    "InstallDir": null,
+    "LaunchKind": "Uri",
+    "LaunchTarget": "steam://rungameid/504230",
+    "LaunchArgs": null,
+    "WorkingDir": null,
+    "LastPlayed": 0,
+    "Added": 1751000000,
+    "LocalCover": null,
+    "LocalLandscape": null,
+    "LocalHero": null,
+    "LocalLogo": null
+  }
+]

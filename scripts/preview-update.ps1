@@ -52,7 +52,7 @@ Get-ChildItem $root -Directory | Where-Object { $_.Name -ne "$n" } |
 $state = Join-Path $env:LOCALAPPDATA "Packages\$($package.PackageFamilyName)\LocalState"
 New-Item -ItemType Directory -Force $state | Out-Null
 $settings = Join-Path $state 'scarlett-settings.json'
-if ($Fresh -or $Setup) { Remove-Item $settings -ErrorAction SilentlyContinue }
+if ($Fresh -or $Setup) { Remove-Item $settings, "$settings.bak" -ErrorAction SilentlyContinue }
 Set-Content (Join-Path $state 'dev-device') $Device
 if ($Setup) {
     # No settings at all: Scarlett starts as a new install, on first-run setup.

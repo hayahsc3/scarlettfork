@@ -9,12 +9,12 @@ namespace Scarlett.Tests
     {
         private static readonly SetupFlow.Facts AllyHandheld = new(
             LivingRoom: false, DeviceControl: true, HoldShortcuts: true, EnhancedSleep: true, Hibernate: true, SleepAnimation: true, EmulatedGames: true,
-            QuickAccess: true);
+            QuickAccess: true, Buttons: true);
 
         [Fact]
         public void AnAllyHandheldGetsEveryPageInItsPlace() => Assert.Equal(new[]
         {
-            Step.Device, Step.DeviceControl, Step.Colors, Step.HoldShortcuts, Step.QuickResume, Step.EnhancedSleep, Step.Hibernate, Step.SleepAnimation,
+            Step.Device, Step.DeviceControl, Step.Buttons, Step.Colors, Step.HoldShortcuts, Step.QuickResume, Step.EnhancedSleep, Step.Hibernate, Step.SleepAnimation,
             Step.Home, Step.Theme, Step.Pages, Step.SettingsLayout, Step.AchievementPopups, Step.QuickAccess, Step.Updates, Step.SteamGridDb,
             Step.Accounts, Step.EmulatedGames, Step.Community,
         }, SetupFlow.Order(AllyHandheld));
@@ -67,7 +67,7 @@ namespace Scarlett.Tests
                 var order = SetupFlow.Order(facts);
                 Assert.Single(order, step => step == Step.Colors);
                 int colors = order.IndexOf(Step.Colors);
-                Assert.All(order.Take(colors), step => Assert.Contains(step, new[] { Step.Device, Step.LivingRoom, Step.DeviceControl }));
+                Assert.All(order.Take(colors), step => Assert.Contains(step, new[] { Step.Device, Step.LivingRoom, Step.DeviceControl, Step.Buttons }));
                 Assert.Equal(facts.HoldShortcuts ? Step.HoldShortcuts : Step.QuickResume, order[colors + 1]);
             }
         }
@@ -83,6 +83,31 @@ namespace Scarlett.Tests
         [Fact]
         public void NoPowerControlMeansNoDeviceControlPage() =>
             Assert.DoesNotContain(Step.DeviceControl, SetupFlow.Order(AllyHandheld with { DeviceControl = false }));
+
+        [Fact]
+        public void WhoControlsTheButtonsIsAskedRightAfterDeviceControlWhenArmouryCrateKeepsIt()
+        {
+            var order = SetupFlow.Order(AllyHandheld);
+            Assert.Equal(order.IndexOf(Step.DeviceControl) + 1, order.IndexOf(Step.Buttons));
+            // Scarlett or another app has performance control, or the Ally is set up as a living-room PC: not asked.
+            Assert.DoesNotContain(Step.Buttons, SetupFlow.Order(AllyHandheld with { Buttons = false }));
+            Assert.DoesNotContain(Step.Buttons, SetupFlow.Order(AllyHandheld with { LivingRoom = true }));
+        }
+
+        [Theory]
+        // Before the Device control page is answered: coming wherever Armoury Crate is, or may be (not looked yet).
+        [InlineData(true, false, false, false, false, true)]
+        [InlineData(true, true, true, false, false, true)]
+        [InlineData(true, true, false, false, false, false)]
+        // Answered: only when Armoury Crate kept or got performance control.
+        [InlineData(true, true, true, true, true, true)]
+        [InlineData(true, true, true, true, false, false)]
+        // Not an Ally whose controller Scarlett writes.
+        [InlineData(false, true, true, false, true, false)]
+        [InlineData(false, true, true, true, true, false)]
+        public void WhoControlsTheButtonsIsAskedOnlyWhereArmouryCrateHasPerformanceControl(
+            bool writesChip, bool looked, bool makerHere, bool controlAnswered, bool makerInControl, bool asks) =>
+            Assert.Equal(asks, SetupFlow.AsksButtons(writesChip, looked, makerHere, controlAnswered, makerInControl));
 
         [Fact]
         public void TheSleepAnimationOnlyComesWithEnhancedSleep()
@@ -144,6 +169,7 @@ namespace Scarlett.Tests
             {
                 AllyHandheld with { HoldShortcuts = false }, AllyHandheld with { EnhancedSleep = false }, AllyHandheld with { Hibernate = false },
                 AllyHandheld with { SleepAnimation = false }, AllyHandheld with { EmulatedGames = false }, AllyHandheld with { QuickAccess = false },
+                AllyHandheld with { Buttons = false },
             })
                 Assert.All(SetupFlow.Order(fewer), step => Assert.Contains(step, full));
         }

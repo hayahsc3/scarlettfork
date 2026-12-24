@@ -12,6 +12,9 @@ namespace Scarlett.Layout
 
     internal enum PlanOrientation { Vertical, Horizontal }
 
+    /// <summary>Where the labels over Home's row go: above its tiles, below them, or nowhere.</summary>
+    internal enum PlanRowLabels { Top, Bottom, Hidden }
+
     /// <summary>A margin in pixels: left, top, right, bottom.</summary>
     internal readonly record struct PlanThickness(double Left, double Top, double Right, double Bottom);
 
@@ -89,10 +92,16 @@ namespace Scarlett.Layout
         public int? FocusAnchor { get; init; }
         /// <summary>Whether Home shows the focused game's title beside its tile.</summary>
         public bool ShowFocusTitle { get; init; }
+        /// <summary>How many items Home's media strip shows at most (<c>limit</c>); null when it wasn't given.</summary>
+        public int? MediaLimit { get; init; }
+        /// <summary>Whether Home's media strip shows its heading (<c>showLabel</c>).</summary>
+        public bool ShowLabel { get; init; } = true;
         public IReadOnlyList<PlanLength>? Rows { get; init; }
         public IReadOnlyList<PlanLength>? Columns { get; init; }
         public double? RowSpacing { get; init; }
         public double? ColumnSpacing { get; init; }
+        /// <summary>Where Home's row shows "Quick Resume" and "Jump back in" (<c>quickResumeLabels</c>).</summary>
+        public PlanRowLabels QuickResumeLabels { get; init; }
 
         /// <summary>The room a container (or the shell's hints) keeps inside its own edges; null leaves the element's own.</summary>
         public PlanThickness? Padding { get; init; }
@@ -381,6 +390,13 @@ namespace Scarlett.Layout
                     case "scroll":
                         result = result with { Orientation = Orientation(node) };
                         break;
+                    case "part" when node.Name == LayoutCatalog.HomeMedia:
+                        result = result with
+                        {
+                            MediaLimit = Integer(node, "limit"),
+                            ShowLabel = !node.Properties.ContainsKey("showLabel") || Boolean(node, "showLabel"),
+                        };
+                        break;
                     case "template":
                         if (node.Name != null) Template(node.Name, node.File, node.Path + ".name");
                         result = result with { Template = node.Name };
@@ -429,6 +445,12 @@ namespace Scarlett.Layout
                             FocusScale = Scale(node, "focusScale"),
                             FocusAnchor = Integer(node, "focusAnchor"),
                             ShowFocusTitle = Boolean(node, "showFocusTitle"),
+                            QuickResumeLabels = node.Text("quickResumeLabels") switch
+                            {
+                                LayoutCatalog.LabelsBottom => PlanRowLabels.Bottom,
+                                LayoutCatalog.LabelsHidden => PlanRowLabels.Hidden,
+                                _ => PlanRowLabels.Top,
+                            },
                         };
                         if (nativeTile != null && _builtInTemplates?.Contains(nativeTile) == true)
                             result = result with { NativeTemplate = nativeTile };

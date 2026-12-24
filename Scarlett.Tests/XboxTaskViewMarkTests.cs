@@ -49,6 +49,42 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void AMomentWithNothingInFrontDoesNotForgetIt()
+        {
+            // Closing a window from Task View can leave nothing, or another window, in front for a moment.
+            var mark = new XboxTaskViewMark();
+            mark.Sent(1000);
+            Assert.True(mark.Update(Frame, shellFrame: true, now: 1100));
+            Assert.False(mark.Update(IntPtr.Zero, shellFrame: false, now: 5000));
+            Assert.True(mark.Update(Frame, shellFrame: true, now: 5000 + XboxTaskViewMark.GapMs));
+            Assert.False(mark.Update(Game, shellFrame: false, now: 7000));
+            Assert.True(mark.Update(Frame, shellFrame: true, now: 7300));
+        }
+
+        [Fact]
+        public void WinTabWithTaskViewUpClosesIt()
+        {
+            var mark = new XboxTaskViewMark();
+            mark.Sent(1000);
+            Assert.True(mark.Update(Frame, shellFrame: true, now: 1100));
+            mark.Sent(3000);
+            Assert.False(mark.Update(Game, shellFrame: false, now: 3200));
+            // Quick settings right after is not Task View.
+            Assert.False(mark.Update(Frame, shellFrame: true, now: 4000));
+        }
+
+        [Fact]
+        public void OpenedAgainRightAfterClosingItIsTaskView()
+        {
+            var mark = new XboxTaskViewMark();
+            mark.Sent(1000);
+            Assert.True(mark.Update(Frame, shellFrame: true, now: 1100));
+            Assert.False(mark.Update(Game, shellFrame: false, now: 3000));
+            mark.Sent(3400);
+            Assert.True(mark.Update(Frame, shellFrame: true, now: 5500));
+        }
+
+        [Fact]
         public void NothingInFrontForgetsIt()
         {
             var mark = new XboxTaskViewMark();

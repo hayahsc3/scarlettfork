@@ -3,6 +3,7 @@ using Microsoft.Win32;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.ServiceProcess;
 using System.Threading.Tasks;
 
@@ -18,37 +19,32 @@ namespace Scarlett.Services.Power
         private static string[] Services => ArmouryCrateScripts.Services;
 
         /// <summary>True when Armoury Crate's mode service is running.</summary>
-        public static bool Running
-        {
-            get
-            {
-                try
-                {
-                    using var sc = new ServiceController(Services[0]);
-                    return sc.Status == ServiceControllerStatus.Running;
-                }
-                catch { return false; }
-            }
-        }
+        public static bool Running => Status(Services[0]) == ServiceControllerStatus.Running;
 
         /// <summary>True when Armoury Crate's services are on this PC (it can be removed, usually for G-Helper).</summary>
-        public static bool Installed
+        public static bool Installed => Services.Any(name => Status(name) != null);
+
+        /// <summary>
+        /// A service's status, or null when it isn't installed. Asked of Windows directly: ServiceController answers "not
+        /// installed" by throwing, and the look for control software asks every 15 seconds.
+        /// </summary>
+        private static ServiceControllerStatus? Status(string name)
         {
-            get
-            {
-                foreach (var name in Services)
-                {
-                    try
-                    {
-                        using var sc = new ServiceController(name);
-                        _ = sc.Status;
-                        return true;
-                    }
-                    catch { } // not installed
-                }
-                return false;
-            }
+            IntPtr manager = OpenSCManager(null, null, 1 /*SC_MANAGER_CONNECT*/);
+            if (manager == IntPtr.Zero) return null;
+            IntPtr service = OpenService(manager, name, 4 /*SERVICE_QUERY_STATUS*/);
+            bool read = QueryServiceStatus(service, out var status);
+            if (service != IntPtr.Zero) CloseServiceHandle(service);
+            CloseServiceHandle(manager);
+            return read ? (ServiceControllerStatus)status.CurrentState : null;
         }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SERVICE_STATUS { public uint ServiceType, CurrentState, ControlsAccepted, Win32ExitCode, ServiceSpecificExitCode, CheckPoint, WaitHint; }
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr OpenSCManager(string? machine, string? database, uint access);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr OpenService(IntPtr manager, string name, uint access);
+        [DllImport("advapi32.dll")] private static extern bool QueryServiceStatus(IntPtr service, out SERVICE_STATUS status);
+        [DllImport("advapi32.dll")] private static extern bool CloseServiceHandle(IntPtr handle);
 
         /// <summary>
         /// With Scarlett in control, why Armoury Crate is no longer switched off, or null when it still is. Other tools
@@ -207,6 +203,15 @@ namespace Scarlett.Services.Power
             return RunElevatedAsync(ChangeScript(enabled, scarlettWidget, others), onStep);
         }
 
+        private static volatile bool s_startBlocked;
+
+        /// <summary>
+        /// The last elevated script was kept from running: its file couldn't be written, Windows or security software refused
+        /// to start it, or the file was missing or changed by then (<see cref="ElevatedCommand.Blocked"/>). So what the player
+        /// is told doesn't blame the admin prompt. A caller that may fail before it gets that far clears it first.
+        /// </summary>
+        internal static bool StartBlocked { get => s_startBlocked; set => s_startBlocked = value; }
+
         // Where the handoff leaves its progress markers (under HKLM).
         private const string StepKey = @"SOFTWARE\Scarlett", StepValue = "ControlSwitchStep";
 
@@ -216,24 +221,20 @@ namespace Scarlett.Services.Power
         /// runs, starting with "approved" once the prompt is answered. An elevated process has no easy way to talk back,
         /// so the marker goes into HKLM\SOFTWARE\Scarlett: only an administrator can write there, and anyone can read it.
         /// A random number tags this run's markers, so one left from an earlier handoff is never taken for this one's.
-        /// The script goes in compressed (<see cref="ElevatedCommand"/>), so a long one still fits on the command line.
+        /// The script goes in through a file that is checked before it runs (<see cref="ElevatedCommand"/>).
         /// </summary>
         internal static async Task<bool> RunElevatedAsync(string script, Action<string>? onStep = null)
         {
+            StartBlocked = false;
             string nonce = Random.Shared.NextInt64(1, long.MaxValue).ToString(CultureInfo.InvariantCulture);
             string full = StepPrologue(nonce) + script;
-            string? arguments = ElevatedCommand.Arguments(full);
-            if (arguments == null)
-            {
-                DebugLogger.Log($"[Power] the handoff script ({full.Length} characters) is too long for Windows to start, even compressed");
-                return false;
-            }
-            DebugLogger.Log($"[Power] handoff script: {full.Length} characters, {arguments.Length} on the command line");
+            using var staged = ElevatedScripts.Stage(full, "[Power] handoff");
+            if (staged == null) { StartBlocked = true; return false; }
             try
             {
                 // Off the UI thread: Process.Start doesn't return until the admin prompt is answered, and pumps messages
                 // meanwhile, so the caller's handler (a controller press) would still be running under the prompt.
-                using var process = await Task.Run(() => Process.Start(new ProcessStartInfo("powershell.exe", arguments)
+                using var process = await Task.Run(() => Process.Start(new ProcessStartInfo("powershell.exe", staged.Arguments)
                 {
                     UseShellExecute = true,
                     Verb = "runas",
@@ -242,12 +243,14 @@ namespace Scarlett.Services.Power
                 if (process == null) return false;
                 if (onStep == null) await process.WaitForExitAsync();
                 else await WatchStepsAsync(process, nonce, onStep);
-                DebugLogger.Log($"[Power] device control handoff exited with {process.ExitCode}");
+                StartBlocked = ElevatedCommand.Blocked(null, process.ExitCode);
+                DebugLogger.Log($"[Power] device control handoff exited with {process.ExitCode}{(StartBlocked ? ": the script file was missing or changed, so nothing ran" : "")}");
                 return process.ExitCode == 0;
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
-                DebugLogger.Log($"[Power] could not start the elevated handoff ({ex.NativeErrorCode})");
+                StartBlocked = ElevatedCommand.Blocked(ex.NativeErrorCode, null);
+                DebugLogger.Log($"[Power] could not start the elevated handoff ({ex.NativeErrorCode}{(StartBlocked ? ": blocked by Windows or security software" : "")})");
                 return false;
             }
         }

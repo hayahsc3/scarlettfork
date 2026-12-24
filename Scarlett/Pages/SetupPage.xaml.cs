@@ -55,6 +55,7 @@ namespace Scarlett.Pages
                     L10n.Get("OpenXboxModeSettings")),
             };
 
+            ProblemText.Visibility = Visibility.Collapsed;
             Visibility = Visibility.Visible;
             ActionButton.Focus(FocusState.Programmatic);
             _controller ??= CreateController();
@@ -103,16 +104,30 @@ namespace Scarlett.Pages
 
         private async void ActionButton_Click(object sender, RoutedEventArgs e)
         {
-            if (_problem == XboxModeProblem.NotHomeApp)
+            ProblemText.Visibility = Visibility.Collapsed;
+            // async void: an error escaping here could end the app, and declining the tool's administrator prompt is one.
+            bool opened = true;
+            try
             {
-                await Windows.System.Launcher.LaunchUriAsync(new Uri(XboxModeSettings));
-                return;
+                if (_problem == XboxModeProblem.NotHomeApp)
+                    opened = await Windows.System.Launcher.LaunchUriAsync(new Uri(XboxModeSettings));
+                else if (File.Exists(XfsetExe))
+                    Process.Start(new ProcessStartInfo(XfsetExe) { UseShellExecute = true })?.Dispose();
+                else
+                    opened = await Windows.System.Launcher.LaunchUriAsync(new Uri(XfsetPage));
+                if (!opened) DebugLogger.Log("[Setup] Xbox mode step: Windows didn't open it");
             }
-
-            if (File.Exists(XfsetExe))
-                Process.Start(new ProcessStartInfo(XfsetExe) { UseShellExecute = true })?.Dispose();
-            else
-                await Windows.System.Launcher.LaunchUriAsync(new Uri(XfsetPage));
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Setup] Xbox mode step couldn't start: {ex.GetType().Name} {ex.Message}");
+                opened = false;
+            }
+            if (!opened)
+            {
+                ProblemText.Text = L10n.Format("CouldnTOpen0", _problem == XboxModeProblem.NotHomeApp
+                    ? L10n.Get("Settings") : "Xbox Full Screen Experience Tool");
+                ProblemText.Visibility = Visibility.Visible;
+            }
         }
 
         private void DesktopButton_Click(object sender, RoutedEventArgs e) => ReturnToDesktopRequested?.Invoke(this, EventArgs.Empty);

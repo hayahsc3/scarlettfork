@@ -22,6 +22,12 @@ namespace Scarlett
         {
             // The power button daemon is this executable with a flag: no WinUI, no single-instance key.
             if (Services.Sleep.PowerButtonDaemon.IsDaemonLaunch(args)) return Services.Sleep.PowerButtonDaemon.Run(args);
+            // So is the guard that takes a boost off a ROG Ally once Scarlett is gone.
+            if (Services.Power.BoostGuardRules.IsGuardLaunch(args)) return Services.Power.BoostGuard.Run();
+            // And the one that puts a ROG Ally's triggers back should Scarlett end while they are kept from a game.
+            if (Services.Devices.AllyTriggerGuardRules.IsGuardLaunch(args)) return Services.Devices.AllyTriggerReturn.Run(args);
+            // The same for the watcher that gives Windows' touchpad sensitivity back should Scarlett crash.
+            if (WindowsPalmRejection.IsWatcher(args)) return WindowsPalmRejection.Watch(args);
             WinRT.ComWrappersSupport.InitializeComWrappers();
             AppLanguage.Capture();
 
@@ -125,12 +131,7 @@ namespace Scarlett
                 if (uri.Scheme.Equals("scarlett", StringComparison.OrdinalIgnoreCase))
                     return new Request(null, FromLink: true);
 
-                // Game Bar's Home and Library buttons.
-                if (uri.Scheme.Equals("windows.gaming", StringComparison.OrdinalIgnoreCase))
-                {
-                    string page = uri.AbsolutePath.Trim('/').ToLowerInvariant();
-                    if (page is "home" or "library") return new Request(page, false);
-                }
+                if (StartArguments.GameBarTab(uri) is { } tab) return new Request(tab, false);
 
                 DebugLogger.Log($"Unhandled launch link: {uri}");
                 return default;

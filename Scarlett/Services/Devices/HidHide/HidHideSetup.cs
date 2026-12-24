@@ -16,6 +16,7 @@ namespace Scarlett.Services.Devices
     /// <summary>One reading of HidHide and Scarlett's record (<see cref="HidHideSetup.ReadAsync"/>).</summary>
     /// <param name="State">Where the set-up stands (<see cref="HidHideSetupRules.Assess"/>).</param>
     /// <param name="Block">Whether the button is free at this start (<see cref="HidHideSetupRules.Block"/>).</param>
+    /// <param name="Installed">HidHide's tool is installed.</param>
     /// <param name="HidHide">HidHide's settings, or null when not installed or its tool didn't answer.</param>
     /// <param name="PadPaths">The controller's HID paths and their USB parents.</param>
     /// <param name="Programs">The two programs kept from the controller.</param>
@@ -23,6 +24,7 @@ namespace Scarlett.Services.Devices
     internal sealed record HidHideReading(
         SystemButtonSetupState State,
         SystemButtonBlock Block,
+        bool Installed,
         HidHideState? HidHide,
         IReadOnlyCollection<string> PadPaths,
         IReadOnlyList<string> Programs,
@@ -129,7 +131,7 @@ namespace Scarlett.Services.Devices
             catch (Exception ex)
             {
                 DebugLogger.Log($"[SystemButton] reading HidHide failed: {ex.Message}");
-                reading = new HidHideReading(SystemButtonSetupState.Unknown, SystemButtonBlock.NoDriver, null,
+                reading = new HidHideReading(SystemButtonSetupState.Unknown, SystemButtonBlock.NoDriver, false, null,
                     Array.Empty<string>(), Array.Empty<string>(), null);
             }
             finally { _reading.Release(); }
@@ -145,7 +147,7 @@ namespace Scarlett.Services.Devices
             {
                 var state = (SystemButtonSetupState)Volatile.Read(ref _previewState);
                 Volatile.Write(ref _bus, _previewBus ? 1 : 0);
-                return new HidHideReading(state, HidHideSetupRules.PreviewBlock(state), null, Array.Empty<string>(), Array.Empty<string>(), null);
+                return new HidHideReading(state, HidHideSetupRules.PreviewBlock(state), false, null, Array.Empty<string>(), Array.Empty<string>(), null);
             }
 
             var hid = _controllerPaths();
@@ -202,7 +204,7 @@ namespace Scarlett.Services.Devices
                 + $", boot {signs.LastBootUtc:yyyy-MM-dd HH:mm}Z, explorer {Started(signs.ExplorerStartedUtc)}, ShellHost {Started(signs.ShellHostStartedUtc)}"
                 + $"{(signs.FilterAttached is { } attached ? $", filter {(attached ? "in the stack" : "not in the stack")}" : "")}"
                 + $"{(SyntheticBusPresent ? ", Synthetic Gamepad Bus present" : "")})");
-            return new HidHideReading(setupState, block, hidHide, pad, programs, record);
+            return new HidHideReading(setupState, block, tool != null, hidHide, pad, programs, record);
         }
 
         private static string Started(DateTime? utc) => utc is { } at ? $"{at:yyyy-MM-dd HH:mm:ss}Z" : "unknown";
@@ -319,13 +321,10 @@ namespace Scarlett.Services.Devices
                 DebugLogger.Log("[SystemButton] HidHide set-up: an input can't go into a script (the app folder, a controller path or the package name)");
                 return SystemButtonSetupResult.Failed;
             }
-            if (ElevatedCommand.Arguments(script) is not { } arguments)
-            {
-                DebugLogger.Log($"[SystemButton] HidHide set-up: the script ({script.Length} characters) is too long for Windows to start, even compressed");
-                return SystemButtonSetupResult.Failed;
-            }
+            using var staged = ElevatedScripts.Stage(script, "[SystemButton] HidHide set-up");
+            if (staged == null) return SystemButtonSetupResult.Failed;
             DebugLogger.Log($"[SystemButton] HidHide set-up ({reading.State}): asking for admin to run {string.Join(", ", plan.Calls)} (run {runId})");
-            var (startError, exitCode) = await RunElevatedAsync(arguments, "set-up").ConfigureAwait(false);
+            var (startError, exitCode) = await RunElevatedAsync(staged.Arguments, "set-up").ConfigureAwait(false);
             CopyLog(runId);
             var result = HidHideSetupRules.SetUpResult(startError, exitCode);
             DebugLogger.Log($"[SystemButton] HidHide set-up ended: {result} ({DescribeExit(startError, exitCode)})");
@@ -339,8 +338,13 @@ namespace Scarlett.Services.Devices
             var reading = await ReadAsync().ConfigureAwait(false);
             // Also after a repair that didn't take, or whenever Scarlett's recorded entries are still there: taking out
             // only Scarlett's own entries is what Remove is for, whatever the state says.
-            if (!HidHideSetupRules.Removable(reading.State, reading.HidHide, reading.Record))
+            if (!HidHideSetupRules.Removable(reading.State, reading.Installed, reading.HidHide, reading.Record))
             {
+                if (reading.Installed && reading.HidHide == null)
+                {
+                    DebugLogger.Log($"[SystemButton] HidHide removal refused: HidHide's tool didn't answer, so what to take out isn't known ({reading.State}); nothing changed");
+                    return SystemButtonSetupResult.Failed;
+                }
                 DebugLogger.Log($"[SystemButton] HidHide removal: nothing of Scarlett's to remove ({reading.State})");
                 return reading.State == SystemButtonSetupState.InUseByAnotherApp ? SystemButtonSetupResult.InUseByAnotherApp : SystemButtonSetupResult.Failed;
             }
@@ -355,14 +359,11 @@ namespace Scarlett.Services.Devices
                 DebugLogger.Log("[SystemButton] HidHide removal: a recorded entry can't go into a script");
                 return SystemButtonSetupResult.Failed;
             }
-            if (ElevatedCommand.Arguments(script) is not { } arguments)
-            {
-                DebugLogger.Log($"[SystemButton] HidHide removal: the script ({script.Length} characters) is too long for Windows to start, even compressed");
-                return SystemButtonSetupResult.Failed;
-            }
+            using var staged = ElevatedScripts.Stage(script, "[SystemButton] HidHide removal");
+            if (staged == null) return SystemButtonSetupResult.Failed;
             DebugLogger.Log($"[SystemButton] HidHide removal: asking for admin to run {(plan.Calls.Count == 0 ? "nothing" : string.Join(", ", plan.Calls))}"
                 + $"{(plan.Uninstall ? ", then uninstall HidHide" : "")} (in effect {inEffect}, run {runId})");
-            var (startError, exitCode) = await RunElevatedAsync(arguments, "removal").ConfigureAwait(false);
+            var (startError, exitCode) = await RunElevatedAsync(staged.Arguments, "removal").ConfigureAwait(false);
             CopyLog(runId);
             var result = HidHideSetupRules.RemoveResult(startError, exitCode);
             DebugLogger.Log($"[SystemButton] HidHide removal ended: {result} ({DescribeExit(startError, exitCode)})");

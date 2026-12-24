@@ -66,8 +66,8 @@ namespace Scarlett.Services.Devices
 
     /// <summary>
     /// The PowerShell of the HidHide set-up (<see cref="HidHideSetup"/>): the set-up, its removal, and the clean-up the
-    /// start-up task runs. Windows PowerShell 5.1, run elevated through <see cref="ElevatedCommand"/>, which puts the
-    /// script on the command line (compressed) rather than in a file any program could change. Free of Windows calls so
+    /// start-up task runs. Windows PowerShell 5.1, run elevated through <see cref="ElevatedCommand"/>, which checks the
+    /// script's file against its hash before running it, so another program can't change it. Free of Windows calls so
     /// the texts can be checked anywhere.
     /// <para>
     /// The installer is used only from a folder only administrators can write to (Program Files\Scarlett\HidHide, as the

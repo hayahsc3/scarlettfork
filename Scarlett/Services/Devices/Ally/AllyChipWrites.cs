@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Scarlett.Services.Devices
@@ -40,5 +41,25 @@ namespace Scarlett.Services.Devices
                 if (!modeSet || !written.TryGetValue(pair, out var had) || had != mapping) pairs.Add(pair);
             return new Plan(!modeSet, pairs);
         }
+
+        /// <summary>How long the chip goes without being sent everything again: it can lose its mapping without telling.</summary>
+        internal static readonly TimeSpan RewriteEvery = TimeSpan.FromMinutes(2);
+        /// <summary>The upkeep runs more often than this: a longer gap was a sleep, and the chip may have come up again.</summary>
+        internal static readonly TimeSpan Slept = TimeSpan.FromSeconds(5);
+
+        /// <summary>
+        /// When the two minutes to the next full rewrite count from, after a write at <paramref name="now"/>: from now when
+        /// <paramref name="everything"/> was sent or another map came in front, else from where they did. A saved setting
+        /// sends only what differs, so saves in a row must not keep putting the rewrite off.
+        /// </summary>
+        internal static DateTime CountFrom(DateTime before, DateTime now, bool everything, bool samePlace) =>
+            everything || !samePlace ? now : before;
+
+        /// <summary>
+        /// Whether the upkeep sends everything again now: after a sleep at once, otherwise when two minutes went by and no
+        /// mapped key or paddle is <paramref name="held"/> (writing the chip ends a paddle's hold).
+        /// </summary>
+        internal static bool RewriteDue(DateTime now, DateTime lastUpkeep, DateTime countFrom, Func<bool> held) =>
+            now - lastUpkeep > Slept || (now - countFrom > RewriteEvery && !held());
     }
 }

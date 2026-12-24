@@ -2,6 +2,7 @@ using Scarlett.Services;
 using Scarlett.Surfaces;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Scarlett.Layout
 {
@@ -36,6 +37,10 @@ namespace Scarlett.Layout
                         Strip ??= id;
                         _axes[id] = PlanOrientation.Horizontal;
                         break;
+                    case "part" when region.Name == HomeLayout.Media:
+                        Media ??= id;
+                        _axes[id] = PlanOrientation.Horizontal;
+                        break;
                     // Quick Resume's games drawn by the layout itself, in a carousel across or a list: Home drives it as
                     // the strip, with its own Quick Resume actions.
                     case "carousel" or "list" when Strip == null && node != null && node.Binds.GetValueOrDefault("items") == HomeViewModel.QuickResumeFeed:
@@ -66,8 +71,14 @@ namespace Scarlett.Layout
         public string? Strip { get; }
         public string? Dock { get; }
 
+        /// <summary>The optional strip of the hero's screenshots and trailers.</summary>
+        public string? Media { get; }
+
         /// <summary>The region is Quick Resume's strip or its panel.</summary>
         public bool IsQuickResume(string? region) => region != null && (region == Strip || region == Dock);
+
+        /// <summary>The region is the optional Home media strip.</summary>
+        public bool IsMedia(string? region) => region != null && region == Media;
 
         /// <summary>
         /// The step a region runs itself for a direction along its axis: <c>previous</c> or <c>next</c> (Up / Down on a
@@ -99,5 +110,67 @@ namespace Scarlett.Layout
             (PlanOrientation.Vertical, PadButton.Down) or (PlanOrientation.Horizontal, PadButton.Right) => Next,
             _ => null,
         };
+    }
+
+    /// <summary>The action a press runs on Home's media strip: along it, or A to open. Null for a press that leaves the strip or isn't its own.</summary>
+    internal static class HomeMediaSteps
+    {
+        public static string? For(HomeRegions regions, string region, PadButton button) =>
+            button == PadButton.A ? HomeViewModel.MediaOpen
+            : regions.Inside(region, button) switch
+            {
+                RegionSteps.Previous => HomeViewModel.MediaPrevious,
+                RegionSteps.Next => HomeViewModel.MediaNext,
+                _ => null,
+            };
+    }
+
+    /// <summary>The Home media strip's visible items and non-wrapping selection.</summary>
+    internal sealed class HomeMediaStripState<T>
+    {
+        private IReadOnlyList<T> _items = Array.Empty<T>();
+
+        public IReadOnlyList<T> Items => _items;
+        public int SelectedIndex { get; private set; }
+        public bool IsVisible => _items.Count > 0;
+
+        public void SetItems(IReadOnlyList<T> items, int limit = int.MaxValue)
+        {
+            _items = items.Count > limit ? items.Take(limit).ToArray() : items;
+            SelectedIndex = Math.Min(SelectedIndex, Math.Max(0, _items.Count - 1));
+        }
+
+        public bool Select(int index)
+        {
+            if (index < 0 || index >= _items.Count) return false;
+            SelectedIndex = index;
+            return true;
+        }
+
+        public bool Step(int delta)
+        {
+            int next = SelectedIndex + delta;
+            if (delta is not (-1 or 1) || next < 0 || next >= _items.Count) return false;
+            SelectedIndex = next;
+            return true;
+        }
+    }
+
+    internal static class HomeMediaSlot
+    {
+        private const double AspectRatio = 16.0 / 9.0;
+        private const double DefaultHeight = 99;
+        private const double StackSpacing = 8;
+        private const double ScrollVerticalPadding = 8;
+        private const double FocusStrokeAllowance = 6;
+
+        public static (double Width, double Height) ForPartHeight(double? partHeight, bool showLabel, double labelHeight)
+        {
+            double height = partHeight is double configured && double.IsFinite(configured)
+                ? configured - StackSpacing - ScrollVerticalPadding - FocusStrokeAllowance - (showLabel ? labelHeight : 0)
+                : DefaultHeight;
+            if (!double.IsFinite(height) || height <= 0) height = DefaultHeight;
+            return (height * AspectRatio, height);
+        }
     }
 }

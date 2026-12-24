@@ -119,6 +119,9 @@ namespace Scarlett.Services
         // 0.2.8: the one-time set-up that keeps a device's system button (the Xbox Allys' Xbox button) from Windows, so it
         // opens what Scarlett sets for it instead of Game Bar (ISystemButtonSetup). Experimental, update screen only.
         internal const string SystemButton = "system-button";
+        // 0.2.9: power levels boost as in the maker's software, with Stop boosting for who doesn't want it. Update screen
+        // only: someone new to Scarlett has nothing that changed.
+        internal const string PowerBoost = "power-boost";
         // Retired, never to be used again: the approval page of 0.2.1's test builds, replaced by EnhancedSleepCompat (a
         // new id, so the builds that saved this one still see the new page).
         internal const string EnhancedSleepApproval = "enhanced-sleep-approval";
@@ -143,6 +146,7 @@ namespace Scarlett.Services
             (LegionEnhancedSleep, new(0, 2, 5), StepScreen.Update),
             (LegionControllerReconnect, new(0, 2, 7), StepScreen.Update),
             (SystemButton, new(0, 2, 8), StepScreen.Update),
+            (PowerBoost, new(0, 2, 9), StepScreen.Update),
         };
 
         /// <summary>The screens a step is on; an id not in <see cref="Introduced"/> counts as an update-screen step.</summary>

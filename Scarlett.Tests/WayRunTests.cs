@@ -188,6 +188,27 @@ namespace Scarlett.Tests
             Assert.False(run.Quiet);
         }
 
+        // ── What a minute was like, for the log ─────────────────────────
+
+        [Fact]
+        public void AMinuteSaysItsWattsAndHowFarUnderTheTargetItWent()
+        {
+            var note = new MinuteNote();
+            for (int i = 0; i < 90; i++) note.Add(30.0, 30, 12);
+            for (int i = 0; i < 6; i++) note.Add(26.7, 30, 12);
+            for (int i = 0; i < 24; i++) note.Add(29.2, 30, 14); // within the band: not under
+            Assert.True(note.Under);
+            Assert.Equal("12.4 W on average, 5 % of the time under 30 fps, lowest 26.7", note.Take());
+            // The next minute starts over, and a loading screen counts for its watts alone.
+            Assert.False(note.Under);
+            note.Add(null, 30, 10);
+            Assert.Equal("10.0 W on average", note.Take());
+            // A new target drops what was held to the old one.
+            note.Add(30.0, 40, 12);
+            note.Add(30.0, 30, 12);
+            Assert.False(note.Under);
+        }
+
         // ── How often a way moves the limit ─────────────────────────────
 
         /// <summary>One minute of samples every half second from <paramref name="from"/>, the first <paramref name="moves"/> of them moving the limit; what the samples gave back.</summary>

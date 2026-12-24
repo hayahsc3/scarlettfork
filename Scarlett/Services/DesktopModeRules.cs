@@ -134,6 +134,15 @@ namespace Scarlett.Services
         }
 
         /// <summary>
+        /// Whether a Scarlett that has just started asks Windows for the front: opened by a link or a file
+        /// (<paramref name="fromLink"/>), by Game Bar's Home or Library button (<paramref name="gameBarTab"/>, the tab it
+        /// asks for), as those bring a running Scarlett forward too, or on a living-room PC. Any other start leaves it to
+        /// Windows: the restart after a crash is a plain one, and may come behind the game being played.
+        /// </summary>
+        public static bool StartsInFront(bool fromLink, string? gameBarTab, bool livingRoom) =>
+            fromLink || gameBarTab != null || livingRoom;
+
+        /// <summary>
         /// Where a Quick access action runs. Outside desktop mode always where it is. In desktop mode, switching to a
         /// running game or app, or closing one, stays on the desktop; anything that needs Scarlett's window (the resume
         /// screen, the loading screen, one of its pages, Quick Resume) goes Back to Scarlett first.

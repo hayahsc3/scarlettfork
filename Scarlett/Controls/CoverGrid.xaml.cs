@@ -2,6 +2,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Scarlett.Services;
 using Scarlett.Theming;
@@ -96,6 +97,8 @@ namespace Scarlett.Controls
         private static readonly Brush NoSurface = new SolidColorBrush(Palette.Clear);
         /// <summary>The tile's own rectangle, which a shaped tile drops once its art is in.</summary>
         public Brush Surface => Shaped && _art != null ? NoSurface : TileSurface;
+        /// <summary>A name shown for want of a cover stays above the store icons in the corner, which covered its end.</summary>
+        public Thickness TitleMargin => new(10, 10, 10, StoreVisibility0 == Visibility.Visible ? 38 : 10);
         public Visibility TitleVisibility => Shaped && _art != null ? Visibility.Collapsed : Visibility.Visible;
         private string _badge = "";
         public string Badge
@@ -109,6 +112,19 @@ namespace Scarlett.Controls
                 PropertyChanged?.Invoke(this, new(nameof(BadgeVisibility)));
             }
         }
+        private bool _hasUpdate;
+        /// <summary>A cover's mark for a game with an update.</summary>
+        public bool HasUpdate
+        {
+            get => _hasUpdate;
+            set
+            {
+                if (_hasUpdate == value) return;
+                _hasUpdate = value;
+                PropertyChanged?.Invoke(this, new(nameof(UpdateVisibility)));
+            }
+        }
+        public Visibility UpdateVisibility => _hasUpdate ? Visibility.Visible : Visibility.Collapsed;
         /// <summary>Segoe Fluent glyph for tiles without art (e.g. "Add game").</summary>
         public string Icon { get; init; } = "";
         public object? Tag { get; init; }
@@ -128,7 +144,8 @@ namespace Scarlett.Controls
         private Visibility StoreSlot(int slot) => slot < StoreIcons.Count ? Visibility.Visible : Visibility.Collapsed;
         public string StoresText { get; init; } = "";
         public Visibility StoresVisibility => StoresText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        internal Action<CoverItem>? Tapped { get; set; }
+        /// <summary>A click on it, and whether one click opens (<see cref="MouseChoice.Opens"/>); true when a quick second one is to count too (<see cref="QuickTaps"/>).</summary>
+        internal Func<CoverItem, bool, bool>? Tapped { get; set; }
 
         public Visibility BadgeVisibility => Badge.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         public Visibility IconVisibility => Icon.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -170,7 +187,14 @@ namespace Scarlett.Controls
 
         internal void HideArtwork() => _artwork?.Hide();
 
-        public void OnTapped() => Tapped?.Invoke(this);
+        public void OnTapped(object sender, TappedRoutedEventArgs e) => _again = Tapped?.Invoke(this, MouseChoice.Opens(e.PointerDeviceType)) == true;
+
+        public void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+        {
+            if (_again) _again = Tapped?.Invoke(this, MouseChoice.Opens(e.PointerDeviceType)) == true;
+        }
+
+        private bool _again;
 
         public event PropertyChangedEventHandler? PropertyChanged;
     }
@@ -251,9 +275,15 @@ namespace Scarlett.Controls
         /// <summary>A pressed (or a focused tile tapped).</summary>
         public event Action<CoverItem>? Activated;
 
+        /// <summary>A tap moved the cursor to another tile (a press is told by <see cref="Handle"/>'s answer).</summary>
+        public event Action? SelectedByTap;
+        /// <summary>The mouse chose a tile, by pointing at it or clicking it: the cursor belongs in the grid.</summary>
+        internal event Action? SelectedByMouse;
+
         public CoverGrid()
         {
             InitializeComponent();
+            MouseChoice.On(this, PointAt);
             Scroll.Margin = new Thickness(-SideBleed, -TopBleed, -SideBleed, 0);
             // No scroll anchoring: the grid says where to scroll (BringIntoView). Anchoring moved the offset again as the
             // repeater laid rows out while a scroll ran, and on the Go 2 (150 %) up and down presses in quick turns ended
@@ -588,11 +618,33 @@ namespace Scarlett.Controls
             }
         }
 
-        private void OnTileTapped(CoverItem item)
+        /// <returns>True when the tap only selected the tile.</returns>
+        private bool OnTileTapped(CoverItem item, bool mouse)
         {
             int i = _items.IndexOf(item);
-            if (i == Index) Activated?.Invoke(item);
-            else SetIndex(i);
+            if (mouse) SelectWithMouse(i);
+            if (i == Index) { Activated?.Invoke(item); return false; }
+            if (!SetIndex(i)) return false;
+            SelectedByTap?.Invoke();
+            return true;
+        }
+
+        private void SelectWithMouse(int i)
+        {
+            SetIndex(i, still: true);
+            SelectedByMouse?.Invoke();
+        }
+
+        /// <summary>Chooses the tile at this point of the grid, where the mouse rests.</summary>
+        private void PointAt(Point at)
+        {
+            foreach (var (element, item) in _realized)
+            {
+                if (element is not FrameworkElement tile || !MouseChoice.IsAt(tile, this, at)) continue;
+                int i = _items.IndexOf(item);
+                if (i >= 0 && (i != Index || !_ringVisible)) SelectWithMouse(i);
+                return;
+            }
         }
 
         public bool Handle(PadButton b)
@@ -635,13 +687,18 @@ namespace Scarlett.Controls
 
         private double _stepMismatchWidth = -1;
 
-        public bool SetIndex(int i)
+        /// <summary>The first tile, or the last.</summary>
+        internal bool JumpToEnd(bool last) => SetIndex(last ? _items.Count - 1 : 0);
+
+        /// <param name="still">With the mouse: without a sound, and the grid stays where it is.</param>
+        public bool SetIndex(int i, bool still = false)
         {
             if (i < 0 || i >= _items.Count || i == Index) return false;
             Index = i;
-            UiSound.Play(ElementSoundKind.Focus);
+            if (!still) UiSound.Play(ElementSoundKind.Focus);
             UpdateGlowFocus();
-            BringIntoView(true);
+            if (still) Kick();
+            else BringIntoView(true);
             return true;
         }
 

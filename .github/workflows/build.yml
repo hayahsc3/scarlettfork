@@ -31,8 +31,9 @@ jobs:
       - name: Validate translations
         run: python scripts/check-translations.py
 
+      # Without the setting, a run that finds no tests at all passes.
       - name: Run unit tests
-        run: dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release
+        run: dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release -- RunConfiguration.TreatNoTestsAsError=true
 
       # The frame limiter's native library (C++, x64). Built before the app, which packs it when it is there.
       - name: Build frame limiter library

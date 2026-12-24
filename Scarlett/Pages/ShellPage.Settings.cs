@@ -106,7 +106,7 @@ namespace Scarlett.Pages
             _performanceSettings = new PerformanceSettingsRows(context, _controlSwitchFlow, _gameOptions);
             _performanceSettings.Register();
             new OverlaySettingsRows(context).Register();
-            new LibrarySettingsRows(context).Register();
+            new LibrarySettingsRows(context, _libraryFeed).Register();
             _storageSettings = new StorageSettingsRows(context, _gameOptions);
             _storageSettings.Register();
             new AccountsSettingsRows(context, _textEntry, _signIn).Register();
@@ -170,6 +170,10 @@ namespace Scarlett.Pages
                     ArtworkService.ClearMisses();
                     Rebuild();
                     break;
+                // The A prompt says what it does now, on Home and in the Library (GamePress).
+                case nameof(ScarlettSettingsData.StartGamesWithA):
+                    UpdateFooter();
+                    break;
                 case nameof(ScarlettSettingsData.ProfileName):
                     ApplyProfileName();
                     break;
@@ -183,6 +187,7 @@ namespace Scarlett.Pages
                 // experimental features add (in-game menu rows, Quick access tiles, Home's lists) is laid out again.
                 case nameof(ScarlettSettingsData.UpdateChannel):
                     _ = UpdateChannelChangedAsync();
+                    Services.Updates.GameUpdates.FollowChannel();
                     RefreshGameMenuPerformance();
                     Rebuild();
                     break;
@@ -237,11 +242,11 @@ namespace Scarlett.Pages
         {
             if (FpsService.SetupRunning) return;
             ShowToast(L10n.Get("ApproveAdminPromptFrameCounter"), NoticeKind.Working);
-            FpsSetupResult? result;
+            FpsSetupOutcome? result;
             try { result = await FpsService.SetupAsync(); }
-            catch (Exception ex) { DebugLogger.Log("[FPS] setup crashed: " + ex.Message); result = FpsSetupResult.Failed; }
-            if (result is not FpsSetupResult r) { _notice.Hide(); return; }
-            ShowToast(CommandCenterBridge.FpsSetupMessage(r) ?? L10n.Get("FrameCounterSetUpSignOutOrRestart"), r == FpsSetupResult.Failed ? NoticeKind.Error : NoticeKind.Info);
+            catch (Exception ex) { DebugLogger.Log("[FPS] setup crashed: " + ex.Message); result = new(FpsSetupResult.Failed, FpsSetupProblem.Other); }
+            if (result is not FpsSetupOutcome r) { _notice.Hide(); return; }
+            ShowToast(CommandCenterBridge.FpsSetupMessage(r) ?? L10n.Get("FrameCounterSetUpSignOutOrRestart"), r.Result == FpsSetupResult.Failed ? NoticeKind.Error : NoticeKind.Info);
             ActiveSettings?.Rebuild();
             RefreshGameMenuPerformance();
         }
@@ -279,18 +284,39 @@ namespace Scarlett.Pages
             OpenSettingsAt(new SettingsView.Position(SettingsViewModel.StorageId, null, InCategory: true, new Dictionary<string, string>()));
         }
 
+        /// <summary>Steam's sign-in page from a waiting download: Settings opens at Steam account with the page over it.</summary>
+        private void OpenSteamAccount()
+        {
+            OpenSettingsAt(new SettingsView.Position(SettingsViewModel.AccountsId, L10n.Get("SteamAccount"), InCategory: true, new Dictionary<string, string>()));
+            _signIn.OpenSteamSignIn();
+        }
+
         /// <summary>The place <see cref="GoTo"/> takes for Settings → Controller on the Desktop map.</summary>
         private const string DesktopMapPlace = "desktopControls";
 
-        /// <summary>"Change the layout" on the layout card (raised on the UI thread): Scarlett to the front on the Desktop map.</summary>
-        private void OnDesktopLayoutRequested() => App.ShowTabFromRedirect(DesktopMapPlace);
+        /// <summary>The game whose Mouse controls <see cref="DesktopMapPlace"/> opens on; null for the Desktop map. Taken once.</summary>
+        private string? _layoutGame;
+
+        /// <summary>
+        /// "Change the layout" on the layout card (raised on the UI thread): Scarlett to the front on the Desktop map, or on
+        /// the Mouse controls of the game the card was open over.
+        /// </summary>
+        private void OnDesktopLayoutRequested(string? gameKey)
+        {
+            _layoutGame = gameKey;
+            App.ShowTabFromRedirect(DesktopMapPlace);
+        }
 
         /// <summary>
         /// Settings → Controller with the Desktop map on the picture page. Called by <see cref="GoTo"/> after it closed
-        /// every panel, so Settings opens fresh (and its closing puts the map underneath back, as always).
+        /// every panel, so Settings opens fresh (and its closing puts the map underneath back, as always). For a game the
+        /// layout card was open over: its Controls page instead, as from its options.
         /// </summary>
         private void OpenDesktopMapSettings()
         {
+            var game = _layoutGame is { } key ? LibraryService.Games.FirstOrDefault(g => g.Key == key) : null;
+            _layoutGame = null;
+            if (game != null) { _controllerPages.OpenGameControls(game); return; }
             ControllerMap.EditingDesktop = true;
             OpenSettingsAt(new SettingsView.Position(SettingsViewModel.ControllerId, null, true, new Dictionary<string, string>()));
         }

@@ -1,0 +1,26 @@
+[
+  {
+    "Key": "emulated:9c1d",
+    "Source": "Emulated",
+    "SourceId": "E:\\ROMs\\ps2\\Game.iso",
+    "Name": "My name for it",
+    "StoreName": "Game",
+    "IsApp": false,
+    "StoreId": null,
+    "InstallDir": "E:\\ROMs\\ps2",
+    "Platform": "ps2",
+    "Emulator": "custom-mesen",
+    "ByHand": true,
+    "LaunchKind": "Exe",
+    "LaunchTarget": "C:\\Emu\\pcsx2.exe",
+    "LaunchArgs": "-fullscreen \"E:\\ROMs\\ps2\\Game.iso\"",
+    "WorkingDir": "C:\\Emu",
+    "RunsAs": "C:\\Emu\\pcsx2-qt.exe",
+    "LastPlayed": 1760000001,
+    "Added": 1750000001,
+    "LocalCover": "C:\\art\\ps2.png",
+    "LocalLandscape": null,
+    "LocalHero": null,
+    "LocalLogo": null
+  }
+]

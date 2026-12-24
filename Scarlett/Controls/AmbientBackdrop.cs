@@ -100,14 +100,14 @@ namespace Scarlett.Controls
         {
             string? path = _pendingPath;
             if (path == null) return;
-            var tone = await ArtTones.GetAsync(path);
+            var art = await ArtTones.BackdropAsync(path);
             if (path != _pendingPath) return; // another game was focused meanwhile; its own tick applies it
             _pendingPath = null;
-            if (tone == null || path == _shownPath) return;
+            if (art == null || path == _shownPath) return;
 
-            var bitmap = new WriteableBitmap(tone.Width, tone.Height);
+            var bitmap = new WriteableBitmap(art.Width, art.Height);
             using (var stream = bitmap.PixelBuffer.AsStream())
-                stream.Write(tone.Backdrop, 0, Math.Min(tone.Backdrop.Length, tone.Width * tone.Height * 4));
+                stream.Write(art.Pixels, 0, Math.Min(art.Pixels.Length, art.Width * art.Height * 4));
             bitmap.Invalidate();
 
             var front = _onA ? _b : _a;

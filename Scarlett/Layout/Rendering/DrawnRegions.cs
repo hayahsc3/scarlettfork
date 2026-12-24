@@ -32,7 +32,7 @@ namespace Scarlett.Layout.Rendering
 
         /// <summary>
         /// A tab's regions for the one cursor when its layout draws regions itself: a region it draws counts as showing
-        /// while it and everything around it does (a <c>when</c> can hide it), every other as the tab says
+        /// while it and everything around it does (a <c>when</c> can hide it), and a list or carousel with no items takes no move; every other as the tab says
         /// (<paramref name="showing"/>, or always); a move's <c>when</c> reads the tab's feeds; and a region's place on
         /// screen, asked only for a move in a variant that says "spatial", is its element's.
         /// </summary>
@@ -40,7 +40,8 @@ namespace Scarlett.Layout.Rendering
             FocusGraph.FromPlan(plan,
                 showing: id => (showing == null || showing(id)) && (drawn()?.Layout.Region(id) is not { Plan.Generic: true } region || region.IsShowing),
                 holds: when => when.Feed != null && LayoutValues.Shows(when.Is, when.Not, model.Read(when.Feed)),
-                bounds: id => drawn()?.Layout.Region(id) is { } region ? LayoutBounds.Of(region.Element) : null);
+                bounds: id => drawn()?.Layout.Region(id) is { } region ? LayoutBounds.Of(region.Element) : null,
+                empty: id => drawn()?.Layout.Region(id) is { IsEmpty: true });
 
         /// <summary>
         /// A press on <paramref name="tab"/>: when the cursor is on a region the layout draws itself, the press is that

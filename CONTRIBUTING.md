@@ -28,8 +28,8 @@ From the repository root, run the tests on Windows, macOS, or Linux with the .NE
 dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release
 ```
 
-The test project compiles the launcher's platform-independent Library code directly from `Scarlett/`.
-It covers cross-store grouping, renamed and hidden games, search, store filters, and sorting. The
+The test project compiles the launcher's platform-independent code directly from `Scarlett/`. A bug fix comes with a
+test that fails without it: [Scarlett.Tests/README.md](Scarlett.Tests/README.md) says where a test goes and how. The
 [Build workflow](.github/workflows/build.yml) runs these tests and the translation checker, then
 builds the launcher and widget on Windows.
 
@@ -44,14 +44,15 @@ include the Windows build and hardware you tested on, or say where device verifi
    `Scarlett/Strings/<language-tag>/Resources.resw`. Use a BCP 47 tag such as `nl-NL` or `fr-FR`.
 2. Translate the `<value>` entries. Keep the resource names, comments, and numbered placeholders such as
    `{0}` and `{1:0.0}`. Move placeholders within the sentence as needed. Untranslated entries can be left
-   out of your language file and Scarlett will show the English text for them.
+   out of a new language's file and Scarlett will show the English text for them.
 3. Run `python3 scripts/check-translations.py` and build Scarlett. Your language appears in
    **Settings → System → Language** automatically; pick it there and restart Scarlett. Check longer labels,
    artwork dialogs, and controller navigation on the handheld before opening a pull request.
 
 The launcher uses `x:Uid` in XAML with keys like `ShellPageOptions.Text`. In C#, use `L10n.Get` for plain
 strings and `L10n.Format` for text with values. Add the English entry and a short comment when the
-context or meaning of a placeholder could be unclear. The installer and Command Center widget have their
+context or meaning of a placeholder could be unclear. A new text also needs its translation in every
+language that is complete: the tests name the ones that are missing. The installer and Command Center widget have their
 own interfaces. This catalog covers the launcher.
 
 ## Help wanted

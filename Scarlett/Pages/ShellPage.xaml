@@ -92,6 +92,16 @@
                             </LinearGradientBrush>
                         </Rectangle.Fill>
                     </Rectangle>
+                    <!-- Behind the header: its white icons, clock and battery stay readable over light art -->
+                    <Rectangle x:Name="HeaderShade" Height="132" VerticalAlignment="Top">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 150)}" Offset="0"/>
+                                <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 105)}" Offset="0.45"/>
+                                <GradientStop Color="{x:Bind t:Palette.Alpha(t:Palette.Background, 0)}" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
                 </Grid>
                 <Grid x:Name="PlainBackdrop" Background="{x:Bind t:Palette.Paint(t:Palette.BackgroundPlain)}" Opacity="0"/>
                 <controls:AmbientBackdrop x:Name="AmbientBackdrop" Opacity="0"/>
@@ -187,6 +197,13 @@
                             <StackPanel x:Name="QrStrip" Orientation="Horizontal" Spacing="12" Visibility="Collapsed"/>
                         </ScrollViewer>
                     </Grid>
+                    <!-- home.hero.media: optional theme part; hidden unless the focused game has media -->
+                    <StackPanel x:Name="HomeMediaPart" Spacing="8" Visibility="Collapsed">
+                        <TextBlock x:Name="HomeMediaLabel" x:Uid="ShellPageGpMediaLabel" FontSize="{x:Bind t:TypeRamp.Label}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" CharacterSpacing="{x:Bind t:TypeRamp.OverlineSpacing}" Foreground="{StaticResource Muted}"/>
+                        <ScrollViewer x:Name="HomeMediaScroll" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Padding="4,4,36,4">
+                            <StackPanel x:Name="HomeMediaItems" Orientation="Horizontal" Spacing="10"/>
+                        </ScrollViewer>
+                    </StackPanel>
                     <!-- home.jumpLabel -->
                     <TextBlock x:Name="JumpLabel" x:Uid="ShellPageJumpLabel" FontSize="{x:Bind t:TypeRamp.Body}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" Foreground="{StaticResource Muted}"/>
                     <!-- The row: the layout's "carousel", drawn by Home's own code (HomeRowMotion) -->
@@ -252,7 +269,7 @@
                     <!-- gamepass.title -->
                     <TextBlock x:Name="GpTitleText" x:Uid="GamePassPageHeader" FontSize="{x:Bind t:TypeRamp.TitleSmall}" FontWeight="{x:Bind t:TypeRamp.Bold}"/>
                     <!-- gamepass.count -->
-                    <TextBlock x:Name="GpCountText" Style="{StaticResource HintText}"/>
+                    <TextBlock x:Name="GpCountText" Style="{StaticResource HintText}" TextTrimming="CharacterEllipsis"/>
                     <!-- gamepass.allGames: X All games -->
                     <StackPanel x:Name="GpAllGames" Orientation="Horizontal" Spacing="8" Background="Transparent">
                         <Border x:Name="GpAllGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="GpAllGlyph" Text="X" Style="{StaticResource GlyphText}"/></Border>
@@ -427,6 +444,13 @@
                         <TextBlock x:Name="GpPrimaryText" FontWeight="{x:Bind t:TypeRamp.Bold}" FontSize="{x:Bind t:TypeRamp.TitleSmall}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
+                <!-- An update the game may start without: its own button; one it needs is the main button's -->
+                <Border x:Name="GpUpdate" Visibility="Collapsed" Height="54" Padding="18,0" CornerRadius="{x:Bind t:Shape.CornerLarge}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}" BorderThickness="{x:Bind t:Shape.FocusRingThicknessLarge}" BorderBrush="Transparent">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE896;" FontSize="{x:Bind t:TypeRamp.Subtitle}"/>
+                        <TextBlock x:Name="GpUpdateText" FontWeight="{x:Bind t:TypeRamp.SemiBold}" FontSize="{x:Bind t:TypeRamp.Subtitle}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
                 <Border x:Name="GpStore" Height="54" Padding="18,0" CornerRadius="{x:Bind t:Shape.CornerLarge}" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.OverlayLight, 36)}" BorderThickness="{x:Bind t:Shape.FocusRingThicknessLarge}" BorderBrush="Transparent">
                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                         <Image x:Name="GpStoreIcon" Width="18" Height="18"/>
@@ -482,9 +506,20 @@
             <!-- Performance: the game's preset as tiles (Surfaces/GamePage/GamePageSurface.Performance.cs fills it) -->
             <StackPanel x:Name="GpPerformance" Spacing="6" Visibility="Collapsed"/>
 
+            <!-- Times to beat, beside the buttons (Surfaces/GamePage/GamePageSurface.Times.cs fills it) -->
+            <Grid x:Name="GpTimes" Visibility="Collapsed" IsHitTestVisible="False"/>
+
             <!-- About -->
             <StackPanel x:Name="GpAbout" Spacing="8">
-                <TextBlock x:Uid="ShellPageABOUT" FontSize="{x:Bind t:TypeRamp.Label}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" CharacterSpacing="{x:Bind t:TypeRamp.OverlineSpacing}" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextTertiary)}"/>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Uid="ShellPageABOUT" FontSize="{x:Bind t:TypeRamp.Label}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" CharacterSpacing="{x:Bind t:TypeRamp.OverlineSpacing}" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextTertiary)}"/>
+                    <!-- Developer, year and genres, on the heading's line: it takes no height from the description -->
+                    <TextBlock x:Name="GpFacts" Grid.Column="1" FontSize="{x:Bind t:TypeRamp.Label}" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextSecondary)}" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                </Grid>
                 <Border x:Name="GpDescFrame" Height="118" CornerRadius="{x:Bind t:Shape.CornerMedium}" BorderThickness="{x:Bind t:Shape.FocusRingThickness}" BorderBrush="Transparent" Padding="8,4">
                     <ScrollViewer x:Name="GpDescScroll" VerticalScrollBarVisibility="Hidden">
                         <TextBlock x:Name="GpDesc" FontSize="{x:Bind t:TypeRamp.Body}" TextWrapping="WrapWholeWords" Foreground="{x:Bind t:Palette.Paint(t:Palette.TextBody)}" LineHeight="21"/>
@@ -516,11 +551,11 @@
                 <Grid x:Name="MediaVideoHost"/>
             </Grid>
             <StackPanel x:Name="MediaHints" Orientation="Horizontal" Spacing="18">
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel x:Name="MediaStepHint" Orientation="Horizontal" Spacing="8">
                     <Border Style="{StaticResource PillGlyph}"><TextBlock Text="◂ ▸" Style="{StaticResource GlyphText}"/></Border>
                     <TextBlock x:Uid="ShellPagePreviousNext" Style="{StaticResource HintText}"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel x:Name="MediaCloseHint" Orientation="Horizontal" Spacing="8" Background="Transparent">
                     <Border x:Name="GpCloseGlyphHost" Style="{StaticResource RoundGlyph}"><TextBlock x:Name="GpCloseGlyph" Text="B" Style="{StaticResource GlyphText}"/></Border>
                     <TextBlock x:Uid="ShellPageClose" Style="{StaticResource HintText}"/>
                 </StackPanel>

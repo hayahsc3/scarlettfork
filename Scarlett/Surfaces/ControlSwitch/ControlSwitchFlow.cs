@@ -101,9 +101,12 @@ namespace Scarlett.Surfaces
         {
             if (_switchingControl || ThemePreview.Holds(PreviewGate.ControlSwitch)) return;
             _switchingControl = true;
+            // Quick access is a window of its own over a game: the progress window would be behind the game, in Scarlett's.
+            bool overGame = _gameMenu.QuickOpen;
             try
             {
                 bool toScarlett = target == null;
+                DebugLogger.Log($"[Power] {target ?? "Scarlett"} chosen to control performance{(toScarlett && PowerService.HelperNeedsRenewal ? ": its helper is an older one and gets renewed" : "")}{(overGame ? " (from Quick access)" : "")}");
                 if (toScarlett && !PowerService.Supported)
                 {
                     _host.ShowToast(DeviceProfile.IsLivingRoom ? L10n.Get("LivingRoomPowerManagedByWindows")
@@ -113,6 +116,7 @@ namespace Scarlett.Surfaces
                 // An app Scarlett can't switch off itself (Handheld Companion) has to be closed first.
                 if (await PowerService.SwitchBlockedByAsync(target) is { } blocking)
                 {
+                    DebugLogger.Log($"[Power] not switching: {blocking} has to be closed first");
                     _host.ShowToast(L10n.Format("CloseAppToSwitchDeviceControl", blocking));
                     return;
                 }
@@ -122,7 +126,7 @@ namespace Scarlett.Surfaces
                 var plan = await PowerService.PlanSwitchAsync(target, again: again);
                 await RunSwitchAsync(name,
                     target == null ? L10n.Get("ScarlettNowControlsPerformance") : L10n.Format("App0ControlsPerformance", name),
-                    plan, progress => PowerService.SwitchControlAsync(target, progress, again));
+                    plan, progress => PowerService.SwitchControlAsync(target, progress, again), overGame);
             }
             catch (Exception ex)
             {
@@ -139,13 +143,30 @@ namespace Scarlett.Surfaces
         /// </summary>
         /// <param name="name">Where the device goes, for the title ("Switching to G-Helper").</param>
         /// <param name="success">The result line on success.</param>
+        /// <param name="overGame">Notifications say how it goes, not the progress window: nobody would see that.</param>
         private async Task RunSwitchAsync(string name, string success, IReadOnlyList<ControlSwitchStep> plan,
-            Func<IProgress<ControlSwitchStep>?, Task<bool>> run)
+            Func<IProgress<ControlSwitchStep>?, Task<bool>> run, bool overGame = false)
         {
+            bool boostWaited = PowerService.BoostWaitsForHelper;
             if (plan.Count == 0)
             {
                 bool done = await run(null);
                 DebugLogger.Log($"[Power] switch to {name} with nothing to do: {(done ? "ok" : "failed")}");
+                return;
+            }
+            if (overGame)
+            {
+                _host.ShowToast(L10n.Get("WaitingForWindowsApproval"), NoticeKind.Working);
+                ArmouryCrateServices.StartBlocked = false;
+                bool switched;
+                try { switched = await run(null); }
+                catch (Exception ex)
+                {
+                    DebugLogger.Log($"[Power] switch to {name} failed: {ex.GetType().Name} {ex.Message}");
+                    switched = false;
+                }
+                if (!switched) _host.ShowToast(NotChanged(), NoticeKind.Error);
+                else if (!SayLimitsBoost(boostWaited)) _host.ShowToast(success);
                 return;
             }
             var steps = plan.ToList();
@@ -169,6 +190,7 @@ namespace Scarlett.Surfaces
                 else _dispatcher.TryEnqueue(() => window.SetCurrent(index));
             });
             bool ok;
+            ArmouryCrateServices.StartBlocked = false;
             try { ok = await run(progress); }
             catch (Exception ex)
             {
@@ -176,9 +198,25 @@ namespace Scarlett.Surfaces
                 ok = false;
             }
             if (ok) window.Succeed(success);
-            else window.Fail(L10n.Get("NotChangedAdminPromptDeclined"));
+            else window.Fail(NotChanged());
             await closed.Task;
+            if (ok) SayLimitsBoost(boostWaited);
         }
+
+        /// <summary>
+        /// Boosting waited for the helper this switch renewed: say that power limits boost from now on. False when nothing was
+        /// said, since it didn't wait or still can't.
+        /// </summary>
+        private bool SayLimitsBoost(bool waited)
+        {
+            if (!waited || !PowerService.CanBoost) return false;
+            _host.ShowToast(L10n.Get("LimitsBoostNow"));
+            return true;
+        }
+
+        /// <summary>Why a switch changed nothing: the admin script was blocked, or its prompt was declined or failed.</summary>
+        private static string NotChanged() =>
+            L10n.Get(ArmouryCrateServices.StartBlocked ? "NotChangedBlockedBySecurity" : "NotChangedAdminPromptDeclined");
 
         /// <summary>A step's line in the progress window, and the help shown under the list while it runs.</summary>
         private static (string Label, string? Help) SwitchStepLine(ControlSwitchStep step) => step switch
@@ -224,6 +262,8 @@ namespace Scarlett.Surfaces
         {
             if (_settings.Active is { } settings) settings.Rebuild();
             else if (_host.TopPanel is PadPanel top) top.List.RefreshValues();
+            // Its line about boosting goes once the helper is renewed.
+            _gameMenu.RefillTab(MenuTab.Performance);
         }
 
         /// <summary>The control apps on offer, by id (choices and keep rows): the Performance control rows compare it to tell when they changed.</summary>
@@ -630,8 +670,9 @@ namespace Scarlett.Surfaces
             try
             {
                 _host.ShowToast(PowerService.Oem(L10n.Get("ApproveAdminPromptTurnArmouryBackOn")), NoticeKind.Working);
+                ArmouryCrateServices.StartBlocked = false;
                 bool ok = await PowerService.TurnOemSoftwareBackOnAsync();
-                _host.ShowToast(ok ? PowerService.Oem(L10n.Get("ArmouryCrateControlsPerformanceAgain")) : L10n.Get("NotChangedAdminPromptDeclined"));
+                _host.ShowToast(ok ? PowerService.Oem(L10n.Get("ArmouryCrateControlsPerformanceAgain")) : NotChanged());
             }
             catch (Exception ex)
             {

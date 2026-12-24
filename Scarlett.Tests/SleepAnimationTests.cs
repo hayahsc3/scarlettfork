@@ -57,5 +57,12 @@ namespace Scarlett.Tests
             Assert.Equal(SleepAnimations.All[^1], SleepAnimations.Step(SleepAnimations.All[0], -1));
             Assert.Equal(SleepAnimations.All[0], SleepAnimations.Step(SleepAnimations.All[1], -1));
         }
+
+        [Fact]
+        public void EveryAnimationHasTheScreenBlackLongBeforeItTurnsOff()
+        {
+            // The solid black window goes behind the sleep screen then; "Going to sleep" plays for 1.6 s.
+            foreach (var animation in SleepAnimations.All) Assert.InRange(animation.SolidMs(), 1, 1000);
+        }
     }
 }

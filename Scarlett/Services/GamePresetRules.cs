@@ -19,6 +19,7 @@ namespace Scarlett.Services
         FrameGen = 32,
         CpuBoost = 64,
         FanMode = 128,
+        StopBoosting = 256,
     }
 
     /// <summary>
@@ -67,6 +68,17 @@ namespace Scarlett.Services
         public static int? FrameLimit(GamePreset? preset) => preset is { On: true } p ? p.FrameLimit : null;
 
         /// <summary>
+        /// The saved way of control in use on a power source (a PowerWays id, null = Manual): the running game's while its
+        /// preset is on (Manual there too, not the normal way), otherwise the normal one of that source.
+        /// </summary>
+        public static string? Way(GamePreset? preset, bool plugged, string? normalBattery, string? normalPlugged) =>
+            preset is { On: true } p ? (plugged ? p.WayPlugged : p.WayBattery) : (plugged ? normalPlugged : normalBattery);
+
+        /// <summary>Dynamic's saved frame rate target in use on a power source (FPS, 0 = never chosen), as <see cref="Way"/>.</summary>
+        public static int DynamicFps(GamePreset? preset, bool plugged, int normalBattery, int normalPlugged) =>
+            preset is { On: true } p ? (plugged ? p.DynamicFpsPlugged : p.DynamicFpsBattery) : (plugged ? normalPlugged : normalBattery);
+
+        /// <summary>
         /// Whether presets are put in force on this device (the <c>control</c> of <see cref="Wanted"/>). Where Scarlett
         /// controls performance, while it has the controls (another app holding them has the power limits, and a preset
         /// would fight it). Where it has no power control at all (a living-room PC, a handheld it doesn't know), always: a
@@ -103,6 +115,7 @@ namespace Scarlett.Services
             Fsr4 = preset.Fsr4 ?? normal.Fsr4,
             FrameGen = preset.FrameGen ?? normal.FrameGen,
             CpuBoost = preset.CpuBoost ?? normal.CpuBoost,
+            StopBoosting = preset.StopBoosting ?? normal.StopBoosting,
             FanMode = preset.FanMode ?? normal.FanMode,
         };
 
@@ -126,6 +139,7 @@ namespace Scarlett.Services
                 Fsr4 = Diff(target.Fsr4, live.Fsr4),
                 FrameGen = Diff(target.FrameGen, live.FrameGen),
                 CpuBoost = Diff(target.CpuBoost, live.CpuBoost),
+                StopBoosting = Diff(target.StopBoosting, live.StopBoosting),
                 FanMode = target.FanMode != null && live.FanMode != null && target.FanMode != live.FanMode ? target.FanMode : null,
             };
         }
@@ -133,7 +147,7 @@ namespace Scarlett.Services
         /// <summary>Nothing to write: every value null.</summary>
         public static bool IsEmpty(PresetValues v) =>
             v.Width == null && v.Height == null && v.RefreshRate == null && v.Rsr == null && v.RsrSharpness == null && v.Fsr4 == null
-            && v.FrameGen == null && v.CpuBoost == null && v.FanMode == null;
+            && v.FrameGen == null && v.CpuBoost == null && v.StopBoosting == null && v.FanMode == null;
 
         /// <summary>
         /// <paramref name="values"/> with the <paramref name="parts"/> a change just set taken from what the device has
@@ -150,6 +164,7 @@ namespace Scarlett.Services
             if (parts.HasFlag(PresetPart.Fsr4) && live.Fsr4 != null) next.Fsr4 = live.Fsr4;
             if (parts.HasFlag(PresetPart.FrameGen) && live.FrameGen != null) next.FrameGen = live.FrameGen;
             if (parts.HasFlag(PresetPart.CpuBoost) && live.CpuBoost != null) next.CpuBoost = live.CpuBoost;
+            if (parts.HasFlag(PresetPart.StopBoosting) && live.StopBoosting != null) next.StopBoosting = live.StopBoosting;
             if (parts.HasFlag(PresetPart.FanMode) && live.FanMode != null) next.FanMode = live.FanMode;
             return next;
         }
@@ -199,6 +214,7 @@ namespace Scarlett.Services
             if (v.Fsr4 != null) parts.Add("FSR 4 " + (v.Fsr4 == true ? "on" : "off"));
             if (v.FrameGen != null) parts.Add("AFMF " + (v.FrameGen == true ? "on" : "off"));
             if (v.CpuBoost != null) parts.Add("boost " + (v.CpuBoost == true ? "on" : "off"));
+            if (v.StopBoosting != null) parts.Add(v.StopBoosting == true ? "power boost stopped" : "power boost on");
             if (v.FanMode != null) parts.Add("fans " + v.FanMode);
             return parts.Count == 0 ? "nothing" : string.Join(" ", parts);
         }

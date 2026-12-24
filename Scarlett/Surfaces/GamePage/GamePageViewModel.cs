@@ -15,7 +15,13 @@ namespace Scarlett.Surfaces
     internal sealed record GameCopy(GameSource Source, CopyState State, Game? Game, StoreItem? Item, StoreOffer? Offer);
 
     /// <summary>What the page's main button does for the copy picked (its label follows).</summary>
-    internal enum GamePageButton { NotAvailable, Play, Open, Resume, Install, InstallWithGamePass, Buy, GetForFree }
+    internal enum GamePageButton { NotAvailable, Play, Open, Resume, Update, ContinueUpdate, Install, InstallWithGamePass, Buy, GetForFree }
+
+    /// <summary>
+    /// How an installed copy's update shows: not at all, as a button of its own (the game starts without it, or is open), as
+    /// the main button (it doesn't start without it, or the last try was cut off), or as a download.
+    /// </summary>
+    internal enum GamePageUpdate { None, Offered, Needed, CutOff, Installing }
 
     /// <summary>The page's rows, top to bottom: the buttons, the Performance strip, the screenshots and trailers, the description.</summary>
     internal enum GamePageZone { Actions, Performance, Media, About }
@@ -25,9 +31,9 @@ namespace Scarlett.Surfaces
 
     /// <summary>
     /// What the game page's buttons are shown for, the context of <c>gamepage.action</c>: the copy picked (null when there's
-    /// none) and whether it is downloading or installing in Scarlett.
+    /// none), whether it is downloading, installing or updating in Scarlett, and whether it has an update it starts without.
     /// </summary>
-    internal sealed record GamePageState(GameCopy? Copy, bool Downloading);
+    internal sealed record GamePageState(GameCopy? Copy, bool Downloading, bool Update = false);
 
     /// <summary>
     /// gamepage.action: a button in the game page's row after the main one: its element on the page (a XAML element in the
@@ -56,7 +62,7 @@ namespace Scarlett.Surfaces
             MediaFeed = "gamepage.media", MediaSelectedFeed = "gamepage.media.selected";
 
         // The buttons, as ActionsFeed lists them: each is also an action.
-        public const string Primary = "gamepage.primary", ChooseStore = "gamepage.store", Options = "gamepage.options",
+        public const string Primary = "gamepage.primary", ChooseStore = "gamepage.store", Options = "gamepage.options", Update = "gamepage.update",
             PauseDownload = "gamepage.download.pause", CancelDownload = "gamepage.download.cancel";
 
         /// <summary>
@@ -80,6 +86,7 @@ namespace Scarlett.Surfaces
         private readonly Func<Game, bool> _suspended;
         private readonly Func<StoreItem, bool> _downloading;
         private readonly Func<bool> _launching;
+        private readonly Func<Game, GamePageUpdate> _updates;
         private readonly Action _primary;
         private readonly Func<GamePageState, IReadOnlyList<(string Id, Action Press)>> _buttons;
         /// <summary>The page's rows as its layout names them, and the moves between them.</summary>
@@ -88,6 +95,8 @@ namespace Scarlett.Surfaces
         private List<GameCopy> _copies = new();
         /// <summary>The buttons last worked out, and the state they were for: asked again only when the state changes or the page is built.</summary>
         private Shown? _shown;
+        /// <summary>The button the cursor was on when the buttons changed under it, until <see cref="KeepColumnInRange"/> finds it again.</summary>
+        private string? _under;
         private IReadOnlyList<GamePageMedia> _media = Array.Empty<GamePageMedia>();
         /// <summary>The Performance strip's tiles as the view last gave them (<see cref="ShowPerformance"/>), with what A on each does.</summary>
         private IReadOnlyList<(string Id, Action Press)> _performance = Array.Empty<(string, Action)>();
@@ -105,9 +114,12 @@ namespace Scarlett.Surfaces
         /// Down go between the rows; the media's row counts only while there is media, the Performance strip's only while
         /// it has tiles.
         /// </param>
+        /// <param name="updates">How the installed game's update shows; none for any when null.</param>
         public GamePageViewModel(Func<IEnumerable<LibraryEntry>> entries, Func<Game, bool> suspended, Func<StoreItem, bool> downloading,
-            Func<bool> launching, Action primary, Func<GamePageState, IReadOnlyList<(string Id, Action Press)>> buttons, LayoutPlan layout)
+            Func<bool> launching, Action primary, Func<GamePageState, IReadOnlyList<(string Id, Action Press)>> buttons, LayoutPlan layout,
+            Func<Game, GamePageUpdate>? updates = null)
         {
+            _updates = updates ?? (_ => GamePageUpdate.None);
             _entries = entries;
             _suspended = suspended;
             _downloading = downloading;
@@ -128,7 +140,7 @@ namespace Scarlett.Surfaces
             AddFeed(MediaFeed, () => Media);
             AddFeed(MediaSelectedFeed, () => MediaIndex);
 
-            foreach (var button in new[] { Primary, ChooseStore, Options, PauseDownload, CancelDownload })
+            foreach (var button in new[] { Primary, Update, ChooseStore, Options, PauseDownload, CancelDownload })
                 Act(button, _ => Press(button));
             Act(Activate, _ => Zone switch
             {
@@ -137,14 +149,14 @@ namespace Scarlett.Surfaces
             });
             Act(Previous, _ => Zone switch
             {
-                GamePageZone.Actions when Column > 0 => Set(() => Column--),
+                GamePageZone.Actions when Column > 0 => Set(() => { Column--; _under = null; }),
                 GamePageZone.Performance when PerformanceIndex > 0 => Set(() => PerformanceIndex--),
                 GamePageZone.Media => StepMedia(-1),
                 _ => false,
             });
             Act(Next, _ => Zone switch
             {
-                GamePageZone.Actions when Column < Actions.Count - 1 => Set(() => Column++),
+                GamePageZone.Actions when Column < Actions.Count - 1 => Set(() => { Column++; _under = null; }),
                 GamePageZone.Performance when PerformanceIndex < _performance.Count - 1 => Set(() => PerformanceIndex++),
                 GamePageZone.Media => StepMedia(+1),
                 _ => false,
@@ -194,22 +206,32 @@ namespace Scarlett.Surfaces
         public GamePageButton MainButton => Current switch
         {
             { State: CopyState.Installed, Game: Game g } when _suspended(g) => GamePageButton.Resume,
-            { State: CopyState.Installed, Game: Game g } => g.IsApp ? GamePageButton.Open : GamePageButton.Play,
+            { State: CopyState.Installed, Game: Game g } => _updates(g) switch
+            {
+                GamePageUpdate.Needed => GamePageButton.Update,
+                GamePageUpdate.CutOff => GamePageButton.ContinueUpdate,
+                _ => g.IsApp ? GamePageButton.Open : GamePageButton.Play,
+            },
             { State: CopyState.Owned } => GamePageButton.Install,
             { State: CopyState.GamePass } => GamePageButton.InstallWithGamePass,
             { State: CopyState.NotOwned } c => c.Offer?.Price == 0 ? GamePageButton.GetForFree : GamePageButton.Buy,
             _ => GamePageButton.NotAvailable,
         };
 
-        /// <summary>The copy picked is downloading or installing in Scarlett (and the page isn't the loading screen).</summary>
-        public bool Downloading => Current?.Item is StoreItem item && _downloading(item) && !_launching();
+        /// <summary>The copy picked is downloading, installing or updating in Scarlett (and the page isn't the loading screen).</summary>
+        public bool Downloading => !_launching() && Current switch
+        {
+            { Item: StoreItem item } => _downloading(item),
+            { Game: Game g } => _updates(g) == GamePageUpdate.Installing,
+            _ => false,
+        };
 
-        /// <summary>What the buttons are shown for: the copy picked and whether it downloads.</summary>
-        public GamePageState State => new(Current, Downloading);
+        /// <summary>What the buttons are shown for: the copy picked, whether it downloads, and whether it has an update of its own button.</summary>
+        public GamePageState State => new(Current, Downloading, Current?.Game is Game g && _updates(g) == GamePageUpdate.Offered);
 
         /// <summary>
         /// The buttons, left to right: the main button unless the copy picked downloads, then the registered buttons that show
-        /// for <see cref="State"/>, in the registry's order. Built in: the store picker (when there's a copy) and ≡ Options,
+        /// for <see cref="State"/>, in the registry's order. Built in: Update (when it isn't the main button), the store picker (when there's a copy) and ≡ Options,
         /// or Pause and Cancel while it downloads.
         /// </summary>
         public IReadOnlyList<string> Actions => ShownFor(State).Ids;
@@ -251,6 +273,7 @@ namespace Scarlett.Surfaces
             var before = Note();
             _copies = new List<GameCopy>();
             _shown = null;
+            _under = null;
             IsOpen = true;
             Entry = entry;
             Product = product;
@@ -278,6 +301,7 @@ namespace Scarlett.Surfaces
         public void Rebuild(Game? preferred)
         {
             var before = Note();
+            if (_shown is { } last && Column < last.Ids.Count) _under ??= last.Ids[Column];
             var previousCopy = IsOpen ? Current : null;
             var launchGame = LaunchGame;
             _shown = null;
@@ -307,8 +331,9 @@ namespace Scarlett.Surfaces
             _copies = copies.OrderBy(c => c.State).ThenBy(c => c.Offer?.Price ?? decimal.MaxValue).ToList();
 
             int keep = -1;
-            if (preferred != null) keep = _copies.FindIndex(c => c.Game == preferred);
-            if (keep < 0 && launchGame != null) keep = _copies.FindIndex(c => c.Game == launchGame);
+            // By key: every scan makes new objects for the same games, and the caller may still hold one of the last scan's.
+            if (preferred != null) keep = _copies.FindIndex(c => c.Game?.Key == preferred.Key);
+            if (keep < 0 && launchGame != null) keep = _copies.FindIndex(c => c.Game?.Key == launchGame.Key);
             if (keep < 0 && previousCopy != null)
                 keep = _copies.FindIndex(c => c.Source == previousCopy.Source && c.State == previousCopy.State);
             CopyIndex = Math.Max(0, keep);
@@ -338,17 +363,23 @@ namespace Scarlett.Surfaces
         public void BuildMedia(bool empty = false)
         {
             var before = Note();
-            var media = new List<GamePageMedia>();
-            if (Product is StoreGame p && !empty)
-            {
-                // Copies: a details load running on another thread may be refilling the lists.
-                foreach (var video in p.Videos.ToArray()) media.Add(new GamePageMedia(true, video.Thumb, video.Url));
-                foreach (var shot in p.Screenshots.ToArray()) media.Add(new GamePageMedia(false, shot.Thumb, shot.Url));
-            }
-            _media = media;
-            MediaIndex = Math.Min(MediaIndex, Math.Max(0, media.Count - 1));
+            _media = empty ? Array.Empty<GamePageMedia>() : MediaFor(Product);
+            MediaIndex = Math.Min(MediaIndex, Math.Max(0, _media.Count - 1));
             if (empty && Zone == GamePageZone.Media) Zone = GamePageZone.Actions;
             Tell(before);
+        }
+
+        /// <summary>A record's media as the page, its viewer and Home's strip show them: trailers, then screenshots.</summary>
+        internal static IReadOnlyList<GamePageMedia> MediaFor(StoreGame? product) =>
+            product == null ? Array.Empty<GamePageMedia>() : MediaFor(product.Videos, product.Screenshots);
+
+        internal static IReadOnlyList<GamePageMedia> MediaFor(List<MetadataVideo> videos, List<MetadataMedia> screenshots)
+        {
+            var media = new List<GamePageMedia>();
+            // Copies: a details load running on another thread may be refilling the lists.
+            foreach (var video in videos.ToArray()) media.Add(new GamePageMedia(true, video.Thumb, video.Url));
+            foreach (var shot in screenshots.ToArray()) media.Add(new GamePageMedia(false, shot.Thumb, shot.Url));
+            return media;
         }
 
         /// <summary>
@@ -369,11 +400,19 @@ namespace Scarlett.Surfaces
             Tell(before);
         }
 
-        /// <summary>The buttons changed (a download started or ended): the one picked stays in range.</summary>
+        /// <summary>
+        /// The buttons changed (a download started or ended, an update was found): the one picked stays the same one when it is
+        /// still there, otherwise in range.
+        /// </summary>
         public void KeepColumnInRange()
         {
             var before = Note();
-            Column = Math.Clamp(Column, 0, Math.Max(0, Actions.Count - 1));
+            var actions = Actions;
+            int at = -1;
+            for (int i = 0; i < actions.Count && _under != null; i++)
+                if (actions[i] == _under) at = i;
+            _under = null;
+            Column = at >= 0 ? at : Math.Clamp(Column, 0, Math.Max(0, actions.Count - 1));
             Tell(before);
         }
 
@@ -386,17 +425,21 @@ namespace Scarlett.Surfaces
             state => registry.Visible(point, state).Select(c => (c.Id, c.Value.Press)).ToArray();
 
         /// <summary>
-        /// Registers the built-in buttons on <paramref name="point"/>, a hundred apart: the store picker (100), ≡ Options (200),
+        /// Registers the built-in buttons on <paramref name="point"/>: Update (50), the store picker (100), ≡ Options (200),
         /// Pause (300) and Cancel (400), each shown when its rule below says so.
         /// </summary>
         public static void AddBuiltInButtons<TElement>(ContributionRegistry registry, ContributionPoint<GamePageAction<TElement>, GamePageState> point,
-            GamePageAction<TElement> chooseStore, GamePageAction<TElement> options, GamePageAction<TElement> pause, GamePageAction<TElement> cancel)
+            GamePageAction<TElement> chooseStore, GamePageAction<TElement> options, GamePageAction<TElement> pause, GamePageAction<TElement> cancel, GamePageAction<TElement> update)
         {
+            registry.Add(point, Update, update, 50, ShowsUpdate);
             registry.Add(point, ChooseStore, chooseStore, 100, ShowsStorePicker);
             registry.Add(point, Options, options, 200, ShowsOptions);
             registry.Add(point, PauseDownload, pause, 300, ShowsDownload);
             registry.Add(point, CancelDownload, cancel, 400, ShowsDownload);
         }
+
+        /// <summary>Update shows for a copy with an update it starts without (one it needs is the main button's).</summary>
+        public static bool ShowsUpdate(GamePageState state) => !state.Downloading && state.Update;
 
         /// <summary>The store picker shows when there's a copy and it isn't downloading.</summary>
         public static bool ShowsStorePicker(GamePageState state) => !state.Downloading && state.Copy != null;
@@ -415,6 +458,7 @@ namespace Scarlett.Surfaces
             var ids = new List<string>(buttons.Count + 1);
             if (!state.Downloading) ids.Add(Primary);
             foreach (var button in buttons) ids.Add(button.Id);
+            if (_shown is { } last && Column < last.Ids.Count) _under ??= last.Ids[Column];
             return _shown = new Shown(state, ids, buttons);
         }
 

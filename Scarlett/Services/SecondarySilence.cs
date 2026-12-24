@@ -12,7 +12,9 @@ namespace Scarlett.Services
     /// a secondary function in the map in front types a stand-in key instead of its controller button. The game gets no
     /// controller button, a low-level keyboard hook (SecondaryKeyHook) swallows the key before any program sees it, and
     /// Scarlett reads the press from the hook to run the secondary. Letting the paddle go writes the map back.
-    /// Only the buttons the chip remaps can be kept back: the triggers, View and Menu still reach the game.
+    /// View and Menu still reach the game. So do the triggers, except where they are kept back too
+    /// (ExperimentalFeature.MouseWheelSecondary): that writes a mapping Scarlett otherwise never touches, and
+    /// Devices.AllyTriggerHold sees to it that it always comes off again.
     /// This part decides (which keys, what the chip gets, which presses the keys stand for); GameControllerMapping
     /// writes the chip and SecondaryKeyHook swallows the keys. Free of Windows calls so it can be tested.
     /// </summary>
@@ -29,13 +31,14 @@ namespace Scarlett.Services
         /// <summary>
         /// The buttons to keep back and the stand-in key each types: the buttons of <paramref name="chords"/> (the
         /// secondaries in effect in the map in front) that the chip can remap (<paramref name="remappable"/>), not the
-        /// back buttons, in the order of the chords, one key each while keys last.
+        /// back buttons, in the order of the chords, one key each while keys last. The triggers come last: with every
+        /// button given a secondary it is one of them that goes without.
         /// </summary>
         internal static IReadOnlyDictionary<GamepadInputId, ushort> Plan(IEnumerable<SecondaryLayer.Chord> chords,
             IReadOnlyCollection<GamepadInputId> remappable)
         {
             var plan = new Dictionary<GamepadInputId, ushort>();
-            foreach (var button in chords.Select(c => c.Button).Distinct())
+            foreach (var button in chords.Select(c => c.Button).Distinct().OrderBy(IsTrigger))
             {
                 if (plan.Count == StandInKeys.Length) break;
                 if (button is GamepadInputId.BackLeft or GamepadInputId.BackRight || !remappable.Contains(button)) continue;
@@ -44,9 +47,12 @@ namespace Scarlett.Services
             return plan;
         }
 
+        internal static bool IsTrigger(GamepadInputId id) => id is GamepadInputId.LT or GamepadInputId.RT;
+
         /// <summary>
         /// The chip's outputs while the paddle is held: <paramref name="normal"/> (what the map has the chip send) with
-        /// each planned button typing its stand-in key instead (<paramref name="typing"/> makes that output).
+        /// each planned button typing its stand-in key instead (<paramref name="typing"/> makes that output). The triggers aren't among
+        /// them: <see cref="Trigger"/>.
         /// </summary>
         internal static Dictionary<GamepadInputId, TOutput> Outputs<TOutput>(IReadOnlyDictionary<GamepadInputId, TOutput> normal,
             IReadOnlyDictionary<GamepadInputId, ushort> plan, Func<ushort, TOutput> typing)
@@ -56,6 +62,9 @@ namespace Scarlett.Services
                 if (outputs.ContainsKey(button)) outputs[button] = typing(key);
             return outputs;
         }
+
+        /// <summary>The stand-in key a trigger types while the paddle is held, 0 when it isn't kept back.</summary>
+        internal static int Trigger(IReadOnlyDictionary<GamepadInputId, ushort> plan, GamepadInputId id) => plan.GetValueOrDefault(id);
 
         /// <summary>
         /// The XInput bits the held stand-in keys stand for: a chord's mask (the button as the map in front shows it)

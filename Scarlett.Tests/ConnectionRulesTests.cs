@@ -48,6 +48,28 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void AirplaneModeTriedAgainAfterARefusalStillBringsBackWhatItTurnedOffFirst()
+        {
+            // Wi-Fi went off, Bluetooth refused; the player presses again.
+            var first = ConnectionRules.ToRemember(Array.Empty<string>(), new[] { WiFi(true), Bluetooth(true) });
+            var second = ConnectionRules.ToRemember(first, new[] { WiFi(false), Bluetooth(true) });
+            var flying = new[] { WiFi(false), Bluetooth(false) };
+            Assert.Equal(new[] { ConnectionRadio.WiFi, ConnectionRadio.Bluetooth }, ConnectionRules.ToRestore(second, flying).Select(r => r.Kind));
+        }
+
+        [Fact]
+        public void ARadioTurnedOnSinceIsNotAirplaneModesToBringBack()
+        {
+            var remembered = new[] { WiFi(true).Key, Bluetooth(true).Key };
+            // Bluetooth was turned on by itself, then off again: airplane mode forgets it.
+            var kept = ConnectionRules.StillOff(remembered, new[] { WiFi(false), Bluetooth(true) });
+            Assert.Equal(new[] { WiFi(true).Key }, kept);
+            Assert.Equal(new[] { WiFi(true).Key }, ConnectionRules.ToRemember(kept, new[] { WiFi(true), Bluetooth(false) }));
+            // A dongle pulled out isn't there to be seen: still remembered.
+            Assert.Equal(new[] { "Bluetooth:Dongle" }, ConnectionRules.StillOff(new[] { "Bluetooth:Dongle" }, new[] { WiFi(true) }));
+        }
+
+        [Fact]
         public void ASecuredNetworkWithoutASavedPasswordAsksForOne()
         {
             Assert.Equal(WifiJoinOutcome.Joined, ConnectionRules.AfterJoin("Success", secured: true, withPassword: false));

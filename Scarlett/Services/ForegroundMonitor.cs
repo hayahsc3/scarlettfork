@@ -46,6 +46,26 @@ namespace Scarlett.Services
         /// </summary>
         internal static void Hold() => _held++;
 
+        private static IntPtr _describedWindow;
+        private static string _described = "";
+
+        /// <summary>For the log: the window in front, as its program and window class. Looked up again only when it changes. UI thread.</summary>
+        internal static string Describe()
+        {
+            var window = LaunchMonitor.Foreground;
+            if (window == _describedWindow && _described.Length > 0) return _described;
+            _describedWindow = window;
+            if (window == IntPtr.Zero) return _described = "nothing";
+            if (window == App.MainHwnd) return _described = "Scarlett";
+            GetWindowThreadProcessId(window, out uint pid);
+            string program;
+            try { using var process = System.Diagnostics.Process.GetProcessById((int)pid); program = process.ProcessName; }
+            catch { program = $"process {pid}"; }
+            var name = new System.Text.StringBuilder(256);
+            GetClassName(window, name, name.Capacity);
+            return _described = $"{program} [{name}]";
+        }
+
         /// <summary>The news is being held (UI thread): who is in front right now says nothing.</summary>
         internal static bool Holding => _held > 0;
 
@@ -87,5 +107,7 @@ namespace Scarlett.Services
         [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module,
             WinEventProc callback, uint process, uint thread, uint flags);
         [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint process);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
     }
 }

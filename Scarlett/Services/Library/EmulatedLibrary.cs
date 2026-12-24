@@ -27,13 +27,7 @@ namespace Scarlett.Services.Library
             get
             {
                 if (_entries != null) return _entries;
-                try
-                {
-                    if (File.Exists(PathOnDisk))
-                        _entries = JsonSerializer.Deserialize(File.ReadAllText(PathOnDisk), ScarlettJsonContext.Default.ListGame);
-                }
-                catch (Exception ex) { DebugLogger.Log($"[Emulation] read failed: {ex.Message}"); }
-                return _entries ??= new List<Game>();
+                return _entries = SafeFile.Read(PathOnDisk, text => JsonSerializer.Deserialize(text, ScarlettJsonContext.Default.ListGame)) ?? new List<Game>();
             }
         }
 
@@ -138,7 +132,7 @@ namespace Scarlett.Services.Library
 
         private static void Save()
         {
-            try { File.WriteAllText(PathOnDisk, JsonSerializer.Serialize(Entries, ScarlettJsonContext.Default.ListGame)); }
+            try { SafeFile.Write(PathOnDisk, JsonSerializer.Serialize(Entries, ScarlettJsonContext.Default.ListGame)); }
             catch (Exception ex) { DebugLogger.Log($"[Emulation] save failed: {ex.Message}"); }
         }
 

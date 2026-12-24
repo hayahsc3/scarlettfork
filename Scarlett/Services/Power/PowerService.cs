@@ -15,8 +15,6 @@ using System.Threading.Tasks;
 
 namespace Scarlett.Services.Power
 {
-    public enum PowerSource { Battery, Plugged }
-
     /// <summary>
     /// Per-game performance, separately on battery and plugged in, in one of two modes (Settings):
     /// - Maker's control (Armoury Crate, Legion Space): each value is one of its modes; Scarlett leaves power alone.
@@ -125,16 +123,98 @@ namespace Scarlett.Services.Power
         /// </summary>
         internal static bool ThirdPartyHasButtons => _thirdPartyButtons;
 
+        /// <summary>The last status seen once the control apps had been looked for; null before that.</summary>
+        private static volatile ControlStatus? _seenStatus;
+        /// <summary>A switch of control to Armoury Crate is under way and it gets the buttons: from before its services start until the switch ends.</summary>
+        private static volatile bool _handingButtons;
+        private static bool _makerButtonsLogged;
+
+        /// <summary>
+        /// Armoury Crate has the buttons, because the player chose that and it is in control: Scarlett writes nothing to
+        /// the controller chip (<see cref="ControlSoftware.MakerHasButtons"/>). Read on any thread.
+        /// </summary>
+        internal static bool MakerHasButtons => GameControllerMapping.HardwareRemappingAvailable && (_handingButtons
+            || ControlSoftware.MakerHasButtons(SettingsStore.Data.ArmouryCrateHasButtons, ScarlettControl, _seenStatus));
+
+        /// <summary>Another app has the controller's button mapping: a third-party one in control, or Armoury Crate by choice.</summary>
+        internal static bool AppHasMapping => ThirdPartyHasButtons || MakerHasButtons;
+
+        /// <summary>Who controls the buttons, for Settings → Controller (<see cref="ControlSoftware.ButtonsOwner"/>).</summary>
+        internal static (string? App, bool CanChoose) ButtonsOwner =>
+            ControlSoftware.ButtonsOwner(ControlStatus, SettingsStore.Data.ArmouryCrateHasButtons);
+
+        /// <summary>There is a choice to show: an Ally whose chip Scarlett writes, with Armoury Crate on it.</summary>
+        internal static bool ButtonsOwnerShown => GameControllerMapping.HardwareRemappingAvailable
+            && ControlApps.Current.Any(app => app.Maker && (app.Installed || app.Running));
+
+        /// <summary>
+        /// The player chose who controls the buttons. The save has the controller mapping look again (GameControllerMapping):
+        /// it takes Scarlett's mapping off the chip once, or writes it again.
+        /// </summary>
+        internal static void SetArmouryCrateHasButtons(bool on)
+        {
+            if (SettingsStore.Data.ArmouryCrateHasButtons == on) return;
+            SettingsStore.Data.ArmouryCrateHasButtons = on;
+            GameControllerMapping.GiveBackOwed = on;
+            DebugLogger.Log($"[Power] the buttons are to be controlled by {(on ? "Armoury Crate while it is in control" : "Scarlett")}");
+            SettingsStore.Save();
+            LogMakerButtons();
+        }
+
+        private static void LogMakerButtons()
+        {
+            bool now = MakerHasButtons;
+            if (now == _makerButtonsLogged) return;
+            _makerButtonsLogged = now;
+            DebugLogger.Log(now ? "[Power] Armoury Crate has the buttons: nothing is written to the controller"
+                : "[Power] the button mapping is no longer left to Armoury Crate");
+        }
+
         private static void UpdateButtonRule(ControlStatus status)
         {
+            bool had = AppHasMapping;
+            if (ControlApps.Looked) _seenStatus = status;
             bool now = ControlSoftware.ThirdPartyHasButtons(status);
-            if (now == _thirdPartyButtons) return;
-            _thirdPartyButtons = now;
-            DebugLogger.Log(now
-                ? $"[Power] {status.Owner.Name} is in control: the Library button and the button mapping are left to it"
-                : "[Power] the Library button and the button mapping are Scarlett's again");
-            // Scarlett's mapping goes back on the controller; while the app had it, nothing was written.
-            if (!now) GameControllerMapping.Rewrite();
+            if (now != _thirdPartyButtons)
+            {
+                _thirdPartyButtons = now;
+                DebugLogger.Log(now
+                    ? $"[Power] {status.Owner.Name} is in control: the Library button and the button mapping are left to it"
+                    : "[Power] the Library button is Scarlett's again" + (MakerHasButtons ? "" : ", and so is the button mapping"));
+            }
+            LogMakerButtons();
+            // Armoury Crate got the buttons or lost them: the chip, and the keys Scarlett types with it, follow. After a
+            // third-party app only the chip has to be written: Scarlett's keys stayed as they were.
+            if (!GameControllerMapping.FollowMaker() && had && !AppHasMapping) GameControllerMapping.Rewrite();
+        }
+
+        /// <summary>
+        /// A switch to Armoury Crate, which gets the buttons: take Scarlett's mapping off the controller now, before its
+        /// services start and write their own, and write nothing after it. <see cref="EndHandingButtons"/> ends it.
+        /// </summary>
+        private static void BeginHandingButtons()
+        {
+            if (_handingButtons) return;
+            _handingButtons = true;
+            GameControllerMapping.GiveBack(handover: true);
+        }
+
+        /// <summary>The switch ended: from here the status says who has the buttons. After one that failed Scarlett's mapping is written again.</summary>
+        private static void EndHandingButtons()
+        {
+            if (!_handingButtons) return;
+            void End()
+            {
+                // In this order: this look still counts the buttons as handed over, so FollowMaker below sees them come
+                // back after a switch that failed.
+                CheckControlStatus();
+                _handingButtons = false;
+                LogMakerButtons();
+                GameControllerMapping.FollowMaker();
+                // After a switch that failed the status reads as before, but the pages were told Armoury Crate has the buttons.
+                ControlStatusChanged?.Invoke();
+            }
+            if (_gameDispatcher?.TryEnqueue(End) != true) _handingButtons = false;
         }
 
         private static bool _launcherInFront;
@@ -193,8 +273,16 @@ namespace Scarlett.Services.Power
 
         private static DispatcherQueueTimer? _timer;
         private static int _applied = -1;
+        /// <summary>
+        /// The backend was handed a limit since Scarlett started, and it hasn't been given back. Apart from
+        /// <see cref="_applied"/>, which is also set to -1 only so that the next tick applies everything again
+        /// (<see cref="Reapply"/>, another power source): the last limit is still in the firmware then.
+        /// </summary>
+        private static bool _limitGiven;
         /// <summary>The power level the limit applied stands for (LevelFor), or null.</summary>
         private static string? _appliedLevel;
+        /// <summary>The three limits applied (<see cref="PowerBoost"/>).</summary>
+        private static BoostLimits _appliedLimits;
         private static PowerSource _appliedSource;
         private static DateTime _lastApply;
         /// <summary>The limit applied was chosen by a way of control (DynamicPowerControl), not by the profile.</summary>
@@ -209,6 +297,12 @@ namespace Scarlett.Services.Power
         public static string? UnavailableReason { get; private set; }
         /// <summary>The game currently running (the most recently played one if several), if any.</summary>
         public static Game? ForegroundGame { get; private set; }
+        /// <summary>
+        /// The game whose profile applies (its Game preset, power limit and frame rate limit): the running one, or the one
+        /// being started from when it is first seen until it is up, also while a launcher has it between two programs
+        /// (<see cref="LaunchHold"/>). Everything that asks what runs reads <see cref="ForegroundGame"/>.
+        /// </summary>
+        public static Game? ProfileGame { get; private set; }
         public static int AppliedWatts => _applied;
         public static event Action? Changed;
         public static event Action<bool>? ControlChanged;
@@ -221,6 +315,7 @@ namespace Scarlett.Services.Power
 
         public static void Start(DispatcherQueue dispatcher)
         {
+            CpuBoost.TakeBackAfterCrash(); // before anything reads CPU boost, whatever the device or the update channel
             // Only on models Scarlett knows the safe range of: other machines from the same makers expose the
             // same interfaces with different ranges.
             UnavailableReason = Backend == null ? L10n.Get("PowerUnavailableNotAnAlly") : Backend.Unavailable();
@@ -306,7 +401,7 @@ namespace Scarlett.Services.Power
             }
             d.PowerLevelOf = levels;
             SettingsStore.Save();
-            DebugLogger.Log($"[Power] this device has power levels of its own (Silent {LevelWatts.Of("silent")} W, Performance {LevelWatts.Of("perf")} W, Turbo {LevelWatts.Of("turbo")} W): {levels.Count} profile(s) keep the level chosen before");
+            DebugLogger.Log($"[Power] this device has power levels of its own (on battery Silent {LevelWatts.Of("silent", PowerSource.Battery)} W, Performance {LevelWatts.Of("perf", PowerSource.Battery)} W, Turbo {LevelWatts.Of("turbo", PowerSource.Battery)} W): {levels.Count} profile(s) keep the level chosen before");
         }
 
         /// <summary>True when Scarlett owns power (custom watts); false when it only switches Armoury Crate's modes.</summary>
@@ -337,7 +432,11 @@ namespace Scarlett.Services.Power
         {
             await ControlChange.WaitAsync();
             try { return await SwitchAsync(target, force: false, progress, again); }
-            finally { ControlChange.Release(); }
+            finally
+            {
+                EndHandingButtons();
+                ControlChange.Release();
+            }
         }
 
         /// <summary>
@@ -375,7 +474,7 @@ namespace Scarlett.Services.Power
             // helper the handoff installs (HelperNeedsRenewal).
             bool othersToTurnOff = again && !scarlett && apps.Any(app => app.Id != target && app.Running && app.Scripted && !ControlSoftware.IsKept(app, Kept));
             bool renew = scarlett && HelperNeedsRenewal;
-            if (!force && scarlett == ScarlettControl && (scarlett || owner.Id == target) && !othersToTurnOff && !renew) return (null, true, null);
+            if (HelperRenewal.NothingToDo(force, scarlett, ScarlettControl, owner.Id == target, othersToTurnOff, renew)) return (null, true, null);
             // Taking over would switch the other software off with nothing in its place. Handing back is always allowed.
             if (scarlett && !Supported) return (null, false, $"[Power] not taking control: {UnavailableReason}");
             ControlAppState into = default;
@@ -412,15 +511,37 @@ namespace Scarlett.Services.Power
             // Taking the device also gives the access the frame counter and Enhanced sleep need (the player into
             // Performance Log Users, and on the Allys without an Xbox button the power button permission), so whoever
             // takes device control is never asked again for those. It can't fail the handoff (see HandoffScript).
-            string access = scarlett ? Sleep.PowerButtonAccessService.HandoffScript() : "";
+            string accessRun = FpsSetup.NewRun();
+            string access = scarlett ? Sleep.PowerButtonAccessService.HandoffScript(accessRun) : "";
             string script = access.Length == 0 ? others : others.Length == 0 ? access : others + "\n" + access;
             bool makerOn = !scarlett && into.Maker;
-            DebugLogger.Log($"[Power] handing control from {(ScarlettControl ? "Scarlett" : owner.Name)} to {(scarlett ? "Scarlett" : into.Name)}");
+            bool renews = scarlett && HelperNeedsRenewal;
+            DebugLogger.Log($"[Power] handing control from {(ScarlettControl ? "Scarlett" : owner.Name)} to {(scarlett ? "Scarlett" : into.Name)}{(renews ? ", which renews its helper" : "")}");
             steps.Reach(ControlSwitchStep.Approve);
-            void OnStep(string marker) { if (ControlSoftware.StepFor(marker) is { } step) steps.Reach(step); }
+            bool givesButtons = makerOn && SettingsStore.Data.ArmouryCrateHasButtons && GameControllerMapping.HardwareRemappingAvailable;
+            void OnStep(string marker)
+            {
+                if (givesButtons && ControlSoftware.BeforeMakerStarts(marker)) BeginHandingButtons();
+                if (ControlSoftware.StepFor(marker) is { } step) steps.Reach(step);
+            }
             // Handing back works without a backend too: only Armoury Crate was ever switched off on such a device.
             if (!await (Backend?.SetOemSoftwareEnabledAsync(makerOn, scarlett, script, OnStep)
-                ?? ArmouryCrateServices.SetEnabledAsync(makerOn, scarlettWidget: !makerOn, script, OnStep))) return false;
+                ?? ArmouryCrateServices.SetEnabledAsync(makerOn, scarlettWidget: !makerOn, script, OnStep)))
+            {
+                if (renews) DebugLogger.Log("[Power] the helper was not renewed (the admin prompt was declined, or the handoff failed)");
+                if (access.Length > 0) FpsService.HandoffEnded(accessRun, finished: false);
+                return false;
+            }
+            if (renews)
+                DebugLogger.Log("[Power] " + (HelperNeedsRenewal ? "the helper is still an older one after the handoff"
+                    : CanBoost ? $"the helper is renewed: power limits can boost now{(SettingsStore.Data.StopBoosting ? " (Stop boosting is on)" : "")}"
+                    : "the helper is renewed"));
+            // Its services have started: from here nothing may be written over their mapping, whatever OnStep saw.
+            if (givesButtons)
+            {
+                AllyController.LeftToMaker = true;
+                _handingButtons = true;
+            }
             if (target == ControlSoftware.GHelper)
             {
                 // Still G-Helper's step: the handoff only asked its task to start it.
@@ -430,16 +551,25 @@ namespace Scarlett.Services.Power
             if (endsGHelper && AllyModel.Current != null)
             {
                 steps.Reach(ControlSwitchStep.Controls);
-                await ResetAllyControlsAsync("G-Helper was ended");
+                // Armoury Crate is running by now and sets the controls itself when it has the buttons.
+                if (!givesButtons) await ResetAllyControlsAsync("G-Helper was ended");
             }
             steps.Reach(ControlSwitchStep.Finish);
+            bool settles = WindowsPowerRules.Settles(hadControl: ScarlettControl, getsControl: scarlett);
             SettingsStore.Data.ScarlettPowerControl = scarlett;
             // With Scarlett in control: what it took the device from, so handing back goes there.
             SettingsStore.Data.DeviceControlApp = scarlett ? owner.Id : target;
             SettingsStore.Save();
             Backend?.ControlChanged();
-            if (access.Length > 0) Sleep.PowerButtonAccessService.AccessChanged("Scarlett took device control");
-            // CPU boost is Scarlett's only while it controls performance: the power plans get their own values back.
+            if (access.Length > 0)
+            {
+                Sleep.PowerButtonAccessService.AccessChanged("Scarlett took device control");
+                FpsService.HandoffEnded(accessRun, finished: true);
+            }
+            // CPU boost is Scarlett's only while it controls performance: the power plans get their own values back. The
+            // CPU / GPU balance works whoever has control, so it stays; what others left there goes as Scarlett takes over
+            // (not as it renews its helper or takes back what it already had).
+            if (settles) WindowsPower.Settle();
             if (!scarlett) CpuBoost.Release();
             await ControlApps.RefreshAsync();
             Reapply();
@@ -481,6 +611,8 @@ namespace Scarlett.Services.Power
         private static async Task ResetAllyControlsAsync(string why)
         {
             if (AllyModel.Current == null) return;
+            // Nothing is written to the controller before first-run setup is finished; finishing it sets the mode and the mapping.
+            if (!SettingsStore.Data.OnboardingCompleted) { DebugLogger.Log($"[Power] {why}: the controls are left as they are until setup is finished"); return; }
             await Task.Run(() =>
             {
                 try
@@ -510,6 +642,13 @@ namespace Scarlett.Services.Power
         /// from Scarlett 0.2.4): choosing Scarlett again under Performance control runs the handoff again to renew it.
         /// </summary>
         internal static bool HelperNeedsRenewal => Supported && ScarlettControl && Backend?.HelperOutdated == true;
+
+        /// <summary>
+        /// Power limits don't boost yet, only because the helper is an older one: Settings → Performance and Scarlett's menu say
+        /// so at the power levels, and one press there renews it (the same switch as choosing Scarlett again).
+        /// </summary>
+        internal static bool BoostWaitsForHelper =>
+            HelperRenewal.BoostWaits(HelperNeedsRenewal, SettingsStore.Data.StopBoosting);
 
         /// <summary>Retaking control only makes sense while Scarlett has it, on a device it can control.</summary>
         private static bool CanRetake => Supported && ScarlettControl;
@@ -584,10 +723,20 @@ namespace Scarlett.Services.Power
             try
             {
                 if (ScarlettControl) return false;
-                bool ok = await (Backend?.SetOemSoftwareEnabledAsync(true, scarlett: false, others: "")
-                    ?? ArmouryCrateServices.SetEnabledAsync(true, scarlettWidget: false));
+                bool givesButtons = SettingsStore.Data.ArmouryCrateHasButtons && GameControllerMapping.HardwareRemappingAvailable;
+                void OnStep(string marker)
+                {
+                    if (givesButtons && ControlSoftware.BeforeMakerStarts(marker)) BeginHandingButtons();
+                }
+                bool ok = await (Backend?.SetOemSoftwareEnabledAsync(true, scarlett: false, others: "", OnStep)
+                    ?? ArmouryCrateServices.SetEnabledAsync(true, scarlettWidget: false, onStep: OnStep));
                 DebugLogger.Log($"[Power] turning {OemSoftware} back on after an unfinished switch: {(ok ? "done" : "failed")}");
                 if (!ok) return false;
+                if (givesButtons)
+                {
+                    AllyController.LeftToMaker = true;
+                    _handingButtons = true;
+                }
                 Backend?.ControlChanged();
                 await ControlApps.RefreshAsync();
                 Reapply();
@@ -595,7 +744,11 @@ namespace Scarlett.Services.Power
                 _gameDispatcher?.TryEnqueue(() => CheckControlStatus(switched: true));
                 return true;
             }
-            finally { ControlChange.Release(); }
+            finally
+            {
+                EndHandingButtons();
+                ControlChange.Release();
+            }
         }
 
         private static string ManualKey(Game? g, PowerSource s) => ProfileKey(g?.Key, s);
@@ -616,7 +769,7 @@ namespace Scarlett.Services.Power
             string key = ProfileKey(gameKey, s);
             var levels = SettingsStore.Data.PowerLevelOf;
             if (levels == null || SettingsStore.Data.ManualPower.Contains(key) || !levels.TryGetValue(key, out var level)) return watts;
-            return LevelWatts.Of(level) is int now and > 0 ? now : watts;
+            return LevelWatts.Of(level, s) is int now and > 0 ? now : watts;
         }
 
         /// <summary>
@@ -628,7 +781,7 @@ namespace Scarlett.Services.Power
             if (LevelWatts.Device == null) return;
             string key = ProfileKey(gameKey, s);
             var levels = SettingsStore.Data.PowerLevelOf ??= new();
-            string? level = watts > 0 && !SettingsStore.Data.ManualPower.Contains(key) ? LevelWatts.LevelAt(watts) : null;
+            string? level = watts > 0 && !SettingsStore.Data.ManualPower.Contains(key) ? LevelWatts.LevelAt(watts, s) : null;
             if (level != null) levels[key] = level;
             else levels.Remove(key);
         }
@@ -672,8 +825,8 @@ namespace Scarlett.Services.Power
             string key = ProfileKey(g != null && GameWatts(g, s) >= 0 ? g.Key : null, s);
             if (SettingsStore.Data.ManualPower.Contains(key)) return null;
             var levels = SettingsStore.Data.PowerLevelOf;
-            if (levels != null && levels.TryGetValue(key, out var level) && LevelWatts.Of(level) == watts) return level;
-            return LevelWatts.LevelAt(watts);
+            if (levels != null && levels.TryGetValue(key, out var level) && LevelWatts.Of(level, s) == watts) return level;
+            return LevelWatts.LevelAt(watts, s);
         }
 
         /// <summary>The profile is in Manual mode (watts chosen by hand, even if they match a preset).</summary>
@@ -702,12 +855,13 @@ namespace Scarlett.Services.Power
         private static string PresetName(string name) => name switch { "Silent" => L10n.Get("Silent"), "Performance" => L10n.Get("Performance"), "Turbo" => L10n.Get("Turbo"), _ => name };
 
         /// <summary>"Armoury Crate", "Silent · 13 W", "21 W"… (in Armoury Crate mode: just the mode name).</summary>
-        public static string Describe(int watts)
+        /// <param name="source">The power source the limit is for: a level can have other watts plugged in. Null: either.</param>
+        public static string Describe(int watts, PowerSource? source = null)
         {
             if (watts <= 0) return ScarlettControl ? L10n.Get("NotSet") : "Don't change";
             if (!ScarlettControl) return ModeFor(watts);
             // A device with power levels of its own names them by Scarlett's levels: its maker's modes aren't what they are.
-            if (LevelWatts.Device != null) return LevelWatts.LevelAt(watts) is { } level ? $"{L10n.Get(LevelWatts.NameKey(level))} · {watts} W" : $"{watts} W";
+            if (LevelWatts.Device != null) return (LevelWatts.LevelAt(watts, source ?? PowerSource.Battery) ?? LevelWatts.LevelAt(watts, source ?? PowerSource.Plugged)) is { } level ? $"{L10n.Get(LevelWatts.NameKey(level))} · {watts} W" : $"{watts} W";
             foreach (var (name, w) in Presets) if (w == watts) return $"{PresetName(name)} · {w} W";
             return $"{watts} W";
         }
@@ -759,6 +913,7 @@ namespace Scarlett.Services.Power
             // The level the limit stands for: before it is saved for a preset that is on, after for one this turns on (its
             // new profiles take the normal levels first, GamePresets.TurnOn). A preset that stays off is left as it is.
             bool wasOn = GamePresets.IsOn(g);
+            if (apply) QuickLaunch.End(QuickLaunch.ByPlayer);
             if (wasOn) RecordLevel(g.Key, s, watts);
             GamePresets.SetWatts(g, s, watts);
             if (!wasOn && GamePresets.IsOn(g))
@@ -776,6 +931,7 @@ namespace Scarlett.Services.Power
         public static void SetDefaultWatts(PowerSource s, int watts)
         {
             if (ThemePreview.Holds(PreviewGate.Power)) return;
+            QuickLaunch.End(QuickLaunch.ByPlayer);
             if (s == PowerSource.Battery) SettingsStore.Data.DefaultWattsBattery = watts;
             else SettingsStore.Data.DefaultWattsPlugged = watts;
             RecordLevel(null, s, watts);
@@ -792,8 +948,8 @@ namespace Scarlett.Services.Power
             if (!ScarlettControl) return OemSoftware;
             int b = GameWatts(g, PowerSource.Battery), p = GameWatts(g, PowerSource.Plugged);
             if (b < 0 && p < 0) return L10n.Get("Default");
-            string B(int w) => w < 0 ? L10n.Get("Default").ToLowerInvariant() : Describe(w);
-            return b == p ? Describe(b) : $"{B(b)} {L10n.Get("OnBatteryLower")} · {B(p)} {L10n.Get("PluggedInLower")}";
+            string B(int w, PowerSource s) => w < 0 ? L10n.Get("Default").ToLowerInvariant() : Describe(w, s);
+            return b == p ? Describe(b) : $"{B(b, PowerSource.Battery)} {L10n.Get("OnBatteryLower")} · {B(p, PowerSource.Plugged)} {L10n.Get("PluggedInLower")}";
         }
 
         /// <summary>
@@ -845,6 +1001,7 @@ namespace Scarlett.Services.Power
         internal static void OnSystemWake()
         {
             if (Supported) Backend?.Woke();
+            _gameDispatcher?.TryEnqueue(() => QuickLaunch.End("the device woke up")); // a sleep Scarlett didn't start
         }
 
         public static void Reapply()
@@ -877,6 +1034,12 @@ namespace Scarlett.Services.Power
         internal static bool DynamicLimitStands(int chosen, DateTime at) =>
             LimitInForce
             && PowerWays.MayDecide(chosen, _applied, at - _limitSince, DynamicSettle);
+
+        /// <summary>
+        /// Whether <paramref name="chosen"/> is the limit in force, however short: the next write may follow, but a frame
+        /// rate read now may still be the limit's before (<see cref="DynamicLimitStands"/>). UI thread.
+        /// </summary>
+        internal static bool DynamicLimitInForce(int chosen) => LimitInForce && chosen == _applied;
 
         /// <summary>The limit asked for is the chip's now: no plan switch under way, no write on its way, and read back where the backend reads back.</summary>
         internal static bool LimitInForce => Backend is { Busy: false, WritePending: false, LimitConfirmed: true };
@@ -1027,19 +1190,107 @@ namespace Scarlett.Services.Power
         /// override): the limit asked for last is written on the backend's own thread, and the exit would otherwise cut
         /// it, leaving download mode's dark limit in the firmware until the next start. Waits for it up to
         /// <paramref name="limit"/>; a write still under way then is left to the next start, which writes the limit anyway.
+        /// The limit left in force doesn't boost (<see cref="IPowerBackend.TakeBoostOff"/>).
         /// </summary>
         internal static void WaitForWrite(TimeSpan limit)
         {
+            QuickLaunch.ShutDown(limit);
             if (Backend is not { } backend) return;
             try
             {
                 var pending = backend.PendingWrite;
-                if (pending.IsCompleted) return;
+                bool writing = !pending.IsCompleted;
+                // After it: a limit still on its way may be one that boosts.
+                pending = pending.ContinueWith(_ => backend.TakeBoostOff(), TaskScheduler.Default).Unwrap();
                 var waited = System.Diagnostics.Stopwatch.StartNew();
-                if (pending.Wait(limit)) DebugLogger.Log($"[Power] Scarlett is closing: the limit's write finished after {waited.ElapsedMilliseconds} ms");
+                bool done = pending.Wait(limit);
+                if (done && !writing) return;
+                if (done) DebugLogger.Log($"[Power] Scarlett is closing: the limit's write finished after {waited.ElapsedMilliseconds} ms");
                 else DebugLogger.Log($"[Power] Scarlett is closing: the limit is still being written after {limit.TotalSeconds:0.#} s; the next start writes it again");
             }
             catch (Exception ex) { DebugLogger.Log($"[Power] closing: {ex.Message}"); }
+        }
+
+        // ── Boost ───────────────────────────────────────────────────────
+
+        /// <summary>Power limits can boost on this device, so Stop boosting is offered. Not on one whose maker's limits aren't known. Any thread.</summary>
+        internal static bool CanBoost => Backend?.CanBoost == true;
+
+        /// <summary>The maker's own software, whoever has the device now ("Armoury Crate", "Legion Space").</summary>
+        internal static string MakersSoftware => Backend?.OemSoftware ?? "Armoury Crate";
+
+        /// <summary>
+        /// Stop boosting on or off: saved, and the limit in force written again at once (UI thread). Whoever changes it for
+        /// the player keeps it in the game preset too (GamePresets.Keep). Returns an error, or null.
+        /// </summary>
+        internal static string? SetStopBoosting(bool stop)
+        {
+            if (!ScarlettControl) return "Stop boosting needs Scarlett to control performance";
+            // Already chosen while a Legion Go's helper waits to be renewed: it counts from then on.
+            if (!CanBoost && !HelperNeedsRenewal) return "Power limits don't boost on this device";
+            if (SettingsStore.Data.StopBoosting == stop) return null;
+            SettingsStore.Data.StopBoosting = stop;
+            SettingsStore.Save();
+            DebugLogger.Log($"[Power] Stop boosting {(stop ? "on" : "off")}");
+            Tick();
+            return null;
+        }
+
+        /// <summary>The maker's own limits on a power source, or null where they aren't known.</summary>
+        internal static BoostTable? MakersLimits(PowerSource source) => Backend?.MakersLimits(source);
+
+        /// <summary>The power levels' watts on a power source, lowest first.</summary>
+        private static int[] LevelsOn(PowerSource source) => Array.ConvertAll(BoostSettings.Levels, level => LevelWatts.Of(level, source));
+
+        /// <summary>The three limits for a limit on a power source, with the player's own (BoostSettings).</summary>
+        private static BoostLimits LimitsFor(int watts, PowerSource source, bool stopped) =>
+            PowerBoost.For(watts, MakersLimits(source), BoostSettings.Own(SettingsStore.Data.BoostLimits, LevelsOn(source), source), stopped);
+
+        /// <summary>A power level's three limits on a power source, whether or not boosting is stopped; null where the maker's aren't known.</summary>
+        internal static BoostLimits? LevelBoost(string level, PowerSource source) =>
+            MakersLimits(source) is { } table ? BoostSettings.Of(level, SettingsStore.Data.BoostLimits, LevelsOn(source), source, table) : null;
+
+        /// <summary>The same without what the player set for it.</summary>
+        internal static BoostLimits? MakersLevelBoost(string level, PowerSource source) =>
+            MakersLimits(source) is { } table ? BoostSettings.Makers(level, SettingsStore.Data.BoostLimits, LevelsOn(source), source, table) : null;
+
+        /// <summary>The player set a slow or fast limit of a level.</summary>
+        internal static bool BoostLimitsChanged => SettingsStore.Data.BoostLimits is { Count: > 0 };
+
+        /// <summary>Set a level's slow and fast limits on a power source: saved, and in force at once (UI thread).</summary>
+        internal static void SetLevelBoost(string level, PowerSource source, BoostLimits limits)
+        {
+            if (MakersLevelBoost(level, source) is not { } makers) return;
+            SaveBoostLimits(BoostSettings.With(SettingsStore.Data.BoostLimits, level, source, limits, makers), $"{level} {SourceName(source)}: {limits} W");
+        }
+
+        /// <summary>Every level back to the maker's slow and fast limits.</summary>
+        internal static void ResetBoostLimits()
+        {
+            if (BoostLimitsChanged) SaveBoostLimits(null, "back to the maker's");
+        }
+
+        private static void SaveBoostLimits(Dictionary<string, List<int>>? limits, string what)
+        {
+            SettingsStore.Data.BoostLimits = limits is { Count: > 0 } ? limits : null;
+            SettingsStore.Save();
+            DebugLogger.Log($"[Power] boost limits: {what}");
+            Tick();
+        }
+
+        /// <summary>
+        /// What a limit does, for the line beside it: "boosts up to 20 W", or "no boost" where it could. "Lenovo's own mode"
+        /// where the level in force runs in one and what that uses isn't known (a plugged-in Legion Go). Null where nothing is
+        /// known about boosting (this power source, or no limit): nothing is said then.
+        /// </summary>
+        /// <param name="level">Dynamic or Battery life chose it: never a boost.</param>
+        internal static string? BoostLine(int watts, PowerSource source, bool level = false)
+        {
+            if (watts <= 0 || !ScarlettControl) return null;
+            if (MakersLimits(source) == null)
+                return !level && source == Source && source == _appliedSource && watts == _applied && Backend?.InUnmeasuredMode == true ? L10n.Get("LenovosOwnMode") : null;
+            var limits = LimitsFor(watts, source, stopped: level || SettingsStore.Data.StopBoosting);
+            return limits.Boosts ? L10n.Format("BoostsUpTo0", limits.Fast) : L10n.Get("NoBoost");
         }
 
         private static void Tick()
@@ -1049,7 +1300,8 @@ namespace Scarlett.Services.Power
             if (!Supported)
             {
                 // The living-room profile on a device with power control: give back what was applied and stay out.
-                if (_applied > 0) backend.Restore();
+                if (_limitGiven) backend.Restore();
+                _limitGiven = false;
                 _applied = -1;
                 _appliedDynamic = false;
                 if (_wayInForce) { _wayInForce = false; DynamicPowerControl.Stop(WayReason.NoControl); }
@@ -1061,57 +1313,86 @@ namespace Scarlett.Services.Power
                 // Armoury Crate is in charge. It can't be switched from outside (it ignores power-plan changes and
                 // its settings), so Scarlett doesn't touch power at all here; per-game limits need Scarlett control.
                 if (_applied > 0) { DebugLogger.Log($"[Power] {backend.OemSoftware} in charge"); backend.Restore(); }
+                // Whoever has the device now sets the power: a limit from before is no longer Scarlett's to give back,
+                // also after Scarlett takes the device again.
+                _limitGiven = false;
                 _applied = -1;
                 _appliedDynamic = false;
                 if (_wayInForce) { _wayInForce = false; DynamicPowerControl.Stop(WayReason.NoControl); }
+                QuickLaunch.End("Scarlett doesn't control performance");
                 return;
             }
-            int target = EffectiveWatts(ForegroundGame, source);
+            int target = EffectiveWatts(ProfileGame, source);
             // The level it stands for, if any: a device with levels of its own may run one differently (in its maker's mode).
-            string? level = LevelFor(ForegroundGame, source, target);
+            string? level = LevelFor(ProfileGame, source, target);
+            bool idle = false;
             // A suspended game no longer owns its per-game limit. Keep the handheld at idle power while
             // Scarlett is in front, and go back to the normal profile when another app takes the screen. Not on a device
             // whose power levels hold over Home (IPowerLevels.HoldsOverHome): there the level chosen over Home is what the
             // player sees (the Legion's power button takes its colour from it), so it applies over Home too.
-            if (ForegroundGame == null && GameSession.IsForeground(App.MainHwnd) && QuickResume.HasSuspendedGames && LevelWatts.Device is not { HoldsOverHome: true })
+            // Nor while another game starts: that one needs its power, and Scarlett is in front as its loading screen.
+            if (ProfileGame == null && !Launch.UnderWay && GameSession.IsForeground(App.MainHwnd) && QuickResume.HasSuspendedGames && LevelWatts.Device is not { HoldsOverHome: true })
             {
                 target = StandardMinWatts;
                 level = null;
+                idle = true;
             }
             // A way of control (Dynamic, Battery life) chooses the limit itself while it is at work. A profile on Manual
             // costs one settings read here. Held off while the override is set.
             bool dynamic = false;
-            if (_overrideWatts == null)
+            // Nor while Quick launch holds a higher limit for a game that is starting: two would move the same limit, and it
+            // starts over from the profile's own once the game is up.
+            bool launching = QuickLaunch.Holds(source, target, overridden: _overrideWatts != null);
+            if (_overrideWatts == null && !launching)
             {
-                if (DynamicPowerControl.Limit(ForegroundGame, source, target) is int moved) { target = moved; level = null; dynamic = true; }
+                if (DynamicPowerControl.Limit(ProfileGame, source, target) is int moved) { target = moved; level = null; dynamic = true; }
                 _wayInForce = dynamic;
             }
-            else if (_wayInForce) { _wayInForce = false; DynamicPowerControl.Stop(WayReason.Override); }
+            else if (_wayInForce) { _wayInForce = false; DynamicPowerControl.Stop(launching ? WayReason.NotYetInFront : WayReason.Override); }
             // The lowest limit written is this model's; only the override may go below it (SetOverrideWatts allows that
             // only where the backend can).
             int floor = MinWatts;
             if (_overrideWatts is int forced) { target = forced; floor = Math.Min(forced, MinWatts); level = null; }
+            // Three steps, in this order: which limit (all of the above); a temporary raise of it (Quick launch's: it hands
+            // over watts and a level, and never lowers any of the three limits); then the chip's three limits,
+            // which nothing else works out. A limit moved by a way, held over Home or set by the override never boosts.
+            var limits = LimitsFor(target, source, stopped: SettingsStore.Data.StopBoosting || dynamic || idle || _overrideWatts != null);
+            bool raised = false;
+            if (launching && QuickLaunchRules.Raised(target, LevelWatts.Of("turbo", source), MaxWatts) is int higher)
+            {
+                raised = true;
+                limits = QuickLaunchRules.Higher(limits, LimitsFor(higher, source, stopped: SettingsStore.Data.StopBoosting));
+                target = higher;
+                level = LevelWatts.Device != null ? "turbo" : null;
+            }
+            // Only a level left as the maker has it may run in the maker's own mode. A change of this alone is a change too, and
+            // is written at once: Stop boosting on a plugged-in Legion Go, where the three limits are level either way.
+            level = BoostSettings.LevelAsMade(level, SettingsStore.Data.BoostLimits, source, SettingsStore.Data.StopBoosting);
+            bool sameLimits = limits == _appliedLimits;
             // Whether to write, and how (PowerApply.Decide): a move inside a way waits for the backend's gap between such
             // writes (_applied stays, so a later tick tries again), and leaving a way goes the full way.
             var at = DateTime.UtcNow;
-            var step = PowerApply.Decide(target, source == _appliedSource, level == _appliedLevel, dynamic, _applied, _appliedDynamic,
+            var step = PowerApply.Decide(target, source == _appliedSource, level == _appliedLevel, sameLimits, dynamic, _applied, _appliedDynamic,
                 at - _lastApply, backend.Enforce);
             if (!step.Write) return;
             bool changed = step.Changed, move = step.Move;
 
             if (target > 0)
             {
+                _limitGiven = true;
                 if (dynamic) backend.ApplyDynamic(target, source, step.Entering, changed, floor);
-                else backend.Apply(target, source, changed, floor, level);
+                else backend.Apply(limits, source, changed, floor, level);
             }
-            else if (_applied > 0)
+            else if (PowerApply.GivesBack(target, _limitGiven))
             {
                 DebugLogger.Log($"[Power] back to {backend.OemSoftware}");
+                _limitGiven = false;
                 backend.Restore();
             }
             _applied = target;
             _appliedSource = source;
             _appliedLevel = level;
+            _appliedLimits = limits;
             _appliedDynamic = dynamic;
             _lastApply = DateTime.UtcNow;
             if (changed)
@@ -1120,11 +1401,11 @@ namespace Scarlett.Services.Power
                 // + 30 s, which is what keeps it from raising false alarms while Dynamic or Battery life moves the limit.
                 _limitSince = DateTime.UtcNow;
                 // A finding about another limit says nothing about this one.
-                if (LimitNotHolding is { } finding && finding.Limit != WrittenLimit(target)) LimitNotHolding = null;
+                if (LimitNotHolding is { } finding && (finding.Limit != WrittenLimit(target) || !sameLimits)) LimitNotHolding = null;
                 // A move inside a way is DynamicPowerControl's to log, and nothing else changes for those listening.
                 if (!move)
                 {
-                    DebugLogger.Log($"[Power] {(ForegroundGame?.Name ?? "default")} {SourceName(source)}: {Describe(target)}{(dynamic ? " (set by " + PowerWays.Id(DynamicPowerControl.Way(ForegroundGame, source)) + ")" : "")}");
+                    DebugLogger.Log($"[Power] {(ProfileGame?.Name ?? "default")} {SourceName(source)}: {Describe(target, source)}{(limits.Boosts ? $", boosting ({limits} W)" : "")}{(raised ? ", raised while it starts" : "")}{(dynamic ? " (set by " + PowerWays.Id(DynamicPowerControl.Way(ProfileGame, source)) + ")" : "")}");
                     Changed?.Invoke();
                 }
             }
@@ -1136,8 +1417,8 @@ namespace Scarlett.Services.Power
         private static DateTime _limitSince = DateTime.UtcNow;
         private static readonly LimitHold Hold = new();
         private static int _holdSampling;
-        private static PerformanceCounter? _apuCounter;
-        private static bool _apuCounterMissing;
+        /// <summary>The limit check's own (one sample at a time, off the UI thread). Without a reading the check uses the whole device's draw.</summary>
+        private static readonly ApuPowerMeter ApuMeter = new();
 
         /// <summary>
         /// The limit Scarlett writes was found not to hold (LimitHold): what was drawn instead, for the Performance card
@@ -1207,11 +1488,12 @@ namespace Scarlett.Services.Power
 
         /// <summary>
         /// Every 2 s (UI thread): whether the limit written is held, on the Allys and the Legion Go line-up while Scarlett
-        /// controls power and a game is in front, on battery or plugged in. Both write all three limits equal (AllyPower,
-        /// LegionPower in Lenovo's Custom mode), so the APU stays near the limit when it holds; Windows' "Apu Power" energy
-        /// meter reads on a Go 2 as on an Ally. Plugged in only the APU meter counts: the battery then gives only what the
-        /// charger doesn't, so without the meter there is nothing to check. The readings are taken off the UI thread (the
-        /// energy meter's first read can be slow).
+        /// controls power and a game is in front, on battery or plugged in. A limit that
+        /// doesn't boost keeps the APU near it when it holds, one that boosts near its slow limit at most; which of Windows'
+        /// energy meters gives the APU's power differs by device (ApuMeterRules). Plugged in only the APU meter counts: the
+        /// battery then gives only what the charger doesn't, so without the meter there is nothing to check. Nor is there in a
+        /// maker's own mode that isn't known to hold the level's watts (IPowerBackend.InUnmeasuredMode): more is no fault. The readings
+        /// are taken off the UI thread (the energy meter's first read can be slow).
         /// </summary>
         private static void WatchLimit()
         {
@@ -1219,6 +1501,16 @@ namespace Scarlett.Services.Power
             var now = DateTime.UtcNow;
             bool eligible = Supported && ScarlettControl && !backend.Busy && _applied > 0 && _overrideWatts == null
                 && ForegroundGame != null && !GameSession.IsForeground(App.MainHwnd);
+            if (backend.InUnmeasuredMode)
+            {
+                eligible = false;
+                // Found in Custom mode, with the same watts: it says nothing about this mode.
+                if (LimitNotHolding != null)
+                {
+                    LimitNotHolding = null;
+                    Changed?.Invoke();
+                }
+            }
             if (!eligible)
             {
                 lock (Hold) Hold.Reset();
@@ -1227,6 +1519,7 @@ namespace Scarlett.Services.Power
             if (Interlocked.Exchange(ref _holdSampling, 1) == 1) return;
             // The limit as the backend wrote it: what the draw is held to, should the one asked for be outside the range.
             int limit = WrittenLimit(_applied);
+            int? slow = _appliedLimits.Slow > limit ? _appliedLimits.Slow : null;
             bool onBattery = Source == PowerSource.Battery;
             var since = _limitSince;
             var ui = _gameDispatcher;
@@ -1234,7 +1527,7 @@ namespace Scarlett.Services.Power
             {
                 try
                 {
-                    var sample = new DrawSample(now, limit, since, true, ApuWatts(), onBattery ? SystemDrawWatts : null);
+                    var sample = new DrawSample(now, limit, since, true, ApuMeter.Watts(), onBattery ? SystemDrawWatts : null, slow);
                     LimitVerdict? verdict;
                     lock (Hold) verdict = Hold.Add(sample);
                     if (verdict is { } v) ui?.TryEnqueue(() => OnLimitVerdict(v));
@@ -1250,28 +1543,10 @@ namespace Scarlett.Services.Power
         /// </summary>
         private static int WrittenLimit(int watts) => PowerLimitRules.Written(watts, MinWatts, MaxWatts);
 
-        /// <summary>The APU's power from Windows' energy meter (W), or null where it has none. Off the UI thread.</summary>
-        private static double? ApuWatts()
-        {
-            if (_apuCounterMissing) return null;
-            try
-            {
-                _apuCounter ??= new PerformanceCounter("Energy Meter", "Power", "apu power", readOnly: true);
-                return _apuCounter.NextValue() / 1000.0;
-            }
-            catch (Exception ex)
-            {
-                _apuCounterMissing = true;
-                _apuCounter = null;
-                DebugLogger.Log($"[Power] no APU power reading ({ex.Message}): the limit check uses the whole device's draw");
-                return null;
-            }
-        }
-
         private static void OnLimitVerdict(LimitVerdict verdict)
         {
             // A verdict about a limit no longer applied says nothing.
-            if (verdict.Limit != WrittenLimit(_applied)) return;
+            if (verdict.Limit != WrittenLimit(_applied) || Backend?.InUnmeasuredMode == true) return;
             string what = verdict.Kind == DrawKind.Apu ? "the APU" : "the whole device";
             if (!verdict.Holding)
             {
@@ -1363,6 +1638,25 @@ namespace Scarlett.Services.Power
             return Running.Values.SelectMany(entry => entry.Games)
                 .Where(game => _gameKeys.Contains(game.Key) && !QuickResume.IsSuspended(game.Key))
                 .DistinctBy(game => game.Key).OrderByDescending(game => game.LastPlayed).ToArray();
+        }
+
+        /// <summary>
+        /// The running games with their processes as the scan last found them, for a sleep Windows starts (SuspendCatch). A
+        /// process that fits several games (two on one emulator) goes to the one played last, as when Scarlett freezes them
+        /// one after another. UI thread; opens no process.
+        /// </summary>
+        internal static List<(Game Game, int[] Pids)> RunningGameProcesses()
+        {
+            var taken = new HashSet<int>();
+            var games = new List<(Game, int[])>();
+            foreach (var game in RunningGames())
+            {
+                var pids = Running.Where(p => !taken.Contains(p.Key) && p.Value.Games.Any(g => g.Key == game.Key)).Select(p => p.Key).Order().ToArray();
+                if (pids.Length == 0) continue;
+                taken.UnionWith(pids);
+                games.Add((game, pids));
+            }
+            return games;
         }
 
         /// <summary>
@@ -1602,6 +1896,7 @@ namespace Scarlett.Services.Power
             if (confirmed.Length == 0 || entry.HasExited) { entry.Dispose(); return; }
             entry.Games = confirmed;
             Running[pid] = entry;
+            TrackpadStart.Refresh(); // it may have anti-cheat
         }
 
         /// <summary>The process belongs to a library game Scarlett watches. The UI thread; a lookup, no process is opened.</summary>
@@ -1614,12 +1909,68 @@ namespace Scarlett.Services.Power
 
         private static void SelectRunningGame()
         {
-            var before = ForegroundGame?.Key;
+            var before = (ForegroundGame?.Key, ProfileGame?.Key);
             ForegroundGame = Running.Values.SelectMany(entry => entry.Games)
                 .Where(game => _gameKeys.Contains(game.Key) && !QuickResume.IsSuspended(game.Key))
                 .MaxBy(game => game.LastPlayed);
-            if (ForegroundGame?.Key != before) Changed?.Invoke();
+            ProfileGame = StartingGame() ?? ForegroundGame;
+            if ((ForegroundGame?.Key, ProfileGame?.Key) != before) Changed?.Invoke();
             Tick();
+        }
+
+        // ── The game being started ──────────────────────────────────────
+        // Told by the loading screen (LaunchSurface). All on the UI thread, as everything about the running games.
+
+        private static readonly LaunchHold Launch = new();
+        private static Game? _launched;
+        /// <summary>The launch's processes looked at so far: one that isn't the game running as itself isn't opened at every look.</summary>
+        private static readonly HashSet<uint> _launchLooked = new();
+
+        /// <summary>Play was pressed: the loading screen is up for this game or app.</summary>
+        internal static void LaunchStarted(Game g)
+        {
+            _launched = g;
+            _launchLooked.Clear();
+            Launch.Begin(g.Key);
+            QuickLaunch.Begin(g);
+            SelectRunningGame();
+        }
+
+        /// <summary>
+        /// The loading screen sees these processes of the game. Taken in now instead of at the next scan, up to 15 s later:
+        /// a program that only hands over to a launcher can be gone by then.
+        /// </summary>
+        internal static void LaunchSaw(IReadOnlyCollection<uint> processes)
+        {
+            if (_launched is not { IsApp: false } game || processes.Count == 0) return;
+            bool found = false;
+            foreach (uint id in processes)
+            {
+                int pid = (int)id;
+                if (!_launchLooked.Add(id) || Running.ContainsKey(pid)) continue;
+                WatchGame(pid, new[] { game }, _gameCatalog); // reads the process again, and keeps it only when it is the game
+                found |= Running.ContainsKey(pid);
+            }
+            if (found) SelectRunningGame();
+        }
+
+        /// <summary>The loading screen is done: the game's window has the screen, or the launch failed or was left.</summary>
+        internal static void LaunchOver(bool handedOver)
+        {
+            if (handedOver) Launch.HandOver(DateTime.UtcNow);
+            else Launch.End();
+            QuickLaunch.End(handedOver ? "the game is up" : "the launch is over");
+            SelectRunningGame();
+        }
+
+        /// <summary>The game being started, while its profile is held for it.</summary>
+        private static Game? StartingGame()
+        {
+            if (_launched is not { } game) return null;
+            bool running = Running.Values.Any(entry => entry.Games.Any(g => g.Key == game.Key));
+            bool held = Launch.Held(running, QuickResume.IsSuspended(game.Key), DateTime.UtcNow) != null;
+            if (!Launch.Active) _launched = null;
+            return held ? game : null;
         }
 
         /// <summary>
@@ -1652,10 +2003,13 @@ namespace Scarlett.Services.Power
         /// <see cref="LaunchIdentity.IsRunning"/>). What closing, freezing and the clip recorder take is
         /// <see cref="GameProcessIds"/>, the wider set.
         /// </summary>
-        public static bool IsGameRunning(Game g)
+        public static bool IsGameRunning(Game g) => RunningAmong(new[] { g }).Count > 0;
+
+        /// <summary>The keys of these games that are running (<see cref="IsGameRunning"/>), from one list of processes. Any thread.</summary>
+        internal static HashSet<string> RunningAmong(IReadOnlyList<Game> games)
         {
-            var dir = GameIdentity.Folder(g);
-            var programs = GameIdentity.Programs(g);
+            var left = games.Select(g => (Game: g, Dir: GameIdentity.Folder(g), Programs: GameIdentity.Programs(g))).ToList();
+            var running = new HashSet<string>();
             foreach (var proc in Process.GetProcesses())
             {
                 using (proc)
@@ -1663,10 +2017,11 @@ namespace Scarlett.Services.Power
                     int pid = proc.Id;
                     if (pid <= 4 || pid == Environment.ProcessId) continue;
                     var (path, family) = DescribeCached(proc);
-                    if (LaunchIdentity.IsRunning(g, dir, programs, path, family)) return true;
+                    left.RemoveAll(g => LaunchIdentity.IsRunning(g.Game, g.Dir, g.Programs, path, family) && running.Add(g.Game.Key));
+                    if (left.Count == 0) break;
                 }
             }
-            return false;
+            return running;
         }
 
         internal static Game? GameForForegroundProcess(int pid) => LibraryEntryForProcess(pid, LibraryService.Games);
@@ -1730,7 +2085,7 @@ namespace Scarlett.Services.Power
         /// read or has ended: an ended process stays readable while anything holds a handle to it (Scarlett's scan, Gaming
         /// Services, Game Bar…), so its exit code is read too (OpenNowRules.Ended), and one that has ended is nothing.
         /// </summary>
-        private static (string? Path, string? Family) DescribeProcess(int pid)
+        internal static (string? Path, string? Family) DescribeProcess(int pid)
         {
             var h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, (uint)pid);
             if (h == IntPtr.Zero) return (null, null);

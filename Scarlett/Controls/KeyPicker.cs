@@ -221,12 +221,21 @@ namespace Scarlett.Controls
             _canvas.Width = 15 * U; _canvas.Height = layout.Length * U;
             _tabs.Children.Clear();
             foreach (var (label, l) in new[] { (L10n.Get("KeyboardTab"), Main), (L10n.Get("MoreKeys"), More) })
-                _tabs.Children.Add(new Border
+            {
+                var tab = new Border
                 {
                     Padding = new Thickness(14, 5, 14, 6), CornerRadius = Shape.PillCorner(30),
                     Background = new SolidColorBrush(l == layout ? Palette.OverlayLight : Palette.LightAt(Theming.Opacity.Hairline)),
                     Child = new TextBlock { Text = label, FontSize = TypeRamp.Body, FontWeight = TypeRamp.SemiBold, Foreground = new SolidColorBrush(l == layout ? Palette.Black : Palette.Text) },
-                });
+                };
+                tab.Tapped += (_, e) =>
+                {
+                    e.Handled = true;
+                    Touched?.Invoke();
+                    if (l != _layout) Handle(PadButton.RT); // two tabs: either trigger goes to the other one
+                };
+                _tabs.Children.Add(tab);
+            }
             Paint();
         }
 

@@ -58,14 +58,18 @@ namespace Scarlett.Services.Library
                 if (i.GetProperty("type").GetString() != "app") continue;
                 var id = i.GetProperty("id").GetInt32().ToString();
                 string? price = null, original = null;
+                decimal? amount = null;
                 if (i.TryGetProperty("price", out var p) && p.ValueKind == JsonValueKind.Object)
                 {
                     var cur = p.GetProperty("currency").GetString() ?? "USD";
                     int f = p.GetProperty("final").GetInt32(), init = p.GetProperty("initial").GetInt32();
                     price = Money(f, cur);
+                    amount = f / 100m;
                     if (init > f) original = Money(init, cur);
                 }
-                list.Add(SteamItem(id, i.GetProperty("name").GetString() ?? id, price ?? "Free", original));
+                var item = SteamItem(id, i.GetProperty("name").GetString() ?? id, price ?? "Free", original);
+                item.PriceAmount = amount;
+                list.Add(item);
             }
             return list;
         }

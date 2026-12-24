@@ -117,6 +117,18 @@ namespace Scarlett.Services.Sleep
         private static readonly int[] Steps = { 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240 };
 
         /// <summary>
+        /// The minutes until a sleep Scarlett starts now hibernates, when that is <see cref="LongAwayMinutes"/> or fewer: worth
+        /// saying on the sleep screen, since a device writing its memory to the drive is black and doesn't answer.
+        /// Null when it comes later, or not at all on this power source.
+        /// </summary>
+        public static int? SoonMinutes(HibernatePlan plan, bool onBattery)
+        {
+            if (!onBattery && !plan.OwnSleepPluggedIn) return null;
+            int minutes = Math.Max(1, (int)Math.Ceiling(plan.OwnSleepSeconds / 60.0));
+            return minutes <= LongAwayMinutes ? minutes : null;
+        }
+
+        /// <summary>
         /// The plan for a sleep starting now, or null when the setting is off. <paramref name="budgetPercent"/>:
         /// Adaptive's budget as saved (see <see cref="BudgetFor"/>).
         /// </summary>
@@ -282,5 +294,30 @@ namespace Scarlett.Services.Sleep
         /// two get through, so a few beats over a long sleep still count as asleep.
         /// </summary>
         public static bool WasAwake(int beats, double minutes) => beats >= 3 && beats >= minutes / 2;
+
+        /// <summary>A sleep this long outlasted the hibernate timeout it had (0: it had none).</summary>
+        public static bool TimeoutPassed(int timeoutSeconds, double minutes) => timeoutSeconds > 0 && minutes * 60 >= timeoutSeconds;
+
+        /// <summary>
+        /// A finished sleep as it is remembered. <paramref name="applied"/>: the timeouts in the plans as it began; the one
+        /// for the power source it began on counted. <paramref name="hibernated"/>: Windows' own record
+        /// (<see cref="Hibernated"/>), or null to go by the time.
+        /// </summary>
+        public static SleepRecord Record(DateTime start, double minutes, bool onBattery, double? startPercent, bool wokeOnBattery, double? endPercent,
+            HibernateTimes? applied, bool? hibernated)
+        {
+            int timeoutSeconds = Math.Max(0, applied == null ? 0 : onBattery ? applied.Dc : applied.Ac ?? 0);
+            return new SleepRecord
+            {
+                Start = start,
+                Minutes = minutes,
+                OnBattery = onBattery,
+                WokeOnBattery = wokeOnBattery,
+                StartPercent = startPercent,
+                EndPercent = endPercent,
+                TimeoutSeconds = timeoutSeconds,
+                Hibernated = hibernated ?? TimeoutPassed(timeoutSeconds, minutes),
+            };
+        }
     }
 }

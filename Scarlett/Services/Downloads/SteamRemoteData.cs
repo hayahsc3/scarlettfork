@@ -212,12 +212,39 @@ namespace Scarlett.Services.Downloads
             ("StateFlags", "1026"), ("buildid", "0"), ("LastUpdated", "0"), ("SizeOnDisk", "0"), ("BytesToDownload", "0"), ("BytesDownloaded", "0"),
         };
 
+        /// <summary>Everything Scarlett's manifest holds. One with more in it (LastOwner, depots…) is Steam's, even with the same values.</summary>
+        private static readonly HashSet<string> StubKeys = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "appid", "Universe", "name", "StateFlags", "installdir", "LastUpdated", "SizeOnDisk", "buildid", "BytesToDownload", "BytesDownloaded",
+            "AutoUpdateBehavior", "AllowOtherDownloadsWhileRunning", "ScheduledAutoUpdate",
+        };
+
         /// <summary>The manifest is Scarlett's own, for this app, exactly as written, so Steam never loaded it.</summary>
         public static bool IsUntouchedStub(string? text, string appId)
         {
             var f = ManifestFields(text);
-            return f.TryGetValue("appid", out var id) && id == appId
+            return f.TryGetValue("appid", out var id) && id == appId && f.Keys.All(StubKeys.Contains)
                 && StubValues.All(p => f.TryGetValue(p.Key, out var v) && v == p.Value);
+        }
+
+        /// <summary>The manifest says the game is installed (the state bit; other bits say an update is due or running).</summary>
+        public static bool IsInstalled(string? text) =>
+            ManifestFields(text).TryGetValue("StateFlags", out var state)
+            && int.TryParse(state, NumberStyles.None, CultureInfo.InvariantCulture, out int flags) && (flags & 4) != 0;
+
+        /// <summary>
+        /// While a download waits for a game to close: Steam has the game after all (installed from Steam itself, or a
+        /// request that seemed to fail got through), so there is nothing left to ask or restart for.
+        /// </summary>
+        public static bool TakenWhileWaiting(string? now, string? before, string appId) =>
+            !string.IsNullOrWhiteSpace(now) && now != before && !IsUntouchedStub(now, appId);
+
+        /// <summary>The app and name in a manifest of Scarlett's that Steam never loaded: a download still to be started. Else null.</summary>
+        public static (string AppId, string Name)? WaitingInstall(string? text)
+        {
+            var f = ManifestFields(text);
+            return f.TryGetValue("appid", out var id) && uint.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out uint n) && n != 0
+                && IsUntouchedStub(text, id) && f.TryGetValue("name", out var name) && name.Trim().Length > 0 ? (id, name) : null;
         }
 
         /// <summary>Steam's result code for "not enough disk space" (the manifest's UpdateResult).</summary>
@@ -228,12 +255,13 @@ namespace Scarlett.Services.Downloads
         /// 12 when the disk is too full. Null while it is installed, still going, or stopped for something that isn't a
         /// failure (paused or canceled by the user, suspended while a game runs, busy: results 2, 3, 4, 16, 19, 20).
         /// </summary>
-        public static int? SteamGaveUp(string? manifest)
+        /// <param name="update">It is an update: the game is installed all along, which says nothing about how it goes.</param>
+        public static int? SteamGaveUp(string? manifest, bool update = false)
         {
             var f = ManifestFields(manifest);
             if (!f.TryGetValue("StateFlags", out var s) || !int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out int flags)) return null;
             if (!f.TryGetValue("UpdateResult", out var r) || !int.TryParse(r, NumberStyles.None, CultureInfo.InvariantCulture, out int result)) return null;
-            if ((flags & 4) != 0 || (flags & 512) == 0) return null;
+            if ((flags & 4) != 0 && !update || (flags & 512) == 0) return null;
             return result is 0 or 2 or 3 or 4 or 16 or 19 or 20 ? null : result;
         }
 

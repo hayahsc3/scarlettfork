@@ -3,9 +3,10 @@ namespace Scarlett.Models
     /// <summary>
     /// What a button does while a back paddle set to "Secondary function" is held (saved per map, in
     /// <see cref="ScarlettSettingsData.SecondaryFunctions"/> and <see cref="ScarlettSettingsData.GameSecondaryFunctions"/>).
-    /// Exactly one of the two is set: a keyboard key or combination (a KeyCombo value: virtual-key code with modifier
-    /// flags above it), or a Windows action (a HoldShortcuts action id such as "taskview", run once when the button goes
-    /// down). An entry with neither does nothing and is not kept, except in a game's map, where the action "none" says
+    /// Exactly one of the three is set: a keyboard key or combination (a KeyCombo value: virtual-key code with modifier
+    /// flags above it), a Windows action (a HoldShortcuts action id such as "taskview", run once when the button goes
+    /// down), or the mouse wheel (turned a notch when the button goes down, and on while it is held). An entry with
+    /// none does nothing and is not kept, except in a game's map, where the action "none" says
     /// the button has nothing there, whatever the Global map gives it.
     /// </summary>
     public sealed class SecondaryFunction
@@ -14,5 +15,7 @@ namespace Scarlett.Models
         public int Key { get; set; }
         /// <summary>HoldShortcuts action id ("taskview", "gamebar"…), null = none.</summary>
         public string? Action { get; set; }
+        /// <summary>MouseLayouts.WheelUp or WheelDown, null = none. A version before it reads such an entry as empty.</summary>
+        public string? Mouse { get; set; }
     }
 }

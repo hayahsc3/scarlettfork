@@ -63,11 +63,11 @@ namespace Scarlett.Controls
             if (Active.Count == 0) { CompositionTarget.Rendering -= OnFrame; _hooked = false; }
         }
 
-        /// <summary>Pushed past an end: the element knocks against it and springs back, with a light click.</summary>
-        public static void Bump(UIElement el, int dir)
+        /// <summary>Pushed past an end: the element knocks against it and springs back, with a light click. <paramref name="upright"/>: a slider that goes up and down.</summary>
+        public static void Bump(UIElement el, int dir, bool upright = false)
         {
             el.TranslationTransition ??= new Vector3Transition { Duration = Motion.Quick };
-            el.Translation = new Vector3(dir * 7, 0, 0);
+            el.Translation = upright ? new Vector3(0, -dir * 7, 0) : new Vector3(dir * 7, 0, 0);
             var timer = el.DispatcherQueue.CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(95);
             timer.IsRepeating = false;

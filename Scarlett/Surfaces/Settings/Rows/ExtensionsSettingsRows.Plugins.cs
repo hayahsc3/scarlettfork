@@ -231,6 +231,8 @@ namespace Scarlett.Surfaces
             }
             rows.Changed += OnRows;
             panel.Closed += OnClosed;
+            // Settings closing as a whole doesn't close the pages inside it one by one: the plugin is told then too.
+            Settings.WhenClosed(OnClosed);
             _ownPage = (panel, rows);
             Settings.OpenPage(panel, rows.Head.Title, plugin.Name);
             rows.Shown(true);

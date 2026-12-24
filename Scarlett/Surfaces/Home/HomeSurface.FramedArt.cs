@@ -32,6 +32,7 @@ namespace Scarlett.Surfaces
             public required Border Card;
             public double Aspect = HomeFramedArt.DefaultAspect; // width / height, the picture's own once it's open
             public string? Path;
+            public long Written; // of a suspended game's frame, 0 for art
             /// <summary>Shown, or fading in: the slide on screen. A slide still waiting for its picture isn't.</summary>
             public bool Shown;
         }
@@ -49,8 +50,10 @@ namespace Scarlett.Surfaces
             HeroA.Visibility = HeroB.Visibility = framed ? Visibility.Collapsed : Visibility.Visible;
             // The banner's darkening behind the hero's text would darken the card's left side: the card has its own shade.
             if (_heroLegibility != null) _heroLegibility.Visibility = framed ? Visibility.Collapsed : Visibility.Visible;
+            // So would the header's shade its top: the card is below the header.
+            _ui.HeaderShade.Visibility = framed ? Visibility.Collapsed : Visibility.Visible;
             DebugLogger.Log($"[Home] art: {(framed ? "framed" : "banner")}");
-            if (framed) ShowFramedArtFor(_heroPath);
+            if (framed) ShowFramedArtFor(_heroPath, _heroWritten);
             FitHero();
         }
 
@@ -117,11 +120,11 @@ namespace Scarlett.Surfaces
         /// its size until then. Fading the last game out at once had left Home's bare background showing for as long
         /// as the new picture took to open.
         /// </summary>
-        private async void ShowFramedArtFor(string? path)
+        private async void ShowFramedArtFor(string? path, long written)
         {
             if (!_framedArt || _framedFront == null || _framedBack == null) return;
-            if (path != null && path == _framedFront.Path) return;
-            if (path != null && !_framedFront.Shown && _framedBack.Shown && path == _framedBack.Path)
+            if (path != null && path == _framedFront.Path && written == _framedFront.Written) return;
+            if (path != null && !_framedFront.Shown && _framedBack.Shown && path == _framedBack.Path && written == _framedBack.Written)
             {
                 // Back to the game still on screen before the next one opened: that one is dropped, nothing fades.
                 HideAtOnce(_framedFront);
@@ -151,6 +154,7 @@ namespace Scarlett.Surfaces
             Canvas.SetZIndex(slide.Root, 1);
             Canvas.SetZIndex(last.Root, 0);
             slide.Path = path;
+            slide.Written = written;
             slide.Aspect = last.Path != null ? last.Aspect : slide.Aspect; // the card keeps its shape until the picture is open
             slide.TintTop.Color = Colors.Transparent;
             FitHero();
@@ -165,7 +169,7 @@ namespace Scarlett.Surfaces
             // Never waited on for long.
             slide.Root.Opacity = HomeFramedArt.PrimedOpacity;
             var opened = new System.Threading.Tasks.TaskCompletionSource<bool>();
-            var picture = new BitmapImage { UriSource = new Uri(path), DecodePixelWidth = 1920 };
+            var picture = HeroPicture(path, written);
             picture.ImageOpened += (_, _) => opened.TrySetResult(true);
             picture.ImageFailed += (_, _) => opened.TrySetResult(false);
             slide.Card.Background = new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill };

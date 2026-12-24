@@ -1,3 +1,4 @@
+using Scarlett.Services;
 using Scarlett.Services.Drivers;
 using System;
 using System.Collections.Generic;
@@ -103,8 +104,26 @@ namespace Scarlett.Tests
         [InlineData("AMD_8.07.16.2041_I2C_1.2.0.130_PSP_5.46.0.0", "PSP", "5.46.0.0")]
         [InlineData("V3.6.2.1438Sub1", null, "3.6.2.1438")]
         [InlineData("RTK_6.0.10016.1;Nahimic_5.0.7.1", "RTK", "6.0.10016.1")]
+        [InlineData("V3.4.2", null, "3.4.2")]
+        [InlineData("MTK_26.40", "MTK", "26.40")]
         public void VersionsAreReadFromTheCatalogsWritings(string text, string? label, string expected) =>
             Assert.Equal(Version.Parse(expected), DriverVersion.Parse(text, label));
+
+        [Theory]
+        [InlineData("828.92 MB", 869185617L)]
+        [InlineData("1.5 GB", 1610612736L)]
+        [InlineData("512KB", 524288L)]
+        [InlineData("unknown", null)]
+        public void TheDownloadsSizeIsReadAsTheMakersWriteIt(string text, long? bytes) => Assert.Equal(bytes, CatalogRules.Size(text));
+
+        [Fact]
+        public void ALenovoDriverWithItsReadmeListedFirstIsStillOffered()
+        {
+            string item = LenovoItem("AMD VGA Driver for Windows 11 (64-bit)", "AMD_32.0.23033.5002");
+            string withReadme = item.Replace("\"Files\": [ {", "\"Files\": [ { \"Name\": \"Readme\", \"TypeString\": \"TXT README\", \"Size\": \"4 KB\", \"URL\": \"https://download.lenovo.com/consumer/mobiles/xfvg077fvy5wxkh0.txt\" }, {");
+            Assert.NotEqual(item, withReadme);
+            Assert.EndsWith(".exe", Assert.Single(LenovoCatalog.Parse(Lenovo(withReadme)).Drivers).Url);
+        }
 
         [Fact]
         public void MissingVersionPartsCountAsZero()
@@ -271,6 +290,209 @@ namespace Scarlett.Tests
             Assert.Equal(new DriverItemState(false, true, null), DriverScripts.ItemState(lines, 2));
             Assert.Equal(new DriverItemState(false, false, null), DriverScripts.ItemState(lines, 3));
             Assert.Equal(DriverScriptResult.WrongSigner, DriverScripts.ItemState(DriverScripts.ReadResult(new[] { "4=14" }), 4).Result);
+        }
+
+        [Theory]
+        [InlineData("32.0.23033.5002", "32.0.32044.3010", 0, true, DriverVerdict.Running)]
+        [InlineData("32.0.23033.5002", "32.0.23033.5002", 0, true, DriverVerdict.RestartToFinish)]
+        [InlineData("32.0.23033.5002", "32.0.23033.5002", 14, true, DriverVerdict.RestartToFinish)]
+        [InlineData("32.0.23033.5002", "32.0.23033.5002", 0, false, DriverVerdict.Unchanged)]
+        [InlineData("32.0.23033.5002", "32.0.32044.3010", 43, false, DriverVerdict.Problem)]
+        [InlineData("32.0.23033.5002", null, 28, false, DriverVerdict.Problem)]
+        [InlineData("32.0.23033.5002", null, 0, false, null)]
+        [InlineData(null, "32.0.32044.3010", 0, false, DriverVerdict.Running)]
+        [InlineData("32.0.32044.3010", "32.0.32044.3010", 22, false, DriverVerdict.Running)]
+        public void AnInstallIsJudgedByWhatTheDeviceHas(string? before, string? now, int? problem, bool restart, object? expected) =>
+            Assert.Equal((DriverVerdict?)expected, DriverChecks.Judge(before, now, "32.0.32044.3010", problem, restart));
+
+        [Fact]
+        public void NothingNewerIsOnlySaidWhenTheMakerAnswered()
+        {
+            var gpu = Gpu("32.0.23033.5002");
+            var listed = DriverChecks.Listed(new[] { Package(DriverSource.Lenovo, "AMD_32.0.21001.9024"), Package(DriverSource.Lenovo, "AMD_32.0.23033.5002"), Package(DriverSource.WindowsUpdate, "32.0.40000.1", @"PCI\VEN_1002&DEV_150E&REV_C7") }, gpu);
+            Assert.Equal("AMD_32.0.23033.5002", listed!.Version);
+            Assert.Equal(GraphicsNews.MakersNewest, DriverChecks.News(gpu.Version, listed, makerAnswered: true));
+            Assert.Equal(GraphicsNews.MakerDidntAnswer, DriverChecks.News(gpu.Version, listed, makerAnswered: false));
+            Assert.Equal(GraphicsNews.NewerThanMakers, DriverChecks.News("32.0.32016.5", listed, makerAnswered: true));
+            Assert.Equal(GraphicsNews.MakerLists, DriverChecks.News("32.0.21001.1", listed, makerAnswered: true));
+            Assert.Equal(GraphicsNews.NotListed, DriverChecks.News(gpu.Version, null, makerAnswered: true));
+        }
+
+        [Fact]
+        public void DriversAreFetchedAheadOnlyWhenNothingIsInTheWay()
+        {
+            Assert.True(DriverChecks.MayFetch(gameRunning: false, pluggedIn: true, downloading: false, busy: false, metered: false));
+            Assert.False(DriverChecks.MayFetch(true, true, false, false, false));
+            Assert.False(DriverChecks.MayFetch(false, false, false, false, false));
+            Assert.False(DriverChecks.MayFetch(false, true, true, false, false));
+            Assert.False(DriverChecks.MayFetch(false, true, false, true, false));
+            Assert.False(DriverChecks.MayFetch(false, true, false, false, true));
+        }
+
+        [Fact]
+        public void TheDeviceIsReadAfterAnInstallAndTheKeptDriverGoesBackWhenItDoesNotWork()
+        {
+            var lines = DriverScripts.ReadResult(new[] { "0=start", "0.now=32.0.32044.3010", "0.problem=43", "0.putback=0", "0.now=32.0.23033.5002", "0.problem=0", "0=21" });
+            Assert.Equal(("32.0.23033.5002", 0), DriverScripts.ItemDevice(lines, 0));
+            Assert.Equal((null, null), DriverScripts.ItemDevice(lines, 1));
+            Assert.Equal(DriverScriptResult.EarlierPutBack, DriverScripts.ItemState(lines, 0).Result);
+            Assert.Equal(DriverScriptResult.LeftBroken, DriverScripts.ResultOf(null, 22));
+            Assert.Equal(DriverScriptResult.EarlierPutBackNeedsRestart, DriverScripts.ResultOf(null, 23));
+            Assert.Equal(new DateTime(2026, 6, 24), DriverVersion.WmiDate("20260624000000.******+***"));
+            Assert.Null(DriverVersion.WmiDate(null));
+        }
+
+        [Fact]
+        public void AnInstallScriptKeepsAWorkingBackupAndWaitsForADueRestart()
+        {
+            var offer = new DriverOffer(Package(DriverSource.Lenovo, "AMD_32.0.32044.3010") with { Arguments = "/VERYSILENT", NeedsRestart = true }, Gpu("32.0.23033.5002"));
+            string Script(DriverOffer o) => DriverScripts.InstallBatch(new[] { new DriverBatchItem(o, @"C:\a.exe") }, Guid.Empty, null)!;
+            var script = Script(offer);
+            Assert.Contains("$restartDue = $true", script);
+            Assert.Contains("$restartDue = $false", Script(offer with { Package = offer.Package with { NeedsRestart = false } }));
+            // The backup of a driver that works is looked for before the present, broken one could replace it.
+            int stays = script.IndexOf("(the earlier one stays)", StringComparison.Ordinal);
+            Assert.InRange(stays, 1, script.IndexOf("$script:kept = KeepCopy", StringComparison.Ordinal));
+            Assert.InRange(stays, 1, script.IndexOf("Remove-Item -LiteralPath $_.FullName -Recurse", StringComparison.Ordinal));
+            // An older copy goes only once the new one is there: an export that fails leaves it.
+            Assert.InRange(script.IndexOf("$script:kept = KeepCopy", StringComparison.Ordinal), 1, script.IndexOf("Remove-Item -LiteralPath $_.FullName -Recurse", StringComparison.Ordinal));
+            // Windows' own modules, and nothing compiled in the player's own temporary folder.
+            Assert.True(script.IndexOf("$env:PSModulePath", StringComparison.Ordinal) < script.IndexOf("Test-Path", StringComparison.Ordinal));
+            Assert.True(script.IndexOf("$env:TEMP = $staging", StringComparison.Ordinal) < script.IndexOf("Add-Type -TypeDefinition", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void ADriverThePlayerPutBackIsNotDownloadedAheadAgain()
+        {
+            var offer = new DriverOffer(Package(DriverSource.Lenovo, "AMD_32.0.32044.3010"), Gpu("32.0.23033.5002"));
+            var kept = new KeptDriver("x", "AMD", "AMD Radeon", "32.0.23033.5002", "AMD_32.0.32044.3010", null, offer.Device.InstanceId);
+            Assert.True(DriverChecks.WasPutBack(offer, new[] { kept }));
+            Assert.False(DriverChecks.WasPutBack(offer, new[] { kept with { ReplacedBy = "AMD_32.0.30000.1" } }));
+            Assert.False(DriverChecks.WasPutBack(offer, Array.Empty<KeptDriver>()));
+            Assert.True(DriverChecks.RunsAlready(offer, "32.0.32044.3010"));
+            Assert.False(DriverChecks.RunsAlready(offer, "32.0.23033.5002"));
+        }
+
+        private static string RepairScript() => DriverScripts.Repair(Package(DriverSource.Lenovo, "AMD_32.0.23033.5002"), Gpu("32.0.23033.5002"),
+            @"C:\Users\me\Drivers\a.exe", Guid.Empty, @"C:\Users\me\Drivers\hold.txt")!;
+
+        [Fact]
+        public void ARepairHasEverythingReadyBeforeItRemovesAnything()
+        {
+            var script = RepairScript();
+            int removes = script.IndexOf("pnputil.exe /delete-driver", StringComparison.Ordinal);
+            Assert.True(removes > 0);
+            foreach (var first in new[]
+            {
+                "-ne $hash", "Get-AuthenticodeSignature -LiteralPath $file", "'Advanced Micro Devices'", // the package and its signer
+                "/EXTRACT=YES", "$unpack.ExitCode -ne 0", "$missing.Count -gt 0", "$found.Count -ne 1", "$catalogs.Count -eq 0", // unpacked, with a signed driver for this device
+                "$script:copy = KeepCopy", "if (-not $script:copy) { Stop-Repair 52", // the driver in use
+                "RestorePoint \"", "Test-Path -LiteralPath $hold", "Stop-Repair 51", "Stop-Repair 53",
+            })
+                Assert.InRange(script.IndexOf(first, StringComparison.Ordinal), 0, removes);
+            // Only unpacked: Lenovo's installer would put its audio drivers on too.
+            Assert.Equal(script.IndexOf("Start-Process", StringComparison.Ordinal), script.LastIndexOf("Start-Process", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void ARepairRemovesOnlyThisDevicesAmdDisplayDriversTheOneInUseLast()
+        {
+            var script = RepairScript();
+            Assert.Contains("$display = '4d36e968-e325-11ce-bfc1-08002be10318'", script);
+            Assert.Contains("$_.ProviderName -like 'Advanced Micro Devices*' -and (Shows $_.OriginalFileName) -and (Names $_.OriginalFileName)", script);
+            Assert.Contains("$others -notcontains $_.Driver", script);
+            int old = script.IndexOf("/delete-driver $o.Driver |", StringComparison.Ordinal), used = script.IndexOf("/delete-driver $present.InfName /uninstall /force", StringComparison.Ordinal);
+            Assert.InRange(old, 1, used);
+            Assert.Equal(2, script.Split("/delete-driver").Length - 1);
+        }
+
+        [Fact]
+        public void ARepairThatFailsPutsTheKeptCopyBackInTheSameScript()
+        {
+            var script = RepairScript();
+            int used = script.IndexOf("/uninstall /force", StringComparison.Ordinal);
+            int put = script.IndexOf("Put $new.FullName", StringComparison.Ordinal), back = script.IndexOf("Put $script:copy.inf", StringComparison.Ordinal);
+            Assert.InRange(put, used, back);
+            // Once something is removed, the only early end is the one where the driver is still there and works.
+            var after = script.Substring(used);
+            Assert.Equal(1, after.Split("Stop-Repair").Length - 1);
+            Assert.Equal(1, after.Split("exit ").Length - 1);
+            // Installed is said only when this attempt took and the device has its version: the old driver still running,
+            // or a problem 14 the deleting left, isn't it.
+            Assert.Contains("if (-not $script:placed -or", script);
+            Assert.Contains("$state.version -eq $want", script);
+            Assert.Contains("function Put([string]$inf, [string]$id, [string]$want) {\n    $script:placed = $false", script.Replace("\r", ""));
+            Assert.Contains("if (Fits $now $want) { $code = 0 }", after);
+            Assert.Contains("if (Fits $now ([string]$present.DriverVersion)) { $code = 21 }", after);
+            Assert.Contains("Result \"end=$code\"", after);
+            // The copy only goes once the new driver works, and Windows is never restarted.
+            Assert.Contains("if ($code -eq 0) { Remove-Item -LiteralPath $script:copy.dir", after);
+            Assert.DoesNotContain("Restart-Computer", script);
+            Assert.DoesNotContain("shutdown", script);
+            Assert.DoesNotContain("/reboot", script);
+        }
+
+        [Fact]
+        public void ARepairLeavesTheMakersExtensionPackageAlone()
+        {
+            var script = RepairScript();
+            // Lenovo's screen tuning is of the Extension class: neither named nor reachable by the display class filter.
+            Assert.DoesNotContain("e2f84ce7", script, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("$stored = @(Get-WindowsDriver -Online", script);
+            foreach (var part in script.Split("/delete-driver").Skip(1))
+                Assert.Matches(@"^ (\$o\.Driver|\$present\.InfName) ", part);
+            Assert.Contains("$old = @($stored | Where-Object", script);
+        }
+
+        [Fact]
+        public void ARestartAskedForHalfwayStillInstallsTheNewDriver()
+        {
+            var script = RepairScript();
+            int due = script.IndexOf("if ($gone -eq 3010) { $script:due = $true }", StringComparison.Ordinal);
+            int put = script.IndexOf("$now = Put $new.FullName $exact $want", StringComparison.Ordinal);
+            Assert.InRange(due, 1, put);
+            Assert.DoesNotContain("exit", script.Substring(due, put - due)); // only Stop-Repair, for a driver Windows didn't remove
+            // Refused until the restart: added to Windows' store, told apart from a driver that fails.
+            Assert.InRange(script.IndexOf("elseif (Waits $now) { $code = 56 }", StringComparison.Ordinal), put, script.IndexOf("Result 'putback=1'", StringComparison.Ordinal));
+            Assert.Contains("$script:due -and $script:added", script);
+            Assert.Equal(DriverScriptResult.FinishesAtRestart, DriverScripts.ResultOf(null, 56));
+        }
+
+        [Fact]
+        public void ARepairIsOfferedOnALegionGo2OnTheExperimentalChannelOnly()
+        {
+            foreach (var model in new[] { "83N0", "83N1" })
+            {
+                Assert.True(DriverChecks.RepairOffered(UpdateChannel.Experimental, DriverSource.Lenovo, model));
+                Assert.False(DriverChecks.RepairOffered(UpdateChannel.Stable, DriverSource.Lenovo, model));
+            }
+            Assert.False(DriverChecks.RepairOffered(UpdateChannel.Experimental, DriverSource.Lenovo, "83E1"));
+            Assert.False(DriverChecks.RepairOffered(UpdateChannel.Experimental, DriverSource.Asus, "RC73XA"));
+        }
+
+        [Fact]
+        public void ARepairIsOnlyForTheMakersCheckedGraphicsPackage()
+        {
+            var package = Package(DriverSource.Lenovo, "AMD_32.0.23033.5002");
+            string? Repair(DriverPackage p, string file = @"C:\a.exe") => DriverScripts.Repair(p, Gpu("1.0"), file, Guid.Empty, @"C:\hold.txt");
+            Assert.NotNull(Repair(package));
+            Assert.Null(Repair(package with { Source = DriverSource.Asus }));
+            Assert.Null(Repair(package with { Source = DriverSource.WindowsUpdate }));
+            Assert.Null(Repair(package with { Kind = DriverKind.Chipset }));
+            Assert.Null(Repair(package with { Sha256 = null }));
+            Assert.Null(Repair(package, @"C:\o'brien\a.exe"));
+        }
+
+        [Fact]
+        public void ARepairSaysWhetherAnythingWasRemoved()
+        {
+            Assert.Equal(DriverScriptResult.NotUnpacked, DriverScripts.ResultOf(null, 50));
+            Assert.Equal(DriverScriptResult.NoCopy, DriverScripts.ResultOf(null, 52));
+            Assert.Equal(DriverScriptResult.HeldBack, DriverScripts.ResultOf(null, 55));
+            // Ended by something else: before the deleting nothing changed, after it the driver may be gone.
+            Assert.Equal(DriverScriptResult.Failed, DriverChecks.RepairResult(DriverScriptResult.Failed, removing: false));
+            Assert.Equal(DriverScriptResult.LeftBroken, DriverChecks.RepairResult(DriverScriptResult.Failed, removing: true));
+            Assert.Equal(DriverScriptResult.EarlierPutBack, DriverChecks.RepairResult(DriverScriptResult.EarlierPutBack, removing: true));
         }
 
         [Fact]

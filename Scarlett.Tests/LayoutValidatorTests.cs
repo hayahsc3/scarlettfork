@@ -1,4 +1,5 @@
 using Scarlett.Layout;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Xunit;
@@ -29,6 +30,7 @@ namespace Scarlett.Tests
             """;
 
         private const string Hero = """{ "type": "part", "name": "home.hero.buttons", "id": "hero", "down": "row" }""";
+        private const string Media = """{ "type": "part", "name": "home.hero.media", "id": "media", "limit": 6 }""";
 
         private static string Grid(params string[] children) =>
             $$"""{ "type": "grid", "rows": ["*", "auto"], "focus": { "start": "row" }, "children": [ {{string.Join(", ", children)}} ] }""";
@@ -43,6 +45,46 @@ namespace Scarlett.Tests
         public void AGoodLayoutHasNoProblems()
         {
             Assert.Empty(Home(Grid(Hero, Row)));
+        }
+
+        [Fact]
+        public void HomeMediaPartIsOptionalAndAcceptsALimit()
+        {
+            foreach (int limit in new[] { 1, 6, 11, 20 })
+                Assert.Empty(Home(Grid(Hero, Media.Replace("\"limit\": 6", "\"limit\": " + limit, StringComparison.Ordinal), Row)));
+            Assert.Empty(Home(Grid(Hero, Row)));
+        }
+
+        [Theory]
+        [InlineData("true")]
+        [InlineData("false")]
+        public void HomeMediaPartAcceptsShowLabelBoolean(string showLabel)
+        {
+            string media = Media.Replace("\"limit\": 6", "\"limit\": 6, \"showLabel\": " + showLabel, StringComparison.Ordinal);
+            Assert.Empty(Home(Grid(Hero, media, Row)));
+        }
+
+        [Theory]
+        [InlineData("\"true\"")]
+        [InlineData("1")]
+        [InlineData("null")]
+        public void HomeMediaShowLabelMustBeBoolean(string showLabel)
+        {
+            string media = Media.Replace("\"limit\": 6", "\"limit\": 6, \"showLabel\": " + showLabel, StringComparison.Ordinal);
+            var problems = Home(Grid(Hero, media, Row));
+            Assert.Contains(problems, p => p.IsError && p.Path == "$.variants.default.children[1].showLabel");
+        }
+
+        [Theory]
+        [InlineData("0")]
+        [InlineData("21")]
+        [InlineData("2.5")]
+        [InlineData("\"all\"")]
+        public void HomeMediaLimitMustBeAWholeNumberInItsOwnRange(string limit)
+        {
+            string media = Media.Replace("\"limit\": 6", "\"limit\": " + limit, StringComparison.Ordinal);
+            var problems = Home(Grid(Hero, media, Row));
+            Assert.Contains(problems, p => p.IsError && p.Path == "$.variants.default.children[1].limit");
         }
 
         [Fact]
@@ -97,6 +139,17 @@ namespace Scarlett.Tests
         {
             string row = Row.Replace("\"tile\": \"home-tile\"", "\"showFocusTitle\": \"true\", \"tile\": \"home-tile\"");
             AssertOnly(Home(Grid(Hero, row)), "$.variants.default.children[1].showFocusTitle");
+        }
+
+        [Fact]
+        public void HomeRowAcceptsEveryPlaceForItsLabelsAndRejectsOthers()
+        {
+            string With(string value) => Home(Grid(Hero, Row.Replace("\"tile\": \"home-tile\"", "\"quickResumeLabels\": " + value + ", \"showFocusTitle\": true, \"tile\": \"home-tile\"")))
+                .Aggregate("", (all, problem) => all + problem.Path);
+
+            foreach (string place in new[] { "top", "bottom", "hidden" }) Assert.Equal("", With($"\"{place}\""));
+            Assert.Equal("$.variants.default.children[1].quickResumeLabels", With("\"sideways\""));
+            Assert.Equal("$.variants.default.children[1].quickResumeLabels", With("true"));
         }
 
         [Fact]
@@ -299,6 +352,13 @@ namespace Scarlett.Tests
             AssertOnly(Home(wrong), "$.variants.default.focus.enter.down[0]");
             var problems = Home(entered.Replace("\"enter\": { \"down\"", "\"enter\": { \"sideways\": \"row\", \"down\""));
             AssertOnly(problems, "$.variants.default.focus.enter.sideways", ProblemSeverity.Warning);
+        }
+
+        [Fact]
+        public void WhereTheCursorStartsIsOnlyReadFromTheRootAndAnywhereElseIsAWarning()
+        {
+            var problems = Home(Grid(Hero, Row.Replace("\"up\": \"hero\"", "\"up\": \"hero\", \"focus\": { \"start\": \"hero\" }")));
+            AssertOnly(problems, "$.variants.default.children[1].focus", ProblemSeverity.Warning);
         }
 
         [Fact]

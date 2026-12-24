@@ -33,8 +33,8 @@ namespace Scarlett.Services.Sleep
             public readonly object Gate = new();
             public Timer? Timer;
             // Pool thread, under Gate.
-            public PerformanceCounter? Counter;
-            public bool CounterTried, Stopped, Sampling, FirstSample = true;
+            public readonly ApuPowerMeter Meter = new();
+            public bool Stopped, Sampling;
             public WattStats Interval = new();
             public int Samples;
             // UI thread.
@@ -70,18 +70,18 @@ namespace Scarlett.Services.Sleep
             _before = null;
             if (_session is not { } s) return;
             _session = null;
-            PerformanceCounter? counter = null;
+            bool idle;
             WattStats rest;
             lock (s.Gate)
             {
                 s.Stopped = true;
                 rest = s.Interval;
                 s.Interval = new();
-                // A sample under way disposes the counter itself when it's done.
-                if (!s.Sampling) { counter = s.Counter; s.Counter = null; }
+                // A sample under way disposes the meter itself when it's done.
+                idle = !s.Sampling;
             }
             s.Timer?.Dispose();
-            if (counter != null) Task.Run(counter.Dispose);
+            if (idle) Task.Run(s.Meter.Dispose);
             try
             {
                 var now = s.Clock.Elapsed;
@@ -94,39 +94,14 @@ namespace Scarlett.Services.Sleep
         /// <summary>Pool thread, one at a time (the timer is re-armed after each sample).</summary>
         private static void Sample(Session s)
         {
-            PerformanceCounter? counter;
             lock (s.Gate)
             {
                 if (s.Stopped) return;
                 s.Sampling = true;
-                counter = s.Counter;
             }
             try
             {
-                if (counter == null && !s.CounterTried)
-                {
-                    s.CounterTried = true;
-                    try { counter = new PerformanceCounter("Energy Meter", "Power", "apu power", readOnly: true); }
-                    catch (Exception ex) { DebugLogger.Log($"[Sleep] power: processor power counter not available ({ex.Message}); reporting it as unknown"); }
-                    lock (s.Gate) s.Counter = counter;
-                }
-                double? watts = null;
-                if (counter != null)
-                {
-                    try
-                    {
-                        float mw = counter.NextValue();
-                        // A rate counter's first value is 0: skip it.
-                        if (!s.FirstSample) watts = mw / 1000.0;
-                        s.FirstSample = false;
-                    }
-                    catch (Exception ex)
-                    {
-                        DebugLogger.Log($"[Sleep] power: reading processor power failed ({ex.Message}); reporting it as unknown");
-                        lock (s.Gate) s.Counter = null;
-                        counter.Dispose();
-                    }
-                }
+                double? watts = s.Meter.Watts();
                 WattStats? done = null;
                 lock (s.Gate)
                 {
@@ -140,18 +115,18 @@ namespace Scarlett.Services.Sleep
             catch (Exception ex) { DebugLogger.Log($"[Sleep] power: sample failed: {ex.Message}"); }
             finally
             {
-                PerformanceCounter? orphan = null;
+                bool stopped;
                 lock (s.Gate)
                 {
                     s.Sampling = false;
-                    if (s.Stopped) { orphan = s.Counter; s.Counter = null; }
-                    else
+                    stopped = s.Stopped;
+                    if (!stopped)
                     {
                         try { s.Timer?.Change(SampleMs, Timeout.Infinite); }
                         catch (ObjectDisposedException) { }
                     }
                 }
-                try { orphan?.Dispose(); } catch { }
+                if (stopped) s.Meter.Dispose();
             }
         }
 

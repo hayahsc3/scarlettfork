@@ -27,27 +27,15 @@ namespace Scarlett.Services.Library
         public static event Action<Game, Achievement, bool>? LiveUnlocked;
 
         /// <summary>The record, read from disk on first use. Only under <see cref="_ledgerLock"/>.</summary>
-        private static AchievementLedgerData Ledger => _ledger ??= LoadLedger();
+        private static AchievementLedgerData Ledger => _ledger ??=
+            SafeFile.Read(LedgerPath, text => JsonSerializer.Deserialize(text, ScarlettJsonContext.Default.AchievementLedgerData)) ?? new();
 
-        private static AchievementLedgerData LoadLedger()
-        {
-            try
-            {
-                if (File.Exists(LedgerPath))
-                    return JsonSerializer.Deserialize(File.ReadAllText(LedgerPath), ScarlettJsonContext.Default.AchievementLedgerData) ?? new();
-            }
-            catch (Exception ex) { DebugLogger.Log($"[Achievements] read {Path.GetFileName(LedgerPath)} failed: {ex.Message}"); }
-            return new();
-        }
-
-        /// <summary>Written whole to a second file first, so the record is never left half-written. Under <see cref="_ledgerLock"/>.</summary>
+        /// <summary>Under <see cref="_ledgerLock"/>.</summary>
         private static void SaveLedger()
         {
             try
             {
-                var temp = LedgerPath + ".new";
-                File.WriteAllText(temp, JsonSerializer.Serialize(Ledger, ScarlettJsonContext.Default.AchievementLedgerData));
-                File.Move(temp, LedgerPath, overwrite: true);
+                SafeFile.Write(LedgerPath, JsonSerializer.Serialize(Ledger, ScarlettJsonContext.Default.AchievementLedgerData));
             }
             catch (Exception ex) { DebugLogger.Log($"[Achievements] save {Path.GetFileName(LedgerPath)} failed: {ex.Message}"); }
         }
@@ -126,8 +114,16 @@ namespace Scarlett.Services.Library
                 if (XboxFriends.Xuid is string xbox) accounts.Add(XboxLedgerAccount(xbox));
             }
             catch (Exception ex) { DebugLogger.Log($"[Achievements] accounts: {ex.Message}"); }
-            _accounts = (Environment.TickCount64, accounts);
+            // Windows hasn't said whose Xbox account it is: looked for again rather than kept as "none".
+            if (!XboxFriends.XuidUnreadable) _accounts = (Environment.TickCount64, accounts);
             return accounts;
+        }
+
+        /// <summary>Whether there is an Xbox sign-in is known now: what counts for it is read again.</summary>
+        internal static void XboxSignInAnswered()
+        {
+            _accounts = null;
+            Changed?.Invoke();
         }
 
         private static (long At, List<string> List)? _accounts;
@@ -252,7 +248,7 @@ namespace Scarlett.Services.Library
             // Steam shortcuts are Steam's (AchievementKey gives them Steam's key).
             var store = g.Source switch { GameSource.Epic => WatchedStore.Epic, GameSource.Xbox => WatchedStore.Xbox, _ => WatchedStore.Steam };
             // Signed out of Xbox: nothing to ask, so no watch.
-            if (store == WatchedStore.Xbox && !XboxFriends.SignedIn) return;
+            if (store == WatchedStore.Xbox && !XboxFriends.SignedIn && !XboxFriends.SignInUnreadable) return;
             var watch = new Watch { Game = g, GameKey = key, App = key[(key.IndexOf(':') + 1)..], Store = store, ViaLegendary = viaLegendary };
             if (!_watches.TryAdd(key, watch)) return;
             string how = store switch
@@ -280,6 +276,7 @@ namespace Scarlett.Services.Library
                         if (await FetchEpicAchievementsAsync(w.Game, how: "Epic, at the start") is { } list) _epic[w.App] = (DateTime.UtcNow, list);
                         break;
                     case WatchedStore.Xbox:
+                        await XboxFriends.SignInReadAsync();
                         if (XboxFriends.Xuid is not string xuid) break;
                         lock (w) w.Account ??= XboxLedgerAccount(xuid);
                         if (await FetchXboxAchievementsAsync(w.Game, xuid, how: "Xbox, at the start") is { } xboxList) _xbox[w.App] = (xuid, DateTime.UtcNow, xboxList);
@@ -356,7 +353,9 @@ namespace Scarlett.Services.Library
                         if (await FetchEpicAchievementsAsync(w.Game, definitionsKnown: true, how: "Epic, every minute") is { } list) _epic[w.App] = (DateTime.UtcNow, list);
                         break;
                     case WatchedStore.Xbox:
-                        if (XboxFriends.Xuid is string xuid && await FetchXboxAchievementsAsync(w.Game, xuid, how: "Xbox, every minute", log: false) is { } xboxList)
+                        if (XboxFriends.Xuid is not string xuid) break;
+                        lock (w) w.Account ??= XboxLedgerAccount(xuid); // not known at the start
+                        if (await FetchXboxAchievementsAsync(w.Game, xuid, how: "Xbox, every minute", log: false) is { } xboxList)
                             _xbox[w.App] = (xuid, DateTime.UtcNow, xboxList);
                         break;
                 }

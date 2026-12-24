@@ -7,7 +7,7 @@ namespace Scarlett.Controls
     /// A small cache that keeps the most recently used values, up to a fixed number: past that, the one used longest ago
     /// goes. Used for the cover grids' decoded pictures (CardArtwork), so a tile made again for a cover it showed a moment
     /// ago (scrolling back, coming back to the tab) takes the picture that is already there instead of decoding the file
-    /// again. Not thread-safe: each UI thread keeps its own.
+    /// again. Not thread-safe: each UI thread keeps its own, or its user locks it (ArtTones' washes).
     /// WinUI-free, so it can be tested on its own.
     /// </summary>
     internal sealed class RecentCache<TKey, TValue> where TKey : notnull

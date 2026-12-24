@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Scarlett.Controls;
 using Scarlett.Services;
+using Scarlett.Services.Library;
 using Scarlett.Services.Power;
 using Scarlett.Theming;
 using System;
@@ -107,7 +108,23 @@ namespace Scarlett.Surfaces
             ReportRow(),
             new() { Label = L10n.Get("RepairScarlett"), Glyph = "", Detail = L10n.Get("RepairScarlettDescription"),
                 Invoke = Shell.RepairScarlett },
+#if DEBUG
+            // Not in releases, so not in the language files.
+            new() { Label = "Check friends' messages (read only)", Glyph = "\uE8BD", Value = () => ChatCheck.Result ?? "",
+                Detail = "Asks Steam and Epic once each whether Scarlett may read your list of conversations. Nothing is sent or marked read. The log gets the status and the answer's field names only.",
+                Invoke = CheckMessages },
+#endif
         ];
+
+#if DEBUG
+        private async void CheckMessages()
+        {
+            Host.ShowToast("Asking Steam and Epic once each…", NoticeKind.Working);
+            string result = await ChatCheck.RunAsync();
+            Host.ShowToast(result, NoticeKind.Info);
+            Settings.Rebuild();
+        }
+#endif
 
         /// <summary>The tour, the Discord, the licence and thanks (updates.about).</summary>
         private PadRow[] AboutRows() =>
@@ -121,6 +138,11 @@ namespace Scarlett.Surfaces
                 Preview = DiscordPreview },
             new() { Label = L10n.Get("License"), Glyph = "", Fact = true, Value = () => L10n.Get("MIT"), Detail = L10n.Get("LicenseDescription") },
             new() { Label = L10n.Get("ThanksToOmniConsole"), Glyph = "", Fact = true, Detail = L10n.Get("ThanksToOmniConsoleDescription") },
+            // IGDB asks to be named where it can always be found, for as long as its times are here.
+            .. GameTimesService.Available
+                ? new PadRow[] { new() { Label = L10n.Get("TimesFromIgdb"), Glyph = "\uE916", Detail = L10n.Get("TimesFromIgdbDescription"),
+                    Value = () => "igdb.com", Invoke = () => Host.OpenUri(GameTimesService.SourcePage) } }
+                : [],
         ];
 
         /// <summary>The recent log page, latest entries first, with a way to copy it.</summary>

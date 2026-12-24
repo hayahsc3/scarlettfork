@@ -36,8 +36,11 @@ namespace Scarlett.Services.Power
         /// written on this model.</param>
         /// <param name="LowestWatts">This model's lowest limit (<see cref="LegionModel.LowestWatts"/>): below
         /// <paramref name="MinWatts"/> only where the firmware's own range for the power source goes that low.</param>
+        /// <param name="MaxSlow">This model's highest slow limit (<see cref="LegionModel.MostBoost"/>).</param>
+        /// <param name="MaxFast">This model's highest fast limit.</param>
         internal sealed record HelperSettings(string PipeName, string UserSid, int MinWatts, int MaxWatts, IReadOnlyList<int>? FanFloor,
-            int IdleSeconds = LegionHelperProtocol.IdleSeconds, int LowestWatts = LegionModel.MinWatts);
+            int IdleSeconds = LegionHelperProtocol.IdleSeconds, int LowestWatts = LegionModel.MinWatts,
+            int MaxSlow = 0, int MaxFast = 0);
 
         /// <summary>A user SID as Windows writes it: the only thing ever put into the helper as the pipe's user.</summary>
         internal static bool ValidSid(string sid) => Regex.IsMatch(sid, @"^S-1-5-21(-\d{1,10}){3,6}$");
@@ -62,8 +65,9 @@ namespace Scarlett.Services.Power
         /// <item>it ends by itself <see cref="HelperSettings.IdleSeconds"/> after the last client left, when its own file
         /// changes or goes (the handoff renewed or removed it), and on "quit".</item>
         /// </list>
-        /// Power: Custom mode first (other modes ignore written limits), then the three limits to one value, in the order
-        /// that never has a lower limit above a higher one (GoPilot's SetTdp), then read back. Exit codes, for Task
+        /// Power: Custom mode first (other modes ignore written limits), then the three limits, in the order
+        /// that never has a lower limit above a higher one (GoPilot's SetTdp), then read back. A boost never outlives
+        /// Scarlett: once its client is gone for <see cref="LegionHelperProtocol.LevelAfterSeconds"/>, the limits go level. Exit codes, for Task
         /// Scheduler's last result: 0 ended normally, 2 the pipe couldn't be made (another helper has it), 3 no firmware
         /// interface.
         /// </summary>
@@ -87,6 +91,8 @@ namespace Scarlett.Services.Power
                 $minWatts = {{s.MinWatts}}
                 $lowestWatts = {{s.LowestWatts}}
                 $maxWatts = {{s.MaxWatts}}
+                $maxSlow = {{Math.Max(s.MaxSlow, s.MaxWatts)}}
+                $maxFast = {{Math.Max(s.MaxFast, Math.Max(s.MaxSlow, s.MaxWatts))}}
                 $fanFloor = @({{floor}})
                 $idleSeconds = {{s.IdleSeconds}}
                 $self = $PSCommandPath
@@ -172,18 +178,53 @@ namespace Scarlett.Services.Power
                     if ($row) { [string][uint32]$row.$field } else { '-' }
                 }
 
+                # Custom mode, then the three limits; the mode it was in before.
+                function Write-Limits([int]$spl, [int]$sppt, [int]$fppt) {
+                    $before = Get-Mode
+                    if ($before -ne $Custom) { Set-Mode $Custom }
+                    # Raising: the highest limit first; lowering: the lowest first. A lower limit is never above a higher one.
+                    if ($spl -gt (Get-Feature $IdSpl) -or $fppt -gt (Get-Feature $IdFppt)) { Set-Feature $IdFppt $fppt; Set-Feature $IdSppt $sppt; Set-Feature $IdSpl $spl }
+                    else { Set-Feature $IdSpl $spl; Set-Feature $IdSppt $sppt; Set-Feature $IdFppt $fppt }
+                    $before
+                }
+
+                # A boost inside the firmware's own range for it, and none (the limit below it) where that isn't known.
+                function Fit-Boost([int]$watts, [uint32]$id, [int]$most, [int]$least) {
+                    $row = (Read-Caps)[$id]
+                    if (-not $row -or [int]$row.MaxValue -lt [int]$row.MinValue) { return $least }
+                    [Math]::Max($least, [Math]::Min($watts, [Math]::Min($most, [int]$row.MaxValue)))
+                }
+
+                # The limit to go level at once Scarlett is gone, 0 for none, and the mode it boosts in: a boost never outlives it.
+                $levelLater = 0
+                $levelMode = $Custom
+                function Set-Limits([int]$steady, [int]$slow, [int]$fast) {
+                    $spl = Fit $steady $IdSpl
+                    $sppt = Fit-Boost $slow $IdSppt $maxSlow $spl
+                    $fppt = Fit-Boost $fast $IdFppt $maxFast $sppt
+                    $script:levelLater = $spl
+                    $script:levelMode = $Custom
+                    $before = Write-Limits $spl $sppt $fppt
+                    "ok limits asked $steady was $before spl $(Get-Feature $IdSpl) sppt $(Get-Feature $IdSppt) fppt $(Get-Feature $IdFppt)"
+                }
+
                 function Set-Watts([int]$watts) {
                     $spl = Fit $watts $IdSpl
                     $sppt = Fit ([Math]::Max($watts, $spl)) $IdSppt
                     $fppt = Fit ([Math]::Max($watts, $sppt)) $IdFppt
                     if ($sppt -lt $spl) { $spl = $sppt }
                     if ($fppt -lt $sppt) { $sppt = $fppt; if ($spl -gt $sppt) { $spl = $sppt } }
-                    $before = Get-Mode
-                    if ($before -ne $Custom) { Set-Mode $Custom }
-                    # Raising: the highest limit first; lowering: the lowest first. A lower limit is never above a higher one.
-                    if ($spl -gt (Get-Feature $IdSpl)) { Set-Feature $IdFppt $fppt; Set-Feature $IdSppt $sppt; Set-Feature $IdSpl $spl }
-                    else { Set-Feature $IdSpl $spl; Set-Feature $IdSppt $sppt; Set-Feature $IdFppt $fppt }
+                    $before = Write-Limits $spl $sppt $fppt
+                    # Nothing to take off once Scarlett is gone.
+                    $script:levelLater = 0
                     "ok watts asked $watts was $before spl $(Get-Feature $IdSpl) sppt $(Get-Feature $IdSppt) fppt $(Get-Feature $IdFppt)"
+                }
+
+                # The same watts without the boost, unless the firmware was put in another mode meanwhile.
+                function Take-BoostOff {
+                    $level = $levelLater
+                    $script:levelLater = 0
+                    try { if ((Get-Mode) -eq $levelMode) { $null = Set-Watts $level } } catch { }
                 }
 
                 # GoPilot's Fan_Set_Table layout (verified on a Go S): FSTM 0, FSID 0, FSTL 10 (u32), ten speeds (u16), SSID 0,
@@ -283,17 +324,38 @@ namespace Scarlett.Services.Power
                                 $q = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.SustainedLimit, LenovoFirmware.ModeQuiet):X8}}
                                 $b = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.SustainedLimit, LenovoFirmware.ModeBalanced):X8}}
                                 $p = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.SustainedLimit, LenovoFirmware.ModePerformance):X8}}
-                                "ok caps splmin $(Cap-Row $IdSpl 'MinValue') splmax $(Cap-Row $IdSpl 'MaxValue') quiet $(Cap-Row $q 'DefaultValue') balanced $(Cap-Row $b 'DefaultValue') performance $(Cap-Row $p 'DefaultValue')"
+                                $qs = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.SlowBoostLimit, LenovoFirmware.ModeQuiet):X8}}
+                                $bs = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.SlowBoostLimit, LenovoFirmware.ModeBalanced):X8}}
+                                $ps = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.SlowBoostLimit, LenovoFirmware.ModePerformance):X8}}
+                                $qf = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.FastBoostLimit, LenovoFirmware.ModeQuiet):X8}}
+                                $bf = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.FastBoostLimit, LenovoFirmware.ModeBalanced):X8}}
+                                $pf = [uint32]0x{{LenovoFirmware.LimitInMode(LenovoFirmware.FastBoostLimit, LenovoFirmware.ModePerformance):X8}}
+                                "ok caps splmin $(Cap-Row $IdSpl 'MinValue') splmax $(Cap-Row $IdSpl 'MaxValue') quiet $(Cap-Row $q 'DefaultValue') balanced $(Cap-Row $b 'DefaultValue') performance $(Cap-Row $p 'DefaultValue')" +
+                                    " slowmax $(Cap-Row $IdSppt 'MaxValue') fastmax $(Cap-Row $IdFppt 'MaxValue')" +
+                                    " quietslow $(Cap-Row $qs 'DefaultValue') balancedslow $(Cap-Row $bs 'DefaultValue') performanceslow $(Cap-Row $ps 'DefaultValue')" +
+                                    " quietfast $(Cap-Row $qf 'DefaultValue') balancedfast $(Cap-Row $bf 'DefaultValue') performancefast $(Cap-Row $pf 'DefaultValue')"
                             }
                             'mode' {
-                                Check ($n -eq 1 -or ($n -eq 2 -and $words[1] -match '^[123]$'))
-                                if ($n -eq 2) { Set-Mode ([uint32]$words[1]) }
+                                Check ($n -eq 1 -or ($n -le 3 -and $words[1] -match '^[123]$'))
+                                if ($n -eq 3) { Check ($words[2] -match '^\d{1,2}$' -and [int]$words[2] -ge $lowestWatts -and [int]$words[2] -le $maxWatts) }
+                                if ($n -ge 2) {
+                                    $script:levelLater = $(if ($n -eq 3) { [int]$words[2] } else { 0 })
+                                    $script:levelMode = [uint32]$words[1]
+                                    Set-Mode $levelMode
+                                }
                                 "ok mode now $(Get-Mode)"
                             }
                             'watts' {
                                 Check ($n -eq 2 -and $words[1] -match '^\d{1,2}$')
                                 Check ([int]$words[1] -ge $lowestWatts -and [int]$words[1] -le $maxWatts)
                                 Set-Watts ([int]$words[1])
+                            }
+                            'limits' {
+                                Check ($n -eq 4 -and $words[1] -match '^\d{1,2}$' -and $words[2] -match '^\d{1,2}$' -and $words[3] -match '^\d{1,2}$')
+                                Check ([int]$words[1] -ge $lowestWatts -and [int]$words[1] -le $maxWatts)
+                                Check ([int]$words[2] -ge [int]$words[1] -and [int]$words[2] -le $maxSlow)
+                                Check ([int]$words[3] -ge [int]$words[2] -and [int]$words[3] -le $maxFast)
+                                Set-Limits ([int]$words[1]) ([int]$words[2]) ([int]$words[3])
                             }
                             'fanfull' {
                                 Check ($n -eq 2 -and $words[1] -match '^[01]$')
@@ -419,6 +481,8 @@ namespace Scarlett.Services.Power
                     $connect = $server.WaitForConnectionAsync()
                     while (-not $connect.Wait(500)) {
                         $null = @(Pending-Events)
+                        # Scarlett is gone (closed, crashed or ended) and left a boost.
+                        if ($levelLater -gt 0 -and ([DateTime]::UtcNow - $idleSince).TotalSeconds -ge {{LegionHelperProtocol.LevelAfterSeconds}}) { Take-BoostOff }
                         if (([DateTime]::UtcNow - $idleSince).TotalSeconds -ge $idleSeconds -or (Should-End)) {
                             if (-not $connect.IsCompleted) { $quit = $true; break }
                         }

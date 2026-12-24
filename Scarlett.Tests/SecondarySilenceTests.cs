@@ -46,6 +46,18 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void TriggersKeptBackComeLastSoOneOfThemGoesWithoutAKey()
+        {
+            var all = Remappable.Take(12).Concat(new[] { GamepadInputId.LT, GamepadInputId.RT }).ToList();
+            var plan = SecondarySilence.Plan(all.AsEnumerable().Reverse().Select(id => Chord(id, 1)), all);
+            Assert.Equal(13, plan.Count);
+            Assert.True(Remappable.Take(12).All(plan.ContainsKey));
+            Assert.Equal(0, SecondarySilence.Trigger(plan, GamepadInputId.LT));
+            Assert.Equal(plan[GamepadInputId.RT], SecondarySilence.Trigger(plan, GamepadInputId.RT));
+            Assert.NotEqual(0, SecondarySilence.Trigger(plan, GamepadInputId.RT));
+        }
+
+        [Fact]
         public void OutputsReplaceOnlyThePlannedButtons()
         {
             var normal = new Dictionary<GamepadInputId, string> { [GamepadInputId.A] = "pad A", [GamepadInputId.B] = "pad B" };

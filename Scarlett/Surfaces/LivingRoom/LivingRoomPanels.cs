@@ -18,11 +18,12 @@ using Windows.Security.Credentials;
 namespace Scarlett.Surfaces
 {
     /// <summary>
-    /// The living room's own menus, for a PC on a TV with a controller: Quick settings (audio output, the display Scarlett
-    /// opens on, Wi-Fi, Bluetooth, controllers), the running games with a way to close one that's stuck, and buying a game
-    /// with a code to open the checkout on a phone. The view for <see cref="LivingRoomViewModel"/>. They're panels, so they
-    /// open on the shell's panel stack (as a page of Settings when Settings is open) through <see cref="IShellHost"/>, over
-    /// every screen (<see cref="PanelStack"/>). The game menu's living-room Home menu, Settings and the game page open them.
+    /// The living room's own menus, for a PC on a TV with a controller: Quick settings (audio output and input, the
+    /// display Scarlett opens on, Wi-Fi, Bluetooth, controllers), the running games with a way to close one that's
+    /// stuck, and buying a game with a code to open the checkout on a phone. The view for
+    /// <see cref="LivingRoomViewModel"/>. They're panels, so they open on the shell's panel stack (as a page of
+    /// Settings when Settings is open) through <see cref="IShellHost"/>, over every screen
+    /// (<see cref="PanelStack"/>). The game menu's living-room Home menu, Settings and the game page open them.
     /// The Wi-Fi and Bluetooth pages are every device's: Settings → Connections and Quick access's Connections tiles open
     /// them too (Connections switches the radios and reads what they show).
     /// </summary>
@@ -95,7 +96,6 @@ namespace Scarlett.Surfaces
             switch (id)
             {
                 case LivingRoomViewModel.OpenQuickSettings: ShowQuickSettings(); break;
-                case LivingRoomViewModel.AudioOutput: OpenAudioOutputs(); break;
                 case LivingRoomViewModel.LauncherDisplay: ShowLauncherDisplays(); break;
                 case LivingRoomViewModel.WiFi: OpenWiFi(null); break;
                 case LivingRoomViewModel.Bluetooth: OpenBluetooth(); break;
@@ -114,7 +114,12 @@ namespace Scarlett.Surfaces
                     break;
                 case LivingRoomViewModel.ForceClose when argument is Game game:
                     _host.Confirm(PanelSide.Left, L10n.Format("Close0ImmediatelyUnsavedProgressLost", game.Name), L10n.Get("ForceClose"),
-                        () => { GameSession.ForceClose(game); _host.CloseAllPanels(); });
+                        async () =>
+                        {
+                            var closing = GameSession.ForceClose(game);
+                            _host.CloseAllPanels();
+                            if (!await closing) _host.ShowToast(L10n.Format("WindowsDidntLetScarlettClose0", game.Name), NoticeKind.Error);
+                        });
                     break;
                 case LivingRoomViewModel.OpenCheckout when argument is string checkout: ShowPhoneCheckout(checkout); break;
             }
@@ -172,13 +177,137 @@ namespace Scarlett.Surfaces
         private void ShowQuickSettings()
         {
             var panel = new PadPanel(PanelSide.Left, L10n.Get("QuickSettings"), L10n.Get("LivingRoomPC"), 440);
-            panel.List.SetRows(_model.QuickSettings.Select(QuickSettingsRow).ToArray());
+            // Audio output and audio input head the list, one row each: the label, then the device the sound plays
+            // through / is heard through now under it in the description's small type. A (or a tap) opens Windows'
+            // sound settings, where every device and its options live; ‹ › (or ←/→, or the stick) switch the device
+            // without opening anything — the highlight takes the label and the arrows together. The devices are read
+            // once the page is up; the rows stay plain (no options yet, so nothing to adjust) until they're in.
+            var outputs = new List<(string Id, string Name)>();
+            var names = new List<string>();
+            var inputs = new List<(string Id, string Name)>();
+            var inputNames = new List<string>();
+
+            // The world as it is now, read from scratch: read again after a switch that didn't go through, or when
+            // the device Windows plays through isn't in the list, the rows must not keep what was there before.
+            async Task ReadAsync(List<(string Id, string Name)> devices, List<string> into, Func<IReadOnlyList<(string Id, string Name)>> read)
+            {
+                try
+                {
+                    var found = await Task.Run(read);
+                    devices.Clear();
+                    into.Clear();
+                    foreach (var output in found)
+                    {
+                        devices.Add(output);
+                        into.Add(output.Name);
+                    }
+                    panel.List.RefreshValues();
+                }
+                catch (Exception ex) { DebugLogger.Log($"[Audio] {ex.Message}"); }
+            }
+
+            var rows = new List<PadRow>
+            {
+                AudioDeviceRow(L10n.Get("AudioOutput"), outputs, names, panel.List, () => ReadAsync(outputs, names, AudioOutput.List),
+                    CurrentOutputDevice, () => AudioOutput.CurrentName, AudioOutput.Select),
+                AudioDeviceRow(L10n.Get("AudioInput"), inputs, inputNames, panel.List, () => ReadAsync(inputs, inputNames, AudioInput.List),
+                    CurrentInputDevice, () => AudioInput.CurrentName, AudioInput.Select),
+            };
+            rows.AddRange(_model.QuickSettings.Select(QuickSettingsRow));
+            panel.List.SetRows(rows);
+            // Over Settings, ←/→ belong to the list on top: ExtraInput gets them first (SettingsView.Handle consults
+            // it before Back), so they cycle the audio devices instead of ← going back under the panel. Where the
+            // list has nothing to adjust, they fall through as they always did.
+            panel.ExtraInput = button => (button is PadButton.Left or PadButton.Right) && panel.List.Handle(button);
             _host.OpenSettingsPage(panel, L10n.Get("QuickSettings"));
+            _ = ReadAsync(outputs, names, AudioOutput.List);
+            _ = ReadAsync(inputs, inputNames, AudioInput.List);
+        }
+
+        /// <summary>
+        /// One of Quick settings' audio device rows (output, then input): the label, then the device the sound goes
+        /// through now under it, streamed when the name is long for the row. A (or a tap) opens Windows' sound
+        /// settings — the one place every device and its options live; ‹ ›, ←/→ and the stick switch the device
+        /// instead, off the UI thread. The current device is re-read on every refresh, so a swap Windows makes on
+        /// its own shows up; when the device it goes through isn't in the list — a new device connected and Windows
+        /// switched to it, say — the row shows that device's real name and the list is read again, once per missing
+        /// device, so a refresh doesn't chase itself.
+        /// </summary>
+        private PadRow AudioDeviceRow(string label, List<(string Id, string Name)> outputs, List<string> names, PadList list,
+            Func<Task> reread, Func<string?> current, Func<string?> currentName, Action<string> select)
+        {
+            string? pending = null; // the device being switched to now, shown as current while the switch runs
+            string? missing = null; // the current device the list didn't have, once the list was read again for it
+            int CurrentIndex()
+            {
+                string? now = pending ?? current();
+                for (int i = 0; i < outputs.Count; i++) if (outputs[i].Id == now) return i;
+                return -1;
+            }
+            return new PadRow
+            {
+                Label = label,
+                ValueUnderLabel = true,
+                Options = names,
+                // A row's value is drawn in the part built when the row is added, from what the row can do then — so
+                // the value is given from the start: plain until the devices are read, then the device the sound
+                // goes through now — from the list, or by its real name while the list is read again for one it
+                // didn't have.
+                Value = () =>
+                {
+                    int index = CurrentIndex();
+                    if (index >= 0) return names[index];
+                    string? now = pending ?? current();
+                    if (now != null && missing != now) { missing = now; _ = reread(); }
+                    try { return now == null ? "" : currentName() ?? ""; }
+                    catch { return ""; }
+                },
+                Selected = CurrentIndex,
+                Choose = index =>
+                {
+                    if (index < 0 || index >= outputs.Count || current() == outputs[index].Id) return;
+
+                    // The switch runs off the UI thread: a device that has gone to sleep can take its time
+                    // answering, and the row shouldn't freeze while it does. The device being switched to shows as
+                    // current at once, so the next press steps on from it.
+                    async Task SwitchAsync(string id)
+                    {
+                        try { await Task.Run(() => select(id)); }
+                        catch (Exception ex)
+                        {
+                            DebugLogger.Log($"[Audio] {ex.Message}");
+                            _host.ShowToast(L10n.Get("CouldnTSwitchAudioTrySoundSettings"), NoticeKind.Error);
+                            pending = null;
+                            missing = null; // whatever the switch ran into, face the list as it is now
+                            _ = reread();
+                        }
+                        if (pending == id) pending = null;
+                        list.RefreshValues();
+                    }
+
+                    pending = outputs[index].Id;
+                    _ = SwitchAsync(pending);
+                },
+                // A (or a tap on the row) opens the one place every device lives, with its own options — where the
+                // toast points when a switch can't go through.
+                Invoke = () => _host.OpenUri("ms-settings:sound"),
+            };
+        }
+
+        private static string? CurrentOutputDevice()
+        {
+            try { return AudioOutput.Current; }
+            catch { return null; }
+        }
+
+        private static string? CurrentInputDevice()
+        {
+            try { return AudioInput.Current; }
+            catch { return null; }
         }
 
         private PadRow QuickSettingsRow(string page) => page switch
         {
-            LivingRoomViewModel.AudioOutput => new() { Label = L10n.Get("AudioOutput"), Detail = L10n.Get("SwitchBetweenTheTvSpeakersAndHeadphones"), Invoke = () => _model.Run(page) },
             LivingRoomViewModel.LauncherDisplay => new() { Label = L10n.Get("LauncherDisplay"), Detail = L10n.Get("ChooseWhichDisplayScarlettOpensOn"), Invoke = () => _model.Run(page) },
             LivingRoomViewModel.WiFi => new() { Label = L10n.Get("WiFi"), Value = NetworkStatus, Invoke = () => _model.Run(page) },
             LivingRoomViewModel.Bluetooth => new() { Label = L10n.Get("Bluetooth"), Detail = L10n.Get("PairAControllerOrHeadset"), Invoke = () => _model.Run(page) },
@@ -234,35 +363,6 @@ namespace Scarlett.Surfaces
             }
         }
 
-        private async void OpenAudioOutputs()
-        {
-            var panel = ManagedPanel(L10n.Get("AudioOutput"));
-            var rows = new List<PadRow>();
-            try
-            {
-                var outputs = await Task.Run(AudioOutput.List);
-                rows.AddRange(outputs.Select(output => new PadRow
-                {
-                    Label = output.Name,
-                    Value = () => CurrentOutput() == output.Id ? L10n.Get("CurrentOutput") : "",
-                    Invoke = () =>
-                    {
-                        try { AudioOutput.Select(output.Id); panel.List.RefreshValues(); }
-                        catch (Exception ex) { DebugLogger.Log($"[Audio] {ex.Message}"); _host.ShowToast(L10n.Get("CouldnTSwitchAudioTrySoundSettings"), NoticeKind.Error); }
-                    },
-                }));
-            }
-            catch (Exception ex) { DebugLogger.Log($"[Audio] {ex.Message}"); }
-            rows.Add(WindowsSettingsRow(L10n.Get("WindowsSoundSettings"), "ms-settings:sound"));
-            panel.List.SetRows(rows);
-
-            static string? CurrentOutput()
-            {
-                try { return AudioOutput.Current; }
-                catch { return null; }
-            }
-        }
-
         /// <summary>
         /// The Wi-Fi page (Quick settings' and Settings → Connections'): the Wi-Fi switch, then the networks nearby, strongest
         /// first; picking one joins it (a saved or open one at once, otherwise after its password, typed with the on-screen
@@ -312,6 +412,8 @@ namespace Scarlett.Surfaces
             rows.Add(WindowsSettingsRow(L10n.Get("WindowsNetworkSettings"), "ms-settings:network-wifi"));
             panel.List.SetRows(rows, at);
 
+            // The scan takes seconds: the player may have left this page by now.
+            if (join != null && !_host.IsPanelOpen(panel)) return;
             if (join != null && scan?.Adapter is { } joinAdapter && scan.Networks.FirstOrDefault(network => network.Ssid == join) is { } wanted)
                 ConnectWiFi(panel, joinAdapter, wanted, askPassword: true);
         }
@@ -331,7 +433,7 @@ namespace Scarlett.Surfaces
             }
 
             var password = new PasswordBox { PlaceholderText = L10n.Get("NetworkPassword"), Margin = new Thickness(12, 4, 12, 12) };
-            var panel = new PadPanel(PanelSide.Full, network.Ssid, L10n.Get("WiFiPassword"), settingsRows: true) { Extra = password };
+            var panel = new PadPanel(PanelSide.Full, network.Ssid, L10n.Get("WiFiPassword"), settingsRows: true) { Extra = password.StartsTyping() };
             void Submit()
             {
                 if (password.Password.Length == 0) return;

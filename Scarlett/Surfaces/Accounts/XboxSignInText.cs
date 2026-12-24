@@ -23,6 +23,7 @@ namespace Scarlett.Surfaces
                 XboxSignInProblem.XboxTerms => "XboxSignInTerms",
                 XboxSignInProblem.Region => "XboxSignInRegion",
                 XboxSignInProblem.FamilyNeeded => "XboxSignInFamily",
+                XboxSignInProblem.NotSaved => "XboxSignInNotSaved",
                 _ => "MicrosoftRefusedXboxSignIn",
             });
             return WithSaid(why, sign.Said);

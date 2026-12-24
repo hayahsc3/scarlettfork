@@ -52,11 +52,11 @@ namespace Scarlett.Tests
         public void OnlyTheDarkFloorGoesBelowSevenWatts()
         {
             var ally = AllyModel.Models[3]; // the ROG Ally X: 7 W is its lowest manual limit
-            Assert.Equal((7, 7, 7), ally.PowerLimits(5));            // everywhere else: Scarlett's floor
-            Assert.Equal((5, 5, 5), ally.PowerLimits(5, floor: 5));  // the dark override
-            Assert.Equal((3, 3, 3), ally.PowerLimits(3, floor: 3));
-            Assert.Equal((12, 12, 12), ally.PowerLimits(12, floor: 3));
-            Assert.Equal((7, 7, 7), ally.PowerLimits(5, floor: 9));  // a floor never lifts the minimum
+            Assert.Equal(BoostLimits.Level(7), ally.PowerLimits(5));            // everywhere else: Scarlett's floor
+            Assert.Equal(BoostLimits.Level(5), ally.PowerLimits(5, floor: 5));  // the dark override
+            Assert.Equal(BoostLimits.Level(3), ally.PowerLimits(3, floor: 3));
+            Assert.Equal(BoostLimits.Level(12), ally.PowerLimits(12, floor: 3));
+            Assert.Equal(BoostLimits.Level(7), ally.PowerLimits(5, floor: 9));  // a floor never lifts the minimum
         }
     }
 

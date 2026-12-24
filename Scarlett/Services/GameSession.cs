@@ -3,7 +3,9 @@ using Scarlett.Services.Power;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 
 namespace Scarlett.Services
@@ -196,15 +198,26 @@ namespace Scarlett.Services
         }
 
         /// <summary>
+        /// Press or release a key by its place on the keyboard (a set 1 scan code) instead of its letter, as a game's W A S D
+        /// are meant. False when Windows refused it.
+        /// </summary>
+        internal static bool SetScanKey(ushort scan, bool down)
+        {
+            var input = new INPUT { type = 1, ki = new KEYBDINPUT { wScan = scan, dwFlags = 8u /*SCANCODE*/ | (down ? 0u : 2u) } };
+            return SendOneInput(1, ref input, InputSize) == 1;
+        }
+
+        /// <summary>
         /// Move the mouse by a relative amount (gyro aiming), injected the same way as the mapped keys. Games that read
         /// raw mouse input get these counts as they are; the desktop cursor follows Windows' pointer speed. False when
         /// Windows refused it (a game running as administrator doesn't take input from Scarlett). Called a few hundred
         /// times a second while aiming, so it allocates nothing: the one INPUT is passed by reference (it is blittable,
-        /// so it is pinned in place, not copied) and its size is worked out once.
+        /// so it is pinned in place, not copied) and its size is worked out once. <paramref name="mark"/> goes with the
+        /// movement as its extra information, for a listener that has to know it again (Quicker trackpad).
         /// </summary>
-        internal static bool MoveMouse(int dx, int dy)
+        internal static bool MoveMouse(int dx, int dy, uint mark = 0)
         {
-            var input = new INPUT { type = 0 /*INPUT_MOUSE*/, mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = 0x0001 /*MOUSEEVENTF_MOVE*/ } };
+            var input = new INPUT { type = 0 /*INPUT_MOUSE*/, mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = 0x0001 /*MOUSEEVENTF_MOVE*/, dwExtraInfo = (IntPtr)mark } };
             return SendOneInput(1, ref input, InputSize) == 1;
         }
 
@@ -284,16 +297,47 @@ namespace Scarlett.Services
             return asked;
         }
 
-        public static void ForceClose(Game g)
+        /// <summary>How long a killed game may take to go before it counts as refused: a big one takes a moment to be torn down.</summary>
+        private const int ForceCloseWaitMs = 5000;
+
+        /// <summary>
+        /// End the game right away (no save). Its processes are killed before this returns; the answer, awaited off the UI
+        /// thread, is false when the game is still there after a few seconds: Windows refuses for one running as
+        /// administrator, or protected by its anti-cheat.
+        /// </summary>
+        public static Task<bool> ForceClose(Game g)
         {
             var pids = OwnProcessIds(g, exactManual: true);
+            var window = MainWindow(pids);
+            if (window == IntPtr.Zero) window = HomeGameHold.WindowOf(g.Key); // held behind Scarlett: its window may be hidden
+            int windowPid = 0;
+            if (window != IntPtr.Zero && GetWindowThreadProcessId(window, out uint owner) != 0 && pids.Contains((int)owner)) windowPid = (int)owner;
             HomeGameHold.LeaveClosing(pids);
             foreach (var pid in pids)
             {
                 try { using var p = Process.GetProcessById(pid); p.Kill(entireProcessTree: true); }
-                catch { }
+                catch (ArgumentException) { } // gone already
+                catch (Exception ex) { DebugLogger.Log($"[GameMenu] couldn't end {g.Name}'s process {pid}: {ex.Message}"); }
             }
-            DebugLogger.Log($"[GameMenu] force closed {g.Name}");
+            return Task.Run(async () =>
+            {
+                // As for a suspended game: the process that had its window decides, not a helper left behind.
+                bool There() => pids.Count == 0 ? IsRunning(g)
+                    : OpenNowRules.SuspendedAlive(windowPid != 0, windowPid != 0 && ProcessThere(windowPid), pids.Any(ProcessThere));
+                long until = Environment.TickCount64 + ForceCloseWaitMs;
+                bool there;
+                while ((there = There()) && pids.Count > 0 && Environment.TickCount64 < until) await Task.Delay(50);
+                DebugLogger.Log(there ? $"[GameMenu] couldn't force close {g.Name}: it is still running" : $"[GameMenu] force closed {g.Name}");
+                return !there;
+            });
+        }
+
+        /// <summary>The process hasn't ended. One Scarlett may not ask about (running as administrator) is there.</summary>
+        private static bool ProcessThere(int pid)
+        {
+            try { using var p = Process.GetProcessById(pid); return !p.HasExited; }
+            catch (ArgumentException) { return false; } // no such process
+            catch { return true; }
         }
 
         // ── Win32 ───────────────────────────────────────────────────────

@@ -47,6 +47,18 @@ namespace Scarlett.Surfaces
             return showing ? StoreLoad.Background : StoreLoad.Fresh;
         }
 
+        /// <summary>
+        /// Whether Game Pass's catalog is loaded on this visit: when it hasn't been, when asked for, and again (as often as a
+        /// short load of the Store) while there is none. StoreCatalog answers with an empty list when there is no connection
+        /// and none was saved, which left Game Pass empty until a restart.
+        /// </summary>
+        /// <param name="loading">A load is running.</param>
+        /// <param name="requested">A load has been made since the lists were last invalidated.</param>
+        /// <param name="games">How many games the last load gave.</param>
+        /// <param name="age">Time since the last load finished.</param>
+        public static bool LoadsGamePass(bool loading, bool requested, bool force, int games, TimeSpan age) =>
+            !loading && (!requested || force || games == 0 && age >= RetryShortLoad);
+
         /// <summary>A load's shelves take the place of the shown ones: all its sources answered, or it has at least as many games.</summary>
         public static bool Replaces(bool complete, IReadOnlyList<(string Title, List<StoreGame> Games)> shown,
             IReadOnlyList<(string Title, List<StoreGame> Games)> loaded) =>
@@ -81,6 +93,7 @@ namespace Scarlett.Surfaces
             }
             fresh.SteamAppId ??= known.SteamAppId;
             fresh.Description ??= known.Description;
+            fresh.Facts ??= known.Facts;
             if (fresh.Screenshots.Count == 0) fresh.Screenshots.AddRange(known.Screenshots);
             if (fresh.Videos.Count == 0) fresh.Videos.AddRange(known.Videos);
             fresh.IsHardware |= known.IsHardware;

@@ -270,11 +270,7 @@ namespace Scarlett.Tests
         [Fact]
         public void TheRepositorysChangelogParsesCleanly()
         {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CHANGELOG.md"))) dir = dir.Parent;
-            if (dir == null) return;
-
-            var sections = ReleaseNotes.Parse(File.ReadAllText(Path.Combine(dir.FullName, "CHANGELOG.md")));
+            var sections = ReleaseNotes.Parse(File.ReadAllText(Path.Combine(LayoutCatalogTests.RepoRoot(), "CHANGELOG.md")));
             Assert.NotEmpty(sections);
             Assert.NotEmpty(Assert.Single(sections, s => s.Version == new Version(0, 1, 9)).Notes);
 

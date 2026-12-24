@@ -60,6 +60,13 @@ namespace Scarlett.Services.Power
                   ? $"if (-not $saved) {{ $saved = '{makersWidget}' }}; Set-ItemProperty '{GamingKey}' OEMGameBarWidget $saved"
                   : $"if ($saved) {{ Set-ItemProperty '{GamingKey}' OEMGameBarWidget $saved }} else {{ Remove-ItemProperty '{GamingKey}' OEMGameBarWidget -ErrorAction SilentlyContinue }}");
 
+        /// <summary>
+        /// Between the prompt's approval and Armoury Crate's services starting, in ms: Scarlett takes its own button
+        /// mapping off the controller in it when Armoury Crate gets the buttons (PowerService.BeginHandingButtons). It
+        /// reads the script's progress about every 150 ms, and afterwards it could write over Armoury Crate's mapping.
+        /// </summary>
+        internal const int GiveBackPause = 700;
+
         /// <param name="enabled">Armoury Crate's services on (it gets the device) or off.</param>
         /// <param name="slotScript">Puts Scarlett's widget in Game Bar's device slot, or what was there before back.</param>
         /// <param name="others">What switches the third-party apps off, or the one that gets the device on
@@ -69,6 +76,7 @@ namespace Scarlett.Services.Power
             {{ServiceScripts.Setup(Services, Processes)}}
             $enable = {{(enabled ? "$true" : "$false")}}
             try {
+                {{(enabled ? $"Start-Sleep -Milliseconds {GiveBackPause}" : "")}}
                 Step '{{(enabled ? "maker-on" : "maker-off")}}'
                 if ($enable) {
                     {{ServiceScripts.Start("Armoury Crate did not start")}}

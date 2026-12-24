@@ -29,7 +29,7 @@ namespace Scarlett.Surfaces
         private PadPanel? _optionsPanel;
         private string _optionsLook = "";
         private int _optionsKeptEpoch;
-        // Counts the look's changes (accent, pad faces), which can come from any thread.
+        // Counts the look's changes (the accent), which can come from any thread.
         private int _optionsEpoch;
         private bool _optionsWarming;
 
@@ -47,7 +47,7 @@ namespace Scarlett.Surfaces
                 .Append(',').Append(TypeRamp.BodySmall).Append(',').Append(TypeRamp.Label).Append(',').Append(TypeRamp.TitleSmall)
                 .Append(',').Append(TypeRamp.Caption).Append(',').Append(Metrics.List.RowHeight.ToString(CultureInfo.InvariantCulture))
                 .Append(',').Append(Metrics.List.HeaderHeight.ToString(CultureInfo.InvariantCulture)).Append(',').Append(Shape.CornerMedium.TopLeft)
-                .Append(',').Append(Motion.Normal.Ticks).Append(',').Append(Motion.Fast.Ticks).Append('|').Append(PadFace.PlayStation);
+                .Append(',').Append(Motion.Normal.Ticks).Append(',').Append(Motion.Fast.Ticks);
             return key.ToString();
         }
 
@@ -73,7 +73,7 @@ namespace Scarlett.Surfaces
             return p;
         }
 
-        /// <summary>The accent or the pad's faces changed (any thread): the panel kept is drawn again, ahead, once Scarlett is idle.</summary>
+        /// <summary>The accent changed (any thread): the panel kept is drawn again, ahead, once Scarlett is idle.</summary>
         private void OptionsLookChanged()
         {
             Interlocked.Increment(ref _optionsEpoch);

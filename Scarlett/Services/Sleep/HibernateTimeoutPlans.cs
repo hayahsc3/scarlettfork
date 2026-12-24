@@ -10,7 +10,8 @@ namespace Scarlett.Services.Sleep
     /// is only set when asked (standby costs no battery there) and is the plan's own otherwise. The originals go to a
     /// marker file before anything changes and are put back when Scarlett closes or the setting is switched off, or
     /// by the power button daemon or the next start when Scarlett didn't get to. A marker that already exists keeps
-    /// its originals.
+    /// its originals, except where a plan holds a time Scarlett never wrote: that one was chosen since (after the power
+    /// button's guard had put the plans back, say) and is what goes back from then on.
     /// </summary>
     internal sealed class HibernateTimeoutPlans
     {
@@ -48,10 +49,21 @@ namespace Scarlett.Services.Sleep
                 var active = _store.ActivePlan();
                 var loaded = _marker.Load();
                 var originals = loaded ?? new Dictionary<Guid, ButtonAction>();
+                // Null: a marker of an older version, which doesn't say. Every time in the plans then counts as Scarlett's.
+                var written = loaded == null ? new HashSet<uint>() : _marker.Written;
                 bool added = false;
                 foreach (var plan in plans)
                 {
-                    if (originals.ContainsKey(plan)) continue;
+                    if (originals.TryGetValue(plan, out var known))
+                    {
+                        if (written == null || _store.Read(plan) is not var (holdsAc, holdsDc)) continue;
+                        var own = new ButtonAction(written.Contains(holdsAc) ? known.Ac : holdsAc, written.Contains(holdsDc) ? known.Dc : holdsDc);
+                        if (own == known) continue;
+                        originals[plan] = own;
+                        added = true;
+                        PowerButtonLog.Log($"plan {plan}: hibernate timeout was changed since: AC {Describe(own.Ac)}, DC {Describe(own.Dc)}");
+                        continue;
+                    }
                     if (_store.Read(plan) is not var (planAc, planDc))
                     {
                         PowerButtonLog.Log($"plan {plan}: couldn't read the hibernate timeout; leaving it alone until it can be read");
@@ -69,7 +81,10 @@ namespace Scarlett.Services.Sleep
                     originals[plan] = new ButtonAction(planAc, planDc);
                     PowerButtonLog.Log($"plan {plan}: hibernate timeout was AC {Describe(planAc)}, DC {Describe(planDc)}");
                 }
-                if ((added || !_marker.Exists) && !_marker.Save(originals))
+                // On the drive before it is in a plan, so whoever puts the originals back knows it for Scarlett's.
+                if (written?.Add(seconds) == true) added = true;
+                if (pluggedIn is uint plugged && written?.Add(plugged) == true) added = true;
+                if ((added || !_marker.Exists) && !_marker.Save(originals, written))
                 {
                     PowerButtonLog.Log("couldn't write the hibernate marker; leaving the hibernate timeout alone");
                     return false;
@@ -90,10 +105,22 @@ namespace Scarlett.Services.Sleep
                     else PowerButtonLog.Log($"plan {plan}: couldn't change the hibernate timeout");
                 }
                 if (activeChanged && active is Guid a) _store.Apply(a);
-                return active is Guid current && _store.Read(current) is var (nowAc, nowDc)
-                    && nowDc == seconds && (pluggedIn == null || nowAc == pluggedIn);
+                return InActivePlan(active, seconds, pluggedIn);
             }
         }
+
+        /// <summary>
+        /// Whether the active plan still has these times. Not after the power button's guard put Windows' own back while
+        /// Scarlett runs on, nor when another program changed them.
+        /// </summary>
+        public bool InPlace(uint seconds, uint? pluggedIn = null)
+        {
+            lock (_gate) return InActivePlan(_store.ActivePlan(), seconds, pluggedIn);
+        }
+
+        private bool InActivePlan(Guid? active, uint seconds, uint? pluggedIn) =>
+            active is Guid current && _store.Read(current) is var (nowAc, nowDc)
+                && nowDc == seconds && (pluggedIn == null || nowAc == pluggedIn);
 
         /// <summary>
         /// Whether a plan's values are the timeout Scarlett last wrote or is writing now: null if not, otherwise
@@ -125,8 +152,9 @@ namespace Scarlett.Services.Sleep
 
         /// <summary>
         /// Put the recorded originals back on every plan that still exists, apply the active plan, and delete the
-        /// marker. Without a marker nothing happens. A value whose original wasn't readable is left as it is. A plan
-        /// that still exists but can't be read now keeps the marker, to try again next time.
+        /// marker. Without a marker nothing happens. A value whose original wasn't readable is left as it is, and so is
+        /// one Scarlett never wrote (chosen since). A plan that still exists but can't be read now keeps the marker, to
+        /// try again next time.
         /// </summary>
         public void Restore(string why)
         {
@@ -136,6 +164,7 @@ namespace Scarlett.Services.Sleep
                 if (originals == null) return;
                 PowerButtonLog.Log($"restoring the hibernate timeout ({why})");
                 var plans = _store.Plans();
+                var written = _marker.Written;
                 bool ok = true;
                 foreach (var (plan, original) in originals)
                 {
@@ -148,7 +177,7 @@ namespace Scarlett.Services.Sleep
                         PowerButtonLog.Log($"plan {plan}: couldn't read the hibernate timeout to put it back");
                         continue;
                     }
-                    uint ac = original.Ac ?? nowAc, dc = original.Dc ?? nowDc;
+                    uint ac = Ours(nowAc) ? original.Ac ?? nowAc : nowAc, dc = Ours(nowDc) ? original.Dc ?? nowDc : nowDc;
                     if (ac == nowAc && dc == nowDc) continue;
                     if (_store.Write(plan, ac, dc)) PowerButtonLog.Log($"plan {plan}: hibernate timeout back to AC {ac} s, DC {dc} s");
                     else { ok = false; PowerButtonLog.Log($"plan {plan}: couldn't put the hibernate timeout back"); }
@@ -156,6 +185,8 @@ namespace Scarlett.Services.Sleep
                 if (_store.ActivePlan() is Guid active) _store.Apply(active);
                 if (ok) _marker.Delete();
                 else PowerButtonLog.Log("kept the hibernate marker to try again next time");
+
+                bool Ours(uint value) => written == null || written.Contains(value);
             }
         }
 

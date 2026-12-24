@@ -70,10 +70,10 @@ namespace Scarlett.Services.Devices
             Kind == LegionLinkKind.Direct || (Kind == LegionLinkKind.Helper && _helperVersion >= version);
 
         /// <summary>
-        /// The helper in use serves the pipe but is an older one than this Scarlett installs (<see cref="LegionHelperProtocol.Version"/>):
+        /// The helper in use serves the pipe but is an older one than Scarlett needs (<see cref="LegionHelperProtocol.Needed"/>):
         /// everything works through it, and the handoff should run again to put the current one in its place.
         /// </summary>
-        internal static bool HelperBehind { get; private set; }
+        internal static bool HelperBehind => Kind == LegionLinkKind.Helper && Power.HelperRenewal.Behind(_helperVersion);
 
         /// <summary>
         /// The helper answers again: it connected, or it caught up with requests that had timed out (any thread). A write
@@ -151,7 +151,6 @@ namespace Scarlett.Services.Devices
             if (kind != Kind || why == "start")
                 DebugLogger.Log($"[Lenovo] firmware reached through: {Describe(kind, version)} ({why})");
             Kind = kind;
-            HelperBehind = kind == LegionLinkKind.Helper && version < LegionHelperProtocol.Version;
             _helperVersion = kind == LegionLinkKind.Helper ? version : null;
             if (kind != LegionLinkKind.Helper) { _client?.Close(); return; }
             if (_client == null)
@@ -166,7 +165,7 @@ namespace Scarlett.Services.Devices
 
         private static string Describe(LegionLinkKind kind, int? version) => kind switch
         {
-            LegionLinkKind.Helper when version < LegionHelperProtocol.Version => $"an older Scarlett's helper (protocol {version}): working, until the handoff runs again to renew it",
+            LegionLinkKind.Helper when version < LegionHelperProtocol.Needed => $"an older Scarlett's helper (protocol {version}): working, until the handoff runs again to renew it",
             LegionLinkKind.Helper => $"Scarlett's helper (protocol {version})",
             LegionLinkKind.OldHelper => "an older Scarlett's one-shot helper: power limits only, a few seconds each, until the handoff runs again",
             _ => "nothing (Scarlett's helper isn't installed)",

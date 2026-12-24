@@ -71,6 +71,18 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void AGamepadGoneAgainLaterGetsItsWholeWait()
+        {
+            var state = new Rules.State();
+            Rules.Decide(state, S(0), gamepad: false, leftOff: true, heldOff: false);
+            Rules.Decide(state, S(5), gamepad: true, leftOff: false, heldOff: false);
+            // Another wake, an hour on. Switched at once, the controller would drop under a game while it comes back by itself.
+            var again = Rules.Decide(state, S(3600), gamepad: false, leftOff: true, heldOff: false);
+            Assert.Equal(Kind.LookAgain, again.Kind);
+            Assert.Equal(S(8), again.After);
+        }
+
+        [Fact]
         public void OffOnPurposeIsLeftOff()
         {
             var state = new Rules.State();

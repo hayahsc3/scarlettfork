@@ -100,6 +100,8 @@ namespace Scarlett.Surfaces
             UpdateInfo();
             SearchBoxChrome.Apply(searchBox);
             searchBox.KeyDown += SearchBox_KeyDown;
+            // A click beside the text, on the magnifier or the button's glyph, is a click on the box.
+            searchFrame.Tapped += (_, _) => { if (searchBox.FocusState == FocusState.Unfocused) searchBox.Focus(FocusState.Pointer); };
             searchBox.TextChanged += (_, _) => _model.Run(StoreViewModel.SearchTyped, searchBox.Text);
             searchBox.GotFocus += (_, _) => host.RefreshFocus();
             searchBox.LostFocus += (_, _) => host.RefreshFocus();
@@ -181,7 +183,7 @@ namespace Scarlett.Surfaces
                 StoreSearchStatus.Searching => L10n.Format("SearchingFor0", search.Query),
                 StoreSearchStatus.Done => search.Found == 0 ? L10n.Format("NothingFoundFor0", search.Query) : L10n.Format("0ResultsFor1", search.Found, search.Query),
                 StoreSearchStatus.Failed => L10n.Get("SearchFailedCheckYourConnection"),
-                _ => L10n.Get(_feed.Loading ? "LoadingTheStore" : "StoreFrontSubtitle"),
+                _ => _feed.Loading ? "" : L10n.Get("StoreFrontSubtitle"), // the shelves' spinner says it
             };
         }
 
@@ -280,7 +282,8 @@ namespace Scarlett.Surfaces
             FrameProbe.AddWorkSince("store:show:sections", lap);
             lap = FrameProbe.Stamp();
             // The rows in view are built at once and the rest over the next frames (ShelfView.SetShelves).
-            _shelves.SetShelves(shelves, _feed.Loaded ? L10n.Get("CouldnTLoadTheStoreCheckConnection") : L10n.Get("Loading"), Badge);
+            _shelves.SetShelves(shelves, L10n.Get("CouldnTLoadTheStoreCheckConnection"), Badge,
+                loading: _feed.Loading || !_feed.Loaded ? L10n.Get("LoadingTheStore") : null);
             FrameProbe.AddWorkSince("store:show:shelves", lap);
             FrameProbe.AddWorkSince("store:show", t);
         }

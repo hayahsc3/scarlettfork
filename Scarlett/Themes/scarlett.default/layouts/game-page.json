@@ -11,6 +11,7 @@
         { "type": "part", "name": "gamepage.buttons", "id": "buttons", "align": "topLeft", "margin": [72, 352, 0, 0],
           "down": ["performance", "media", "about"] },
         { "type": "part", "name": "gamepage.download", "align": "topLeft", "margin": [72, 340, 0, 0], "width": 580 },
+        { "type": "part", "name": "gamepage.times", "align": "topRight", "margin": [0, 320, 56, 0], "width": 440 },
         { "type": "part", "name": "gamepage.launch", "align": "bottomLeft", "margin": [72, 0, 72, 76], "width": 660 },
         { "type": "stack", "alignY": "bottom", "margin": [72, 0, 56, 56], "spacing": 14, "children": [
           { "type": "part", "name": "gamepage.performance", "id": "performance", "up": "buttons", "down": ["media", "about"] },

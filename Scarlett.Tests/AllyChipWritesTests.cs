@@ -1,4 +1,5 @@
 using Scarlett.Services.Devices;
+using System;
 using System.Collections.Generic;
 using Xunit;
 using Mapping = Scarlett.Services.Devices.AllyChipWrites.PairMapping;
@@ -71,6 +72,41 @@ namespace Scarlett.Tests
             var plan = AllyChipWrites.For(modeSet: true, new Dictionary<byte, Mapping>(), new List<KeyValuePair<byte, Mapping>>());
             Assert.False(plan.SetMode);
             Assert.Empty(plan.Pairs);
+        }
+
+        private static readonly DateTime Start = new(2026, 12, 23, 12, 0, 0, DateTimeKind.Utc);
+        private static DateTime At(double seconds) => Start.AddSeconds(seconds);
+        /// <summary>The upkeep runs every two seconds, so the one before this was then.</summary>
+        private static bool Due(double seconds, DateTime countFrom, bool held = false) =>
+            AllyChipWrites.RewriteDue(At(seconds), At(seconds - 2), countFrom, () => held);
+
+        [Fact]
+        public void SavedSettingsDontPutTheFullRewriteOff()
+        {
+            // A setting saved every 20 seconds, each sending only what differs.
+            var from = Start;
+            for (int s = 20; s <= 120; s += 20) from = AllyChipWrites.CountFrom(from, At(s), everything: false, samePlace: true);
+            Assert.False(Due(119, from));
+            Assert.True(Due(121, from));
+        }
+
+        [Theory]
+        [InlineData(true, true)]   // everything was sent again
+        [InlineData(false, false)] // another map came in front
+        [InlineData(true, false)]
+        public void AFullWriteOrAnotherMapStartsTheTwoMinutesAgain(bool everything, bool samePlace)
+        {
+            var from = AllyChipWrites.CountFrom(Start, At(100), everything, samePlace);
+            Assert.False(Due(219, from));
+            Assert.True(Due(221, from));
+        }
+
+        [Fact]
+        public void AHeldButtonHoldsTheRewriteButNotTheOneAfterASleep()
+        {
+            Assert.False(Due(300, Start, held: true));
+            Assert.True(Due(300, Start));
+            Assert.True(AllyChipWrites.RewriteDue(At(10), At(2), Start, () => true));
         }
     }
 }

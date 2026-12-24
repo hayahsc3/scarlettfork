@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using Scarlett.Models;
 using Scarlett.Services.Library;
+using Scarlett.Services.Power;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -213,6 +214,26 @@ namespace Scarlett.Services
 
         public TimeSpan Elapsed => DateTime.UtcNow - _started;
 
+        /// <summary>The game's own processes in the last look (a new set at each look, so it can be read from any thread).</summary>
+        internal IReadOnlyCollection<uint> GameProcesses => _gamePids;
+
+        /// <summary>The launchers this launch started that ran in the last look, by the names the loading screen gives them.</summary>
+        internal IReadOnlyList<string> StartedLaunchers { get; private set; } = Array.Empty<string>();
+
+        /// <summary>When the game's own window came (UTC), while it is up.</summary>
+        internal DateTime? WindowSince => _windowSeenAt;
+
+        /// <summary>
+        /// The launchers that run now, by name, for the log at Play. From the process list alone, so no process is opened;
+        /// the ones known only by their folder (Rockstar's) are left out.
+        /// </summary>
+        internal static List<string> LaunchersRunning()
+        {
+            var names = RunningProcesses().Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return Launchers.Where(l => l.PathHint == null && !BackgroundHelpers.Contains(l.Process) && names.Contains(l.Process))
+                .Select(l => l.Name).Distinct().ToList();
+        }
+
         /// <summary>
         /// The program whose window was handed over as the game: for a title added by hand, what it really runs as. Null
         /// until the game's window is ready, or when Windows wouldn't say.
@@ -228,6 +249,7 @@ namespace Scarlett.Services
             // Launchers started by this launch (not ones that were already running), minus background helpers.
             var running = all.Where(p => p.Launcher != null && !_baseline.Contains(p.Pid) && !BackgroundHelpers.Contains(p.Name))
                              .Select(p => p.Launcher!).Distinct().ToList();
+            StartedLaunchers = _folderLauncherName is string own ? running.Append(own).ToList() : running;
 
             var (gameWindow, prompt) = ScanWindows(gamePids, launcherPids);
             if (gameWindow != IntPtr.Zero)
@@ -382,7 +404,7 @@ namespace Scarlett.Services
         {
             // The title running as itself (see LaunchIdentity.IsRunning), not a launcher of its that belongs to the
             // title: a client's launcher left in the game's folder must not hold the hand-over open after the game closed.
-            var all = Snapshot();
+            var all = Snapshot(remember: true);
             bool running = all.Any(p => p.Running && p.Launcher == null);
             if (!running)
             {
@@ -424,6 +446,37 @@ namespace Scarlett.Services
             return _gamePids.Contains(pid) ? _paths.GetValueOrDefault(pid) : null;
         }
 
+        /// <summary>
+        /// What is in front as of now, for <see cref="ReturnHomeRules"/>, and whether the title is still there to go back to
+        /// (a window of its own, or in Quick Resume). Asked right after <see cref="GameRunning"/>, on the same pool thread.
+        /// </summary>
+        /// <param name="menuOverGame">The in-game menu is open over a game: Scarlett in front is that menu.</param>
+        internal (TitleFront Front, bool Held) InFront(bool menuOverGame)
+        {
+            bool held = QuickResume.IsSuspended(_game.Key)
+                || GameSession.MainWindow(_gamePids.Select(p => (int)p).ToHashSet()) != IntPtr.Zero;
+            return (Whose(GetForegroundWindow()), held);
+
+            TitleFront Whose(IntPtr front)
+            {
+                if (front == IntPtr.Zero) return TitleFront.Unclear;
+                if (front == App.MainHwnd) return menuOverGame ? TitleFront.Unclear : TitleFront.Scarlett;
+                GetWindowThreadProcessId(front, out uint pid);
+                if (pid == Environment.ProcessId) return TitleFront.Unclear;
+                if (!_gamePids.Contains(pid) && HostedAppProcess(front) is uint hosted) pid = hosted;
+                if (_gamePids.Contains(pid)) return TitleFront.Title;
+                // A store client or launcher a game leaves behind it, even one added to the library as a game.
+                if (Describe(pid).Path is string path)
+                {
+                    var name = Path.GetFileNameWithoutExtension(path);
+                    if (ReturnHomeRules.IsLauncher(name) || Launchers.Any(l => name.Equals(l.Process, StringComparison.OrdinalIgnoreCase)
+                            && (l.PathHint == null || path.Contains(l.PathHint, StringComparison.OrdinalIgnoreCase)))) return TitleFront.Unclear;
+                }
+                if (PowerService.GameOrAppForForegroundProcess((int)pid) is not { } entry) return TitleFront.Unclear;
+                return entry.Key == _game.Key ? TitleFront.Title : entry.IsApp ? TitleFront.OtherApp : TitleFront.OtherGame;
+            }
+        }
+
         private static string? SteamRunningAppId() =>
             Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")?.GetValue("RunningAppID") is int id && id != 0 ? id.ToString() : null;
 
@@ -431,8 +484,20 @@ namespace Scarlett.Services
 
         private sealed record Proc(uint Pid, string Name, string? Path, bool IsGame, bool Running, string? Launcher, DateTime? Started);
 
-        private List<Proc> Snapshot()
+        /// <summary>
+        /// What the last <see cref="GameRunning"/> look read of the processes that aren't the title's, so the next needn't
+        /// open them all again: only of processes still in the list, and none that couldn't be read.
+        /// </summary>
+        private Dictionary<uint, (uint Parent, string Name, string Path, string? Family, DateTime Started)> _described = new();
+
+        /// <param name="remember">
+        /// The watch on a running game, every two seconds for as long as it is played: take what the last look read of a
+        /// process with the same id, parent and name. The title's own are always read again, as an id Windows has handed
+        /// on shows only in the start time. A launch's polls read everything.
+        /// </param>
+        private List<Proc> Snapshot(bool remember = false)
         {
+            var described = new Dictionary<uint, (uint Parent, string Name, string Path, string? Family, DateTime Started)>();
             var all = new List<Proc>();
             var running = new List<ProcessEntry>();
             var paths = new Dictionary<uint, string?>();
@@ -452,7 +517,13 @@ namespace Scarlett.Services
                 if (pid <= 4 || pid == Environment.ProcessId) continue;
                 parents[pid] = parent;
                 _everSeen.Add(pid);
-                var (path, family, started) = Describe(pid);
+                string? path, family;
+                DateTime? started;
+                if (remember && _described.TryGetValue(pid, out var known) && known.Parent == parent && known.Name == name
+                    && !_family.Contains(pid) && !LaunchIdentity.Matches(_game, _dir, _programs, known.Path, known.Family))
+                    (path, family, started) = (known.Path, known.Family, known.Started);
+                else (path, family, started) = Describe(pid);
+                if (remember && path != null && started is DateTime at) described[pid] = (parent, name, path, family, at);
                 bool isGame = LaunchIdentity.Matches(_game, _dir, _programs, path, family);
                 bool isRunning = LaunchIdentity.IsRunning(_game, _dir, _programs, path, family);
                 string? launcher = null;
@@ -558,6 +629,7 @@ namespace Scarlett.Services
                 var started = all.Select(q => (q.Pid, parents.GetValueOrDefault(q.Pid), RecordedParent(q.Pid), q.Name, q.Started)).ToList();
                 _adoption.Update(started, n => NeverTheGame.Contains(n) || BackgroundHelpers.Contains(n));
             }
+            _described = described;
             _paths = paths;
             _gamePids = gamePids;
             _folderLaunchers = folderLaunchers;
@@ -633,8 +705,8 @@ namespace Scarlett.Services
             IntPtr game = IntPtr.Zero;
             LaunchPrompt? prompt = null;   // needs the player
             LaunchPrompt? offer = null;    // can be shown (Y), but is just progress or the launcher's normal UI
-            LaunchPrompt? launcherWindow = null; // a launcher's own window that has been up a while (the newest)
-            DateTime launcherWindowSeen = default;
+            // The launchers' own windows, and how each would be offered (LauncherWindows.ToOffer picks one).
+            var launcherWindows = new List<(LauncherWindow Window, LaunchPrompt Prompt)>();
             var adoptionCandidates = new List<(IntPtr Hwnd, uint Pid)>();
             _progressDialog = null;
             _xboxScreen = false;
@@ -691,19 +763,19 @@ namespace Scarlett.Services
                 {
                     // Xbox's launch screen: the game's splash, and progress while it updates (or an error it can't
                     // tell us about). It's a loading step; the player can still look at it (Y).
-                    Track(hwnd, pid, "Xbox", className, w, h);
+                    Track(hwnd, pid, "Xbox", className, w, h, now);
                     visible.Add(hwnd);
                     others.Add(hwnd);
                     if (!IsHidden(hwnd))
                     {
                         _xboxScreen = true;
                         _lastNewsAt = DateTime.UtcNow;
-                        offer ??= new LaunchPrompt(hwnd, "Xbox", WindowText(hwnd), "", new List<PromptButton>(), Hint: L10n.Get("XboxIsGettingTheGameReadyPressYToSeeItsScreen"));
+                        offer ??= new LaunchPrompt(hwnd, "Xbox", WindowText(hwnd), "", new List<PromptButton>(), Hint: L10n.Marked("XboxIsGettingTheGameReadyPressYToSeeItsScreen"));
                     }
                     return true;
                 }
                 if (!fromGame && !fromLauncher) return true;
-                Track(hwnd, pid, fromLauncher ? launcherName! : "game", className, w, h);
+                Track(hwnd, pid, fromLauncher ? launcherName! : "game", className, w, h, now);
                 visible.Add(hwnd);
 
                 // A standard Windows dialog (message box) from the game or a launcher: relay it.
@@ -716,7 +788,7 @@ namespace Scarlett.Services
                         // A dialog with a progress bar (e.g. "Minecraft Updater"): a loading step, not a question.
                         _lastNewsAt = DateTime.UtcNow;
                         _progressDialog ??= (owner, FirstLine(text) is { Length: > 0 } line ? line : WindowText(hwnd), fraction);
-                        offer ??= new LaunchPrompt(hwnd, owner, WindowText(hwnd), "", new List<PromptButton>(), Hint: L10n.Format("0IsWorkingPressYToSeeIt", owner));
+                        offer ??= new LaunchPrompt(hwnd, owner, WindowText(hwnd), "", new List<PromptButton>(), Hint: L10n.FormatMarked("0IsWorkingPressYToSeeIt", owner));
                         others.Add(hwnd);
                         return true;
                     }
@@ -769,12 +841,9 @@ namespace Scarlett.Services
                 // "play offline?", a cloud save conflict, updates). It can't be read; the loading screen offers to show
                 // it (Y). The newest one is offered: a question a client opens during the launch, not the client's own
                 // window that was already up behind it. The game's own launcher waits for Play, so it is offered sooner.
-                if (fromLauncher && now - _seenWindows[hwnd] > TimeSpan.FromSeconds(fromFolderLauncher ? 3 : 15) && !IsHidden(hwnd)
-                    && (launcherWindow == null || _seenWindows[hwnd] > launcherWindowSeen))
-                {
-                    launcherWindow = new LaunchPrompt(hwnd, launcherName!, WindowText(hwnd), "", new List<PromptButton>(), FolderLauncher: fromFolderLauncher);
-                    launcherWindowSeen = _seenWindows[hwnd];
-                }
+                if (fromLauncher && !IsHidden(hwnd))
+                    launcherWindows.Add((new LauncherWindow(hwnd, pid, _seenWindows[hwnd], TimeSpan.FromSeconds(fromFolderLauncher ? 3 : 15)),
+                        new LaunchPrompt(hwnd, launcherName!, WindowText(hwnd), "", new List<PromptButton>(), FolderLauncher: fromFolderLauncher)));
                 return true;
             }, IntPtr.Zero);
             if (game == IntPtr.Zero && adoptionCandidates.Count > 0)
@@ -790,7 +859,9 @@ namespace Scarlett.Services
                 if (_loggedProcesses.Add(adoptedPid))
                     DebugLogger.Log($"[Launch] {_game.Name}: a window from {_paths.GetValueOrDefault(adoptedPid) ?? "an unknown program"} is up; taking that process for the game");
             }
-            offer ??= launcherWindow;
+            if (offer == null && LauncherWindows.ToOffer(launcherWindows.Select(w => w.Window).ToList(), now) is IntPtr offered)
+                offer = launcherWindows.First(w => w.Window.Hwnd == offered).Prompt;
+            ShownLaunchers = launcherWindows.Select(w => w.Prompt).ToList();
             prompt ??= offer;
             OtherWindows = others;
 
@@ -831,11 +902,11 @@ namespace Scarlett.Services
         }
 
         /// <summary>Note a window seen during the launch (logged once, so a stuck launch can be understood from the log).</summary>
-        private void Track(IntPtr hwnd, uint pid, string owner, string className, int w, int h)
+        private void Track(IntPtr hwnd, uint pid, string owner, string className, int w, int h, DateTime now)
         {
             if (!_seenWindows.ContainsKey(hwnd))
             {
-                _seenWindows[hwnd] = DateTime.UtcNow;
+                _seenWindows[hwnd] = now; // the same for all of one look, so none counts as newer for being counted later
                 // A window from a program that wasn't already running when the launch began: the launch is
                 // doing something — the clock of its news starts over.
                 if (!_baseline.Contains(pid)) _lastNewsAt = DateTime.UtcNow;
@@ -871,6 +942,9 @@ namespace Scarlett.Services
 
         /// <summary>Launcher / splash windows seen in the last poll (everything that isn't the game's own window).</summary>
         public IReadOnlyList<IntPtr> OtherWindows { get; private set; } = Array.Empty<IntPtr>();
+
+        /// <summary>The launchers' own windows on screen in the last poll, as each would be offered.</summary>
+        public IReadOnlyList<LaunchPrompt> ShownLaunchers { get; private set; } = Array.Empty<LaunchPrompt>();
 
         private IntPtr _minimizedGameWindow;
 
@@ -1038,7 +1112,7 @@ namespace Scarlett.Services
         public static bool Surface(IntPtr hwnd)
         {
             SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, 0x0001 | 0x0002);
-            ShowWindow(hwnd, 9 /* SW_RESTORE */);
+            if (IsIconic(hwnd)) ShowWindow(hwnd, 9 /* SW_RESTORE */); // restoring a maximised window would shrink it
             GetWindowThreadProcessId(hwnd, out uint pid);
             if (pid != 0) AllowSetForegroundWindow(pid);
             if (SetForegroundWindow(hwnd) && SameProcess(GetForegroundWindow(), hwnd)) return true;
@@ -1070,6 +1144,14 @@ namespace Scarlett.Services
         }
 
         public static IntPtr Foreground => GetForegroundWindow();
+
+        /// <summary>What <paramref name="front"/> is while a game starts.</summary>
+        /// <param name="launcher">It is a launcher's window, or the one on offer.</param>
+        internal static LaunchFront FrontFor(IntPtr front, bool launcher) =>
+            front == IntPtr.Zero ? LaunchFront.Nothing
+            : launcher ? LaunchFront.Launcher
+            : LauncherSwitch.IsSwitcher(ClassName(front)) ? LaunchFront.Switcher
+            : LaunchFront.Other;
 
         /// <summary>Keep ordinary startup windows from claiming focus while the loader is active.</summary>
         public static void LockForeground(bool locked) => LockSetForegroundWindow(locked ? 1u : 2u);

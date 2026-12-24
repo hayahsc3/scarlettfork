@@ -606,7 +606,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="GameLogosDescription" xml:space="preserve">
-    <value>Gunakan logo game sebagai judul di Beranda. Jika dinonaktifkan, nama game akan ditampilkan sebagai teks biasa.</value>
+    <value>Gunakan logo game sebagai judul di Beranda dan di halaman game. Jika dinonaktifkan, nama game akan ditampilkan sebagai teks biasa.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="GameName" xml:space="preserve">
@@ -636,6 +636,34 @@
   <data name="GamesShownDescription" xml:space="preserve">
     <value>Pilih berapa banyak game terbaru yang ditampilkan di bilah Beranda.</value>
     <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="OpeningGames" xml:space="preserve">
+    <value>Membuka game</value>
+    <comment>Settings → Home, section heading</comment>
+  </data>
+  <data name="PressAOnAGame" xml:space="preserve">
+    <value>Saat Anda menekan [A] pada game</value>
+    <comment>Settings → Home; A is the controller button</comment>
+  </data>
+  <data name="PressAOnAGameDescription" xml:space="preserve">
+    <value>Di Beranda dan di Pustaka, untuk game dan aplikasi yang tertutup. Pilihan lainnya selalu ada di [≡] Opsi.</value>
+    <comment>Settings → Home; ≡ is the controller's Menu button, Options the panel it opens</comment>
+  </data>
+  <data name="PressAOpensPage" xml:space="preserve">
+    <value>Buka halamannya</value>
+    <comment>Settings → Home, choice under When you press A on a game</comment>
+  </data>
+  <data name="PressAStarts" xml:space="preserve">
+    <value>Mulai</value>
+    <comment>Settings → Home, choice under When you press A on a game</comment>
+  </data>
+  <data name="GamePage" xml:space="preserve">
+    <value>Halaman game</value>
+    <comment>≡ Options, opens the game's page in Scarlett</comment>
+  </data>
+  <data name="AppPage" xml:space="preserve">
+    <value>Halaman aplikasi</value>
+    <comment>≡ Options, opens the app's page in Scarlett</comment>
   </data>
   <data name="GamesWithTheirOwnMap" xml:space="preserve">
     <value>Game dengan Mapping Khusus</value>
@@ -1015,10 +1043,6 @@
     <value>Pindah antar opsi untuk melihat pratinjau lokasi game yang ditangguhkan di Beranda.</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
-  <data name="MoveUp" xml:space="preserve">
-    <value>Pindah ke Atas</value>
-    <comment>ShellPage.xaml.cs</comment>
-  </data>
   <data name="NavigationSounds" xml:space="preserve">
     <value>Suara Navigasi</value>
     <comment>ShellPage.Settings.cs</comment>
@@ -1072,7 +1096,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="NothingDownloadingPickGameGamePass" xml:space="preserve">
-    <value>Tidak ada yang sedang diunduh. Pilih game di Game Pass atau Toko, lalu tekan A untuk menginstal di sini.</value>
+    <value>Tidak ada yang sedang diunduh. Pilih game di Game Pass atau Toko, lalu tekan [A] untuk menginstal di sini.</value>
     <comment>ShellPage.Library.cs</comment>
   </data>
   <data name="NothingHere" xml:space="preserve">
@@ -1308,7 +1332,7 @@
     <comment>ShellPage.Settings.cs, ShellPage.Panels.cs</comment>
   </data>
   <data name="PowerUnavailableNotAnAlly" xml:space="preserve">
-    <value>Tidak tersedia: Scarlett tidak mengenali perangkat ini sebagai ROG Ally.</value>
+    <value>Tidak tersedia: Scarlett belum memiliki kontrol daya untuk perangkat ini (berfungsi di model ROG Ally dan Legion Go).</value>
     <comment>ShellPage.Settings.cs, ShellPage.Panels.cs</comment>
   </data>
   <data name="Profile" xml:space="preserve">
@@ -1496,11 +1520,11 @@
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="ScarlettUsesModelShowRightControls" xml:space="preserve">
-    <value>Scarlett menggunakan model perangkat Anda untuk menampilkan kontroler yang sesuai dan batas daya yang didukung.</value>
+    <value>Scarlett menggunakan model perangkat Anda untuk menampilkan kontrol yang sesuai dan batas daya yang didukung.</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="ScarlettUsesXboxSignOnlyShow" xml:space="preserve">
-    <value>Scarlett hanya menggunakan akun Xbox Anda untuk menampilkan teman Xbox, game yang sedang mereka mainkan, dan pencapaian Xbox Anda. Metode masuk ini tidak disetujui secara resmi oleh Microsoft sehingga sewaktu-waktu dapat berhenti berfungsi.</value>
+    <value>Scarlett menggunakan akun Xbox Anda untuk menampilkan teman Xbox, game yang sedang mereka mainkan, pesan Anda dengan mereka, dan pencapaian Xbox Anda, serta untuk mengirim pesan yang Anda tulis. Metode masuk ini tidak disetujui secara resmi oleh Microsoft sehingga sewaktu-waktu dapat berhenti berfungsi.</value>
     <comment>ShellPage.XboxSignIn.cs</comment>
   </data>
   <data name="Search" xml:space="preserve">
@@ -1975,6 +1999,50 @@
     <value>Tampilkan waktu bermain dan progres pencapaian Anda di bawah game yang dipilih di Beranda dan di halaman game. Waktu bermain diambil dari catatan Steam dan Epic, sementara game lainnya dicatat oleh Scarlett. Pencapaian diambil dari Steam dan Epic, serta dari Xbox setelah Anda masuk ke Xbox di Pengaturan.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
+  <data name="TimeToBeat" xml:space="preserve">
+    <value>Waktu tamat</value>
+    <comment>Settings → Home, and a game's Game details: the switch for how long games take</comment>
+  </data>
+  <data name="TimeToBeatDescription" xml:space="preserve">
+    <value>Tampilkan di halaman game berapa lama game itu ditamatkan: cerita utama, dengan ekstra, dan semuanya. Jika waktu bermain juga ditampilkan, bilahnya terisi sesuai jam bermain Anda. Waktunya berasal dari pemain di IGDB. Scarlett mengunduh satu daftar yang sama untuk semua orang, paling banyak sekali sehari, dan mencari game Anda di perangkat ini.</value>
+    <comment>Settings → Home, under Time to beat</comment>
+  </data>
+  <data name="TimeToBeatFromIgdb0" xml:space="preserve">
+    <value>Ditampilkan di halaman game ini. Dari IGDB, {0} pemain.</value>
+    <comment>Game details, under Time to beat; {0} = how many players told IGDB their times, 3 or more</comment>
+  </data>
+  <data name="GamePageTimesHeading" xml:space="preserve">
+    <value>WAKTU TAMAT</value>
+    <comment>game page: the heading over the times to beat (capitals)</comment>
+  </data>
+  <data name="GamePageTimesPlayed0" xml:space="preserve">
+    <value>Dimainkan {0}</value>
+    <comment>game page: at the right of TIME TO BEAT; {0} = the time played, as in "46 h"</comment>
+  </data>
+  <data name="GamePageTimesStory" xml:space="preserve">
+    <value>Cerita utama</value>
+    <comment>game page: under a time: the main story alone</comment>
+  </data>
+  <data name="GamePageTimesExtras" xml:space="preserve">
+    <value>Dengan ekstra</value>
+    <comment>game page: under a time: the story and some extras</comment>
+  </data>
+  <data name="GamePageTimesEverything" xml:space="preserve">
+    <value>Semuanya</value>
+    <comment>game page: under a time: everything there is to do</comment>
+  </data>
+  <data name="GamePageTimesChip0" xml:space="preserve">
+    <value>Tamat dalam sekitar {0}</value>
+    <comment>game page: a chip by the title in themes without the strip; {0} = a time, as in "115 h"</comment>
+  </data>
+  <data name="TimesFromIgdb" xml:space="preserve">
+    <value>Waktu tamat dari IGDB</value>
+    <comment>Settings → Updates and about: where the times to beat come from (IGDB is a name)</comment>
+  </data>
+  <data name="TimesFromIgdbDescription" xml:space="preserve">
+    <value>Berapa lama game ditamatkan, menurut pemain di IGDB, basis data game. Membuka situs webnya.</value>
+    <comment>Settings → Updates and about, under Times to beat from IGDB</comment>
+  </data>
   <data name="TitleOnHome" xml:space="preserve">
     <value>Judul di Beranda</value>
     <comment>ShellPage.Panels.cs</comment>
@@ -2000,7 +2068,7 @@
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="TurnOptionalPagesHomeDetailsOn" xml:space="preserve">
-    <value>Aktifkan atau nonaktifkan halaman opsional dan detail Beranda. Gunakan LB dan RB untuk berpindah antar halaman yang Anda tampilkan.</value>
+    <value>Aktifkan atau nonaktifkan halaman opsional dan detail Beranda. Gunakan [LB] dan [RB] untuk berpindah antar halaman yang Anda tampilkan.</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="Type" xml:space="preserve">
@@ -2155,6 +2223,9 @@
     <value>Windows tidak dapat menyimpan kunci. Silakan coba lagi, atau pilih "Lewati Dulu".</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
+  <data name="WindowsCouldntSaveTheKey" xml:space="preserve">
+    <value>Windows tidak dapat menyimpan kunci. Silakan coba lagi.</value>
+  </data>
   <data name="WindowsFullScreenExperienceSetting" xml:space="preserve">
     <value>Pengaturan Pengalaman Layar Penuh Windows.</value>
     <comment>ShellPage.Settings.cs</comment>
@@ -2196,7 +2267,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="XboxFriendsDescription" xml:space="preserve">
-    <value>Setelah masuk ke Xbox, Anda dapat melihat teman Xbox di halaman Teman serta pencapaian Xbox Anda. Metode masuk ini tidak disetujui secara resmi oleh Microsoft dan dapat berhenti berfungsi. Game Xbox tetap menggunakan akun dari aplikasi Xbox.</value>
+    <value>Setelah masuk ke Xbox, Anda dapat melihat teman Xbox di halaman Teman, mengirim pesan kepada mereka, serta melihat pencapaian Xbox Anda. Metode masuk ini tidak disetujui secara resmi oleh Microsoft dan dapat berhenti berfungsi. Game Xbox tetap menggunakan akun dari aplikasi Xbox.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="XboxModeIsnTTurnedOn" xml:space="preserve">
@@ -2259,6 +2330,22 @@
     <value>Mulai game GOG melalui GOG Galaxy, agar penyimpanan cloud tersinkronisasi dan pembaruannya diperiksa terlebih dahulu. Game dimulai melalui programnya sendiri jika Galaxy tidak terinstal. Opsi yang diatur di bawah Opsi game tidak berlaku saat game dimulai melalui Galaxy.</value>
     <comment>LibrarySettingsRows.cs</comment>
   </data>
+  <data name="LaunchersSection" xml:space="preserve">
+    <value>Peluncur</value>
+    <comment>LibrarySettingsRows.cs — section over Preload game launchers</comment>
+  </data>
+  <data name="PreloadLaunchers" xml:space="preserve">
+    <value>Muat peluncur game lebih awal</value>
+    <comment>LibrarySettingsRows.cs — setting: starts Steam, Ubisoft Connect and others ahead</comment>
+  </data>
+  <data name="PreloadLaunchersDescription" xml:space="preserve">
+    <value>Memulainya diam-diam beberapa saat setelah Scarlett, agar game pertama terbuka lebih cepat. Memakai lebih banyak memori. Hanya saat mengisi daya.</value>
+    <comment>LibrarySettingsRows.cs — under Preload game launchers</comment>
+  </data>
+  <data name="PreloadOpenedWindow" xml:space="preserve">
+    <value>Terakhir kali membuka jendela. Buka sendiri sekali, lalu Scarlett akan memulainya lebih awal lagi.</value>
+    <comment>LibrarySettingsRows.cs — note on a launcher that showed a window when it was started ahead</comment>
+  </data>
   <data name="LegendaryLaunchOptionsFailed" xml:space="preserve">
     <value>Legendary tidak dapat meluncurkan game ini menggunakan opsi yang tersimpan.</value>
     <comment>LibraryService.cs</comment>
@@ -2268,7 +2355,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="MinimalUiDescription" xml:space="preserve">
-    <value>Sembunyikan label sumber dan judul "Lanjut Bermain" terpisah di Beranda.</value>
+    <value>Sembunyikan judul "Lanjut Bermain" terpisah di Beranda, serta label di atas nama game yang menunjukkan asalnya, di Beranda dan di halaman game.</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="ExperimentalDeviceName" xml:space="preserve">
@@ -2397,7 +2484,7 @@
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourCloseSystemBody" xml:space="preserve">
-    <value>Sistem berisi opsi daya dan Pengaturan. LB dan RB berpindah tab; geser ke atas dan bawah untuk melihat, lalu tutup menu jika sudah siap.</value>
+    <value>Sistem berisi opsi daya dan Pengaturan. [LB] dan [RB] berpindah tab; geser ke atas dan bawah untuk melihat, lalu tutup menu jika sudah siap.</value>
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourLibraryTitle" xml:space="preserve">
@@ -2405,11 +2492,11 @@
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourLibraryBodyAllPages" xml:space="preserve">
-    <value>LB dan RB berpindah antara Beranda, Pustaka, dan halaman lainnya di bagian atas.</value>
+    <value>[LB] dan [RB] berpindah antara Beranda, Pustaka, dan halaman lainnya di bagian atas.</value>
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourLibraryBodyHomeAndLibrary" xml:space="preserve">
-    <value>LB dan RB berpindah antara Beranda dan Pustaka di bagian atas.</value>
+    <value>[LB] dan [RB] berpindah antara Beranda dan Pustaka di bagian atas.</value>
     <comment>ShellPage.Onboarding.cs</comment>
   </data>
   <data name="TourBackHomeTitle" xml:space="preserve">
@@ -3038,6 +3125,10 @@
     <value>{0} menit</value>
     <comment>ShellPage.GameMenu.cs</comment>
   </data>
+  <data name="DurationDays" xml:space="preserve">
+    <value>{0} hari</value>
+    <comment>SuspendedTime.cs, for "Suspended {0} ago"; always 2 or more</comment>
+  </data>
   <data name="PlayingFor0" xml:space="preserve">
     <value>Dimainkan selama {0}</value>
     <comment>ShellPage.GameMenu.cs</comment>
@@ -3115,12 +3206,164 @@
     <comment>ShellPage.GameMenu.cs</comment>
   </data>
   <data name="CpuBoostDescription" xml:space="preserve">
-    <value>Memungkinkan prosesor berjalan di atas frekuensi dasarnya. Mematikannya membuat perangkat lebih dingin, lebih senyap, dan lebih hemat daya.</value>
+    <value>Memungkinkan prosesor berjalan di atas frekuensi dasarnya. Mematikannya membuat perangkat lebih dingin, lebih senyap, dan lebih hemat daya. Ini tidak mengubah batas daya Anda.</value>
     <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="LaunchingSection" xml:space="preserve">
+    <value>Saat memulai game</value>
+    <comment>PerformanceSettingsRows.cs — section over what the device does while a game starts</comment>
+  </data>
+  <data name="QuickLaunch" xml:space="preserve">
+    <value>Mulai cepat</value>
+    <comment>PerformanceSettingsRows.cs — setting: more power while a game starts (not Quick Resume)</comment>
+  </data>
+  <data name="QuickLaunchDescription" xml:space="preserve">
+    <value>Daya lebih besar dan CPU Boost saat game dimulai. Pengaturan Anda kembali begitu game terbuka.</value>
+    <comment>PerformanceSettingsRows.cs — under Quick launch</comment>
+  </data>
+  <data name="ChargeLimitNotChanged" xml:space="preserve">
+    <value>Perangkat tidak menerima perubahan pada batas pengisian daya.</value>
+    <comment>Toast when the device refused the charge limit (Settings and the in-game menu)</comment>
   </data>
   <data name="CpuBoostNotChanged" xml:space="preserve">
     <value>Windows tidak menerima perubahan pada CPU Boost.</value>
     <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="StopBoosting" xml:space="preserve">
+    <value>Tanpa lonjakan daya</value>
+    <comment>The setting that holds every power limit level, without the slow and fast limits above it: Settings → Performance, a Command Center tile, the game preset editor, the update screen. Not CPU boost (CpuBoost), so the two names must stay apart</comment>
+  </data>
+  <data name="StopBoostingDescription0" xml:space="preserve">
+    <value>Batas daya adalah watt tempat chip menetap. Untuk waktu singkat chip boleh memakai lebih banyak, berdasarkan cara kerja {0}: game bisa dimuat lebih cepat, tetapi baterai lebih boros dan kipas bisa lebih berisik. Aktifkan agar chip tetap di batasnya. CPU Boost adalah pengaturan terpisah.</value>
+    <comment>Line under Stop boosting; {0} is the maker's software (Armoury Crate, Legion Space)</comment>
+  </data>
+  <data name="StopBoostingNotChanged" xml:space="preserve">
+    <value>“Tanpa lonjakan daya” tidak dapat diubah.</value>
+    <comment>Toast: Stop boosting couldn't be changed</comment>
+  </data>
+  <data name="BoostLimits" xml:space="preserve">
+    <value>Batas lonjakan</value>
+    <comment>Settings → Performance: opens the page with each power level's slow and fast limits</comment>
+  </data>
+  <data name="BoostLimitsDescription" xml:space="preserve">
+    <value>Seberapa jauh tiap level daya boleh melampaui watt-nya, dan berapa lama. Watt di antara dua level mendapat batas di tengahnya.</value>
+    <comment>Line under Boost limits, and the page's own description</comment>
+  </data>
+  <data name="BoostLimitsLike0" xml:space="preserve">
+    <value>Seperti {0}</value>
+    <comment>Value of Boost limits where they were read on the device itself; {0} is the maker's software (Legion Space)</comment>
+  </data>
+  <data name="BoostLimitsBasedOn0" xml:space="preserve">
+    <value>Berdasarkan {0}</value>
+    <comment>Value of Boost limits where they are published numbers nobody at Scarlett has checked; {0} is the maker's software (Armoury Crate)</comment>
+  </data>
+  <data name="BoostLimitsUnused" xml:space="preserve">
+    <value>Tidak dipakai saat “Tanpa lonjakan daya” aktif</value>
+    <comment>Quiet line under Boost limits and its rows while Stop boosting is on</comment>
+  </data>
+  <data name="SlowBoost" xml:space="preserve">
+    <value>Lonjakan lama</value>
+    <comment>Boost limits page: the higher power limit that lasts up to about two minutes (sPPT)</comment>
+  </data>
+  <data name="SlowBoostDescription" xml:space="preserve">
+    <value>Batas tertinggi yang boleh dipakai chip untuk sementara, sekitar dua menit di ROG Ally, sebelum menetap di watt level.</value>
+    <comment>Line under Slow boost</comment>
+  </data>
+  <data name="FastBoost" xml:space="preserve">
+    <value>Lonjakan singkat</value>
+    <comment>Boost limits page: the highest power limit, which lasts up to about ten seconds (fPPT)</comment>
+  </data>
+  <data name="FastBoostDescription" xml:space="preserve">
+    <value>Batas tertinggi yang boleh dipakai sesaat, sekitar sepuluh detik di ROG Ally.</value>
+    <comment>Line under Fast boost</comment>
+  </data>
+  <data name="LegionPowerLevelsBoostDescription" xml:space="preserve">
+    <value>Eksperimental. Menentukan nilai untuk mode Senyap, Performa, dan Turbo. Lenovo: watt dari mode Quiet, Balanced, dan Performance bawaan Lenovo. ASUS: 13, 17, dan 25 W, seperti pada ROG Ally. Level yang tidak diubah berjalan di mode bawaan Lenovo, dengan lonjakan dan warna tombol dayanya. Saat tersambung daya, mode itu bisa memakai lebih dari watt yang ditampilkan. Selain itu semuanya berjalan di mode Custom Lenovo, dan tombol daya menyala ungu. Ubah level di bawah untuk menyesuaikan watt-nya.</value>
+    <comment>LegionPowerLevels.cs — under the Power levels row (original Legion Go, Go S)</comment>
+  </data>
+  <data name="LegionPowerLevelsSupportedBoostDescription" xml:space="preserve">
+    <value>Menentukan nilai untuk mode Senyap, Performa, dan Turbo. Lenovo: watt dari mode Quiet, Balanced, dan Performance bawaan Lenovo. ASUS: 13, 17, dan 25 W, seperti pada ROG Ally. Level yang tidak diubah berjalan di mode bawaan Lenovo, dengan lonjakan dan warna tombol dayanya. Saat tersambung daya, mode itu bisa memakai lebih dari watt yang ditampilkan. Selain itu semuanya berjalan di mode Custom Lenovo, dan tombol daya menyala ungu. Ubah level di bawah untuk menyesuaikan watt-nya.</value>
+    <comment>LegionPowerLevels.cs — under the Power levels row (Legion Go 2)</comment>
+  </data>
+  <data name="LegionPowerLevelsBoostPreview" xml:space="preserve">
+    <value>Watt tempat chip menetap saat memakai baterai. Level Lenovo berjalan di mode bawaan Lenovo, yang melampauinya sebentar dan bisa memakai lebih banyak saat tersambung daya. “Tanpa lonjakan daya” di pengaturan yang sama menonaktifkannya.</value>
+    <comment>FeatureSteps.Legion.cs — what a preset runs as, update screen</comment>
+  </data>
+  <data name="BoostsUpTo0" xml:space="preserve">
+    <value>lonjakan hingga {0} W</value>
+    <comment>Beside a power limit ("7 W"), small: how high the chip may go for a short while; {0} is watts. Short: it shares a line on the Power tile</comment>
+  </data>
+  <data name="LenovosOwnMode" xml:space="preserve">
+    <value>mode bawaan Lenovo</value>
+    <comment>Beside a power limit ("20 W"), small, on a plugged-in Legion Go: the level runs in Lenovo's own mode, and how high that goes isn't known. Short: it shares a line on the Power tile</comment>
+  </data>
+  <data name="NoBoost" xml:space="preserve">
+    <value>tanpa lonjakan</value>
+    <comment>Beside a power limit, small: the chip stays at it (Stop boosting, Dynamic, Battery life). Short</comment>
+  </data>
+  <data name="UpdateBoostTitle" xml:space="preserve">
+    <value>Level daya kini bisa melonjak</value>
+    <comment>Update screen, title of the page about power levels that boost</comment>
+  </data>
+  <data name="UpdateBoostBody0" xml:space="preserve">
+    <value>Selama ini Scarlett menahan chip tepat di batasnya. Kini chip boleh melampauinya sebentar, berdasarkan cara kerja {0}, lalu menetap di batas itu.</value>
+    <comment>Update screen, under UpdateBoostTitle; {0} is the maker's software (Armoury Crate, Legion Space)</comment>
+  </data>
+  <data name="UpdateBoostFaster" xml:space="preserve">
+    <value>Bisa lebih cepat</value>
+    <comment>Update screen, first point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostFasterDescription" xml:space="preserve">
+    <value>Pemuatan, menu, dan adegan berat yang tiba-tiba mendapat daya lebih. Saat bermain lama, batas Anda tetap berlaku.</value>
+    <comment>Update screen, under UpdateBoostFaster</comment>
+  </data>
+  <data name="UpdateBoostCost" xml:space="preserve">
+    <value>Lebih boros baterai</value>
+    <comment>Update screen, second point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostCostDescription" xml:space="preserve">
+    <value>Perangkat juga bisa lebih hangat dan kipas lebih berisik selama satu atau dua menit.</value>
+    <comment>Update screen, under UpdateBoostCost</comment>
+  </data>
+  <data name="UpdateBoostWatts" xml:space="preserve">
+    <value>Watt lebih tinggi di overlay</value>
+    <comment>Update screen, third point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostWattsDescription" xml:space="preserve">
+    <value>Batas 7 W bisa menampilkan 20 W sesaat. Petak Daya menunjukkan seberapa tinggi batasnya bisa naik.</value>
+    <comment>Update screen, under UpdateBoostWatts</comment>
+  </data>
+  <data name="UpdateBoostKeep" xml:space="preserve">
+    <value>Tetap pakai lonjakan</value>
+    <comment>Update screen, the boost page's button that leaves boosting on</comment>
+  </data>
+  <data name="UpdateBoostPluggedIn" xml:space="preserve">
+    <value>Saat tersambung daya, level yang tidak diubah berjalan di mode bawaan Lenovo, yang bisa memakai lebih dari watt-nya lebih lama.</value>
+    <comment>Update screen, quiet line on the boost page on a Legion Go</comment>
+  </data>
+  <data name="UpdateBoostHelper" xml:space="preserve">
+    <value>Di perangkat ini, fitur ini mulai setelah helper Scarlett diperbarui: Pengaturan → Performa → Kontrol Performa → Scarlett (satu permintaan admin).</value>
+    <comment>Update screen, quiet line on the boost page on a Legion Go whose helper is from an older Scarlett</comment>
+  </data>
+  <data name="UpdateBoostLater0" xml:space="preserve">
+    <value>Anda dapat mengubahnya nanti di {0}.</value>
+    <comment>Update screen, hint on the boost page; {0} is the path to the setting (Settings → Performance → Stop boosting)</comment>
+  </data>
+  <data name="LimitsDontBoostYet" xml:space="preserve">
+    <value>Batas daya belum bisa melonjak</value>
+    <comment>Performance settings, above the power levels, and Scarlett's menu, by the Power tile: a row that starts the update of Scarlett's helper on a Legion Go. Short. Boost as in BoostsUpTo0, not CPU boost</comment>
+  </data>
+  <data name="LimitsDontBoostYetAction" xml:space="preserve">
+    <value>Perbarui sekarang (satu permintaan admin)</value>
+    <comment>Scarlett's menu, under LimitsDontBoostYet: what a press does. Short</comment>
+  </data>
+  <data name="LimitsDontBoostYetDescription" xml:space="preserve">
+    <value>Helper Scarlett di perangkat ini berasal dari versi lama. Perbarui (satu permintaan admin), dan chip boleh melampaui batasnya sebentar. Ini bukan CPU Boost.</value>
+    <comment>Description of the LimitsDontBoostYet row, in Performance settings and Scarlett's menu. CPU boost as in CpuBoost</comment>
+  </data>
+  <data name="LimitsBoostNow" xml:space="preserve">
+    <value>Batas daya kini bisa melonjak</value>
+    <comment>Notification after Scarlett's helper was updated</comment>
   </data>
   <data name="FanModeDescription" xml:space="preserve">
     <value>Otomatis: kipas mengikuti batas daya. Senyap, Seimbang, atau Turbo: kipas tetap pada mode tersebut berapa pun batas dayanya.</value>
@@ -3226,8 +3469,22 @@
     <comment>ShellPage.LosslessScaling.cs</comment>
   </data>
   <data name="LosslessFrameGenerationDescription" xml:space="preserve">
-    <value>‹ › untuk memilih Nonaktif, 2×, 3×, atau 4×, lalu tekan A untuk menerapkan. Lossless Scaling akan dimulai ulang saat diubah (memerlukan beberapa detik); penghitung FPS bawaannya akan dinonaktifkan.</value>
+    <value>‹ › untuk memilih Nonaktif, 2×, 3×, atau 4×, lalu tekan [A] untuk menerapkan. Lossless Scaling akan dimulai ulang saat diubah (memerlukan beberapa detik); penghitung FPS bawaannya akan dinonaktifkan.</value>
     <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessLsfgVersion" xml:space="preserve">
+    <value>Versi LSFG</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessLsfgVersionDescription" xml:space="preserve">
+    <value>‹ › untuk memilih LSFG 3 atau 4, lalu tekan [A] untuk menerapkan. Jika frame generation diaktifkan dari Scarlett, Lossless Scaling akan dimulai ulang (memerlukan beberapa detik); jika tidak, pilihan ini dipakai saat Anda mengaktifkannya lagi di sini.</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessOpenOnce" xml:space="preserve">
+    <value>Buka sekali dulu</value>
+  </data>
+  <data name="LosslessOpenOnceDescription" xml:space="preserve">
+    <value>Lossless Scaling belum memiliki file pengaturan di perangkat ini. Buka sekali lalu tutup lagi; setelah itu frame generation dapat dipilih di Scarlett.</value>
   </data>
   <data name="LosslessCouldNotClose" xml:space="preserve">
     <value>Tidak dapat menutupnya</value>
@@ -3540,6 +3797,10 @@
     <value>Nonaktif saat {0} mengambil alih kontroler.</value>
     <comment>Controller panel — Gyro aiming switch, {0} = an app such as Armoury Crate or Handheld Companion</comment>
   </data>
+  <data name="DesktopOffWhile0ExceptGames" xml:space="preserve">
+    <value>Nonaktif saat {0} mengambil alih kontroler, kecuali di game yang diatur ke Kontrol mouse.</value>
+    <comment>Keep the numbered placeholder. Settings → Desktop controls, under the switch; {0} is Armoury Crate; Mouse controls is the choice in a game's Controls page</comment>
+  </data>
   <data name="InUse" xml:space="preserve">
     <value>Digunakan</value>
     <comment>ShellPage.GameMenu.cs</comment>
@@ -3778,10 +4039,6 @@
   </data>
   <data name="NoFriendsToShowYet" xml:space="preserve">
     <value>Belum ada teman untuk ditampilkan.</value>
-    <comment>ShellPage.Friends.cs</comment>
-  </data>
-  <data name="LinkSteamEpicOrXboxInSettings" xml:space="preserve">
-    <value>Tautkan Steam, Epic, atau Xbox di “Pengaturan → Akun” untuk melihat teman Anda di sini.</value>
     <comment>ShellPage.Friends.cs</comment>
   </data>
   <data name="Fps" xml:space="preserve">
@@ -4224,6 +4481,10 @@
     <value>Tidak berubah (izin administrator ditolak atau gagal)</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
+  <data name="NotChangedBlockedBySecurity" xml:space="preserve">
+    <value>Tidak berubah (diblokir oleh Windows atau perangkat lunak keamanan Anda)</value>
+    <comment>ControlSwitchFlow.cs: antivirus or a Windows policy stopped the admin step from running, before or after its prompt</comment>
+  </data>
   <data name="EasiestTakesOverTheLaunchersSignIn" xml:space="preserve">
     <value>Paling mudah: mengambil alih sesi masuk peluncur di perangkat ini tanpa perlu mengetik. Peluncur akan keluar.</value>
     <comment>ShellPage.Panels.cs</comment>
@@ -4301,7 +4562,7 @@
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="UpdateAvailableInSettings" xml:space="preserve">
-    <value>Scarlett {0} tersedia · Pengaturan → Pembaruan &amp; Tentang</value>
+    <value>Scarlett {0} tersedia · Pengaturan → Pembaruan dan Tentang</value>
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="ScarlettIsUpToDate" xml:space="preserve">
@@ -4465,7 +4726,7 @@
     <comment>ShellPage.Library.cs</comment>
   </data>
   <data name="ShowInLibraryHint" xml:space="preserve">
-    <value>  ·  ≡ Opsi → Tampilkan di Pustaka</value>
+    <value>  ·  [≡] Opsi → Tampilkan di Pustaka</value>
     <comment>ShellPage.Library.cs</comment>
   </data>
   <data name="NoMatchesFor0" xml:space="preserve">
@@ -4576,8 +4837,8 @@
     <value>Output Audio</value>
     <comment>ShellPage.LivingRoom.cs</comment>
   </data>
-  <data name="SwitchBetweenTheTvSpeakersAndHeadphones" xml:space="preserve">
-    <value>Beralih antara TV, speaker, dan headphone.</value>
+  <data name="AudioInput" xml:space="preserve">
+    <value>Input Audio</value>
     <comment>ShellPage.LivingRoom.cs</comment>
   </data>
   <data name="LauncherDisplay" xml:space="preserve">
@@ -4636,16 +4897,8 @@
     <value> · Layar Utama</value>
     <comment>ShellPage.LivingRoom.cs</comment>
   </data>
-  <data name="CurrentOutput" xml:space="preserve">
-    <value>Output Saat Ini</value>
-    <comment>ShellPage.LivingRoom.cs</comment>
-  </data>
   <data name="CouldnTSwitchAudioTrySoundSettings" xml:space="preserve">
     <value>Tidak dapat mengganti perangkat audio. Coba buka Pengaturan Suara Windows.</value>
-    <comment>ShellPage.LivingRoom.cs</comment>
-  </data>
-  <data name="WindowsSoundSettings" xml:space="preserve">
-    <value>Pengaturan Suara Windows</value>
     <comment>ShellPage.LivingRoom.cs</comment>
   </data>
   <data name="WindowsHasNoWiFiAdapter" xml:space="preserve">
@@ -4781,7 +5034,7 @@
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="Hid0FindItUnderLibraryHidden" xml:space="preserve">
-    <value>{0} disembunyikan. Temukan di “Pustaka → Disembunyikan”.</value>
+    <value>{0} disembunyikan. Temukan di “Pustaka → Tersembunyi”.</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="0IsBackInYourLibrary" xml:space="preserve">
@@ -4889,7 +5142,7 @@
     <comment>ShellPage.GamePage.cs</comment>
   </data>
   <data name="0IsOpenAndMayNeedYouPressY" xml:space="preserve">
-    <value>{0} terbuka dan mungkin memerlukan perhatian Anda  ·  Tekan Y untuk menampilkan</value>
+    <value>{0} terbuka dan mungkin memerlukan perhatian Anda  ·  Tekan [Y] untuk menampilkan</value>
     <comment>ShellPage.GamePage.cs</comment>
   </data>
   <data name="0RelayedByScarlett" xml:space="preserve">
@@ -4987,6 +5240,18 @@
   <data name="Queued" xml:space="preserve">
     <value>Dalam antrean</value>
     <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="DownloadBadgeWaiting" xml:space="preserve">
+    <value>Menunggu</value>
+    <comment>DownloadManager.cs — a download's badge on its tile and in the header: waiting for a game to close. Short</comment>
+  </data>
+  <data name="DownloadBadgeInstalling" xml:space="preserve">
+    <value>Memasang</value>
+    <comment>DownloadManager.cs — a download's badge on its tile and in the header. Short, no ellipsis</comment>
+  </data>
+  <data name="LessThanAMinuteLeft" xml:space="preserve">
+    <value>sisa kurang dari satu menit</value>
+    <comment>DownloadManager.cs — Library → Downloads, after the download's progress and a dot</comment>
   </data>
   <data name="StartsWhenYourGameCloses" xml:space="preserve">
     <value>Dimulai setelah game Anda ditutup</value>
@@ -5151,6 +5416,13 @@
   <data name="UninstallItInTheEpicGamesLauncher" xml:space="preserve">
     <value>Copot pemasangannya dari Epic Games Launcher</value>
     <comment>Uninstaller.cs: after "Couldn't uninstall {game}: ". The new Epic launcher installed the game, so only it can uninstall it.</comment>
+  </data>
+  <data name="UninstallItFromSteam" xml:space="preserve">
+    <value>Copot pemasangannya dari Steam</value>
+    <comment>Uninstaller.cs: after "Couldn't uninstall {game}: ". Steam's record of the game doesn't say which folder is its own, so only Steam can uninstall it.</comment>
+  </data>
+  <data name="SteamDidntCloseNothingUninstalled" xml:space="preserve">
+    <value>Steam tidak tertutup, jadi tidak ada yang dihapus instalannya. Tutup Steam, lalu coba lagi.</value>
   </data>
   <data name="TheGameSPackageWasnTFound" xml:space="preserve">
     <value>Paket pemasangan game tidak ditemukan</value>
@@ -5368,6 +5640,10 @@
     <value>Karya seni tidak ditemukan, coba cari dengan nama game lain.</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
+  <data name="CouldntLoadArtworkSearchAgain" xml:space="preserve">
+    <value>Karya seni tidak dapat dimuat. Cari lagi untuk mencoba kembali.</value>
+    <comment>GameOptionsPanels.Artwork.cs — the picker, when the search failed</comment>
+  </data>
   <data name="Ready" xml:space="preserve">
     <value>Siap</value>
     <comment>LaunchMonitor.cs</comment>
@@ -5383,6 +5659,10 @@
   <data name="0ClosedBeforeItFinishedStarting" xml:space="preserve">
     <value>{0} tertutup sebelum selesai dimulai</value>
     <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="NothingStartedFor0" xml:space="preserve">
+    <value>Tidak ada yang dimulai untuk {0} — coba luncurkan lagi</value>
+    <comment>LaunchMonitor.cs — the launch showed no sign of the game starting at all</comment>
   </data>
   <data name="Updating0" xml:space="preserve">
     <value>Memperbarui {0}…</value>
@@ -5421,11 +5701,11 @@
     <comment>LaunchMonitor.cs</comment>
   </data>
   <data name="XboxIsGettingTheGameReadyPressYToSeeItsScreen" xml:space="preserve">
-    <value>Xbox sedang menyiapkan game  ·  Tekan Y untuk melihat layarnya</value>
+    <value>Xbox sedang menyiapkan game  ·  Tekan [Y] untuk melihat layarnya</value>
     <comment>LaunchMonitor.cs</comment>
   </data>
   <data name="0IsWorkingPressYToSeeIt" xml:space="preserve">
-    <value>{0} sedang memproses  ·  Tekan Y untuk melihat</value>
+    <value>{0} sedang memproses  ·  Tekan [Y] untuk melihat</value>
     <comment>LaunchMonitor.cs — {0} is a launcher’s name</comment>
   </data>
   <data name="GoingToSleep" xml:space="preserve">
@@ -5469,6 +5749,27 @@
   </data>
   <data name="HibernateUnavailable" xml:space="preserve">
     <value>Fitur hibernasi Windows dimatikan pada perangkat ini</value>
+  </data>
+  <data name="HibernateBlackScreen" xml:space="preserve">
+    <value>Saat perangkat berhibernasi, layar gelap dan tombol daya tidak merespons hingga setengah menit. Tunggu, lalu tekan sekali.</value>
+  </data>
+  <data name="HibernatesInMinutes0" xml:space="preserve">
+    <value>Berhibernasi dalam sekitar {0} mnt</value>
+  </data>
+  <data name="HibernateFailedTitle" xml:space="preserve">
+    <value>Hibernasi kini nonaktif</value>
+  </data>
+  <data name="HibernateFailedDescription" xml:space="preserve">
+    <value>Perangkat Anda tidak dapat kembali dari hibernasi, jadi Windows memulai dari awal. Game yang ditangguhkan telah ditutup.</value>
+  </data>
+  <data name="HibernateFailedKeepOff" xml:space="preserve">
+    <value>Biarkan nonaktif</value>
+  </data>
+  <data name="HibernateFailedTurnOn" xml:space="preserve">
+    <value>Aktifkan lagi</value>
+  </data>
+  <data name="HibernateFailedTurnOnDescription" xml:space="preserve">
+    <value>Ini bisa terjadi lagi. Simpan game Anda sebelum perangkat tidur.</value>
   </data>
   <data name="HibernateStandard" xml:space="preserve">
     <value>Hibernasi Standar</value>
@@ -5849,6 +6150,22 @@
     <value>Tombol Xbox adalah tombol menu Anda, jadi tombol itu membuka menu dalam game. Atur Tombol Menu ke View + Menu agar tombol Xbox membuka Quick access.</value>
     <comment>InGameSettingsRows.cs — a line under QuickAccessReplacesGameBar on a living-room PC whose Menu button is the Xbox button; Menu button and View + Menu are the MenuButton and MenuButtonViewAndMenu strings</comment>
   </data>
+  <data name="XboxModeKeepsGameBarQuickAccess" xml:space="preserve">
+    <value>Mode Xbox Windows aktif, dan di sana tombol Xbox masih bisa membuka Game Bar. Keluar dari Mode Xbox di bawah agar tombol itu hanya membuka Quick access.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a line under QuickAccessReplacesGameBar on a living-room PC while Windows' Xbox mode is on; Leave Xbox mode is the LeaveXboxMode row right under it</comment>
+  </data>
+  <data name="XboxModeKeepsGameBarMenu" xml:space="preserve">
+    <value>Mode Xbox Windows aktif, dan di sana tombol Xbox masih bisa membuka Game Bar. Keluar dari Mode Xbox di bawah agar tombol itu hanya membuka menu dalam game.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a line under MenuButton on a living-room PC whose Menu button is the Xbox button, while Windows' Xbox mode is on; Leave Xbox mode is the LeaveXboxMode row right under it</comment>
+  </data>
+  <data name="LeaveXboxMode" xml:space="preserve">
+    <value>Keluar dari Mode Xbox</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a row that turns Windows' Xbox mode off, with Scarlett left open</comment>
+  </data>
+  <data name="LeaveXboxModeDescription" xml:space="preserve">
+    <value>Kembali ke desktop Windows. Windows bertanya dulu, dan Scarlett tetap terbuka. Di PC ini Scarlett tidak memerlukan Mode Xbox.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — under LeaveXboxMode. Windows shows its own question first</comment>
+  </data>
   <data name="QuickAccessSystemButtonStaysWithWindows0" xml:space="preserve">
     <value>{0}: tetap ditangani Windows dan membuka Game Bar sampai driver kontroler yang menyembunyikannya dari Windows disiapkan.</value>
     <comment>InGameSettingsRows.cs — a line under QuickAccessReplacesGameBar on a device whose system button Windows still takes; {0} is the button's name (DeviceButtonXbox). The driver is HidHide</comment>
@@ -5952,6 +6269,14 @@
   <data name="NoUnlocksYetDescription" xml:space="preserve">
     <value>Pencapaian yang anda buka di game Steam, Epic, dan Xbox muncul di sini.</value>
     <comment>ShellPage.Achievements.cs</comment>
+  </data>
+  <data name="SignInToXboxForAchievements" xml:space="preserve">
+    <value>Masuk ke Xbox di Pengaturan untuk melihat pencapaian game ini.</value>
+    <comment>GameMenuSurface.QuickAchievementsTab.cs — the Achievements tab for an Xbox game while signed out of Xbox</comment>
+  </data>
+  <data name="AchievementsCouldntLoad" xml:space="preserve">
+    <value>Tidak dapat memuat pencapaian. Periksa koneksi jaringan Anda, lalu coba lagi dalam satu menit.</value>
+    <comment>GameMenuSurface.QuickAchievementsTab.cs — the Achievements tab when Epic or Xbox couldn't be reached</comment>
   </data>
   <data name="AchievementsNotReady" xml:space="preserve">
     <value>Pencapaian belum siap. Coba lagi sebentar lagi.</value>
@@ -6230,6 +6555,18 @@
   <data name="TouchpadDescription" xml:space="preserve">
     <value>Nyalakan atau matikan touchpad kontroler. Satu pengaturan untuk semua game dan aplikasi.</value>
   </data>
+  <data name="QuickerTrackpad" xml:space="preserve">
+    <value>Touchpad lebih cepat (eksperimental)</value>
+  </data>
+  <data name="QuickerTrackpadDescription" xml:space="preserve">
+    <value>Sapuan cepat menggerakkan penunjuk sejak saat pertama. Windows melewatkan awal setiap sapuan, sehingga sapuan pendek bisa tidak berpengaruh; Scarlett mengirim bagian yang hilang, di layarnya sendiri dan dengan kontrol desktop. Tidak pernah di game lain, dan tidak pernah saat game dengan anti-cheat berjalan.</value>
+  </data>
+  <data name="TrackpadPalmRejection" xml:space="preserve">
+    <value>Penolakan telapak tangan oleh Scarlett (eksperimental)</value>
+  </data>
+  <data name="TrackpadPalmRejectionDescription" xml:space="preserve">
+    <value>Penolakan telapak tangan bawaan Windows nonaktif selama kontrol desktop atau kontrol mouse sebuah game aktif, dan kembali setelahnya. Milik Scarlett belum menahan apa pun: hanya mencatat di log sentuhan mana yang akan diabaikan dan alasannya. Tidak pernah mencatat posisinya di touchpad.</value>
+  </data>
   <data name="LegionTouchpadNote" xml:space="preserve">
     <value>Eksperimental di perangkat ini. Mengikuti protokol yang didokumentasikan oleh proyek sumber terbuka dan belum dicoba di Legion Go.</value>
   </data>
@@ -6254,6 +6591,15 @@
   <data name="EnhancedSleepExperimentalNote" xml:space="preserve">
     <value>Eksperimental di perangkat ini: belum pernah diuji di perangkat seperti ini. Jika tidur atau bangun bermasalah, nonaktifkan Tidur Lanjutan.</value>
     <comment>SleepSettingsRows.cs, FeatureSteps.cs — under Enhanced sleep on a device where it is experimental (the Legion Go line-up)</comment>
+  </data>
+  <data name="EnhancedSleepOtherPcDescription" xml:space="preserve">
+    <value>Tidur dari menu Scarlett dan tidur saat tidak digunakan menangguhkan game Anda terlebih dahulu. Saat Windows sendiri menidurkan perangkat, lewat tombol daya, penutup layar, atau pengatur waktunya, Scarlett juga menangguhkan game jika waktunya cukup. Setelah bangun, game yang sedang Anda mainkan kembali saat Anda pertama kali menekan tombol.</value>
+  </data>
+  <data name="EnhancedSleepOtherPcNote" xml:space="preserve">
+    <value>Eksperimental: belum pernah dicoba di perangkat ini. Jika tidur atau bangun bermasalah, nonaktifkan Tidur Lanjutan.</value>
+  </data>
+  <data name="SleepWhenIdleOtherPcDescription" xml:space="preserve">
+    <value>Setelah selama ini tanpa tombol ditekan, layar disentuh, atau keyboard digunakan, perangkat masuk ke mode tidur melalui Tidur Lanjutan: game ditangguhkan terlebih dahulu. Video atau apa pun yang membuat layar tetap menyala akan menundanya, kecuali saat game sedang berjalan. Sebuah pemberitahuan memberi Anda 30 detik untuk tetap terjaga terlebih dahulu. Pengatur waktu layar dan tidur milik Windows tetap dibiarkan seperti semula.</value>
   </data>
   <data name="ControllerReconnectLegionNote" xml:space="preserve">
     <value>Eksperimental di perangkat ini. Di sini, hanya opsi Hanya gamepad yang menyambungkan ulang kontroler. Dengan Seluruh kontroler, tidak ada yang dinonaktifkan, sehingga game yang dibekukan selama tidur mungkin tidak merespons kontroler.</value>
@@ -6434,9 +6780,6 @@
   <data name="PowerLevelsAsus" xml:space="preserve">
     <value>ASUS</value>
   </data>
-  <data name="LegionPowerLevelsDescription" xml:space="preserve">
-    <value>Eksperimental. Menentukan nilai untuk mode Senyap, Performa, dan Turbo. Lenovo: watt dari mode Quiet, Balanced, dan Performance bawaan Lenovo. ASUS: 13, 17, dan 25 W, seperti pada ROG Ally. Setiap level bertahan tepat di batas watt-nya tanpa lonjakan di atasnya, menggunakan mode Custom Lenovo dengan profil kipas pilihan Anda. Ubah level di bawah untuk menyesuaikan watt-nya. Lampu tombol daya akan menyala ungu saat aktif.</value>
-  </data>
   <data name="AllyPowerLevelsDescription" xml:space="preserve">
     <value>Menentukan nilai untuk mode Senyap, Performa, dan Turbo: watt bawaan ASUS untuk ROG Ally ini, seperti di Armoury Crate. Ubah level di bawah untuk menyesuaikan watt-nya. Setiap game yang memakai suatu level akan mengikutinya; batas Manual tetap seperti semula.</value>
     <comment>AllyPowerLevels.cs — line under the Power levels row on a ROG Ally (any model), whose Silent, Performance and Turbo are ASUS's watts for it</comment>
@@ -6449,6 +6792,10 @@
   </data>
   <data name="ResetPowerLevelsDescription" xml:space="preserve">
     <value>Mengembalikan semua level ke watt preset</value>
+  </data>
+  <data name="PowerLevelPluggedIn0" xml:space="preserve">
+    <value>Tersambung daya: {0} W</value>
+    <comment>PerformanceSettingsRows.cs — quiet line under a power level whose watts are higher plugged in than on battery (a ROG Ally's Turbo); {0} is the watts</comment>
   </data>
   <data name="PowerButtonLight" xml:space="preserve">
     <value>Lampu tombol daya</value>
@@ -6648,7 +6995,7 @@
     <comment>EmulatedLibrary.cs</comment>
   </data>
   <data name="EmulatedCartridges" xml:space="preserve">
-    <value>Cartridges and cases</value>
+    <value>Kartrid dan kotak cakram</value>
   </data>
   <data name="EmulatedCartridgesDescription" xml:space="preserve">
     <value>Tampilkan game emulasi dalam bentuk cartridges atau kotak disk platformnya. Jika dimatikan, game akan menampilkan sampul biasa seperti game lainnya.</value>
@@ -7323,9 +7670,25 @@
     <value>Penghitung frame tidak disiapkan: izin administrator ditolak.</value>
     <comment>ShellPage.OverlaySettings.cs</comment>
   </data>
-  <data name="FrameCounterSetupNoAccess" xml:space="preserve">
-    <value>Penghitung frame tidak disiapkan: Windows tidak memberi akun Anda akses ke peristiwa grafis.</value>
+  <data name="FrameCounterSetupStopped" xml:space="preserve">
+    <value>Penghitung frame tidak disiapkan: sesuatu di perangkat ini menghentikan penyiapan, kemungkinan besar perangkat lunak keamanan atau pembatasan PowerShell. Izinkan di sana, lalu coba lagi.</value>
+    <comment>ShellPage.OverlaySettings.cs — the approved setup command was stopped before it was done</comment>
+  </data>
+  <data name="FrameCounterSetupRefused" xml:space="preserve">
+    <value>Penghitung frame tidak disiapkan: Windows menolak mengubah izinnya, meski sudah Anda setujui. Perangkat lunak keamanan atau kebijakan mungkin melindunginya.</value>
+    <comment>ShellPage.OverlaySettings.cs — the command ran, and Windows refused the change</comment>
+  </data>
+  <data name="FrameCounterSetupStillRefused" xml:space="preserve">
+    <value>Penyiapan berhasil, tetapi Windows masih belum mengizinkan Scarlett membaca frame. Mulai ulang perangkat, lalu coba lagi.</value>
     <comment>ShellPage.OverlaySettings.cs</comment>
+  </data>
+  <data name="FrameCounterSetupBusy" xml:space="preserve">
+    <value>Penghitung frame tidak tersedia saat ini: Windows tidak dapat memulai perekaman peristiwa lain. Tutup overlay dan aplikasi pemantauan lain, atau mulai ulang, lalu coba lagi.</value>
+    <comment>ShellPage.OverlaySettings.cs — Windows has no room for one more event trace</comment>
+  </data>
+  <data name="FrameCounterSetupOther" xml:space="preserve">
+    <value>Penghitung frame tidak disiapkan. Kirimkan detailnya kepada kami dengan Laporkan masalah di Pengaturan → Pembaruan dan Tentang.</value>
+    <comment>ShellPage.OverlaySettings.cs — anything else. Report a problem and Settings → Updates and about are named as they are in Settings</comment>
   </data>
   <data name="SetUpEnhancedSleep" xml:space="preserve">
     <value>Siapkan Tidur Lanjutan</value>
@@ -7579,6 +7942,170 @@
     <value>Digunakan di aplikasi selain game: penunjuk, gulir, dan tombol.</value>
     <comment>ShellPage.ControllerPanel.cs</comment>
   </data>
+  <data name="GameControls" xml:space="preserve">
+    <value>Kontrol</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsDetail" xml:space="preserve">
+    <value>Bawaan atau Kontrol mouse</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsOwn" xml:space="preserve">
+    <value>Bawaan game</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsOwnDetail" xml:space="preserve">
+    <value>Game menerima kontroler apa adanya. Perubahan di mapping kontrolernya tetap berlaku.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControls" xml:space="preserve">
+    <value>Kontrol mouse</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsDetail" xml:space="preserve">
+    <value>Kontroler berfungsi sebagai mouse dan keyboard di game ini. Untuk game yang dibuat untuk mouse, seperti game membangun kota, dan untuk browser yang ditambahkan ke tab Game.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsIn0" xml:space="preserve">
+    <value>Kontrol mouse di {0}</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsPillOn0" xml:space="preserve">
+    <value>Tata letak {0} · tahan Menu untuk melihatnya</value>
+    <comment>DesktopControlsService.cs — the pill over the game</comment>
+  </data>
+  <data name="MouseControlsPillAntiCheat0" xml:space="preserve">
+    <value>Nonaktif: {0} memiliki anti-cheat</value>
+    <comment>DesktopControlsService.cs — the pill over the game</comment>
+  </data>
+  <data name="MouseControlsAntiCheat" xml:space="preserve">
+    <value>Game ini memiliki anti-cheat, yang dapat menganggap input mouse dan keyboard dari sebuah program sebagai kecurangan.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsActTwice" xml:space="preserve">
+    <value>Steam mencantumkan dukungan kontroler untuk game ini, jadi satu tombol bisa bekerja dua kali: di game dan sebagai mouse atau keyboard.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsSteamInput" xml:space="preserve">
+    <value>Jika Steam Input aktif untuk game ini, satu tombol bisa bekerja dua kali. Kamu bisa menonaktifkannya di Steam, di properti game pada bagian Kontroler.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsUnchecked" xml:space="preserve">
+    <value>Scarlett tidak dapat memeriksa apakah game ini memiliki anti-cheat. Biarkan nonaktif di game online.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayout" xml:space="preserve">
+    <value>Tata letak</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutCityBuilder" xml:space="preserve">
+    <value>Membangun kota</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutCityBuilderDetail" xml:space="preserve">
+    <value>Stik kanan menggerakkan penunjuk, stik kiri menggerakkan peta (W A S D). RT untuk klik, LT klik kanan, A adalah Spasi, B adalah Esc, LB dan RB memperbesar dengan roda mouse, dan D-pad berisi 1 sampai 4.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutTopDown" xml:space="preserve">
+    <value>Tampilan atas</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutTopDownDetail" xml:space="preserve">
+    <value>Stik kiri untuk berjalan (W A S D) dan stik kanan membidik di sekitar karakter. RT untuk klik, LT klik kanan, A adalah Spasi, X adalah R, Y adalah F, LB dan RB adalah Q dan E. Penunjuk tetap di sekitar karakter: di menu, gunakan trackpad atau layar sentuh, atau atur stik kanan ke Penunjuk.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutSameAsDesktop" xml:space="preserve">
+    <value>Sama seperti desktop</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutSameAsDesktopDetail" xml:space="preserve">
+    <value>Mapping desktop, seperti di aplikasi selain game. Untuk browser atau pemutar yang ditambahkan ke tab Game.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutChangeTo0" xml:space="preserve">
+    <value>Ganti ke {0}? Tombol dan stik yang kamu ubah kembali ke tata letaknya.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutUse" xml:space="preserve">
+    <value>Ganti</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutChanges" xml:space="preserve">
+    <value>Perubahanmu</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseButtons" xml:space="preserve">
+    <value>Tombol</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseButtonsDetail" xml:space="preserve">
+    <value>Atur fungsi setiap tombol di game ini, pada gambar kontroler.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseStickAim" xml:space="preserve">
+    <value>Membidik di sekitar karakter</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseAimReach" xml:space="preserve">
+    <value>Jarak dari karakter</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimReachDetail" xml:space="preserve">
+    <value>Seberapa jauh penunjuk dari karakter. 100% mencapai tepi layar terdekat.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterX" xml:space="preserve">
+    <value>Karakter, kiri atau kanan</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterY" xml:space="preserve">
+    <value>Karakter, atas atau bawah</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterDetail" xml:space="preserve">
+    <value>Posisi karakter dari tengah layar. Ubah jika bidikan melenceng ke satu sisi.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimReturns" xml:space="preserve">
+    <value>Penunjuk kembali ke karakter saat dilepas</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutReset" xml:space="preserve">
+    <value>Kembali ke tata letak</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutResetDetail" xml:space="preserve">
+    <value>Setiap tombol dan stik mengikuti tata letak. Kecepatan dan bidikan tetap.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseFunctionLayout0" xml:space="preserve">
+    <value>{0} (tata letak)</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseWheelUp" xml:space="preserve">
+    <value>Roda ke atas</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseWheelDown" xml:space="preserve">
+    <value>Roda ke bawah</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseControlsGames" xml:space="preserve">
+    <value>Game dengan Kontrol mouse</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsOffer" xml:space="preserve">
+    <value>Steam tidak mencantumkan dukungan kontroler untuk game ini  ·  tekan X untuk Kontrol mouse</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
+  <data name="MouseControlsOfferOn0" xml:space="preserve">
+    <value>Kontrol mouse aktif: {0}  ·  tekan X untuk mengganti</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
+  <data name="MouseControlsOfferOff" xml:space="preserve">
+    <value>Kontrol mouse nonaktif  ·  tekan X untuk mengaktifkan</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
   <data name="OutsideGames" xml:space="preserve">
     <value>Di luar game</value>
     <comment>ShellPage.ControllerPanel.cs — map chooser section above the Desktop map</comment>
@@ -7606,6 +8133,22 @@
   <data name="DesktopControlsDetail" xml:space="preserve">
     <value>Kontroler berfungsi sebagai mouse dan keyboard di aplikasi selain game. Fitur ini nonaktif secara otomatis di dalam game (kecuali diaktifkan untuk game tertentu di opsinya), di Scarlett, serta di aplikasi yang mengambil alih kontroler sendiri.</value>
     <comment>ShellPage.DesktopControls.cs</comment>
+  </data>
+  <data name="DesktopSwitchAutomatically" xml:space="preserve">
+    <value>Nyalakan otomatis</value>
+    <comment>ControllerPages.Desktop.cs, DesktopControlsService.cs</comment>
+  </data>
+  <data name="DesktopSwitchAutomaticallyDetail" xml:space="preserve">
+    <value>Kontrol desktop menyala sendiri di desktop dan di aplikasi yang tidak memakai kontroler. Jika nonaktif, kontrol desktop hanya berjalan setelah kamu menyalakannya, lewat Kontrol desktop di Command Center atau tombol yang diatur untuk itu, dan tetap aktif sampai kamu mematikannya dengan cara yang sama atau Scarlett ditutup. Game yang sudah kamu atur untuk memakainya tetap memakainya.</value>
+    <comment>ControllerPages.Desktop.cs, DesktopControlsService.cs</comment>
+  </data>
+  <data name="DesktopPillOnUntilOff" xml:space="preserve">
+    <value>Aktif sampai kamu matikan · tahan Menu untuk tata letak</value>
+    <comment>ControllerPages.Desktop.cs, DesktopControlsService.cs</comment>
+  </data>
+  <data name="DesktopCardTurnOff" xml:space="preserve">
+    <value>Matikan</value>
+    <comment>ControllerPages.Desktop.cs, DesktopControlsService.cs</comment>
   </data>
   <data name="DesktopPointerSpeed" xml:space="preserve">
     <value>Kecepatan penunjuk</value>
@@ -8169,9 +8712,6 @@
   <data name="LegionPowerLevelsAsusChoice" xml:space="preserve">
     <value>13, 17, dan 25 W, seperti di ROG Ally.</value>
   </data>
-  <data name="LegionPowerLevelsPreview" xml:space="preserve">
-    <value>Setiap level tetap tepat di watt ini, tanpa lonjakan di atasnya, di mode Custom Lenovo dengan mode kipas pilihanmu. Tombol daya aktif ungu.</value>
-  </data>
   <data name="LegionPowerLevelsLater" xml:space="preserve">
     <value>Anda dapat mengubahnya nanti, dan mengatur watt tiap level, di {0}.</value>
   </data>
@@ -8584,7 +9124,7 @@
     <comment>The library.read permission in words</comment>
   </data>
   <data name="PermissionQuickAccessTab" xml:space="preserve">
-    <value>Menambahkan tab ke Akses cepat</value>
+    <value>Menambahkan tab ke Quick access</value>
     <comment>The quickaccess.tab permission in words</comment>
   </data>
   <data name="PluginThisSession" xml:space="preserve">
@@ -8696,7 +9236,7 @@
     <comment>A toast</comment>
   </data>
   <data name="PluginTurnedOff0" xml:space="preserve">
-    <value>{0} dinonaktifkan: melampaui batasnya sebanyak tiga kali. Aktifkan kembali di Pengaturan → Ekstensi</value>
+    <value>{0} dinonaktifkan: melampaui batasnya sebanyak tiga kali. Aktifkan kembali di Pengaturan → Plugin</value>
     <comment>A toast; {0} is the plugin's name</comment>
   </data>
   <data name="PluginTabLoading" xml:space="preserve">
@@ -8735,6 +9275,18 @@
   </data>
   <data name="SecondaryOwnPressHidden" xml:space="preserve">
     <value>Saat tombol paddle ditahan, tombol yang punya fungsi sekunder tidak mengirim apa pun ke game. Hanya fungsi sekundernya yang berjalan.</value>
+  </data>
+  <data name="SecondaryTriggerHidden" xml:space="preserve">
+    <value>Saat tombol paddle ditahan, Scarlett mencegah trigger ini diteruskan ke game (eksperimental). Jika keduanya ditekan bersamaan, tekanan singkat masih bisa lolos.</value>
+    <comment>Services/ControllerMap.cs — a trigger's secondary, while it is kept from the game (Experimental channel)</comment>
+  </data>
+  <data name="SecondaryHideOwnPressTriggersDescription" xml:space="preserve">
+    <value>Saat tombol paddle ditahan, tombol atau trigger yang punya fungsi sekunder tidak mengirim apa pun ke game, jadi hanya fungsi sekundernya yang berjalan. View dan Menu tetap diteruskan ke game. Sama di semua mapping.</value>
+    <comment>Services/ControllerMap.cs — SecondaryHideOwnPress where the triggers are kept back too (Experimental channel)</comment>
+  </data>
+  <data name="MouseWheelSecondaryDetail" xml:space="preserve">
+    <value>Satu langkah per tekanan. Tahan untuk terus menggulir.</value>
+    <comment>ControllerPages.cs — Wheel up and Wheel down as a button's secondary function</comment>
   </data>
   <data name="ArmouryCrateIsOff" xml:space="preserve">
     <value>Armoury Crate dinonaktifkan</value>
@@ -8813,11 +9365,11 @@
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
   </data>
   <data name="DriversSourcesAsus" xml:space="preserve">
-    <value>Diperiksa sekali sehari terhadap daftar driver ASUS dan Windows Update. Anda memilih apa yang akan diinstal; Scarlett tidak pernah mulai ulang dengan sendirinya.</value>
+    <value>Diperiksa sekali sehari terhadap daftar driver ASUS dan Windows Update. Driver dari produsen diunduh otomatis saat mengisi daya; Anda memilih apa yang akan diinstal; Scarlett tidak pernah mulai ulang dengan sendirinya.</value>
     <comment>UpdatesSettingsRows.Drivers.cs: under the page title on a ROG Ally</comment>
   </data>
   <data name="DriversSourcesLenovo" xml:space="preserve">
-    <value>Diperiksa sekali sehari terhadap daftar driver Lenovo dan Windows Update. Anda memilih apa yang akan diinstal; Scarlett tidak pernah mulai ulang dengan sendirinya.</value>
+    <value>Diperiksa sekali sehari terhadap daftar driver Lenovo dan Windows Update. Driver dari produsen diunduh otomatis saat mengisi daya; Anda memilih apa yang akan diinstal; Scarlett tidak pernah mulai ulang dengan sendirinya.</value>
     <comment>UpdatesSettingsRows.Drivers.cs: under the page title on a Legion Go</comment>
   </data>
   <data name="CheckingForDriverUpdates" xml:space="preserve">
@@ -8949,7 +9501,7 @@
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
   </data>
   <data name="DriverInstallFailed" xml:space="preserve">
-    <value>Driver gagal diinstal. Pengaturan → Pembaruan dan tentang → Log terbaru menjelaskan alasannya.</value>
+    <value>Driver gagal diinstal. Pengaturan → Pembaruan dan Tentang → Log Terbaru menjelaskan alasannya.</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
   </data>
   <data name="DriversInstalling" xml:space="preserve">
@@ -9000,10 +9552,6 @@
     <value>Coba lagi</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
   </data>
-  <data name="ScreenMayBlink" xml:space="preserve">
-    <value>layar mungkin menjadi gelap sejenak saat driver diinstal</value>
-    <comment>UpdatesSettingsRows.Drivers.cs</comment>
-  </data>
   <data name="RestartToFinishDrivers" xml:space="preserve">
     <value>Mulai ulang untuk menyelesaikan pembaruan driver</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
@@ -9021,11 +9569,11 @@
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="DriversPartlyInstalled01" xml:space="preserve">
-    <value>{0} dari {1} driver terinstal. Pengaturan → Pembaruan dan tentang → Driver menjelaskan alasan sisanya tidak terinstal.</value>
+    <value>{0} dari {1} driver terinstal. Pengaturan → Pembaruan dan Tentang → Driver menjelaskan alasan sisanya tidak terinstal.</value>
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="DriversHeldGame0" xml:space="preserve">
-    <value>{0} ditahan karena game dimulai: instal dari Pengaturan → Pembaruan dan tentang → Driver setelahnya.</value>
+    <value>{0} ditahan karena game dimulai: instal dari Pengaturan → Pembaruan dan Tentang → Driver setelahnya.</value>
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="DriversHeldPower01" xml:space="preserve">
@@ -9033,32 +9581,277 @@
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="DriversHeld0" xml:space="preserve">
-    <value>{0} ditahan: instal dari Pengaturan → Pembaruan dan tentang → Driver nanti.</value>
+    <value>{0} ditahan: instal dari Pengaturan → Pembaruan dan Tentang → Driver nanti.</value>
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="DriversRestartLater" xml:space="preserve">
-    <value>Mulai ulang untuk menyelesaikan: Pengaturan → Pembaruan dan tentang → Driver.</value>
+    <value>Mulai ulang untuk menyelesaikan: Pengaturan → Pembaruan dan Tentang → Driver.</value>
     <comment>ShellPage.xaml.cs</comment>
   </data>
   <data name="DriverUpdateAvailable0" xml:space="preserve">
-    <value>Driver lebih baru tersedia: {0} · Pengaturan → Pembaruan dan tentang → Driver</value>
+    <value>Driver lebih baru tersedia: {0} · Pengaturan → Pembaruan dan Tentang → Driver</value>
     <comment>ShellPage.AnnounceDriversAsync: {0} is a driver name</comment>
   </data>
   <data name="DriverUpdatesAvailable0" xml:space="preserve">
-    <value>{0} driver lebih baru tersedia · Pengaturan → Pembaruan dan tentang → Driver</value>
+    <value>{0} driver lebih baru tersedia · Pengaturan → Pembaruan dan Tentang → Driver</value>
     <comment>ShellPage.AnnounceDriversAsync: {0} is a number</comment>
   </data>
   <data name="GraphicsDriver" xml:space="preserve">
     <value>Driver grafis</value>
     <comment>UpdatesSettingsRows.Drivers.cs: the installed graphics driver version, shown when no newer one is offered</comment>
   </data>
-  <data name="GraphicsDriverNewestLenovo" xml:space="preserve">
-    <value>Tidak ada yang lebih baru dari Lenovo atau Windows Update. Driver bawaan AMD tidak ditawarkan: AMD tidak mendukungnya pada perangkat handheld.</value>
+  <data name="GraphicsMakersNewestMade012" xml:space="preserve">
+    <value>Anda memiliki driver terbaru dari {0}. Driver ini dibuat pada {1} dan dipublikasikan pada {2}, jadi menjalankan penginstal {0} lagi tidak mengubah apa pun.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a month and year, {2} a date</comment>
+  </data>
+  <data name="GraphicsMakersNewest0" xml:space="preserve">
+    <value>Anda memiliki driver terbaru dari {0}. Menjalankan penginstal {0} lagi tidak mengubah apa pun.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="GraphicsNewerThanMakers01" xml:space="preserve">
+    <value>Lebih baru daripada yang dicantumkan {0}, {1}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a version</comment>
+  </data>
+  <data name="GraphicsMakerLists01" xml:space="preserve">
+    <value>{0} mencantumkan {1}, yang tidak dapat dibandingkan dengan milik Anda.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a version</comment>
+  </data>
+  <data name="GraphicsMakerDidntAnswer0" xml:space="preserve">
+    <value>Daftar driver {0} tidak merespons, jadi mungkin ada yang lebih baru. Scarlett akan mencoba lagi nanti.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="GraphicsNotListed0" xml:space="preserve">
+    <value>Saat ini {0} tidak mencantumkan driver grafis untuk handheld ini.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="WindowsUpdateDidntAnswer" xml:space="preserve">
+    <value>Windows Update tidak merespons.</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
   </data>
-  <data name="GraphicsDriverNewestAsus" xml:space="preserve">
-    <value>Tidak ada yang lebih baru dari ASUS atau Windows Update. Driver bawaan AMD tidak ditawarkan: AMD tidak mendukungnya pada perangkat handheld.</value>
+  <data name="AmdOwnDriversNotOffered" xml:space="preserve">
+    <value>Driver langsung dari AMD tidak ditawarkan: AMD tidak mendukungnya di handheld.</value>
     <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="MakerListDidntAnswer0" xml:space="preserve">
+    <value>Daftar {0} tidak merespons</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo; the last check follows after a dot</comment>
+  </data>
+  <data name="AmdSoftwareComesWithDriver" xml:space="preserve">
+    <value>Aplikasi AMD. Disertakan bersama driver grafis; memperbarui aplikasinya saja tidak memperbarui driver.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under AMD Software's version</comment>
+  </data>
+  <data name="DriverPosted0" xml:space="preserve">
+    <value>dipublikasikan {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the day the maker posted a driver, a date</comment>
+  </data>
+  <data name="DriverMade0" xml:space="preserve">
+    <value>dibuat {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the day a driver was made, a date</comment>
+  </data>
+  <data name="DriverFetching" xml:space="preserve">
+    <value>sedang diunduh di latar belakang</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverReady" xml:space="preserve">
+    <value>sudah diunduh</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="GraphicsInstallWarning" xml:space="preserve">
+    <value>Layar mungkin tetap hitam selama satu menit saat penginstalan. Jika tidak kembali, tahan tombol daya sampai handheld mati, lalu nyalakan lagi.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under a graphics driver, before it is installed</comment>
+  </data>
+  <data name="DriverNowRunning0" xml:space="preserve">
+    <value>Sekarang menggunakan {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverNowRunningRestart0" xml:space="preserve">
+    <value>Sekarang menggunakan {0}. Mulai ulang untuk menyelesaikan.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverStillRunningUntilRestart0" xml:space="preserve">
+    <value>Masih menggunakan {0} sampai Anda memulai ulang</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverAfterRestartMissing0" xml:space="preserve">
+    <value>{0}: Windows tidak menemukan perangkat ini sejak mulai ulang. Lihat Pengaturan → Pembaruan dan Tentang → Driver.</value>
+  </data>
+  <data name="DriverMissing" xml:space="preserve">
+    <value>Windows tidak menemukan perangkat ini sejak mulai ulang</value>
+  </data>
+  <data name="DriverMissingPutBack0" xml:space="preserve">
+    <value>Windows tidak menemukan perangkat ini sejak mulai ulang. Kembalikan driver sebelumnya, {0}.</value>
+  </data>
+  <data name="DriverUnchanged0" xml:space="preserve">
+    <value>Penginstal sudah selesai, tetapi driver masih {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverInstalledWithoutEffect" xml:space="preserve">
+    <value>Pernah diinstal, tetapi driver tidak berubah</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverEarlierPutBack" xml:space="preserve">
+    <value>Driver baru tidak berfungsi, jadi Scarlett mengembalikan driver sebelumnya</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverEarlierPutBackRestart" xml:space="preserve">
+    <value>Driver baru tidak berfungsi, jadi Scarlett mengembalikan driver sebelumnya. Mulai ulang untuk menyelesaikan.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverLeftBroken" xml:space="preserve">
+    <value>Windows masih melaporkan masalah pada perangkat ini. Mulai ulang, lalu gunakan “Kembalikan” di bawah jika ada.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverProblem" xml:space="preserve">
+    <value>Windows melaporkan masalah pada driver ini</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverProblemPutBack0" xml:space="preserve">
+    <value>Windows melaporkan masalah pada driver ini. Kembalikan driver sebelumnya, {0}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverAfterRestartRunning01" xml:space="preserve">
+    <value>{0}: sekarang menggunakan {1}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name, {1} a version</comment>
+  </data>
+  <data name="DriverAfterRestartUnchanged01" xml:space="preserve">
+    <value>{0}: penginstal sudah selesai, tetapi driver masih {1}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name, {1} a version</comment>
+  </data>
+  <data name="DriverAfterRestartProblem0" xml:space="preserve">
+    <value>{0}: Windows melaporkan masalah pada driver baru. Kembalikan driver sebelumnya di Pengaturan → Pembaruan dan Tentang → Driver.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name</comment>
+  </data>
+  <data name="DriverAfterRestartProblemNoneKept0" xml:space="preserve">
+    <value>{0}: Windows melaporkan masalah pada driver baru.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name</comment>
+  </data>
+  <data name="RepairGraphicsDriver" xml:space="preserve">
+    <value>Perbaiki driver grafis</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the Drivers page: the row, and the title of its question</comment>
+  </data>
+  <data name="RepairGraphicsDetail0" xml:space="preserve">
+    <value>Menghapus driver grafis dan menginstal ulang driver dari {0}. Untuk driver yang rusak atau bermasalah, bukan untuk mendapatkan yang lebih baru.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under it. {0}: Lenovo</comment>
+  </data>
+  <data name="Repair" xml:space="preserve">
+    <value>Perbaiki</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: its button</comment>
+  </data>
+  <data name="RepairRestartFirst" xml:space="preserve">
+    <value>Mulai ulang terlebih dahulu: ada driver yang menunggunya</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: why the repair can't start</comment>
+  </data>
+  <data name="RepairWhat" xml:space="preserve">
+    <value>Yang dilakukan</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairWhat012" xml:space="preserve">
+    <value>Mengunduh dan memeriksa driver {1} dari {0} serta menyimpan salinan driver Anda ({2}). Lalu menghapus driver grafis, beserta salinan lama yang tersimpan, dan menginstal driver dari {0}. Jika gagal, salinan Anda dikembalikan.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: Lenovo, {1}: its version, {2}: the installed version</comment>
+  </data>
+  <data name="RepairScreen" xml:space="preserve">
+    <value>Layar mungkin menjadi hitam</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairScreenDetail" xml:space="preserve">
+    <value>Layar bisa tetap hitam, berkedip, atau tampak buram selama beberapa menit. Biarkan handheld terhubung ke pengisi daya dan jangan matikan. Mungkin perlu mulai ulang di akhir: Scarlett akan bertanya terlebih dahulu.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNoPicture" xml:space="preserve">
+    <value>Jika gambar tidak kembali</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairNoPictureDetail" xml:space="preserve">
+    <value>Tunggu 20 menit. Lalu tahan tombol daya sampai handheld mati, dan nyalakan lagi. Jika driver tetap tidak berfungsi, gunakan “Kembalikan” di Pengaturan → Pembaruan dan Tentang → Driver.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairAmdSoftware" xml:space="preserve">
+    <value>AMD Software</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairAmdSoftwareDetail" xml:space="preserve">
+    <value>Aplikasi tetap ada, tetapi mungkin tertutup. Pengaturan grafisnya, seperti RSR, AFMF, warna, dan pengaturan untuk masing-masing game, mungkin kembali ke default.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNow" xml:space="preserve">
+    <value>Perbaiki Sekarang</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: starts the repair</comment>
+  </data>
+  <data name="RepairNowDetail" xml:space="preserve">
+    <value>Setelah ini Windows akan meminta izin</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under Repair now</comment>
+  </data>
+  <data name="RepairDone" xml:space="preserve">
+    <value>Driver grafis telah diinstal ulang</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the repair worked</comment>
+  </data>
+  <data name="RepairDone0" xml:space="preserve">
+    <value>Driver grafis telah diinstal ulang. Sekarang menggunakan {0}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: version</comment>
+  </data>
+  <data name="RepairDoneRestart" xml:space="preserve">
+    <value>Driver grafis telah diinstal ulang. Mulai ulang untuk menyelesaikan.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairFinishesAtRestart" xml:space="preserve">
+    <value>Driver yang diinstal ulang sudah siap, tetapi Windows baru menggunakannya setelah mulai ulang. Saat itu Scarlett memeriksanya, dan menawarkan “Kembalikan” jika tidak berfungsi.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairEarlierPutBack" xml:space="preserve">
+    <value>Driver yang diinstal ulang tidak berfungsi, jadi Scarlett mengembalikan driver Anda sebelumnya</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairEarlierPutBackRestart" xml:space="preserve">
+    <value>Driver yang diinstal ulang tidak berfungsi, jadi Scarlett mengembalikan driver Anda sebelumnya. Mulai ulang untuk menyelesaikan.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairMakersIsNewer0" xml:space="preserve">
+    <value>Driver dari {0} lebih baru daripada milik Anda.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairMakersIsOlder0" xml:space="preserve">
+    <value>Driver dari {0} lebih lama daripada milik Anda.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairLeftBroken0" xml:space="preserve">
+    <value>Driver grafis sekarang tidak berfungsi (kode masalah Windows: {0}). Mulai ulang, lalu gunakan “Kembalikan” di Pengaturan → Pembaruan dan Tentang → Driver.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairLeftBroken" xml:space="preserve">
+    <value>Driver grafis sekarang tidak berfungsi. Mulai ulang, lalu gunakan “Kembalikan” di Pengaturan → Pembaruan dan Tentang → Driver.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotUnpacked0" xml:space="preserve">
+    <value>Tidak ada yang dihapus: paket dari {0} tidak dapat diekstrak dan diperiksa</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: Lenovo</comment>
+  </data>
+  <data name="RepairNoRoom" xml:space="preserve">
+    <value>Tidak ada yang diubah: drive Windows memerlukan sekitar 8 GB ruang kosong</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNoCopy" xml:space="preserve">
+    <value>Tidak ada yang diubah: driver yang sedang digunakan tidak dapat disalin terlebih dahulu</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairSharedDriver" xml:space="preserve">
+    <value>Tidak ada yang diubah: kartu grafis lain menggunakan driver yang sama</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotRemoved" xml:space="preserve">
+    <value>Windows tidak menghapus driver. Driver masih digunakan dan berfungsi.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairHeldBack" xml:space="preserve">
+    <value>Tidak ada yang diubah: game dimulai, unduhan dimulai, atau pengisi daya terlepas</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotStarted" xml:space="preserve">
+    <value>Tidak ada yang diubah: perbaikan tidak dapat dimulai</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="NoRestorePoint" xml:space="preserve">
+    <value>Tidak ada titik pemulihan baru: Windows membuat paling banyak satu per hari, dan tidak sama sekali jika Perlindungan Sistem nonaktif.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: after a repair</comment>
   </data>
   <data name="Limit0Device1" xml:space="preserve">
     <value>Batas {0} W · perangkat {1} W</value>
@@ -9373,7 +10166,7 @@
     <comment>ExtensionsSettingsRows.Browse.cs — Browse themes when the catalogue lists no theme</comment>
   </data>
   <data name="CatalogueOffline" xml:space="preserve">
-    <value>Tidak dapat menghubungi katalog. Tekan Y untuk mencoba lagi</value>
+    <value>Tidak dapat menghubungi katalog. Tekan [Y] untuk mencoba lagi</value>
     <comment>ExtensionsSettingsRows.Browse.cs — Browse themes when the catalogue couldn't be reached and nothing is saved; Y is the controller button</comment>
   </data>
   <data name="CatalogueTryAgain" xml:space="preserve">
@@ -9515,6 +10308,9 @@
   <data name="XboxSignInTerms" xml:space="preserve">
     <value>Akun Microsoft ini belum menyetujui ketentuan Xbox. Masuk sekali di xbox.com untuk menyetujuinya, lalu coba lagi.</value>
     <comment>XboxSignInText.cs — XSTS XErr 2148916234</comment>
+  </data>
+  <data name="XboxSignInNotSaved" xml:space="preserve">
+    <value>Microsoft menerima proses masuk, tetapi Windows tidak dapat menyimpannya. Coba lagi.</value>
   </data>
   <data name="XboxSignInRegion" xml:space="preserve">
     <value>Xbox Live tidak tersedia di negara atau wilayah akun Microsoft ini.</value>
@@ -9691,7 +10487,31 @@
     <value>Tombol Discord</value>
   </data>
   <data name="DiscordKeysDescription" xml:space="preserve">
-    <value>Petak bisukan, tulikan, dan overlay Discord di akses cepat menekan tombol untuk pintasan Discord. Atur sekali di Discord: Pengaturan → Pintasan Keyboard, tambahkan Toggle Mute di {0}, Toggle Deafen di {1}, dan Toggle Overlay di {2}. Untuk mengatur tombol tanpa keyboard, pilih Rekam Pintasan di Discord, buka akses cepat, lalu tekan petak yang sesuai: Scarlett menekan tombolnya agar direkam Discord. Scarlett tidak bisa melihat apakah kamu sedang dibisukan atau ditulikan. A membuka Discord.</value>
+    <value>Petak bisukan, tulikan, dan overlay Discord di akses cepat menekan tombol untuk pintasan Discord. Atur sekali di Discord: Pengaturan → Pintasan Keyboard, tambahkan Toggle Mute di {0}, Toggle Deafen di {1}, dan Toggle Overlay di {2}. Untuk mengatur tombol tanpa keyboard, pilih Rekam Pintasan di Discord, buka akses cepat, lalu tekan petak yang sesuai: Scarlett menekan tombolnya agar direkam Discord. Scarlett tidak bisa melihat apakah kamu sedang dibisukan atau ditulikan. [A] membuka Discord.</value>
+  </data>
+  <data name="DiscordShowsGame" xml:space="preserve">
+    <value>Tampilkan yang kamu mainkan di Discord</value>
+  </data>
+  <data name="DiscordShowsGameDescription" xml:space="preserve">
+    <value>Menampilkan game yang sedang kamu mainkan di profil Discord, juga saat Discord tidak mengenalinya sendiri, misalnya game emulasi. Scarlett memberi tahu aplikasi Discord di perangkat ini nama game, asalnya, dan kapan dimulai. Pengaturan Discord kamu menentukan siapa yang melihatnya. Agar game yang sudah ditampilkan Discord tidak ikut, Scarlett mengunduh daftar game publik Discord, paling sering seminggu sekali.</value>
+  </data>
+  <data name="DiscordShowsGameQuestion" xml:space="preserve">
+    <value>Tampilkan game yang kamu mainkan di Discord?</value>
+  </data>
+  <data name="DiscordShowsGameQuestionBody" xml:space="preserve">
+    <value>Profil Discord kamu bisa menampilkan game yang sedang kamu mainkan, juga saat Discord tidak mengenalinya sendiri, misalnya game emulasi. Scarlett akan memberi tahu aplikasi Discord di perangkat ini nama game, asalnya, dan kapan dimulai, serta mengunduh daftar game publik Discord agar yang sudah ditampilkannya tidak ikut. Pengaturan Discord kamu menentukan siapa yang melihatnya.</value>
+  </data>
+  <data name="DiscordShowsGameYes" xml:space="preserve">
+    <value>Tampilkan game saya</value>
+  </data>
+  <data name="DiscordShowsGameNo" xml:space="preserve">
+    <value>Jangan tampilkan</value>
+  </data>
+  <data name="DiscordShowsGameOn" xml:space="preserve">
+    <value>Game kamu kini tampil di Discord. Untuk berhenti: Pengaturan → Dalam Game.</value>
+  </data>
+  <data name="DiscordShowsGameOff" xml:space="preserve">
+    <value>Game kamu tidak tampil di Discord. Untuk mengubahnya: Pengaturan → Dalam Game.</value>
   </data>
   <data name="FrameLimitNeedsAmdDriver" xml:space="preserve">
     <value>Tidak tersedia: batas frame rate Scarlett adalah milik AMD Software, dan driver grafis ini tidak memilikinya. Pengaturan frame rate milik game tetap berfungsi.</value>
@@ -9792,6 +10612,62 @@
   <data name="OverlayBatteryLifeTarget" xml:space="preserve">
     <value>Target Daya tahan baterai</value>
     <comment>OverlayService.cs: Full overlay, the row naming the way's target (its value is "60 fps" or "3 h 30 left")</comment>
+  </data>
+  <data name="UpdateChannel" xml:space="preserve">
+    <value>Saluran pembaruan</value>
+    <comment>UpdatesSettingsRows.cs — Settings → Updates and about: which releases Scarlett updates to</comment>
+  </data>
+  <data name="UpdateChannelStable" xml:space="preserve">
+    <value>Stabil</value>
+    <comment>UpdatesSettingsRows.cs — Update channel option</comment>
+  </data>
+  <data name="UpdateChannelExperimental" xml:space="preserve">
+    <value>Eksperimental</value>
+    <comment>UpdatesSettingsRows.cs — Update channel option</comment>
+  </data>
+  <data name="UpdateChannelStableDescription" xml:space="preserve">
+    <value>Stabil: fitur baru setelah dicoba.</value>
+    <comment>UpdatesSettingsRows.cs — Update channel, one line for the Stable option</comment>
+  </data>
+  <data name="UpdateChannelExperimentalDescription" xml:space="preserve">
+    <value>Eksperimental: fitur baru lebih awal, yang mungkin bermasalah.</value>
+    <comment>UpdatesSettingsRows.cs — Update channel, one line for the Experimental option</comment>
+  </data>
+  <data name="UpdateChannelKeepsBuild" xml:space="preserve">
+    <value>Kembali ke Stabil akan mempertahankan versi yang Anda miliki sampai rilis stabil yang lebih baru tersedia.</value>
+    <comment>UpdatesSettingsRows.cs — Update channel: an experimental build can't be replaced by an older stable one (Windows can't install an older version)</comment>
+  </data>
+  <data name="LegionFanModeFullSpeedOnlySupportedDescription" xml:space="preserve">
+    <value>Otomatis menyerahkan kipas ke firmware Lenovo; Kecepatan penuh menjaga kipas di kecepatan maksimum. Kurva kipas belum tersedia di model ini: cara firmware-nya membacanya belum diketahui.</value>
+    <comment>LegionThermal.cs — Fan mode row detail on a Legion Go 2 (fully supported, so not marked experimental)</comment>
+  </data>
+  <data name="LegionChargeLimitSupportedDescription" xml:space="preserve">
+    <value>80% mengaktifkan perawatan baterai Lenovo, yang berhenti mengisi daya di 80%; 100% mengisi penuh.</value>
+    <comment>LegionChargeLimit.cs — Charge limit row detail on a Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="LegionControlSupportedBody" xml:space="preserve">
+    <value>Legion Go Anda masih dikendalikan Legion Space. Dengan kontrol Scarlett, daya, kipas, dan batas pengisian daya diatur dari menu dalam game Scarlett, Command Center, dan Pengaturan.</value>
+    <comment>FeatureSteps.Legion.cs — update screen, Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="LegionPowerLevelsSupportedBody" xml:space="preserve">
+    <value>Yang dipakai Senyap, Performa, dan Turbo di menu dalam game, Command Center, dan dengan LT / RT.</value>
+    <comment>FeatureSteps.Legion.cs — update screen, Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="ControllerReconnectLegionSupportedNote" xml:space="preserve">
+    <value>Di sini, hanya opsi Hanya gamepad yang menyambungkan ulang kontroler. Dengan Seluruh kontroler, tidak ada yang dinonaktifkan, sehingga game yang dibekukan selama tidur mungkin tidak merespons kontroler.</value>
+    <comment>SleepSettingsRows.cs — under Controller reconnect after sleep on a Legion Go 2 (fully supported); "Gamepad only" and "Whole controller" are its choices</comment>
+  </data>
+  <data name="BackButtonsControllerSupportedNote" xml:space="preserve">
+    <value>Y1, Y2, Y3, M2, dan M3 juga dapat berfungsi sebagai tombol kontroler. Itu diatur di dalam kontroler itu sendiri dan berlaku selama Scarlett mengendalikan perangkat.</value>
+    <comment>Controller page — added to the description of the Back buttons list on a Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="LegionGo2Description" xml:space="preserve">
+    <value>Kontrol Scarlett siap di Legion Go 2: mengelola daya, kipas, dan batas pengisian daya, serta menggunakan tombol Legion L, Legion R, dan tombol belakang. Legion Space tetap memegang kendali kecuali Anda memilih kontrol Scarlett.</value>
+    <comment>OnboardingPage.xaml.cs — setup, the recognized handheld is a Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="LegionGo2Detail" xml:space="preserve">
+    <value>OLED · Kontroler yang dapat dilepas</value>
+    <comment>DeviceProfile.cs — setup's device list, the line under Lenovo Legion Go 2</comment>
   </data>
   <data name="GamePresetRowDetail0" xml:space="preserve">
     <value>Daya, frame rate, layar, dan grafis untuk {0}</value>
@@ -9966,7 +10842,7 @@
     <comment>PerformanceSettingsRows.Presets.cs: side pane of a game whose preset is off; {0} = game name</comment>
   </data>
   <data name="GamePresetsPaneHint" xml:space="preserve">
-    <value>A membuka preset. X menyalakan atau mematikannya; saat dimatikan, pengaturannya tetap disimpan.</value>
+    <value>[A] membuka preset. [X] menyalakan atau mematikannya; saat dimatikan, pengaturannya tetap disimpan.</value>
     <comment>PerformanceSettingsRows.Presets.cs: side pane, what A and X do on a game's row</comment>
   </data>
   <data name="GamePagePerformanceHeading" xml:space="preserve">
@@ -10414,5 +11290,819 @@
   <data name="ReduceMotionDescription" xml:space="preserve">
     <value>Mematikan animasi Scarlett: sorotan dan baris Beranda langsung berpindah tanpa meluncur, dan teks yang tidak muat di baris yang dipilih turun ke baris berikutnya, bukan bergulir. Ini pengaturan Scarlett sendiri; Efek animasi Windows tidak mengubahnya.</value>
     <comment>AppearanceSettingsRows.cs — under Reduce motion. Animation effects is the switch in Windows Settings → Accessibility → Visual effects</comment>
+  </data>
+  <data name="Chat" xml:space="preserve">
+    <value>Obrolan</value>
+  </data>
+  <data name="ChatBack" xml:space="preserve">
+    <value>Kembali ke teman</value>
+  </data>
+  <data name="ChatNotHere" xml:space="preserve">
+    <value>Scarlett belum bisa menampilkan pesan {0}.</value>
+  </data>
+  <data name="ChatNoRecent" xml:space="preserve">
+    <value>Tidak ada pesan terbaru.</value>
+  </data>
+  <data name="ChatMessage0" xml:space="preserve">
+    <value>Kirim pesan ke {0}</value>
+  </data>
+  <data name="ChatNewMessage" xml:space="preserve">
+    <value>Pesan baru</value>
+  </data>
+  <data name="ChatQuickWantToPlay" xml:space="preserve">
+    <value>Main yuk?</value>
+  </data>
+  <data name="ChatQuickFiveMinutes" xml:space="preserve">
+    <value>Tunggu 5 menit</value>
+  </data>
+  <data name="ChatQuickGG" xml:space="preserve">
+    <value>GG</value>
+  </data>
+  <data name="ChatQuickOnMyWay" xml:space="preserve">
+    <value>Segera ke sana</value>
+  </data>
+  <data name="ChatType" xml:space="preserve">
+    <value>Ketik</value>
+  </data>
+  <data name="ChatSend" xml:space="preserve">
+    <value>Kirim</value>
+  </data>
+  <data name="ChatScroll" xml:space="preserve">
+    <value>Gulir</value>
+  </data>
+  <data name="ChatLoading" xml:space="preserve">
+    <value>Memuat pesan…</value>
+  </data>
+  <data name="ChatCouldntLoad" xml:space="preserve">
+    <value>Tidak dapat memuat pesan. Periksa koneksi Anda.</value>
+  </data>
+  <data name="ChatEmpty" xml:space="preserve">
+    <value>Belum ada pesan dengan {0}.</value>
+  </data>
+  <data name="ChatLoadingOlder" xml:space="preserve">
+    <value>Memuat pesan sebelumnya…</value>
+  </data>
+  <data name="ChatOlderAbove" xml:space="preserve">
+    <value>Tekan atas untuk pesan sebelumnya</value>
+  </data>
+  <data name="ChatUnsupported" xml:space="preserve">
+    <value>Sesuatu yang belum bisa ditampilkan Scarlett</value>
+  </data>
+  <data name="ChatSending" xml:space="preserve">
+    <value>Mengirim…</value>
+  </data>
+  <data name="ChatUnconfirmed" xml:space="preserve">
+    <value>Belum dikonfirmasi</value>
+  </data>
+  <data name="ChatUnlisted0" xml:space="preserve">
+    <value>Belum dikonfirmasi: {0} menerimanya, tetapi tidak menampilkannya. Periksa di {0} sebelum mengirimnya lagi.</value>
+  </data>
+  <data name="ChatNotConfirmedTo0" xml:space="preserve">
+    <value>Pesanmu ke {0} belum dikonfirmasi</value>
+  </data>
+  <data name="ChatNotSentTo0" xml:space="preserve">
+    <value>Pesan Anda ke {0} tidak terkirim</value>
+  </data>
+  <data name="ChatCouldntSend" xml:space="preserve">
+    <value>Tidak terkirim</value>
+  </data>
+  <data name="ChatPicture" xml:space="preserve">
+    <value>Gambar</value>
+  </data>
+  <data name="ChatSticker" xml:space="preserve">
+    <value>Stiker</value>
+  </data>
+  <data name="ChatClip" xml:space="preserve">
+    <value>Klip atau tangkapan layar</value>
+  </data>
+  <data name="ChatVoice" xml:space="preserve">
+    <value>Pesan suara</value>
+  </data>
+  <data name="ChatGame" xml:space="preserve">
+    <value>Game atau undangan</value>
+  </data>
+  <data name="ChatSeeIn0" xml:space="preserve">
+    <value>Lihat di aplikasi {0}</value>
+  </data>
+  <data name="ChatTyping0" xml:space="preserve">
+    <value>{0} sedang mengetik…</value>
+  </data>
+  <data name="ChatNotAllowed0" xml:space="preserve">
+    <value>Tidak terkirim: {0} tidak mengizinkannya. Mungkin karena pengaturan privasi.</value>
+  </data>
+  <data name="ChatTooFast" xml:space="preserve">
+    <value>Tidak terkirim: terlalu banyak pesan sekaligus. Tunggu sebentar.</value>
+  </data>
+  <data name="ChatStoppedRefused0" xml:space="preserve">
+    <value>{0} tidak mengizinkan Scarlett membuka obrolanmu</value>
+  </data>
+  <data name="ChatStoppedTooMuch0" xml:space="preserve">
+    <value>{0} mengatakan terlalu sering diminta</value>
+  </data>
+  <data name="ChatStoppedSignIn0" xml:space="preserve">
+    <value>{0} tidak lagi menerima info masuk Anda</value>
+  </data>
+  <data name="ChatStoppedElsewhere0" xml:space="preserve">
+    <value>Obrolan {0} Anda terbuka di tempat lain</value>
+  </data>
+  <data name="ChatStoppedNoAnswer0" xml:space="preserve">
+    <value>{0} tidak dapat dihubungi</value>
+  </data>
+  <data name="ChatStoppedOften0" xml:space="preserve">
+    <value>Scarlett terlalu sering terhubung ke {0}. Coba lagi dalam satu jam</value>
+  </data>
+  <data name="ChatStoppedBody" xml:space="preserve">
+    <value>Scarlett berhenti dan tidak akan mencoba lagi sendiri.</value>
+  </data>
+  <data name="SteamChatExperimental" xml:space="preserve">
+    <value>Obrolan Steam (eksperimental)</value>
+  </data>
+  <data name="SteamChatDescription" xml:space="preserve">
+    <value>Baca dan balas teman Steam di halaman Teman. Tidak resmi, dan tidak diizinkan oleh ketentuan Steam.</value>
+  </data>
+  <data name="SteamChatNeedsAccount" xml:space="preserve">
+    <value>Tautkan akun Steam-mu dulu</value>
+  </data>
+  <data name="SteamChatTitle" xml:space="preserve">
+    <value>Mengobrol dengan teman Steam di Scarlett</value>
+  </data>
+  <data name="SteamChatRisk" xml:space="preserve">
+    <value>Tidak resmi, dan tidak diizinkan oleh ketentuan Steam</value>
+  </data>
+  <data name="SteamChatRiskBody" xml:space="preserve">
+    <value>Steam dapat membatasi akun yang memakainya. Kami tidak mengetahui kasus seperti itu. Fitur ini bisa berhenti berfungsi kapan saja.</value>
+  </data>
+  <data name="SteamChatOnline" xml:space="preserve">
+    <value>Teman melihatmu online di Steam selama halaman Teman terbuka</value>
+  </data>
+  <data name="SteamChatOnlineBody" xml:space="preserve">
+    <value>Juga jika kamu sebelumnya memilih Tak Terlihat. Kamu bisa mematikannya di bawah; pesan mungkin tidak akan masuk.</value>
+  </data>
+  <data name="SteamChatOnlineOffer" xml:space="preserve">
+    <value>Juga jika kamu sebelumnya memilih Tak Terlihat. Kamu bisa mengubahnya di Pengaturan → Akun.</value>
+  </data>
+  <data name="SteamChatSignIn" xml:space="preserve">
+    <value>Memakai login Steam yang sudah ada</value>
+  </data>
+  <data name="SteamChatSignInBody" xml:space="preserve">
+    <value>Scarlett tidak menyimpan kata sandi, kunci baru, atau pesan: hanya kapan kamu terakhir membuka percakapan.</value>
+  </data>
+  <data name="ChatWhileOpen" xml:space="preserve">
+    <value>Terhubung hanya selama halaman Teman terbuka</value>
+  </data>
+  <data name="ChatWhileOpenBody" xml:space="preserve">
+    <value>Tidak pernah saat kamu bermain. Kamu bisa mematikannya lagi di sini.</value>
+  </data>
+  <data name="SteamChatShowOnline" xml:space="preserve">
+    <value>Tampilkan aku online di Steam</value>
+  </data>
+  <data name="EpicChatExperimental" xml:space="preserve">
+    <value>Obrolan Epic (eksperimental)</value>
+  </data>
+  <data name="EpicChatDescription" xml:space="preserve">
+    <value>Baca dan balas teman Epic di halaman Teman. Tidak resmi, dan tidak disetujui oleh Epic.</value>
+  </data>
+  <data name="EpicChatNeedsAccount" xml:space="preserve">
+    <value>Masuk ke Epic Games dulu</value>
+  </data>
+  <data name="EpicChatTitle" xml:space="preserve">
+    <value>Mengobrol dengan teman Epic di Scarlett</value>
+  </data>
+  <data name="EpicChatRisk" xml:space="preserve">
+    <value>Tidak resmi, dan tidak disetujui oleh Epic</value>
+  </data>
+  <data name="EpicChatRiskBody" xml:space="preserve">
+    <value>Epic dapat membatasi akun yang memakainya. Kami tidak mengetahui kasus seperti itu. Fitur ini bisa berhenti berfungsi kapan saja.</value>
+  </data>
+  <data name="EpicChatKey" xml:space="preserve">
+    <value>Pesan pertamamu menambahkan kunci ke akun Epic-mu</value>
+  </data>
+  <data name="EpicChatKeyBody" xml:space="preserve">
+    <value>Epic memerlukannya untuk menerima pesan. Kunci ini tidak bisa dihapus: habis sendiri setelah 60 hari. Selama kamu terus menulis, kunci baru ditambahkan kira-kira setiap 30 hari. Membaca tidak menambahkan apa pun.</value>
+  </data>
+  <data name="EpicChatStored" xml:space="preserve">
+    <value>Kunci disimpan di penyimpanan aman Windows</value>
+  </data>
+  <data name="EpicChatStoredBody" xml:space="preserve">
+    <value>Mematikan ini menghapusnya dari sana, sehingga tidak ada yang bisa memakainya. Scarlett tidak menyimpan pesan, hanya kapan kamu terakhir membuka percakapan.</value>
+  </data>
+  <data name="EpicChatOpenBody" xml:space="preserve">
+    <value>Tidak pernah saat kamu bermain. Filter kata Epic tidak diterapkan di sini. Kamu bisa mematikannya lagi di sini.</value>
+  </data>
+  <data name="EpicChatOpenOffer" xml:space="preserve">
+    <value>Filter kata Epic tidak diterapkan di sini. Kamu bisa mematikan obrolan ini lagi di Pengaturan → Akun.</value>
+  </data>
+  <data name="ChatStoppedRefusedBody0" xml:space="preserve">
+    <value>Scarlett tidak akan mencoba lagi sendiri. Coba lagi nanti, atau mengobrol di aplikasi {0}.</value>
+  </data>
+  <data name="ChatStoppedSignInBody0" xml:space="preserve">
+    <value>Masuk lagi ke {0} di Pengaturan → Akun, lalu coba lagi.</value>
+  </data>
+  <data name="ChatStoppedOffBody0" xml:space="preserve">
+    <value>Kamu atau orang tuamu bisa mengubahnya di akun {0}. Setelah itu, coba lagi.</value>
+  </data>
+  <data name="EpicChatKeyNotDeleted" xml:space="preserve">
+    <value>Obrolan Epic mati, tetapi Windows tidak dapat menghapus kuncinya. Nyalakan lalu matikan lagi untuk mencoba sekali lagi.</value>
+  </data>
+  <data name="ChatStoppedOff0" xml:space="preserve">
+    <value>Obrolan teks nonaktif di pengaturan {0} Anda</value>
+  </data>
+  <data name="XboxChat" xml:space="preserve">
+    <value>Obrolan Xbox</value>
+  </data>
+  <data name="XboxChatDescription" xml:space="preserve">
+    <value>Baca dan balas teman Xbox di halaman Teman. Tidak resmi, dan tidak disetujui oleh Microsoft.</value>
+  </data>
+  <data name="XboxChatNeedsAccount" xml:space="preserve">
+    <value>Masuk ke Xbox terlebih dahulu</value>
+  </data>
+  <data name="XboxChatIsOff" xml:space="preserve">
+    <value>Obrolan Xbox mati. Kamu bisa menyalakannya di Pengaturan → Akun.</value>
+  </data>
+  <data name="ChatToast" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="NewMessages" xml:space="preserve">
+    <value>Pesan baru</value>
+  </data>
+  <data name="StatusUnknown" xml:space="preserve">
+    <value>Status tidak diketahui</value>
+  </data>
+  <data name="FriendsPlayingCount" xml:space="preserve">
+    <value>{0} sedang bermain</value>
+  </data>
+  <data name="FriendsOnlineCount" xml:space="preserve">
+    <value>{0} online</value>
+  </data>
+  <data name="FriendsSignInAgain" xml:space="preserve">
+    <value>Masuk lagi ke {0}</value>
+  </data>
+  <data name="FriendsSignInEnded" xml:space="preserve">
+    <value>Sesi masuk telah berakhir</value>
+  </data>
+  <data name="FriendsSignInAgainBody" xml:space="preserve">
+    <value>{0} mengakhiri sesi masuk, jadi teman Anda di sana tidak dapat ditampilkan. Masuk lagi di Pengaturan → Akun.</value>
+  </data>
+  <data name="FriendsNotRead" xml:space="preserve">
+    <value>Tidak dapat memuat teman {0}</value>
+  </data>
+  <data name="FriendsNotReadBody" xml:space="preserve">
+    <value>Scarlett akan terus mencoba. Jika tetap begini, periksa koneksi internet, atau keluar lalu masuk lagi di Pengaturan → Akun.</value>
+  </data>
+  <data name="FriendsSignInChip" xml:space="preserve">
+    <value>{0}: masuk</value>
+  </data>
+  <data name="FriendsSignInToBody" xml:space="preserve">
+    <value>Anda belum masuk ke {0} di Scarlett, jadi teman Anda di sana tidak dapat ditampilkan. Masuk di Pengaturan → Akun.</value>
+  </data>
+  <data name="FriendsTryingAgain" xml:space="preserve">
+    <value>Akan dicoba lagi otomatis</value>
+  </data>
+  <data name="FriendsNoneOn" xml:space="preserve">
+    <value>Tidak ada teman di {0}</value>
+  </data>
+  <data name="FriendsMore" xml:space="preserve">
+    <value>Temukan teman lain</value>
+  </data>
+  <data name="FriendsNotSignedIn" xml:space="preserve">
+    <value>Belum masuk: {0}</value>
+  </data>
+  <data name="FriendsMoreBody" xml:space="preserve">
+    <value>Masuk di Pengaturan → Akun untuk melihat juga teman Anda di: {0}.</value>
+  </data>
+  <data name="FriendsOpenAccounts" xml:space="preserve">
+    <value>Buka Akun</value>
+  </data>
+  <data name="FriendsSignInTitle" xml:space="preserve">
+    <value>Lihat teman Anda di sini</value>
+  </data>
+  <data name="FriendsSignInBody" xml:space="preserve">
+    <value>Masuk ke Steam, Epic, atau Xbox di Pengaturan → Akun untuk melihat siapa yang online dan apa yang mereka mainkan.</value>
+  </data>
+  <data name="FriendsNoneBody" xml:space="preserve">
+    <value>Teman yang Anda tambahkan di Steam, Epic, atau Xbox muncul di sini.</value>
+  </data>
+  <data name="FriendsUnreachableTitle" xml:space="preserve">
+    <value>Tidak dapat memuat teman Anda</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Coba lagi</value>
+  </data>
+  <data name="MessagePopups" xml:space="preserve">
+    <value>Pop-up pesan</value>
+  </data>
+  <data name="MessagePopupsDescription" xml:space="preserve">
+    <value>Pemberitahuan di Scarlett saat teman mengirim pesan. Tidak pernah di atas game: Scarlett tidak memeriksa pesan selama Anda bermain.</value>
+  </data>
+  <data name="MessagePopupsOutsideGames" xml:space="preserve">
+    <value>Di luar game</value>
+  </data>
+  <data name="RestWhilePlaying" xml:space="preserve">
+    <value>Istirahat saat bermain (eksperimental)</value>
+    <comment>InGameSettingsRows.Rest.cs: Settings → In game: a switch, off by default. After 30 s in a game Scarlett frees memory it isn't using; marked as experimental like GyroAimingExperimental</comment>
+  </data>
+  <data name="RestWhilePlayingDescription" xml:space="preserve">
+    <value>Setelah game tampil di layar selama 30 detik, Scarlett melepas gambar di Beranda, halaman game, dan Teman, lalu mengembalikan memori yang tidak dipakainya agar game mendapat lebih banyak. Semua hal lain tetap berjalan. Sampul di Beranda muncul kembali perlahan saat kamu kembali.</value>
+    <comment>InGameSettingsRows.Rest.cs: under Rest while playing</comment>
+  </data>
+  <data name="WhenScarlettIsOpen" xml:space="preserve">
+    <value>Saat Scarlett Terbuka</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="WhenScarlettIsOpenDescription" xml:space="preserve">
+    <value>Bekukan game ini, tekan Esc, atau biarkan berjalan saat menu atau Scarlett berada di depan</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettNormal" xml:space="preserve">
+    <value>Gunakan Normal</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettNormalDetail0" xml:space="preserve">
+    <value>Mengikuti Pengaturan → Dalam Game → {0}</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. {0} = the setting's name, Pause in the menu and in Scarlett</comment>
+  </data>
+  <data name="BehindScarlettFreeze" xml:space="preserve">
+    <value>Bekukan</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettFreezeDetail" xml:space="preserve">
+    <value>Menghentikan game di tempatnya saat menu atau Scarlett berada di depan, meski pengaturan itu mati</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettFreezeBlocked0" xml:space="preserve">
+    <value>{0}. Hasilnya sama dengan Gunakan Normal.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. {0} = why, a sentence without its full stop (It uses anti-cheat, which can…)</comment>
+  </data>
+  <data name="BehindScarlettEsc" xml:space="preserve">
+    <value>Tekan Esc</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. Esc is the keyboard key</comment>
+  </data>
+  <data name="BehindScarlettEscDetail" xml:space="preserve">
+    <value>Menekan Esc saat menu dibuka dan sekali lagi saat Anda melanjutkan. Game tetap berjalan di belakang Scarlett.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRun" xml:space="preserve">
+    <value>Tetap Berjalan</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRunDetail" xml:space="preserve">
+    <value>Tidak pernah menjeda game, atau menangguhkannya saat Anda memulai game lain. Untuk game online dan streaming. Memakai lebih banyak baterai di belakang Scarlett.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRunStreamingDetail" xml:space="preserve">
+    <value>Tidak pernah menjeda streaming, atau menangguhkannya saat Anda memulai game. Ini bawaan untuk aplikasi ini. Jika aplikasi masih merespons kontroler, cari pengaturan kontroler latar belakang di aplikasinya.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="SignInExpired" xml:space="preserve">
+    <value>Sesi masuk kedaluwarsa</value>
+    <comment>AccountsSettingsRows.cs — a store account's state, in place of Linked</comment>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>Masuk lagi</value>
+    <comment>AccountsSettingsRows.cs — the action (Y) on an account whose sign-in has expired</comment>
+  </data>
+  <data name="SteamSignInExpiredDetail" xml:space="preserve">
+    <value>Pustaka Steam terakhir yang diketahui masih ditampilkan. Masuk lagi untuk memperbaruinya.</value>
+    <comment>AccountsSettingsRows.cs — under Steam account while its sign-in has expired</comment>
+  </data>
+  <data name="SteamSignInExpiredNotice" xml:space="preserve">
+    <value>Sesi masuk Steam Anda telah kedaluwarsa. Masuk lagi di Pengaturan → Akun.</value>
+    <comment>SignInPanels.Steam.cs — a notice once after start; Settings → Accounts as those pages are named</comment>
+  </data>
+  <data name="SteamStartsWhen" xml:space="preserve">
+    <value>Dimulai saat {0} ditutup</value>
+    <comment>SteamWait.cs — a Steam download that waits for a running game; {0} is the game</comment>
+  </data>
+  <data name="SteamStartsWhenUnknown" xml:space="preserve">
+    <value>Dimulai saat game kamu ditutup</value>
+    <comment>SteamWait.cs — as SteamStartsWhen, the game's name not known</comment>
+  </data>
+  <data name="SteamStartsWhenSuspended" xml:space="preserve">
+    <value>Dimulai saat {0} ditutup (sedang ditangguhkan)</value>
+    <comment>SteamWait.cs — as SteamStartsWhen, for a game suspended by Quick Resume</comment>
+  </data>
+  <data name="SteamHolds" xml:space="preserve">
+    <value>Steam menahannya sampai {0} ditutup</value>
+    <comment>SteamWait.cs — Steam has the download but doesn't download while a game runs; {0} is the game</comment>
+  </data>
+  <data name="SteamHoldsUnknown" xml:space="preserve">
+    <value>Steam menahannya sampai game kamu ditutup</value>
+    <comment>SteamWait.cs — as SteamHolds, the game's name not known</comment>
+  </data>
+  <data name="SteamSignInExpiredShort" xml:space="preserve">
+    <value>Sesi masuk Steam kedaluwarsa</value>
+    <comment>SteamWait.cs — before SteamStartsWhen: signing in again would start the download now</comment>
+  </data>
+  <data name="SteamNotSignedInShort" xml:space="preserve">
+    <value>Belum masuk ke Steam</value>
+    <comment>SteamWait.cs — before SteamStartsWhen: signing in to Steam in Scarlett would start the download now</comment>
+  </data>
+  <data name="0NeedsAnUpdateBeforeItStarts" xml:space="preserve">
+    <value>{0} perlu diperbarui sebelum bisa dimulai</value>
+    <comment>LaunchSurface.cs — asked after Play; {0} = the game. The button is UpdateNow</comment>
+  </data>
+  <data name="0IsStillUpdating" xml:space="preserve">
+    <value>{0} masih diperbarui. Lihat Pustaka → Unduhan.</value>
+    <comment>LaunchSurface.cs — Play pressed while the game's update is downloading; {0} = the game</comment>
+  </data>
+  <data name="EpicSignInKept0FromStarting" xml:space="preserve">
+    <value>Tidak dapat masuk ke Epic, jadi {0} tidak dimulai. Periksa koneksi, atau masuk lagi di Pengaturan → Akun.</value>
+    <comment>LaunchSurface.cs — {0} = the game</comment>
+  </data>
+  <data name="EpicCouldntStart0" xml:space="preserve">
+    <value>Pengunduh Epic tidak dapat memulai {0}. Coba lagi, atau mulai ulang Scarlett.</value>
+    <comment>LaunchSurface.cs — Epic's downloader didn't start the game, for a reason Scarlett doesn't know; {0} = the game</comment>
+  </data>
+  <data name="DownloadFirst" xml:space="preserve">
+    <value>Unduh lebih dulu</value>
+    <comment>Downloads page: button on a waiting download (and Y on the controller). It starts before the other waiting ones, once the running download is through; the running one isn't interrupted. Not 'Download now'.</comment>
+  </data>
+  <data name="DownloadIsNext" xml:space="preserve">
+    <value>Berikutnya</value>
+    <comment>Downloads page: mark on the waiting download that starts after the running one. Short.</comment>
+  </data>
+  <data name="UpdateGame" xml:space="preserve">
+    <value>Perbarui</value>
+    <comment>Button and label — a game's update: install it</comment>
+  </data>
+  <data name="ContinueUpdate" xml:space="preserve">
+    <value>Selesaikan pembaruan</value>
+    <comment>Button — an update that was cut off half-way</comment>
+  </data>
+  <data name="StopUpdate" xml:space="preserve">
+    <value>Hentikan pembaruan</value>
+    <comment>Button — stop an update that is downloading</comment>
+  </data>
+  <data name="CloseAndUpdate" xml:space="preserve">
+    <value>Tutup dan perbarui</value>
+    <comment>Button — the game is open: close it, then update it</comment>
+  </data>
+  <data name="SkipUpdate" xml:space="preserve">
+    <value>Lewati</value>
+    <comment>Button — let this version of a game's update pass</comment>
+  </data>
+  <data name="UpdateAll" xml:space="preserve">
+    <value>Perbarui semua</value>
+    <comment>Button above the list of updates</comment>
+  </data>
+  <data name="CheckNow" xml:space="preserve">
+    <value>Periksa sekarang</value>
+    <comment>Button above the list of updates</comment>
+  </data>
+  <data name="LastCheck0" xml:space="preserve">
+    <value>Pemeriksaan terakhir: {0}</value>
+    <comment>Beside Check now; {0} = "3 hours ago"</comment>
+  </data>
+  <data name="OneUpdate" xml:space="preserve">
+    <value>1 pembaruan</value>
+    <comment>Library → Updates, the count</comment>
+  </data>
+  <data name="0Updates" xml:space="preserve">
+    <value>{0} pembaruan</value>
+    <comment>Library → Updates, the count; {0} is 2 or more</comment>
+  </data>
+  <data name="NoGameUpdates" xml:space="preserve">
+    <value>Toko Anda tidak melaporkan pembaruan saat ini. Steam bisa butuh beberapa hari untuk menemukannya.</value>
+    <comment>Library → Updates, when the list is empty. Never say that everything is up to date: Steam tells late</comment>
+  </data>
+  <data name="EpicUpdatesNotChecked" xml:space="preserve">
+    <value>Epic tidak dapat ditanyai. Periksa koneksi, atau masuk lagi di Pengaturan → Akun.</value>
+    <comment>Library → Updates</comment>
+  </data>
+  <data name="UpdatesInOtherLaunchers" xml:space="preserve">
+    <value>Game dari GOG, Ubisoft, EA, dan Battle.net, serta game Epic yang dipasang dengan peluncur Epic sendiri, diperbarui oleh peluncurnya dan tidak tampil di sini.</value>
+    <comment>Library → Updates, a note under the list</comment>
+  </data>
+  <data name="UpdatesNotCheckedDuringAGame" xml:space="preserve">
+    <value>Tutup atau tangguhkan game Anda dulu, lalu periksa pembaruan.</value>
+    <comment>Check now pressed while a game runs</comment>
+  </data>
+  <data name="0ToDownload" xml:space="preserve">
+    <value>{0} untuk diunduh</value>
+    <comment>{0} = a size ("2.3 GB")</comment>
+  </data>
+  <data name="UpdateSizeNotKnown" xml:space="preserve">
+    <value>Ukuran belum diketahui</value>
+    <comment>An update whose size the store hasn't told</comment>
+  </data>
+  <data name="NeedsAnUpdateToStart0" xml:space="preserve">
+    <value>Perlu diperbarui sebelum bisa dimulai · {0}</value>
+    <comment>Game page, the status line; {0} = the size to download or why it waits</comment>
+  </data>
+  <data name="0IsUpdatingIt" xml:space="preserve">
+    <value>{0} sedang memperbaruinya</value>
+    <comment>{0} = Steam or Windows, which installs the update by itself</comment>
+  </data>
+  <data name="SuspendedCloseToUpdate" xml:space="preserve">
+    <value>Ditangguhkan. Tutup untuk memperbarui.</value>
+    <comment>The game is suspended in Quick Resume</comment>
+  </data>
+  <data name="OpenCloseToUpdate" xml:space="preserve">
+    <value>Sedang berjalan. Tutup untuk memperbarui.</value>
+    <comment>The game is running</comment>
+  </data>
+  <data name="UpdateWasCutOff" xml:space="preserve">
+    <value>Pembaruan terakhir belum selesai. Selesaikan untuk bermain.</value>
+    <comment>The game's last update was cut off half-way</comment>
+  </data>
+  <data name="TheUpdateOf0WasCutOff" xml:space="preserve">
+    <value>Pembaruan terakhir {0} belum selesai, jadi belum bisa dimulai. Selesaikan sekarang?</value>
+    <comment>Asked after Play; {0} = the game. The button is ContinueUpdate</comment>
+  </data>
+  <data name="Close0AndUpdateIt" xml:space="preserve">
+    <value>Tutup {0} dan perbarui? Game langsung ditutup: semua yang belum disimpan akan hilang.</value>
+    <comment>Asked before updating a game that is open or suspended; {0} = the game. The button is CloseAndUpdate</comment>
+  </data>
+  <data name="UpdatingFrom0YouCanLeaveThisPage" xml:space="preserve">
+    <value>Memperbarui dari {0}. Anda bisa meninggalkan halaman ini.</value>
+    <comment>Game page, while it updates; {0} = the store</comment>
+  </data>
+  <data name="UpdateSkipped" xml:space="preserve">
+    <value>Dilewati sampai versi berikutnya keluar.</value>
+    <comment>A notification</comment>
+  </data>
+  <data name="UpdateSkipped0MayInstallIt" xml:space="preserve">
+    <value>Dilewati sampai versi berikutnya. {0} mungkin tetap memasangnya sendiri.</value>
+    <comment>A notification; {0} = Steam or Windows</comment>
+  </data>
+  <data name="StopUpdating0" xml:space="preserve">
+    <value>Hentikan pembaruan {0}?</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="StopUpdating0EpicGame" xml:space="preserve">
+    <value>Hentikan pembaruan {0}? Anda tidak bisa memainkannya sampai pembaruan selesai.</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="StopUpdating0SteamGame" xml:space="preserve">
+    <value>Hentikan pembaruan {0}? Steam mungkin tetap melanjutkannya sendiri.</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="0IsUpdatedAndReady" xml:space="preserve">
+    <value>{0} sudah diperbarui dan siap dimainkan</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="0CouldntBeUpdated" xml:space="preserve">
+    <value>{0} tidak dapat diperbarui. Lihat Pustaka → Unduhan.</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="OneGameWasUpdated" xml:space="preserve">
+    <value>1 game telah diperbarui.</value>
+    <comment>A notification after Update all</comment>
+  </data>
+  <data name="0GamesWereUpdated" xml:space="preserve">
+    <value>{0} game telah diperbarui.</value>
+    <comment>A notification after Update all; {0} is 2 or more</comment>
+  </data>
+  <data name="OneUpdateFailed" xml:space="preserve">
+    <value>1 tidak dapat diperbarui.</value>
+    <comment>A notification after Update all, may follow OneGameWasUpdated or 0GamesWereUpdated</comment>
+  </data>
+  <data name="0UpdatesFailed" xml:space="preserve">
+    <value>{0} tidak dapat diperbarui.</value>
+    <comment>A notification after Update all, may follow OneGameWasUpdated or 0GamesWereUpdated; {0} is 2 or more</comment>
+  </data>
+  <data name="SteamDidntBeginTheUpdate" xml:space="preserve">
+    <value>Steam tidak memulai pembaruan. Buka Steam untuk melihat alasannya.</value>
+    <comment>Why an update failed</comment>
+  </data>
+  <data name="PlayWithoutUpdate" xml:space="preserve">
+    <value>Mainkan tanpa memperbarui</value>
+    <comment>≡ Options of an Epic game</comment>
+  </data>
+  <data name="PlayWithoutUpdateDetail" xml:space="preserve">
+    <value>Memulai versi yang Anda miliki. Permainan online mungkin tidak berfungsi.</value>
+    <comment>≡ Options of an Epic game</comment>
+  </data>
+  <data name="SkipThisUpdate" xml:space="preserve">
+    <value>Lewati pembaruan ini</value>
+    <comment>≡ Options of a game with an update</comment>
+  </data>
+  <data name="SkipThisUpdateDetail" xml:space="preserve">
+    <value>Tidak tampil di daftar sampai versi berikutnya keluar</value>
+    <comment>≡ Options of a game with an update</comment>
+  </data>
+  <data name="Updating0Started" xml:space="preserve">
+    <value>Memperbarui {0}. Lihat Pustaka → Unduhan.</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="UpdateGamesAutomatically" xml:space="preserve">
+    <value>Perbarui game secara otomatis</value>
+    <comment>Settings → Library, a switch</comment>
+  </data>
+  <data name="UpdateGamesAutomaticallyDescription" xml:space="preserve">
+    <value>Game Steam dan Epic, hanya saat mengisi daya dan Anda tidak bermain. Tombol daya membiarkan pembaruan selesai dengan layar mati.</value>
+    <comment>Settings → Library, under the switch</comment>
+  </data>
+  <data name="AutomaticUpdates" xml:space="preserve">
+    <value>Pembaruan otomatis</value>
+    <comment>≡ Options of a game</comment>
+  </data>
+  <data name="AutomaticUpdatesGameDescription" xml:space="preserve">
+    <value>Apakah Scarlett memperbarui game ini saat mengisi daya</value>
+    <comment>≡ Options of a game</comment>
+  </data>
+  <data name="AutoUpdateAlways" xml:space="preserve">
+    <value>Selalu</value>
+    <comment>A game's automatic updates, a choice</comment>
+  </data>
+  <data name="AutoUpdateNever" xml:space="preserve">
+    <value>Tidak pernah</value>
+    <comment>A game's automatic updates, a choice</comment>
+  </data>
+  <data name="AutoUpdateNormalOn" xml:space="preserve">
+    <value>Seperti di Pengaturan → Pustaka: aktif</value>
+    <comment>A game's automatic updates, under Use normal</comment>
+  </data>
+  <data name="AutoUpdateNormalOff" xml:space="preserve">
+    <value>Seperti di Pengaturan → Pustaka: nonaktif</value>
+    <comment>A game's automatic updates, under Use normal</comment>
+  </data>
+  <data name="AutoUpdateAlwaysDetail" xml:space="preserve">
+    <value>Saat mengisi daya dan Anda tidak bermain. Juga saat nonaktif di Pengaturan.</value>
+    <comment>A game's automatic updates, under Always</comment>
+  </data>
+  <data name="AutoUpdateNeverDetail" xml:space="preserve">
+    <value>Hanya saat Anda menekan Perbarui</value>
+    <comment>A game's automatic updates, under Never</comment>
+  </data>
+  <data name="AutoUpdateNeverSteamDetail" xml:space="preserve">
+    <value>Hanya saat Anda menekan Perbarui. Steam mungkin tetap melakukannya sendiri.</value>
+    <comment>A game's automatic updates, under Never, for a Steam game</comment>
+  </data>
+  <data name="WindowsHasntBegunTheUpdate" xml:space="preserve">
+    <value>Windows belum memulai pembaruan. Windows mungkin tetap melakukannya sendiri.</value>
+    <comment>Why an update of an Xbox game failed</comment>
+  </data>
+  <data name="AutoUpdateNormalOnSteam" xml:space="preserve">
+    <value>Seperti di Pengaturan → Pustaka: aktif. Tidak jika Steam hanya memperbaruinya saat dijalankan.</value>
+    <comment>Options, Automatic updates of a Steam game: the choice that follows the setting, which is on. 'Launch' as in Steam's own per-game choice to update only when the game is launched.</comment>
+  </data>
+  <data name="TheUpdateOf0IsPaused" xml:space="preserve">
+    <value>Pembaruan {0} dijeda dan harus selesai sebelum Anda bisa bermain.</value>
+    <comment>Asked when Play is pressed while the game's update is paused half-way. {0} is a game. Other sentences follow, the last is ContinueNowQuestion.</comment>
+  </data>
+  <data name="0LeftToDownload" xml:space="preserve">
+    <value>Sisa unduhan: {0}.</value>
+    <comment>Part of the question about a paused update. {0} is a size, such as 1.2 GB.</comment>
+  </data>
+  <data name="TheConnectionIsPaidByUse" xml:space="preserve">
+    <value>Koneksi ini mungkin mengenakan biaya data.</value>
+    <comment>Part of the question about a paused update: Windows says the connection is metered.</comment>
+  </data>
+  <data name="ContinueNowQuestion" xml:space="preserve">
+    <value>Lanjutkan sekarang?</value>
+    <comment>Last sentence of the question about a paused update.</comment>
+  </data>
+  <data name="ContinueNow" xml:space="preserve">
+    <value>Lanjutkan sekarang</value>
+    <comment>Button: continues the game's paused update.</comment>
+  </data>
+  <data name="UpdatePaused" xml:space="preserve">
+    <value>Pembaruan dijeda</value>
+    <comment>Title of the question about a paused update.</comment>
+  </data>
+  <data name="UpdatePausedResumeToPlay" xml:space="preserve">
+    <value>Pembaruan dijeda. Lanjutkan, dan Anda bisa bermain setelah selesai.</value>
+    <comment>Under the game's title on its page while its update is paused half-way. The Resume button is below.</comment>
+  </data>
+  <data name="ButtonControl" xml:space="preserve">
+    <value>Kendali tombol</value>
+    <comment>ControllerPages.Owner.cs — the entry under the controller picture and its page: whether Scarlett or Armoury Crate controls the controller's buttons</comment>
+  </data>
+  <data name="WhoControlsTheButtons" xml:space="preserve">
+    <value>Siapa yang mengendalikan tombol</value>
+    <comment>ControllerPages.Owner.cs — heading over the choice between Scarlett and Armoury Crate</comment>
+  </data>
+  <data name="ScarlettControlsButtonsDescription" xml:space="preserve">
+    <value>Peta kontroler, paddle belakang, trigger, dan getaran Scarlett berlaku, juga saat Armoury Crate memegang kendali performa.</value>
+    <comment>ControllerPages.Owner.cs — under the choice Scarlett (the default)</comment>
+  </data>
+  <data name="ArmouryCrateControlsButtonsDescription" xml:space="preserve">
+    <value>Saat Armoury Crate memegang kendali performa, Scarlett menyerahkan tombol, paddle belakang, trigger, dead zone stik, dan getaran kepadanya. Peta kontroler Scarlett, peta per game, tombol keyboard pada paddle, dan fungsi sekunder tidak berfungsi saat itu. Semuanya tetap tersimpan untuk saat Anda beralih kembali.</value>
+    <comment>ControllerPages.Owner.cs — under the choice Armoury Crate</comment>
+  </data>
+  <data name="ArmouryCrateButtonsNotBack" xml:space="preserve">
+    <value>Jika tombol tidak sesuai dengan yang Anda atur di Armoury Crate, mulai sebuah game atau ganti mode kontrol di Command Center-nya. Jika tidak membantu, mulai ulang perangkat.</value>
+    <comment>ControllerPages.Owner.cs — under Armoury Crate while it is chosen. Control mode is the name Armoury Crate uses in its own Command Center</comment>
+  </data>
+  <data name="ButtonsNeedArmouryCrateInControl" xml:space="preserve">
+    <value>Armoury Crate tidak memegang kendali performa, jadi tombol dikendalikan Scarlett. Untuk memilih Armoury Crate di sini, serahkan dulu kendali itu di Pengaturan → Performa.</value>
+    <comment>ControllerPages.Owner.cs — why Armoury Crate can't be chosen while it doesn't have performance control</comment>
+  </data>
+  <data name="ButtonsHeldByApp0" xml:space="preserve">
+    <value>{0} memegang tombol selama mengendalikan perangkat ini.</value>
+    <comment>ControllerPages.Owner.cs — {0} is G-Helper or Handheld Companion</comment>
+  </data>
+  <data name="ArmouryCrateHasTheButtons" xml:space="preserve">
+    <value>Armoury Crate mengendalikan tombol</value>
+    <comment>ControllerMapEditor.cs — above the controller picture while Armoury Crate controls the buttons</comment>
+  </data>
+  <data name="SetInArmouryCrate" xml:space="preserve">
+    <value>Diatur di Armoury Crate</value>
+    <comment>Controller panel, in-game menu — in place of a button's function or a trigger's setting while Armoury Crate controls the buttons</comment>
+  </data>
+  <data name="ButtonsSetInArmouryCrate" xml:space="preserve">
+    <value>Armoury Crate mengendalikan tombol, jadi pengaturan Scarlett untuk tombol tidak berfungsi. Ubah ini di Pengaturan → Kontroler → Kendali tombol.</value>
+    <comment>ControllerMap.cs, in-game menu — why a button, trigger, dead zone or vibration can't be changed while Armoury Crate controls the buttons. Button control is ButtonControl</comment>
+  </data>
+  <data name="SetupButtonsTitle" xml:space="preserve">
+    <value>Siapa yang mengendalikan tombol?</value>
+    <comment>OnboardingPage.xaml.cs — first-run setup on an Ally where Armoury Crate keeps performance control: the choice is Scarlett or Armoury Crate</comment>
+  </data>
+  <data name="SetupButtonsBody" xml:space="preserve">
+    <value>Armoury Crate tetap memegang kendali performa. Anda bisa mengubahnya nanti di Pengaturan → Kontroler → Kendali tombol.</value>
+    <comment>OnboardingPage.xaml.cs — under SetupButtonsTitle. Button control is ButtonControl</comment>
+  </data>
+  <data name="SetupButtonsScarlettDescription" xml:space="preserve">
+    <value>Peta kontroler Scarlett, untuk semua game dan per game, dengan fungsi paddle belakang pilihan Anda.</value>
+    <comment>OnboardingPage.xaml.cs — under the choice Scarlett (preselected), one line</comment>
+  </data>
+  <data name="SetupButtonsArmouryCrateDescription" xml:space="preserve">
+    <value>Tata letak Armoury Crate Anda tetap berlaku, termasuk pintasan paddle-nya. Peta kontroler Scarlett tidak berfungsi.</value>
+    <comment>OnboardingPage.xaml.cs — under the choice Armoury Crate, one line. Paddle shortcuts: what a button does while a back paddle is held</comment>
+  </data>
+  <data name="ButtonsArmouryCrateOff" xml:space="preserve">
+    <value>Armoury Crate dimatikan, jadi tombol dikendalikan Scarlett. Untuk menyalakannya, pilih Scarlett di Pengaturan → Performa → Kontrol Performa, lalu pilih Armoury Crate lagi.</value>
+    <comment>ControllerPages.Owner.cs — why Armoury Crate can't be chosen while its services are switched off. The path is Settings, Performance, PerformanceControl</comment>
+  </data>
+  <data name="WindowsPower" xml:space="preserve">
+    <value>Daya Windows</value>
+    <comment>PerformanceSettingsRows.cs: heading over Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerOnBattery" xml:space="preserve">
+    <value>Daya Windows · menggunakan baterai</value>
+    <comment>GameMenuSurface.cs: the card with Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerPluggedIn" xml:space="preserve">
+    <value>Daya Windows · tersambung daya</value>
+    <comment>GameMenuSurface.cs: the card with Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerMode" xml:space="preserve">
+    <value>Mode daya Windows</value>
+    <comment>GameMenuSurface.cs: Power mode in Windows Settings, not Scarlett's own</comment>
+  </data>
+  <data name="WindowsPowerModeOnBattery" xml:space="preserve">
+    <value>Mode daya Windows saat menggunakan baterai</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="WindowsPowerModePluggedIn" xml:space="preserve">
+    <value>Mode daya Windows saat tersambung daya</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="WindowsPowerModeDescription" xml:space="preserve">
+    <value>Mode daya dari Pengaturan Windows: seberapa mudah Windows menaikkan kecepatan prosesor. Batas daya tidak berubah.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs</comment>
+  </data>
+  <data name="WindowsPowerModeNotInPlan" xml:space="preserve">
+    <value>Paket daya Windows yang digunakan tidak memakai mode daya.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs: under a power mode that can't be chosen now</comment>
+  </data>
+  <data name="WindowsPowerEnergySaver" xml:space="preserve">
+    <value>Penghemat energi aktif, jadi Windows menggunakan “Efisiensi daya terbaik”. Matikan Penghemat energi untuk memilih di sini.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs: under the power mode and the CPU / GPU balance meanwhile. Energy saver and Best power efficiency as Windows Settings names them</comment>
+  </data>
+  <data name="EnergySaver" xml:space="preserve">
+    <value>Penghemat energi</value>
+    <comment>GameMenuSurface.CommandCenter.cs: in the power mode's place while Windows' Energy saver is on, as Windows names it</comment>
+  </data>
+  <data name="WindowsPowerModeEfficiency" xml:space="preserve">
+    <value>Efisiensi daya terbaik</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModeEfficiencyShort" xml:space="preserve">
+    <value>Efisiensi</value>
+    <comment>WindowsPowerRules.cs: Best power efficiency where there is little room</comment>
+  </data>
+  <data name="WindowsPowerModeBalanced" xml:space="preserve">
+    <value>Seimbang</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModePerformance" xml:space="preserve">
+    <value>Performa terbaik</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModePerformanceShort" xml:space="preserve">
+    <value>Performa</value>
+    <comment>WindowsPowerRules.cs: Best performance where there is little room</comment>
+  </data>
+  <data name="CpuGpuBalance" xml:space="preserve">
+    <value>Keseimbangan CPU / GPU</value>
+    <comment>GameMenuSurface.cs: the processor's energy performance preference (EPP), said as what it does on a handheld, where processor and graphics share the power limit</comment>
+  </data>
+  <data name="CpuGpuBalanceOnBattery" xml:space="preserve">
+    <value>Keseimbangan CPU / GPU saat menggunakan baterai</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="CpuGpuBalancePluggedIn" xml:space="preserve">
+    <value>Keseimbangan CPU / GPU saat tersambung daya</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="CpuGpuBalanceDescription" xml:space="preserve">
+    <value>Mana yang diutamakan Windows; angka pertama untuk prosesor. Lebih banyak CPU membuat prosesor lebih cepat menaikkan kecepatannya. Lebih banyak GPU menahannya, sehingga ada lebih banyak daya untuk grafis dan baterai lebih hemat. Ini preferensi, bukan pembagian yang pasti. Setiap mode daya Windows menyimpan keseimbangannya sendiri. Juga dikenal sebagai EPP.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs</comment>
+  </data>
+  <data name="WindowsPowerNotChanged" xml:space="preserve">
+    <value>Windows tidak menerima perubahan itu.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
 </root>

@@ -90,5 +90,24 @@ namespace Scarlett.Tests
             // Not a living-room PC: the living room's choices count for nothing.
             Assert.False(WindowsControllerShortcuts.XboxButtonOff(livingRoomMenu: false, takes, xboxAllyTakesButton: false));
         }
+
+        [Theory]
+        // Xbox mode on and the button Scarlett's, as the menu button or for Quick access: Settings says Game Bar can still open.
+        [InlineData(true, true, false, true, true)]
+        [InlineData(true, false, true, true, true)]
+        [InlineData(true, true, true, true, true)]
+        // The button is Windows' anyway: Game Bar is what it should open.
+        [InlineData(true, false, false, true, false)]
+        // Xbox mode off: turning Windows' shortcut off is enough.
+        [InlineData(true, true, false, false, false)]
+        [InlineData(true, false, true, false, false)]
+        // A handheld: Xbox mode is where Scarlett lives, so it is never told to leave it.
+        [InlineData(false, true, false, true, false)]
+        [InlineData(false, false, true, true, false)]
+        public void XboxModeKeepsGameBarOnAButtonScarlettHasOnALivingRoomPc(bool livingRoom, bool xboxButtonMenu, bool quickAccess, bool xboxModeOn, bool shown)
+        {
+            var role = LivingRoomXboxButton.Role(xboxButtonMenu, quickAccess);
+            Assert.Equal(shown, LivingRoomXboxButton.XboxModeKeepsGameBar(livingRoom, role, xboxModeOn));
+        }
     }
 }

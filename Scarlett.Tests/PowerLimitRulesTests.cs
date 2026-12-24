@@ -62,8 +62,8 @@ namespace Scarlett.Tests
         private static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
 
         private static ApplyStep Decide(int target, bool dynamic, int applied, bool appliedDynamic, double sinceApply = 1,
-            bool sameSource = true, bool sameLevel = true) =>
-            PowerApply.Decide(target, sameSource, sameLevel, dynamic, applied, appliedDynamic, S(sinceApply), Enforce);
+            bool sameSource = true, bool sameLevel = true, bool sameLimits = true) =>
+            PowerApply.Decide(target, sameSource, sameLevel, sameLimits, dynamic, applied, appliedDynamic, S(sinceApply), Enforce);
 
         [Fact]
         public void LeavingAWayIsAFullApplyEvenAtTheSameWatts()
@@ -111,5 +111,53 @@ namespace Scarlett.Tests
             Assert.Equal(new ApplyStep(true, true, false, false), Decide(13, false, 13, false, sameLevel: false));
             Assert.Equal(new ApplyStep(true, true, false, false), Decide(0, false, 13, false)); // back to the maker's software
         }
+
+        [Fact]
+        public void StoppingTheBoostIsWrittenAtOnceAtTheSameWatts()
+        {
+            // 13/19/23 becomes 13/13/13: the watts are the same, and waiting for the next routine write would leave the boost on.
+            Assert.Equal(new ApplyStep(true, true, false, false), Decide(13, false, 13, false, sinceApply: 0, sameLimits: false));
+        }
+
+        [Fact]
+        public void NotSetGivesTheLimitBackOnceAlsoWhenAppliedAgain()
+        {
+            // As PowerService.Tick goes, with "applied" forgotten (-1) before a tick by a chosen limit or another power source.
+            int applied = -1, given = 0;
+            bool limitGiven = false;
+            void Tick(int target, bool again = false)
+            {
+                if (again) applied = -1;
+                if (!Decide(target, false, applied, false).Write) return;
+                if (target > 0) limitGiven = true;
+                else if (PowerApply.GivesBack(target, limitGiven)) { limitGiven = false; given++; }
+                applied = target;
+            }
+
+            // A start with no limit set: Scarlett wrote nothing, so nothing is given back, however often it is applied again.
+            Tick(0);
+            Tick(0, again: true);
+            Assert.Equal(0, given);
+            // Stepped down past the lowest limit to "Not set": this left the limit in force.
+            Tick(6, again: true);
+            Tick(5, again: true);
+            Tick(0, again: true);
+            Assert.Equal(1, given);
+            // Once, not at every tick or change after it.
+            Tick(0);
+            Tick(0, again: true);
+            Assert.Equal(1, given);
+            // A game with a limit of its own closes: a plain tick, as before.
+            Tick(15);
+            Tick(0);
+            Assert.Equal(2, given);
+        }
+
+        [Theory]
+        [InlineData(0, true, true)]
+        [InlineData(0, false, false)]
+        [InlineData(15, true, false)] // a limit is wanted: nothing is given back
+        public void PowerIsGivenBackOnlyFromALimitScarlettWrote(int target, bool limitGiven, bool expected) =>
+            Assert.Equal(expected, PowerApply.GivesBack(target, limitGiven));
     }
 }

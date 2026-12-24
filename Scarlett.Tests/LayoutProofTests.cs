@@ -117,6 +117,21 @@ namespace Scarlett.Tests
             Assert.Empty(problems);
         }
 
+        [Fact]
+        public void ALayoutWithTwoPlacesForHomesGamesIsRefusedAtTheSecond()
+        {
+            static PlanNode Games(string path) => new("list", path) { Id = "games", Binds = new Dictionary<string, string> { ["items"] = "home.games" } };
+            var root = new PlanNode("stack", "$.variants.default")
+            {
+                Children = new[] { Games("$.variants.default.children[0]"), Games("$.variants.default.children[1]") },
+            };
+            var problems = new List<LayoutProblem>();
+            HomeLayout.CheckOther(new LayoutPlan("layouts/home.json", "home", "default", root), problems);
+            var problem = Assert.Single(problems);
+            Assert.True(problem.IsError);
+            Assert.Equal("$.variants.default.children[1]", problem.Path);
+        }
+
         // ── Reach ────────────────────────────────────────────────────────────
 
         /// <summary>
@@ -166,7 +181,10 @@ namespace Scarlett.Tests
                 var regions = plan.Regions.Where(r => r.Id != null).ToDictionary(r => r.Id!);
                 var carried = reached.Where(s => !s.InFrame).SelectMany(s => regions[s.Region].Carries).ToHashSet(StringComparer.Ordinal);
                 var required = LayoutCatalog.Surfaces["home"].Actions
-                    .Where(a => a.Required && (a.RequiredWith == null || state.Placement != QuickResumePlacement.Row))
+                    .Where(a => a.Required && (a.RequiredWith == null || a.RequiredWith.Any(part =>
+                        part is HomeLayout.Dock or HomeLayout.Strip
+                            ? state.Placement != QuickResumePlacement.Row
+                            : HomeLayout.Placed(plan)[part] > 0)))
                     .Select(a => a.Id).ToList();
                 Assert.NotEmpty(required);
                 Assert.All(required, action => Assert.True(carried.Contains(action), $"{action} is out of reach ({package}, {state})."));

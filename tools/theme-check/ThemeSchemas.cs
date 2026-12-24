@@ -443,7 +443,7 @@ namespace Scarlett.Authoring
             PropertyKind.Template => Ref("template"),
             PropertyKind.Number => Ref("number"),
             PropertyKind.Scale => Ref("scale"),
-            PropertyKind.Integer => new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 10 },
+            PropertyKind.Integer => new JsonObject { ["type"] = "integer", ["minimum"] = property.Minimum, ["maximum"] = property.Maximum },
             PropertyKind.Boolean => new JsonObject { ["type"] = "boolean" },
             PropertyKind.Length => Ref("length"),
             PropertyKind.Lengths => Ref("lengths"),

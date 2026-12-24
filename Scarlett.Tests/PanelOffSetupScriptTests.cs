@@ -37,8 +37,7 @@ namespace Scarlett.Tests
         [Fact]
         public void ThePinnedHashesAreTheBundledFiles()
         {
-            string? folder = AssetsFolder();
-            if (folder == null) return; // run outside the repository
+            string folder = Path.Combine(LayoutCatalogTests.RepoRoot(), "Scarlett", "Assets", "VirtualDisplay");
             foreach (var (name, sha256) in S.Files)
             {
                 using var stream = File.OpenRead(Path.Combine(folder, name));
@@ -125,15 +124,6 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void TheScriptsFitOnACommandLine()
-        {
-            Assert.NotNull(ElevatedCommand.Arguments(Standalone));
-            Assert.NotNull(ElevatedCommand.Arguments(S.RemoveScript()));
-            // Riding along in Enhanced sleep's own prompt, with the power button permission.
-            Assert.NotNull(ElevatedCommand.Arguments(PowerButtonAccess.SetupScript(Player, grant: true, RideAlong)));
-        }
-
-        [Fact]
         public void RidingAlongLeavesTheAccessScriptAndItsExitCodesAlone()
         {
             string alone = PowerButtonAccess.SetupScript(Player, grant: true);
@@ -191,10 +181,9 @@ namespace Scarlett.Tests
                 Assert.True(script.All(c => c < 128), "PowerShell 5.1 reads a file without a byte order mark as the system code page: ASCII only");
         }
 
-        [Fact]
+        [FactOnWindows]
         public void PowerShellAcceptsEveryScript()
         {
-            if (!OperatingSystem.IsWindows()) return;
             foreach (var script in new[] { Body(), S.SwitchScript, S.RemoveScript(), Standalone, RideAlong,
                 PowerButtonAccess.SetupScript(Player, grant: true, RideAlong) })
                 Assert.Equal("", LegionScriptsTests.ParseErrors(script));
@@ -204,37 +193,19 @@ namespace Scarlett.Tests
         /// The Windows calls are C# that PowerShell 5.1 compiles when the set-up runs (Add-Type), which a parse of the
         /// script doesn't look into: compiled here the same way, and nothing in them is called.
         /// </summary>
-        [Fact]
+        [FactOnWindows]
         public void PowerShellCompilesTheWindowsCalls()
         {
-            if (!OperatingSystem.IsWindows()) return;
-            string file = Path.Combine(Path.GetTempPath(), "scarlett-" + Guid.NewGuid().ToString("N") + ".cs");
-            File.WriteAllText(file, S.Native, new System.Text.UTF8Encoding(true));
+            string folder = Directory.CreateTempSubdirectory("scarlett-compile-").FullName, script = Path.Combine(folder, "compile.ps1");
             try
             {
-                string command = "try { Add-Type -Path '" + file + "'; [ScarlettVdd].GetMethods().Count -gt 0 } catch { $_.Exception.Message; $_.Exception.InnerException }";
-                string encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(command));
-                using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -EncodedCommand " + encoded)
-                {
-                    RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
-                })!;
-                // PowerShell writes its progress records to the error stream: read (so it can't fill up), not judged.
-                var errors = process.StandardError.ReadToEndAsync();
-                string output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit();
-                Assert.True(output.Trim() == "True", output + errors.Result);
+                File.WriteAllText(Path.Combine(folder, "calls.cs"), S.Native, new System.Text.UTF8Encoding(true));
+                File.WriteAllText(script, "try { Add-Type -Path (Join-Path $PSScriptRoot 'calls.cs'); [ScarlettVdd].GetMethods().Count -gt 0 } catch { $_.Exception.Message; $_.Exception.InnerException }");
+                // PowerShell can write its progress to the error stream: shown, not judged.
+                var (_, output, errors) = TestPowerShell.Run(script, folder, TestPowerShell.Limit);
+                Assert.True(output.Trim() == "True", output + errors);
             }
-            finally { File.Delete(file); }
-        }
-
-        private static string? AssetsFolder()
-        {
-            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            {
-                string candidate = Path.Combine(dir.FullName, "Scarlett", "Assets", "VirtualDisplay");
-                if (Directory.Exists(candidate)) return candidate;
-            }
-            return null;
+            finally { Directory.Delete(folder, recursive: true); }
         }
     }
 }

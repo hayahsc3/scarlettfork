@@ -1,4 +1,5 @@
 using Scarlett.Layout;
+using Scarlett.Surfaces;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -57,7 +58,8 @@ namespace Scarlett.Tests
             Assert.Equal((LaunchLayout.PromptRegion, LaunchLayout.Prompt), (region.Id, region.Name));
             Assert.Empty(region.Moves);
             var required = LayoutCatalog.Surfaces[LaunchLayout.Surface].Actions.Where(a => a.Required).Select(a => a.Id);
-            Assert.Equal(required.OrderBy(a => a, StringComparer.Ordinal), region.Carries.OrderBy(a => a, StringComparer.Ordinal));
+            // And X on the offer of Mouse controls, which is made once and in the game's options too.
+            Assert.Equal(required.Append(LaunchViewModel.MouseControls).OrderBy(a => a, StringComparer.Ordinal), region.Carries.OrderBy(a => a, StringComparer.Ordinal));
         }
 
         [Fact]

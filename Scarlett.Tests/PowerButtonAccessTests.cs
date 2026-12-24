@@ -261,10 +261,9 @@ namespace Scarlett.Tests
         public void WhereThingsStand(bool needsTrace, string daemon, bool? allows, bool tokenReady, bool? member, bool setupDone, string expected) =>
             Assert.Equal(expected, PowerButtonAccess.State(needsTrace, Enum.Parse<Daemon>(daemon), allows, tokenReady, member, setupDone).ToString());
 
-        [Fact]
+        [FactOnWindows]
         public void PowerShellAcceptsEveryScript()
         {
-            if (!OperatingSystem.IsWindows()) return;
             foreach (var script in new[]
             {
                 PowerButtonAccess.SetupScript(Player, grant: true), PowerButtonAccess.SetupScript(Player, grant: false),

@@ -50,8 +50,7 @@ namespace Scarlett.Tests
         [Fact]
         public void ThePinnedHashIsTheBundledInstaller()
         {
-            string? folder = AssetsFolder();
-            if (folder == null) return; // run outside the repository
+            string folder = Path.Combine(LayoutCatalogTests.RepoRoot(), "Scarlett", "Assets", "HidHide");
             using var stream = File.OpenRead(Path.Combine(folder, S.InstallerName));
             Assert.Equal(S.InstallerSha256, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)));
         }
@@ -308,6 +307,11 @@ namespace Scarlett.Tests
 
             var plan = R.SetUpPlan(null, PadPaths, Shell);
             Assert.Null(S.SetUpScript("not a run id", Source, "Scarlett", plan, PadPaths, Shell));
+            // As long as a run's id, or made of the right letters, isn't enough: it goes into the script.
+            foreach (var id in new[] { "'; Remove-Item C:\\ -Recurse;   #", RunId[..31], RunId + "0", "" })
+                Assert.Null(S.SetUpScript(id, Source, "Scarlett", plan, PadPaths, Shell));
+            foreach (var source in new[] { @"5:\Scarlett\HidHide_1.5.230_x64.exe", @"C:Scarlett\HidHide_1.5.230_x64.exe", "C:", @"C" })
+                Assert.Null(S.SetUpScript(RunId, source, "Scarlett", plan, PadPaths, Shell));
             Assert.Null(S.SetUpScript(RunId, @"Assets\HidHide\HidHide_1.5.230_x64.exe", "Scarlett", plan, PadPaths, Shell));
             Assert.Null(S.SetUpScript(RunId, Source, "Scarlett'; Remove-Item C:\\ #", plan, PadPaths, Shell));
             Assert.Null(S.SetUpScript(RunId, Source, "Scarlett", plan, Array.Empty<string>(), Shell));
@@ -354,14 +358,6 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void TheScriptsFitOnACommandLine()
-        {
-            Assert.NotNull(ElevatedCommand.Arguments(SetUp()));
-            Assert.NotNull(ElevatedCommand.Arguments(Remove()));
-            Assert.Equal(SetUp(), ElevatedCommand.Unpack(ElevatedCommand.Arguments(SetUp())!));
-        }
-
-        [Fact]
         public void TheScriptsAreAscii()
         {
             // cleanup.ps1 is written without a byte order mark, which PowerShell 5.1 reads as the system code page.
@@ -369,22 +365,11 @@ namespace Scarlett.Tests
                 Assert.True(script.All(c => c < 128), "ASCII only");
         }
 
-        [Fact]
+        [FactOnWindows]
         public void PowerShellAcceptsEveryScript()
         {
-            if (!OperatingSystem.IsWindows()) return;
             foreach (var script in All)
                 Assert.Equal("", LegionScriptsTests.ParseErrors(script));
-        }
-
-        private static string? AssetsFolder()
-        {
-            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            {
-                string candidate = Path.Combine(dir.FullName, "Scarlett", "Assets", "HidHide");
-                if (Directory.Exists(candidate)) return candidate;
-            }
-            return null;
         }
     }
 }

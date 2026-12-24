@@ -53,7 +53,7 @@ namespace Scarlett.Tests
                     "home.quick-resume.selected", "home.selected" },
                 model.FeedIds.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal(
-                new[] { "home.close", "home.library", "home.next", "home.open", "home.previous", "home.quick-resume.close",
+                new[] { "home.close", "home.library", "home.media.next", "home.media.open", "home.media.previous", "home.next", "home.open", "home.previous", "home.quick-resume.close",
                     "home.quick-resume.next", "home.quick-resume.open", "home.quick-resume.previous", "home.quick-resume.select",
                     "home.quick-resume.suspend", "home.select", "home.suspend" },
                 model.ActionIds.OrderBy(id => id, StringComparer.Ordinal));

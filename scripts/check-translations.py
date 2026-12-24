@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "Scarlett"
 STRINGS = APP / "Strings"
 PLACEHOLDER = re.compile(r"(?<!\{)\{\d+(?:,-?\d+)?(?::[^{}]+)?\}(?!\})")
-CODE_REFERENCE = re.compile(r'L10n\.(Get|Format)\("([^"]+)"')
+BUTTON = re.compile(r"\[(?:A|B|X|Y|LB|RB|LT|RT|≡|⧉)\]")  # PadFace.InWords
+CODE_REFERENCE = re.compile(r'L10n\.(Get|Marked|Format|FormatMarked)\("([^"]+)"')
 XAML_UID = "{http://schemas.microsoft.com/winfx/2006/xaml}Uid"
 
 
@@ -47,13 +48,15 @@ def main():
                 errors.append(f"{path}: Unknown base key {key}")
             elif Counter(PLACEHOLDER.findall(value)) != Counter(PLACEHOLDER.findall(english[key])):
                 errors.append(f"{path}: Numbered placeholders changed in {key}")
+            elif Counter(BUTTON.findall(value)) != Counter(BUTTON.findall(english[key])):
+                errors.append(f"{path}: Marked buttons changed in {key}")
     for path in APP.rglob("*.cs"):
         if {"bin", "obj"}.intersection(path.relative_to(APP).parts):
             continue
         for method, key in CODE_REFERENCE.findall(path.read_text(encoding="utf-8-sig")):
             if key not in english:
                 errors.append(f"{path}: Missing resource {key}")
-            elif method == "Format" and not PLACEHOLDER.search(english[key]):
+            elif method.startswith("Format") and not PLACEHOLDER.search(english[key]):
                 errors.append(f"{path}: Formatted resource has no placeholders: {key}")
     for path in APP.rglob("*.xaml"):
         if {"bin", "obj"}.intersection(path.relative_to(APP).parts):

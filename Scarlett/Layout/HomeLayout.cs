@@ -18,10 +18,10 @@ namespace Scarlett.Layout
 
         public const string Dock = LayoutCatalog.QuickResumeDock, Source = "home.hero.source", Title = "home.hero.title", Meta = "home.hero.meta",
             Friends = "home.hero.friends", Buttons = "home.hero.buttons", Stats = "home.hero.stats", Strip = LayoutCatalog.QuickResumeStrip,
-            JumpLabel = "home.jumpLabel", Empty = "home.empty";
+            Media = LayoutCatalog.HomeMedia, JumpLabel = "home.jumpLabel", Empty = "home.empty";
 
-        /// <summary>Every Home part, in the order today's Home stacks them (back to front).</summary>
-        public static readonly IReadOnlyList<string> Parts = new[] { Dock, Source, Title, Meta, Friends, Buttons, Stats, Strip, JumpLabel, Empty };
+        /// <summary>Home parts, in the order today's Home stacks them (back to front).</summary>
+        public static readonly IReadOnlyList<string> Parts = new[] { Dock, Source, Title, Meta, Friends, Buttons, Stats, Strip, Media, JumpLabel, Empty };
 
         /// <summary>
         /// The ID of the stack that holds the hero's lines. Home's code fits it to the screen (its top margin and its
@@ -96,6 +96,71 @@ namespace Scarlett.Layout
         public static bool HasNativeRow(LayoutPlan plan) => plan.Root.DescendantsAndSelf().Any(IsRow);
 
         public const string GamesFeed = "home.games";
+
+        /// <summary>How many screenshots and trailers Home's media strip shows when its part gives no <c>limit</c>.</summary>
+        public const int DefaultMediaLimit = 8;
+
+        /// <summary>The optional media part of a Home layout, or null.</summary>
+        public static PlanNode? MediaPart(LayoutPlan plan) =>
+            plan.Root.DescendantsAndSelf().FirstOrDefault(node => node.Type == "part" && node.Name == Media);
+
+        /// <summary>
+        /// Adds the standard routes for an opt-in media strip to the focus graph: from the hero's buttons down to it, on
+        /// down to Quick Resume's strip while that shows, then the row, and the same way up. A move the layout names on the
+        /// part stays, and a layout that names a move to the part from anywhere places it itself: then only the part's own
+        /// missing moves are filled in.
+        /// </summary>
+        public static LayoutPlan WithMediaNavigation(LayoutPlan plan)
+        {
+            var regions = new HomeRegions(plan);
+            if (regions.Media is not string media) return plan;
+            bool placed = plan.Root.DescendantsAndSelf().Any(node => node.Moves.Values.Any(targets => targets.Any(target => target.Id == media)));
+
+            // Before the targets there already, but after Quick Resume's strip, which is nearer the row.
+            IReadOnlyList<MoveTarget> Add(IReadOnlyDictionary<string, IReadOnlyList<MoveTarget>> moves, string move, string? after = null)
+            {
+                var targets = moves.GetValueOrDefault(move, Array.Empty<MoveTarget>()).ToList();
+                targets.Insert(after == null ? 0 : targets.FindLastIndex(target => target.Id == after) + 1, new MoveTarget(media));
+                return targets;
+            }
+
+            PlanNode AddRoutes(PlanNode node)
+            {
+                var moves = node.Moves.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+                if (node.Id == media)
+                {
+                    if (regions.Buttons is string buttons)
+                    {
+                        moves.TryAdd("up", new[] { new MoveTarget(buttons) });
+                        moves.TryAdd("left", new[] { new MoveTarget(buttons) });
+                    }
+                    if (regions.Main is string main)
+                    {
+                        moves.TryAdd("down", regions.Strip is string strip ? new[] { new MoveTarget(strip), new MoveTarget(main) } : new[] { new MoveTarget(main) });
+                        moves.TryAdd("right", new[] { new MoveTarget(main) });
+                        moves.TryAdd("back", new[] { new MoveTarget(main) });
+                    }
+                }
+                else if (!placed && node.Id != null && node.Id == regions.Buttons)
+                {
+                    moves["down"] = Add(moves, "down");
+                }
+                else if (!placed && node.Id != null && (node.Id == regions.Main || node.Id == regions.Strip))
+                {
+                    moves["up"] = Add(moves, "up", after: regions.Strip);
+                }
+
+                return node with
+                {
+                    Moves = moves,
+                    Children = node.Children.Select(AddRoutes).ToArray(),
+                    Trailing = node.Trailing is null ? null : AddRoutes(node.Trailing),
+                };
+            }
+
+            var root = AddRoutes(plan.Root);
+            return plan with { Root = root, Regions = LayoutResolver.RegionsOf(root, LayoutCatalog.Surfaces[plan.Surface]) };
+        }
 
         /// <summary>
         /// What Home's code needs of a layout other than Scarlett Default's: exactly one place for its games, which is

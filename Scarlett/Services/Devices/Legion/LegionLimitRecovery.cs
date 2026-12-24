@@ -182,6 +182,15 @@ namespace Scarlett.Services.Devices
         private bool _rangeUnknownSaid;
         // The firmware queue's only: the limits last read.
         private uint? _spl, _sppt, _fppt;
+        /// <summary>The request that writes a limit, as the call under way has it.</summary>
+        private Func<int, string> _request = watts => $"watts {watts}";
+        /// <summary>The boost limits read back from the last write that boosted: a check that reads others writes again. Null: it didn't boost.</summary>
+        private (uint? Slow, uint? Fast)? _boost;
+        /// <summary>
+        /// A boost was sent and no limit without one has been read back level since: until then the same steady limit with
+        /// higher slow and fast ones is what is left of that boost. Never set where nothing boosts.
+        /// </summary>
+        private bool _boostLeft;
 
         /// <param name="call">One helper request, answered in its protocol ("ok …" / "error …"), or null for no answer.</param>
         /// <param name="wait">Wait this many milliseconds.</param>
@@ -227,11 +236,13 @@ namespace Scarlett.Services.Devices
         /// takes it. <paramref name="restartHelper"/> starts the helper again (null where the firmware is reached another
         /// way). <paramref name="rereadRange"/> reads the firmware's range again (true when it differs from the one read
         /// before), after which <paramref name="newest"/> gives the limit fitted to the fresh range; null where it can't be
-        /// read again. Runs on the firmware queue.
+        /// read again. <paramref name="request"/> gives the request that writes a limit ("watts 12", or "limits 12 21 26" for
+        /// one that boosts); null: "watts". Runs on the firmware queue.
         /// </summary>
         internal LimitResult Put(int target, uint fallback, bool verify, bool rangeKnown, Func<(int Target, uint Fallback)?> newest, Func<bool>? restartHelper,
-            Func<bool>? rereadRange = null)
+            Func<bool>? rereadRange = null, Func<int, string>? request = null)
         {
+            _request = request ?? (watts => $"watts {watts}");
             var tally = new Tally { Target = target };
             bool notApplied;
             lock (_gate) notApplied = _notApplied;
@@ -296,20 +307,21 @@ namespace Scarlett.Services.Devices
             {
                 var state = ReadState();
                 if (!state.Answered || state.Mode == null) return Result(LimitOutcome.NoAnswer, tally);
-                if (state.Mode == LenovoFirmware.ModeCustom && state.Spl == Expected(target)) return Result(LimitOutcome.Held, tally, full: state.Full);
-                _log($"the firmware no longer has Scarlett's limit (mode {state.Mode}, sustained limit {Text(state.Spl)}): writing {target} W again");
+                if (state.Mode == LenovoFirmware.ModeCustom && state.Spl == Expected(target) && Stands(target, state.Spl, state.Sppt, state.Fppt)) return Result(LimitOutcome.Held, tally, full: state.Full);
+                _log($"the firmware no longer has Scarlett's limit (mode {state.Mode}, reads {Text(state.Spl)}/{Text(state.Sppt)}/{Text(state.Fppt)} W): writing {target} W again");
             }
 
             var first = Write(target, tally);
             if (!first.Ok) return Result(LimitOutcome.NoAnswer, tally);
-            if (first.Held) return Result(LimitOutcome.Held, tally);
+            if (first.Held && BoostGone(target, first.Spl, first.Sppt, first.Fppt)) return Result(LimitOutcome.Held, tally);
 
             // The read-back may only be late.
             if (newest() == null) return Result(LimitOutcome.Superseded, tally);
             _wait(SettleMs);
             var settled = ReadState();
             if (!settled.Answered) return Result(LimitOutcome.NoAnswer, tally);
-            if (InCustom(settled, target))
+            bool taken = InCustom(settled, target);
+            if (taken && BoostGone(target, settled.Spl, settled.Sppt, settled.Fppt))
             {
                 _log($"{target} W: the read-back caught up");
                 return Result(LimitOutcome.Held, tally);
@@ -327,6 +339,7 @@ namespace Scarlett.Services.Devices
                 }
             }
 
+            if (taken) return AboveLevel(target, settled.Sppt, settled.Fppt, newest, tally);
             uint expected = Expected(target);
             if (settled.Spl is uint low && low < expected) return Below(target, low, newest, tally);
             // Equal sustained limits with a boost below it: nothing a recovery would change.
@@ -529,6 +542,25 @@ namespace Scarlett.Services.Devices
             if (again.Held) return Result(LimitOutcome.Held, tally);
             if (again.Spl is not uint spl || spl != settledSpl) return Result(LimitOutcome.Unsettled, tally);
             TakeAsCeiling(target, spl, again.Sppt, again.Fppt, "after two writes");
+            return Result(LimitOutcome.Held, tally);
+        }
+
+        /// <summary>
+        /// A limit without boost reads the right steady limit with higher slow or fast ones after a boost: written once
+        /// more; the same reading again is the firmware's own fit (a Go 2 at low battery reads 25 / 25 / 30 W), not the boost.
+        /// </summary>
+        private LimitResult AboveLevel(int target, uint? slow, uint? fast, Func<(int Target, uint Fallback)?> newest, Tally tally)
+        {
+            if (newest() is not { } cur) return Result(LimitOutcome.Superseded, tally);
+            // A newer limit is on its way: its own write judges itself.
+            if (cur.Target != target) return Result(LimitOutcome.Unsettled, tally);
+            var again = Write(target, tally);
+            if (!again.Ok) return Result(LimitOutcome.NoAnswer, tally);
+            if (!again.Held) return Result(LimitOutcome.Unsettled, tally);
+            if (BoostGone(target, again.Spl, again.Sppt, again.Fppt)) return Result(LimitOutcome.Held, tally);
+            if (again.Sppt != slow || again.Fppt != fast) return Result(LimitOutcome.Unsettled, tally);
+            _boostLeft = false;
+            _log($"{target} W reads {Text(again.Spl)}/{Text(slow)}/{Text(fast)} W after two writes: taken as the firmware's own fit, not as a boost left over");
             return Result(LimitOutcome.Held, tally);
         }
 
@@ -748,10 +780,14 @@ namespace Scarlett.Services.Devices
             return (true, LegionHelperProtocol.Number(values, "mode"), spl, sppt, fppt, LegionHelperProtocol.Number(values, "full"));
         }
 
-        /// <summary>One "watts" request (the helper enters Custom mode first when the firmware is in another), logged.</summary>
+        /// <summary>One "watts" or "limits" request (the helper enters Custom mode first when the firmware is in another), logged.</summary>
         private (bool Ok, bool Held, uint? Spl, uint? Sppt, uint? Fppt) Write(int target, Tally tally)
         {
-            string? answer = _call($"watts {target}");
+            string request = _request(target);
+            bool boosts = Boosts(request);
+            // Before the answer, which may be lost while the firmware takes it.
+            if (boosts) _boostLeft = true;
+            string? answer = _call(request);
             tally.Wrote = true;
             tally.Answered = answer != null;
             tally.Target = target;
@@ -760,8 +796,9 @@ namespace Scarlett.Services.Devices
             uint? was = LegionHelperProtocol.Number(values, "was");
             uint? spl = LegionHelperProtocol.Number(values, "spl"), sppt = LegionHelperProtocol.Number(values, "sppt"), fppt = LegionHelperProtocol.Number(values, "fppt");
             if (ok) Remember(spl, sppt, fppt);
+            _boost = ok && boosts ? (sppt, fppt) : null;
             bool held = ok && Takes(Expected(target), spl, sppt, fppt);
-            _log($"{target} W: {(answer == null ? "no answer" : !ok ? answer : $"mode was {was}, reads {spl}/{sppt}/{fppt} W{(held ? "" : " (not what was written)")}")}");
+            _log($"{request[(request.IndexOf(' ') + 1)..].Replace(' ', '/')} W: {(answer == null ? "no answer" : !ok ? answer : $"mode was {was}, reads {spl}/{sppt}/{fppt} W{(held ? "" : " (not what was written)")}")}");
             if (!ok) return (false, false, null, null, null);
             bool own;
             lock (_gate)
@@ -821,6 +858,24 @@ namespace Scarlett.Services.Devices
         /// them up to a row's minimum).
         /// </summary>
         private static bool Takes(uint expected, uint? spl, uint? sppt, uint? fppt) => spl == expected && sppt >= spl && fppt >= sppt;
+
+        private static bool Boosts(string request) => request.StartsWith("limits ", StringComparison.Ordinal);
+
+        /// <summary>
+        /// The slow and fast limits a check reads are the ones of the limit wanted: those its write read back (none did: not
+        /// known, so not in place), or without boost nothing left of an earlier one.
+        /// </summary>
+        private bool Stands(int target, uint? spl, uint? sppt, uint? fppt) =>
+            Boosts(_request(target)) ? _boost is { } boost && boost == (sppt, fppt) : BoostGone(target, spl, sppt, fppt);
+
+        /// <summary>Nothing of an earlier boost is left under a limit without one: it reads level, or nothing boosted. True for a limit that boosts.</summary>
+        private bool BoostGone(int target, uint? spl, uint? sppt, uint? fppt)
+        {
+            if (!_boostLeft || Boosts(_request(target))) return true;
+            if (sppt != spl || fppt != spl) return false;
+            _boostLeft = false;
+            return true;
+        }
 
         private bool InCustom((bool Answered, uint? Mode, uint? Spl, uint? Sppt, uint? Fppt, uint? Full) state, int target) =>
             state.Answered && state.Mode == LenovoFirmware.ModeCustom && Takes(Expected(target), state.Spl, state.Sppt, state.Fppt);

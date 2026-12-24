@@ -30,8 +30,6 @@ namespace Scarlett.Services
     /// </summary>
     internal static class SafeStart
     {
-        private const string MarkerName = "run-marker", ListName = "unclean-starts.json";
-
         /// <summary>
         /// This run holds back the optional in-game work. Set in Program.Main, before anything reads it; turned off once,
         /// on the UI thread, when the game has closed (<see cref="Lift"/>); read anywhere, on any thread.
@@ -78,35 +76,22 @@ namespace Scarlett.Services
         {
             try
             {
-                string marker = Path.Combine(Folder, MarkerName);
-                string version = Version();
-                bool unclean = File.Exists(marker);
-                var left = unclean ? SafeStartRules.ReadMarker(ReadText(marker)) : null;
-                File.WriteAllText(marker, SafeStartRules.WriteMarker(new RunMarker(Environment.ProcessId, DateTime.UtcNow, version)));
-                if (!unclean) return;
-                string list = Path.Combine(Folder, ListName);
-                if (SafeStartRules.EndedForUpdate(left, version))
+                var record = new SafeStartRecord(Folder);
+                try
                 {
-                    DebugLogger.Log($"[SafeStart] the last run ({left?.Version}) ended for an update to {version}; not counted");
-                    File.Delete(list);
-                    return;
+                    record.Begin(Environment.ProcessId, Version(), () => DateTime.UtcNow, ProgramInFront,
+                        Environment.ProcessPath ?? "", Environment.GetFolderPath(Environment.SpecialFolder.Windows));
                 }
-
-                var (program, pid) = ProgramInFront();
-                _program = program;
-                _frontPid = pid;
-                Game = SafeStartRules.GameKey(program, Environment.ProcessPath ?? "", Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-                var now = DateTime.UtcNow;
-                var starts = SafeStartRules.Add(SafeStartRules.ReadList(ReadText(list)), new UncleanStart(now, Game));
-                File.WriteAllText(list, SafeStartRules.WriteList(starts));
-                _decision = SafeStartRules.Decide(starts, now, Game);
+                finally
+                {
+                    _program = record.Found.Program;
+                    _frontPid = record.Found.Pid;
+                    Game = record.Found.Game;
+                    _decision = record.Found.Decision;
+                }
                 _active = _decision.On;
                 // Waited on for the lift (WatchForClose). Null where Windows won't give one: looked for every PollEvery then.
-                if (_active) _process = OpenProcess(Synchronize | QueryLimited, false, (uint)pid);
-                // A safe start says what it holds once the device is known (LogHeld); anything less is said here.
-                if (!Active)
-                    DebugLogger.Log($"[SafeStart] last run ended uncleanly (game in front: {(Game.Length > 0 ? Game : "none")}); "
-                        + $"{SafeStartRules.Recent(starts, now)} in the last {SafeStartRules.Window.TotalMinutes:0} min");
+                if (_active) _process = OpenProcess(Synchronize | QueryLimited, false, (uint)_frontPid);
             }
             catch (Exception ex) { DebugLogger.Log($"[SafeStart] the start check failed: {ex.Message}"); }
         }
@@ -120,8 +105,7 @@ namespace Scarlett.Services
             if (Interlocked.Exchange(ref _ended, 1) == 1) return;
             try
             {
-                File.Delete(Path.Combine(Folder, MarkerName));
-                File.Delete(Path.Combine(Folder, ListName));
+                new SafeStartRecord(Folder).End();
                 DebugLogger.Log($"[SafeStart] clean exit: {why}");
             }
             catch (Exception ex) { DebugLogger.Log($"[SafeStart] the run marker couldn't be removed ({why}): {ex.Message}"); }
@@ -287,13 +271,6 @@ namespace Scarlett.Services
 
         /// <summary>The game's program file, for the log.</summary>
         private static string Exe => Path.GetFileName(_program ?? Game);
-
-        private static string? ReadText(string path)
-        {
-            try { return File.Exists(path) ? File.ReadAllText(path) : null; }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
-        }
 
         private static string Version()
         {

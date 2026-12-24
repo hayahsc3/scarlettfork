@@ -55,21 +55,26 @@ handheld to sleep with almost no battery drain, and change how it all looks with
   and reclaim RAM for the game you're playing next. The game process stays alive, so Quick Resume cannot restore it after a restart.
   You can also suspend games automatically when switching and show short gameplay clips on their Home cards.
   Home offers a choice of background, clock format and where suspended games appear. **Minimal UI** hides the
-  source pill and shows the **Jump back in** heading only when it separates games in the same row as Quick Resume.
+  source pill, on game pages too, and shows the **Jump back in** heading only when it separates games in the same row as Quick Resume.
 - **Enhanced sleep and hibernate (ROG Ally and Legion Go 2; experimental on the original Legion Go and the Legion
   Go S).** Windows standby keeps draining the battery while the device sleeps. Turn on **Settings → Sleep → Enhanced sleep** and the power button
   suspends your games before the device sleeps, or keeps running downloads going with the screen dark and sleeps
   when they finish. After a one-time set-up (**Turn the screen off** under **Download mode**, one administrator
   approval), download mode switches the screen off completely; without it, it shows a black screen at the lowest
-  brightness.
+  brightness. While Scarlett handles the power button, a small hidden Windows task waits in the background and gives
+  the button back to Windows if Scarlett is ended completely or removed, or at the next sign-in after a power loss. It
+  uses about 9 MB of memory and goes away when Scarlett gives the button back.
   **Hibernate** (experimental) then saves everything in memory to the drive and cuts all power, so the device
   uses almost no battery however long it sleeps, with your suspended games still ready to resume.
   **Standard hibernate** cuts power about a minute after every sleep. **Adaptive hibernate** learns when and how
   long you put the device down: it stays in standby for an instant wake while you are likely to come back,
   within a battery budget you set (1% per sleep by default), and hibernates after five minutes when you are not.
   Waking from hibernation takes a little longer than waking from standby.
+  While the device hibernates, its screen is black and the power button does nothing for up to half a minute. If it
+  couldn't come back from hibernate, Scarlett says so at the next start and turns Hibernate off.
 - **Friends.** See your Steam, Epic and Xbox friends in one list: who's playing what, who's online, and the
-  last game each friend played, with that game ready to play or open. Steam needs the account linked in Scarlett,
+  last game each friend played, with that game ready to play or open. Read and answer Xbox messages there; Steam and
+  Epic messages are on the Experimental channel. Steam needs the account linked in Scarlett,
   and Xbox the Xbox sign-in under **Settings → Accounts**, which Microsoft hasn't approved and which may stop working.
 - **Achievements.** Steam, Epic and Xbox achievements on Home, on **Library → Achievements** and in an
   **Achievements** tab of the in-game menu and Quick access, with optional pop-ups over the game. Xbox achievements
@@ -103,9 +108,9 @@ handheld to sleep with almost no battery drain, and change how it all looks with
   map with In games and each game's own over it. **Gyro aiming** (experimental) aims by moving the device, and keeps
   aiming while both triggers are held. **Settings → Performance → Video memory** changes the memory set
   aside for graphics without opening Armoury Crate, and **Settings → Updates and about → Drivers** lists newer
-  drivers from ASUS and Windows Update, installing only the ones you choose. The **Scarlett Command Center** Game Bar widget offers power modes and quick
-  controls for display resolution, refresh rate, the performance overlay, AMD Radeon Super Resolution and AMD Fluid
-  Motion Frames.
+  drivers from ASUS and Windows Update, installing only the ones you choose. The **Scarlett Command Center**
+  Game Bar widget offers power modes, Windows' own power mode with its CPU / GPU balance (experimental), and quick controls for
+  display resolution, refresh rate, the performance overlay, AMD Radeon Super Resolution and AMD Fluid Motion Frames.
 - **Themes.** A theme gives Scarlett new colours and can move what is on every screen. Scarlett comes with two,
   Scarlett Default and Blades. **Settings → Appearance → Themes → Browse themes** lists the themes in
   [Scarlett's gallery](https://eltarras.github.io/scarlett/themes/); Preview shows one with your own games before
@@ -119,6 +124,9 @@ handheld to sleep with almost no battery drain, and change how it all looks with
   plugin browser yet. See the [plugin guide](https://eltarras.github.io/scarlett/make/plugins/).
 - **Desktop controls.** Outside games the controller works the mouse and keyboard, and a game or app can use them
   too, so a browser added to the Library can be frozen and resumed like any game.
+- **Mouse controls** (Experimental channel). For games made for a mouse: the controller works as mouse and keyboard in
+  that game, with a layout for city builders and one for top-down games to start from. Off until you choose them for a
+  game, and never in games with anti-cheat.
 - **Controllers.** Xbox-compatible controllers, and initial support for the DualSense and DualSense Edge over USB
   or Bluetooth with their own button prompts (button remapping and desktop controls still read Xbox-compatible
   controllers only). With another controller connected, Scarlett can switch the built-in controls off so the other
@@ -189,10 +197,12 @@ What is there on the Legion Go line-up (each item says what has been tried):
 - **Per-game power limits**, with separate limits on battery and plugged in, from 7 W (5 W on a Legion Go 2
   whose firmware allows it) up to 30 W (Legion Go, Legion Go S) or 35 W (Legion Go 2). This needs Scarlett control,
   which stops Legion Space's background service and apps and asks for administrator approval when you switch.
-  Silent, Performance and Turbo hold their watts with no boost above them, at Lenovo's values (7, 15 and 20 W on
-  the Legion Go 2) or the Ally's (13, 17 and 25 W), and each can be set to its own. Scarlett says when the firmware
-  isn't holding a limit, and on a Legion Go 2 tries to recover it. Dynamic and Battery life (experimental) work here
-  too.
+  Silent, Performance and Turbo have Lenovo's watts (7, 15 and 20 W on the Legion Go 2) or the Ally's (13, 17 and
+  25 W), and each can be set to its own. A level left as Lenovo has it runs in Lenovo's own mode, on battery and
+  plugged in; plugged in, that mode can use more than the level's watts. Any other limit may boost for a short while on
+  battery, and doesn't plugged in. **Stop boosting** in Settings → Performance holds the chip at every limit. Scarlett
+  says when the firmware isn't holding a limit, and on a Legion Go 2 tries to recover it. Dynamic and Battery life
+  (experimental) work here too.
 - **Legion L and Legion R**, while Scarlett is in control: Legion L opens Scarlett's menu (Quick access over
   anything that isn't a game with the in-game menu), Legion R opens the Library, over a game or in Scarlett.
   Both can be changed in Settings → Controller. The Legion Go 2's controller reports them differently from the
@@ -260,8 +270,9 @@ What is missing:
   controller detached.
 - **Detached controllers** on the Legion Go and Legion Go 2. Nothing is known yet about how Legion L and
   Legion R behave when the controllers are off the tablet.
-- **Lenovo's thermal modes.** Scarlett's power levels are watt limits in Lenovo's Custom mode, not Lenovo's own
-  Quiet, Balanced and Performance modes with their boosts, so the power button shows purple.
+- **Lenovo's thermal modes, for most limits.** A power level left as Lenovo has it runs in Lenovo's own Quiet,
+  Balanced or Performance mode. Every other limit is a watt limit in Lenovo's Custom mode, so the power button
+  shows purple.
 - **Fan curves on the Legion Go and Legion Go 2**, and a fan speed reading on the original Legion Go.
 - **The Legion Go S's higher limits.** It is capped at 30 W until its real ceiling is confirmed.
 - **The Command Center widget in Game Bar** still shows the Ally's power mode names.
@@ -290,10 +301,11 @@ device's own software. Their own setups are planned for a future update.
 - Choose **Living-room PC** in setup or under **Settings → System → Device profile**. If Scarlett opens its Xbox mode setup screen, choose **Use as living-room PC**. Scarlett then opens directly in full screen when started from the Windows desktop.
 - Enable **Settings → System → Start Scarlett at sign-in** to open Scarlett automatically.
 - Press **View + Menu** together to open the in-game menu for a recognized game or get back to Home from an external window. On a keyboard, use **Ctrl + Shift + M** for the same shortcut and **Ctrl + Shift + H** to go straight to Home.
+- A mouse works everywhere: point at a game, a row or a setting to choose it, click to open it, right-click a game for its options, and use the side button to go back. The button hints show keys while you use a mouse or a keyboard.
 - **Settings → In game → Menu button** switches that to a tap of the **Xbox button** instead. Holding the Xbox button is left to Windows.
 - While Scarlett is running it turns off the Windows shortcut on the menu button you chose, both under **Windows Settings → Gaming → Game Bar**: *Use View + Menu as Guide button in apps*, or *Allow your controller to open Game Bar* (**Win + G** still opens it). Scarlett puts the Windows setting back when it closes or when you change the menu button.
 - Scarlett sizes its screens to fit your display, including ultrawide monitors, whatever the resolution or Windows scaling. **Settings → Appearance → Interface size** makes everything larger or smaller.
-- Press **View** in Scarlett to open its menu, then **System → Quick Settings** to choose audio output and the launcher display, connect to Wi-Fi, or pair a Bluetooth device. Windows may ask for location permission or pairing confirmation.
+- Press **View** in Scarlett to open its menu, then **System → Quick Settings** to choose the audio output, audio input and launcher display, connect to Wi-Fi, or pair a Bluetooth device. Windows may ask for location permission or pairing confirmation.
 - The in-game **Performance** tab changes the resolution or refresh rate on the display where the game is running. Unconfirmed changes revert after 15 seconds.
 - Turn on a game's **Game preset** from Quick access or the in-game **Performance** tab, and the game keeps its own resolution, refresh rate and, with AMD graphics, frame rate limit each time it runs. Your normal settings come back when it closes.
 - Windows manages the PC’s power settings. The in-game **Performance** tab provides the performance overlay controls.
@@ -307,6 +319,10 @@ device's own software. Their own setups are planned for a future update.
 | LB / RB | Q / E |
 | LT / RT | Page Up / Page Down |
 | Menu / View | M / V |
+| Search | Ctrl + F |
+
+In lists, **Page Up**, **Page Down**, **Home** and **End** move further at a time. On a handheld with a mouse or its trackpad, a first click
+chooses and a second one opens.
 
 On first launch, setup walks through device selection, power control, Quick Resume, Quick access or Game Bar, the
 Home theme and layout, optional pages, automatic updates, artwork and account sign-in (Steam, Epic and Xbox). Then a short guided tour shows you around the launcher (hold B to skip it). Installed games appear automatically. Linking Steam adds public profile activity, signing in
@@ -328,10 +344,37 @@ tried. Scarlett as a whole is still a preview, so tried doesn't mean finished. *
 early, which may break: it also installs experimental builds (GitHub pre-releases, versions like 0.2.8.1) and turns
 on the features the [changelog](CHANGELOG.md) lists under "Experimental channel". Both channels run the same app: on
 Stable those features are hidden and do nothing, with their settings kept, and switching to Experimental shows them
-at once. Nothing that shipped in 0.2.7 or earlier is moved to Experimental. In 0.2.8 the Experimental channel adds a
-Steam account per game, Discord tiles in Quick access, the overlay's frame time graph, the Xbox button opening Quick
-access on a living-room PC, and the set-up that lets Scarlett use the Xbox button on the Xbox Allys. Windows can't
-install an older version, so going back to Stable keeps your experimental build until a newer stable release is out.
+at once. Nothing that shipped in 0.2.7 or earlier is moved to Experimental. Windows can't install an older version, so
+going back to Stable keeps your experimental build until a newer stable release is out.
+
+From 0.2.9, the Experimental channel adds:
+
+- Windows' own power mode with a CPU / GPU balance
+- a Steam account per game
+- Discord tiles in Quick access
+- showing the game you play on your Discord profile, if you say yes to it
+- the Xbox button opening Quick access on a living-room PC
+- the set-up that lets Scarlett use the Xbox button on the Xbox Allys
+- Rest while playing
+- repairing the graphics driver on a Legion Go 2
+- Mouse controls per game
+- Steam messages on the Friends page
+- Epic messages on the Friends page
+- Quicker trackpad on the Legion Go 2
+- palm rejection on the Legion Go 2's trackpad, which only counts for now
+- Quick launch: more power while a game starts
+- Preload game launchers: Steam and others started quietly after Scarlett
+- games that update by themselves while you charge (off until you turn it on)
+- the mouse wheel as a button's secondary function; on the ROG Allys the triggers are then also kept from the game
+  while the paddle is held
+- Enhanced sleep on other handhelds and laptops: **Sleep** in Scarlett's menus and **Sleep when idle** suspend your games
+  first, and when Windows itself starts the sleep (power button, lid, its own timer) Scarlett suspends them if there is
+  time. The power button stays with Windows, and download mode and Hibernate aren't offered there
+
+The overlay's frame time graph, experimental in 0.2.8, is on both channels from 0.2.9. So are power limits that boost
+for a short while, based on Armoury Crate and Legion Space, with Stop boosting to hold them. The power levels use the
+maker's own watts: on the ROG Ally models Turbo is higher plugged in (30 or 35 W), except on the ROG Xbox Ally, whose
+levels are 6, 15 and 20 W.
 
 ### Uninstall
 

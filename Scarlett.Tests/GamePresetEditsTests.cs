@@ -14,7 +14,7 @@ namespace Scarlett.Tests
         private static PresetValues Normal() => new()
         {
             Width = 1920, Height = 1200, RefreshRate = 144, Rsr = false, RsrSharpness = 40, Fsr4 = false, FrameGen = false,
-            CpuBoost = true, FanMode = "auto",
+            CpuBoost = true, FanMode = "auto", StopBoosting = false,
         };
 
         private static GamePreset Start() => GamePresetRules.StartFrom(Normal(), 15, 25, 60, "dynamic", null, 45, 0);
@@ -251,6 +251,27 @@ namespace Scarlett.Tests
             Assert.Equal(2560, preset.Width);
             // A fan mode id this device lacks, among those it has.
             Assert.Null(GamePresetEdits.Usable(preset, Everything(), Normal()).FanMode);
+        }
+
+        [Fact]
+        public void AGameCanStopBoostingByItselfOrFollowTheNormalSetting()
+        {
+            var normal = Normal();
+            var preset = Start();
+            preset.Values.StopBoosting = null;
+            Assert.True(GamePresetEdits.Follows(preset, PresetRow.StopBoosting)); // a preset from before the setting
+            preset.Values.StopBoosting = true;
+            Assert.False(GamePresetEdits.Follows(preset, PresetRow.StopBoosting));
+            // In force it is all that is written, and the normal setting comes back after the game.
+            var target = GamePresetRules.Target(preset.Values, normal);
+            Assert.True(GamePresetRules.Changes(target, normal).StopBoosting);
+            Assert.False(GamePresetRules.Changes(normal, target).StopBoosting);
+            GamePresetEdits.UseNormal(preset, PresetRow.StopBoosting);
+            Assert.False(GamePresetRules.Target(preset.Values, normal).StopBoosting);
+            // On a device whose limits don't boost it isn't used, and nothing is written.
+            preset.Values.StopBoosting = true;
+            Assert.Null(GamePresetEdits.Usable(preset.Values, Everything(), normal).StopBoosting);
+            Assert.True(GamePresetEdits.Usable(preset.Values, Everything() with { StopBoosting = true }, normal).StopBoosting);
         }
 
         [Fact]

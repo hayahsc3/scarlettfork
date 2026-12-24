@@ -140,7 +140,10 @@ namespace Scarlett.Tests
                 var regions = plan.Regions.Where(r => r.Id != null).ToDictionary(r => r.Id!);
                 var carried = reached.Where(s => !s.InFrame).SelectMany(s => regions[s.Region].Carries).ToHashSet(StringComparer.Ordinal);
                 var required = LayoutCatalog.Surfaces["home"].Actions
-                    .Where(a => a.Required && (a.RequiredWith == null || state.Placement != QuickResumePlacement.Row))
+                    .Where(a => a.Required && (a.RequiredWith == null || a.RequiredWith.Any(part =>
+                        part is HomeLayout.Dock or HomeLayout.Strip
+                            ? state.Placement != QuickResumePlacement.Row
+                            : HomeLayout.Placed(plan)[part] > 0)))
                     .Select(a => a.Id).ToList();
                 Assert.All(required, action => Assert.True(carried.Contains(action), $"{action} is out of reach ({package}, {state})."));
             }

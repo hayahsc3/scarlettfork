@@ -48,6 +48,14 @@ namespace Scarlett.Services
             return File.Exists(alias) ? Install.Store : Install.None;
         }
 
+        private static readonly Lazy<bool> Store = new(() => Installed(out _) == Install.Store);
+
+        /// <summary>
+        /// AMD Software here is the Microsoft Store's, whose sign-in start doesn't keep its service running (the Legion
+        /// Go 2). Looked up once a run.
+        /// </summary>
+        internal static bool StoreInstall => Store.Value;
+
         /// <summary>
         /// Starts AMD Software without a window or focus and waits up to 10 seconds for AMDRSServ. Blocks: call it off the
         /// UI thread. True once the service runs.

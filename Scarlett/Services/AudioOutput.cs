@@ -8,6 +8,25 @@ namespace Scarlett.Services
     {
         internal static string? Current => DefaultId(0);
 
+        /// <summary>
+        /// The name of the device the sound plays through now, whether or not <see cref="List"/> has it: a device
+        /// Windows just switched to can be missing from the enumeration a picker was built from.
+        /// </summary>
+        internal static string? CurrentName
+        {
+            get
+            {
+                var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+                try
+                {
+                    if (enumerator.GetDefaultAudioEndpoint(0, 0, out var endpoint) < 0) return null;
+                    try { return DeviceName(endpoint); }
+                    finally { Marshal.ReleaseComObject(endpoint); }
+                }
+                finally { Marshal.ReleaseComObject(enumerator); }
+            }
+        }
+
         internal static IReadOnlyList<(string Id, string Name)> List()
         {
             var outputs = new List<(string, string)>();
@@ -78,8 +97,14 @@ namespace Scarlett.Services
             finally { Marshal.ReleaseComObject(client); }
         }
 
+        // The app's one ComImport class for the MMDeviceEnumerator coclass. The runtime keys ComImport activation by
+        // namespace and simple name, so a second class declared for the same coclass — CommandCenterBridge.Audio
+        // carried its own — throws at `new` with "Unable to cast object of type 'MMDeviceEnumerator' to type
+        // 'MMDeviceEnumerator'." whenever the other one activated first, which the bridge does on every state write
+        // (it reads the volume and the mute state). Interfaces may be declared as often as you like; coclasses may
+        // not. CommandCenterBridge.Audio and AudioInput borrow this class rather than declaring one of their own.
         [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-        private class MMDeviceEnumerator { }
+        internal class MMDeviceEnumerator { }
 
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IMMDeviceEnumerator
@@ -88,7 +113,8 @@ namespace Scarlett.Services
             [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
         }
 
-        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-C0A3FADEDBAB"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        // IID per mmdeviceapi.h (SDK 10.0.26100.0): 0BD7A1BE-7A1A-44DB-8397-CC5392387B5E.
+        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IMMDeviceCollection
         {
             [PreserveSig] int GetCount(out uint count);
@@ -121,8 +147,9 @@ namespace Scarlett.Services
 
         [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
 
+        // Borrowed by AudioInput for the same reason as MMDeviceEnumerator above: one ComImport class per coclass.
         [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")]
-        private class PolicyConfigClient { }
+        internal class PolicyConfigClient { }
 
         [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IPolicyConfig

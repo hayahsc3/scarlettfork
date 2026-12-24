@@ -242,6 +242,8 @@ namespace Scarlett.Layout.Rendering
             ["gameMenu.quickPowerTileHeight"] = (() => Metrics.GameMenu.QuickPowerTileHeight, v => Metrics.GameMenu.QuickPowerTileHeight = v),
             ["gameMenu.quickSliderKnobSize"] = (() => Metrics.GameMenu.QuickSliderKnobSize, v => Metrics.GameMenu.QuickSliderKnobSize = v),
             ["gameMenu.quickSliderBarHeight"] = (() => Metrics.GameMenu.QuickSliderBarHeight, v => Metrics.GameMenu.QuickSliderBarHeight = v),
+            ["gameMenu.levelColumnWidth"] = (() => Metrics.GameMenu.LevelColumnWidth, v => Metrics.GameMenu.LevelColumnWidth = v),
+            ["gameMenu.levelTrackWidth"] = (() => Metrics.GameMenu.LevelTrackWidth, v => Metrics.GameMenu.LevelTrackWidth = v),
             ["achievementPopup.edge"] = (() => Metrics.AchievementPopup.Edge, v => Metrics.AchievementPopup.Edge = v),
             ["achievementPopup.side"] = (() => Metrics.AchievementPopup.Side, v => Metrics.AchievementPopup.Side = v),
             ["keyPicker.keySize"] = (() => Metrics.KeyPicker.KeySize, v => Metrics.KeyPicker.KeySize = v),

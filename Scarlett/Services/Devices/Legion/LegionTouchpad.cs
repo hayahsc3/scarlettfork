@@ -48,8 +48,9 @@ namespace Scarlett.Services.Devices
             if (hold)
             {
                 if (_held) return;
-                // Nothing to hold where the touchpad is off anyway, or isn't Scarlett's to switch.
-                bool back = Chosen ?? Reported ?? true;
+                // Nothing to hold where the touchpad is off anyway, or isn't Scarlett's to switch. Off because the last
+                // hold isn't given back yet (its tries still run) is not off anyway: this hold takes over from them.
+                bool back = HoldLeftBehind || (Chosen ?? Reported ?? true);
                 if (!back || !PowerService.ScarlettControl) return;
                 try { System.IO.File.WriteAllText(HoldFile, "on"); }
                 catch (Exception ex) { DebugLogger.Log($"[Legion] touchpad left on for the sleep screen (flag not written): {ex.Message}"); return; }
@@ -60,18 +61,19 @@ namespace Scarlett.Services.Devices
         }
 
         /// <summary>The touchpad on again after a hold, from this run or one that ended while holding.</summary>
-        private void GiveBack(string why)
+        private void GiveBack(string why, int delayMs = 0)
         {
-            try
-            {
-                if (!System.IO.File.Exists(HoldFile)) { _held = false; return; }
-            }
-            catch { _held = false; return; }
+            // This run's own hold is given back with or without the file: a try for the hold before it that worked just
+            // now may have deleted it.
+            bool held = _held;
+            bool file = false;
+            try { file = System.IO.File.Exists(HoldFile); } catch { }
             _held = false;
-            Run(why, write: Chosen ?? true, done: ok =>
+            if (!held && !file) return;
+            Run(why, write: Chosen ?? true, delayMs: delayMs, done: ok =>
             {
-                // Not given back (Scarlett isn't in control now, or no answer): the file stays, and the next time the
-                // controller reports or Scarlett has it again tries once more. Held again meanwhile: that hold's end does it.
+                // Not given back (Scarlett isn't in control now, or no answer in all the tries): the file stays, and the next
+                // time the controller reports or Scarlett has it again tries anew. Held again meanwhile: that hold's end does it.
                 if (!ok || _held) return;
                 try { System.IO.File.Delete(HoldFile); } catch { }
             });
@@ -98,7 +100,7 @@ namespace Scarlett.Services.Devices
                 _lastSeen = now;
                 // A moment for a controller that is still coming up.
                 if (_held) Run("the controller reports again during a sleep screen", write: false, delayMs: 1000, hold: true);
-                else if (HoldLeftBehind) GiveBack("the controller reports again, and a sleep screen had the touchpad off");
+                else if (HoldLeftBehind) GiveBack("the controller reports again, and a sleep screen had the touchpad off", delayMs: 1000);
                 else Run("the controller reports again", write: Chosen, delayMs: 1000);
             };
             // The app that had the controller may have changed it: Scarlett's choice again once it has the device.
@@ -120,38 +122,65 @@ namespace Scarlett.Services.Devices
             Run("touchpad switched in Settings", write: on);
         }
 
-        /// <summary>Off the calling thread: read the touchpad, and write <paramref name="write"/> when it is set and Scarlett may.</summary>
+        /// <summary>Goes up with each state to write, so that tries for an older one end.</summary>
+        private int _wish;
+
+        /// <summary>
+        /// Off the calling thread: read the touchpad, and write <paramref name="write"/> when it is set and Scarlett may. A
+        /// state the controller doesn't take is tried again for a while (<see cref="LegionTouchpadRetry"/>): right after a
+        /// wake it reports its buttons before it takes a setting.
+        /// </summary>
         /// <param name="hold">Written for a hold (HoldOff): if the hold has ended by the time this runs, the user's choice is written instead.</param>
         /// <param name="done">Told whether a state was written.</param>
-        private void Run(string why, bool? write, int delayMs = 0, bool hold = false, Action<bool>? done = null) => _ = Task.Run(async () =>
+        private void Run(string why, bool? write, int delayMs = 0, bool hold = false, Action<bool>? done = null)
         {
-            bool written = false;
-            try
+            int wish = write != null || hold ? System.Threading.Interlocked.Increment(ref _wish) : 0;
+            _ = Task.Run(async () =>
             {
-                if (delayMs > 0) await Task.Delay(delayMs);
-                lock (_writeLock)
+                bool written = false;
+                try
                 {
-                    // A hold that began or ended while this waited: what holds now wins.
-                    if (_held) write = false;
-                    else if (hold) write = Chosen;
-                    // Every control app on these devices sets the controller's own settings too: Scarlett leaves them.
-                    if (HeldBy() is { } app)
+                    if (delayMs > 0) await Task.Delay(delayMs);
+                    for (int tries = 1; ; tries++)
                     {
-                        DebugLogger.Log($"[Legion] {why}: touchpad left alone, {app} has the controller");
-                        return;
+                        if (wish != 0 && wish != System.Threading.Volatile.Read(ref _wish)) return;
+                        written = TryOnce(tries == 1 ? why : $"{why}, try {tries}", write, hold, out bool again);
+                        if (!again || LegionTouchpadRetry.After(tries) is not { } wait) return;
+                        await Task.Delay(wait);
                     }
-                    // The switch is Scarlett's only while it controls the device (UnavailableReasonKey): reading is still fine.
-                    if (!PowerService.ScarlettControl) write = null;
-                    if (write is bool wanted)
-                    {
-                        if (LegionController.SetTouchpad(wanted, why)) { _reported = wanted ? 1 : 0; written = true; }
-                    }
-                    else if (LegionController.ReadTouchpad(why) is { On: bool read }) _reported = read ? 1 : 0;
                 }
+                catch (Exception ex) { DebugLogger.Log($"[Legion] touchpad failed: {ex.Message}"); }
+                finally { done?.Invoke(written); }
+            });
+        }
+
+        /// <summary>One read, and a write where there is one. True when a state was written.</summary>
+        /// <param name="again">There was a state to write and the controller didn't take it, or wasn't found.</param>
+        private bool TryOnce(string why, bool? write, bool hold, out bool again)
+        {
+            again = false;
+            lock (_writeLock)
+            {
+                // A hold that began or ended while this waited: what holds now wins.
+                if (_held) write = false;
+                else if (hold) write = Chosen;
+                // Every control app on these devices sets the controller's own settings too: Scarlett leaves them.
+                if (HeldBy() is { } app)
+                {
+                    DebugLogger.Log($"[Legion] {why}: touchpad left alone, {app} has the controller");
+                    return false;
+                }
+                // The switch is Scarlett's only while it controls the device (UnavailableReasonKey): reading is still fine.
+                if (!PowerService.ScarlettControl) write = null;
+                if (write is bool wanted)
+                {
+                    if (LegionController.SetTouchpad(wanted, why)) { _reported = wanted ? 1 : 0; return true; }
+                    again = true;
+                }
+                else if (LegionController.ReadTouchpad(why) is { On: bool read }) _reported = read ? 1 : 0;
+                return false;
             }
-            catch (Exception ex) { DebugLogger.Log($"[Legion] touchpad failed: {ex.Message}"); }
-            finally { done?.Invoke(written); }
-        });
+        }
 
         /// <summary>The app that has the controller's own settings instead of Scarlett, by name, or null (as for vibration and the lights).</summary>
         private static string? HeldBy() =>

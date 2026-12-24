@@ -5,8 +5,9 @@ namespace Scarlett.Services.Devices
     /// <summary>
     /// Fan mode on a Legion Go, experimental, through Lenovo's firmware interface only (no embedded-controller access):
     /// full speed or automatic everywhere, and on the Go S also fan-curve presets, written while Scarlett keeps the firmware
-    /// in its Custom mode (LegionPower). Lenovo's own Quiet / Balanced / Performance modes are never chosen here, nor for
-    /// the power levels: switching to one puts that mode's power limits back over Scarlett's. A curve is only offered where the fan
+    /// in its Custom mode (LegionPower). Lenovo's own Quiet / Balanced / Performance modes are never chosen here:
+    /// switching to one puts that mode's power limits back over Scarlett's. A power level that runs in one
+    /// (<see cref="LegionBoost.OwnMode"/>) leaves it for Custom while a fan choice is set. A curve is only offered where the fan
     /// table's scale is known (<see cref="LegionModel.FanCurveFloor"/>): on the Go 2 and the original Go it isn't yet.
     /// Like the power limits, only Scarlett's while it controls performance, as on the Ally.
     /// </summary>
@@ -38,6 +39,8 @@ namespace Scarlett.Services.Devices
             SettingsStore.Save();
             DebugLogger.Log($"[Legion] fan mode → {choice} (experimental)");
             LegionFirmware.ApplyFan(choice);
+            // After it: the factory curve goes back in Custom mode, before a level may leave that mode.
+            LegionPower.FanChoiceChanged();
             return null;
         }
     }

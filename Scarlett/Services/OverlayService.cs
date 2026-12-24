@@ -34,6 +34,9 @@ namespace Scarlett.Services
         // The window's thread only.
         private static IntPtr _displayNotice;
         private static bool? _displayOn;
+
+        /// <summary>The last notice said the screen went off: periodic reads (friends' messages) wait until it is on.</summary>
+        internal static bool ScreenOff => _displayOn == false;
         private static bool _displayAsked;
 
         /// <summary>The styles, in the order the Command Center tile steps through them.</summary>
@@ -78,12 +81,10 @@ namespace Scarlett.Services
         }
 
         /// <summary>
-        /// Whether a style can show an item: the frame time graph needs Compact's or Full's room, and is on the
-        /// Experimental channel only (ExperimentalFeature.FrameTimeOverlay). On Stable it is neither offered nor drawn,
-        /// but stays in a style's saved items (it is kept in <see cref="Catalog"/> so <see cref="Toggle"/> keeps it).
+        /// Whether a style can show an item: the frame time graph needs Compact's or Full's room. In the other styles it
+        /// is neither offered nor drawn.
         /// </summary>
-        public static bool ItemOffered(string style, string item) => item != FrameTimeGraph.ItemId
-            || (ExperimentalFeatures.IsOn(ExperimentalFeature.FrameTimeOverlay) && FrameTimeGraph.DrawnIn(style));
+        public static bool ItemOffered(string style, string item) => item != FrameTimeGraph.ItemId || FrameTimeGraph.DrawnIn(style);
 
         /// <summary>Whether the frame time graph is drawn in this style now.</summary>
         private static bool GraphIn(string style) => ItemOffered(style, FrameTimeGraph.ItemId) && ItemsFor(style).Contains(FrameTimeGraph.ItemId);
@@ -224,6 +225,7 @@ namespace Scarlett.Services
                     if (msg == 0x0218 /*WM_POWERBROADCAST*/ && w == (IntPtr)0x0012 /*PBT_APMRESUMEAUTOMATIC*/)
                     {
                         QuickResume.OnSystemWake();
+                        PadArrivals.Current.Woke(Environment.TickCount64);
                         ExternalControllerSwitch.OnSystemWake();
                         // The firmware may have dropped the fan mode while asleep.
                         Power.PowerService.OnSystemWake();

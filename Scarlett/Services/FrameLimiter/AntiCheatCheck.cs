@@ -142,7 +142,7 @@ namespace Scarlett.Services.FrameLimiter
             return Scans.GetOrAdd(folder, ScanUncached);
         }
 
-        /// <summary>The same without the run's record: for tests, which make folders of their own.</summary>
+        /// <summary>The same without the run's record: for Mouse controls as a game starts, and for tests, which make folders of their own.</summary>
         internal static FolderScan ScanUncached(string folder)
         {
             try

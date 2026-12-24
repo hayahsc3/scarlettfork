@@ -142,6 +142,8 @@ namespace Scarlett.Surfaces
                         return new PadRow { Label = L10n.Get("Fsr4Upscaling"), Glyph = "", Value = () => editor.Value(r), Adjust = step, Invoke = () => Done(editor.Toggle(r)), Tag = tag, Dimmed = dimmed };
                     case PresetRow.FrameGen:
                         return new PadRow { Label = L10n.Get("FrameGenerationAFMF"), Glyph = "", Value = () => editor.Value(r), Adjust = step, Invoke = () => Done(editor.Toggle(r)), Tag = tag, Dimmed = dimmed };
+                    case PresetRow.StopBoosting:
+                        return new PadRow { Label = L10n.Get("StopBoosting"), Glyph = "\uE71A", Value = () => editor.Value(r), Adjust = step, Invoke = () => Done(editor.Toggle(r)), Tag = tag, Dimmed = dimmed };
                     case PresetRow.CpuBoost:
                         return new PadRow { Label = L10n.Get("CpuBoost"), Glyph = "", Value = () => editor.Value(r), Adjust = step, Invoke = () => Done(editor.Toggle(r)), Tag = tag, Dimmed = dimmed };
                     case PresetRow.FanMode:

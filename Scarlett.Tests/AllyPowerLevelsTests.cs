@@ -8,7 +8,7 @@ namespace Scarlett.Tests
     /// <summary>
     /// Each Ally's Silent / Performance / Turbo, editable on every Ally: the original Ally (Z1 and Z1 Extreme, both RC71L)
     /// has ASUS's 10 / 15 / 25 W rather than the Ally X's 13 / 17 / 25 W (Naoya's report), and profiles saved on the old
-    /// values follow the new ones unless they were set by hand (Manual); on the other Allys nothing moves.
+    /// values follow the new ones unless they were set by hand (Manual).
     /// </summary>
     public sealed class AllyPowerLevelsTests
     {
@@ -17,7 +17,7 @@ namespace Scarlett.Tests
 
         private static AllyModel Model(string product, string board) => AllyModel.Match(Asustek, Asustek, product, board)!;
         private static AllyModel Original => Model("ROG Ally RC71L_RC71L", "RC71L");
-        private static int[] Own(AllyModel m) => new[] { m.SilentWatts, m.PerformanceWatts, m.TurboWatts };
+        private static int[] Own(AllyModel m) => m.LevelsOn(PowerSource.Battery);
 
         [Fact]
         public void TheOriginalAllyHasAsusOwn10_15_25()
@@ -26,17 +26,16 @@ namespace Scarlett.Tests
             Assert.Equal(new[] { ("Silent", 10), ("Performance", 15), ("Turbo", 25) }, Original.Presets);
         }
 
-        // Every other Ally's preset: the Ally X's 13 / 17 / 25 W, inside the model's range (the Xbox Ally's Turbo at its 20 W).
+        // Every other Ally's preset on battery: 13 / 17 / 25 W, on the Xbox Ally 6 / 15 / 20 W.
         [Theory]
-        [InlineData("ROG Ally X RC72LA_RC72LA_000123206", "RC72LA", 25)]
-        [InlineData("ROG Xbox Ally X RC73XA_RC73XA", "RC73XA", 25)]
-        [InlineData("ROG Xbox Ally RC73YA_RC73YA", "RC73YA", 20)]
-        [InlineData("ROG XBOX Ally X RC74XA RC74XA", "RC74XA", 25)]
-        public void TheOtherAllysPresetIsTheAllyXs(string product, string board, int turbo)
+        [InlineData("ROG Ally X RC72LA_RC72LA_000123206", "RC72LA", 13, 17, 25)]
+        [InlineData("ROG Xbox Ally X RC73XA_RC73XA", "RC73XA", 13, 17, 25)]
+        [InlineData("ROG Xbox Ally RC73YA_RC73YA", "RC73YA", 6, 15, 20)]
+        [InlineData("ROG XBOX Ally X RC74XA RC74XA", "RC74XA", 13, 17, 25)]
+        public void TheOtherAllysHaveArmouryCratesWatts(string product, string board, int silent, int performance, int turbo)
         {
             var model = Model(product, board);
-            Assert.Equal(Fixed, Own(model));
-            Assert.Equal(new[] { 13, 17, turbo }, PowerLevelRules.Watts(Own(model), null, model.MinWatts, model.MaxWatts));
+            Assert.Equal(new[] { silent, performance, turbo }, PowerLevelRules.Watts(Own(model), null, model.LowestWatts, model.MaxWatts));
         }
 
         [Fact]

@@ -49,6 +49,18 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void GamePassIsLoadedOnceAndAgainWhileThereIsNone()
+        {
+            Assert.True(StoreReload.LoadsGamePass(loading: false, requested: false, force: false, games: 0, TimeSpan.Zero));
+            Assert.False(StoreReload.LoadsGamePass(false, requested: true, force: false, games: 400, Old));
+            Assert.True(StoreReload.LoadsGamePass(false, requested: true, force: true, games: 400, Fresh));
+            // The first load had no connection: a later visit tries again, not every one.
+            Assert.False(StoreReload.LoadsGamePass(false, requested: true, force: false, games: 0, TimeSpan.FromSeconds(30)));
+            Assert.True(StoreReload.LoadsGamePass(false, requested: true, force: false, games: 0, AfterRetry));
+            Assert.False(StoreReload.LoadsGamePass(loading: true, requested: true, force: true, games: 0, Old));
+        }
+
+        [Fact]
         public void ALoadReplacesTheShownShelvesWhenCompleteOrNoSmaller()
         {
             var shown = Shelves(("Top sellers", new[] { "a", "b" }), ("Deals", new[] { "c" }));
@@ -74,6 +86,7 @@ namespace Scarlett.Tests
             var known = Game("hades");
             known.Enriched = true;
             known.Description = "Roguelike";
+            known.Facts = GameFacts.Of("Supergiant Games", 2020);
             var steam = known.Offer(GameSource.Steam);
             steam.Price = 5; steam.PriceText = "€5"; steam.Regular = 25; steam.RegularText = "€25";
             var gog = known.Offer(GameSource.Gog);
@@ -93,6 +106,7 @@ namespace Scarlett.Tests
             Assert.NotSame(gog, fresh.Offer(GameSource.Gog));
             Assert.Equal("US$4.00", fresh.Offer(GameSource.Epic).PriceText);
             Assert.Equal("Roguelike", fresh.Description);
+            Assert.Same(known.Facts, fresh.Facts);
             Assert.False(fresh.Enriched);
         }
 

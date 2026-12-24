@@ -3,11 +3,21 @@ using Scarlett.Services.Devices;
 namespace Scarlett.Services
 {
     /// <summary>
-    /// The script <see cref="GamepadRestart"/>'s setup runs elevated (its Step function comes from the elevated runner).
+    /// The scripts <see cref="GamepadRestart"/> runs elevated (the setup's Step function comes from the elevated runner).
     /// Pure, so the tests can hold the Ally's to the text it always had.
     /// </summary>
     internal static class GamepadRestartScript
     {
+        internal const string RestartTask = "ScarlettRestartController", OffTask = "ScarlettControllerOff", OnTask = "ScarlettControllerOn";
+
+        /// <summary>Switches the gamepad on (in case it was left off) and removes the three tasks.</summary>
+        internal static string Remove => $$"""
+            Start-ScheduledTask -TaskName '{{OnTask}}' -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+            foreach ($t in '{{RestartTask}}', '{{OffTask}}', '{{OnTask}}') { Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue }
+            exit 0
+            """;
+
         /// <summary>
         /// Finds the gamepad's HID collection (IG_ in its id: the XInput gamepad) on the handheld's controller
         /// (<paramref name="ids"/>), takes the USB interface above it, refuses an interface the handheld keeps on

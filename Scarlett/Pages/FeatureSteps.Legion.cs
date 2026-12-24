@@ -199,7 +199,22 @@ namespace Scarlett.Pages
             {
                 _controlRunning = false;
                 SetControlButtonsEnabled(true);
+                FocusControlPrimary();
             }
+        }
+
+        /// <summary>
+        /// Still on the page (the prompt was declined, or the handoff failed): its first button takes the focus again,
+        /// which it lost while it was disabled, so A tries again rather than going back. After the page's own layout pass.
+        /// </summary>
+        private void FocusControlPrimary()
+        {
+            if (_controlButtons.Count == 0 || !_host.IsOnScreen(LegionControlId)) return;
+            var primary = _controlButtons[0];
+            primary.DispatcherQueue?.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (_host.IsOnScreen(LegionControlId) && _controlButtons.Contains(primary)) primary.Focus(FocusState.Keyboard);
+            });
         }
 
         // ── Power levels ────────────────────────────────────────────────
@@ -289,7 +304,7 @@ namespace Scarlett.Pages
                 row.Children.Add(value);
                 column.Children.Add(row);
             }
-            column.Children.Add(OnboardingPage.Text(L10n.Get("LegionPowerLevelsPreview"),
+            column.Children.Add(OnboardingPage.Text(L10n.Get("LegionPowerLevelsBoostPreview"),
                 TypeRamp.Body, OnboardingPage.Muted));
             return column;
         }

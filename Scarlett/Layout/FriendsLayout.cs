@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using static Scarlett.Layout.LastResortPlan;
 
 namespace Scarlett.Layout
@@ -19,7 +20,13 @@ namespace Scarlett.Layout
         /// </summary>
         public const string Filters = "friends.filters", List = "friends.list", Spotlight = "friends.spotlight";
 
-        /// <summary>The parts a Friends layout places.</summary>
+        /// <summary>
+        /// The page's name and how many friends are playing and online. A layout may leave it out: it came after the
+        /// others, and themes made before it have no place for it.
+        /// </summary>
+        public const string Title = "friends.title";
+
+        /// <summary>The parts a Friends layout must place.</summary>
         public static readonly IReadOnlyList<string> Parts = new[] { Filters, List, Spotlight };
 
         /// <summary>
@@ -35,13 +42,16 @@ namespace Scarlett.Layout
             SurfaceLayout.ResolveChecked(loaded, Surface, Check, timings);
 
         /// <summary>
-        /// What the tab's code needs beyond what the validator checks: every part placed exactly once (one left out would
-        /// be missing from the screen), the list the region the shell's code knows as the content
+        /// What the tab's code needs beyond what the validator checks: every part but the title placed exactly once (one left
+        /// out would be missing from the screen), the title at most once, the list the region the shell's code knows as the content
         /// (<see cref="ScreenRegions.Main"/>), and the cursor starting there.
         /// </summary>
         public static void Check(LayoutPlan plan, List<LayoutProblem> problems)
         {
             SurfaceLayout.CheckPlacedOnce(plan, Parts, Array.Empty<string>(), "The Friends tab's", problems);
+            var titles = plan.Root.DescendantsAndSelf().Where(n => n.Type == "part" && n.Name == Title).ToList();
+            if (titles.Count > 1)
+                problems.Add(LayoutProblem.Error(plan.File, titles[1].Path + ".name", $"\"{Title}\" is placed {titles.Count} times. The Friends tab has one: place it once, or leave it out."));
             foreach (var node in plan.Root.DescendantsAndSelf())
                 if (node.Type == "part" && node.Name == List && node.Id != ScreenRegions.Main)
                     problems.Add(LayoutProblem.Error(plan.File, node.Path + ".id",
@@ -62,29 +72,39 @@ namespace Scarlett.Layout
 
         /// <summary>
         /// The tab as Scarlett Default's layout arranges it, written in code for when that layout can't be used, so it looks
-        /// and works as it does with it: a 430-pixel column, 28 from the rest; in it the chips, centred in a row as tall as
-        /// they need, 12 over the list; the panel in the other column. Its region, carried actions and start are the
+        /// and works as it does with it: a row as tall as it needs, with the title and, at its right end, the chips; 14 under
+        /// it the list in a 380-pixel column, 16 from the panel, which has the rest. Its region, carried actions and start are the
         /// layout's too. The tests hold it to the layout.
         /// </summary>
         public static LayoutPlan LastResort()
         {
             var root = new PlanNode("grid", At)
             {
-                Columns = new[] { new PlanLength(PlanLengthKind.Pixels, 430), new PlanLength(PlanLengthKind.Star, 1) },
-                ColumnSpacing = 28,
+                Rows = new[] { new PlanLength(PlanLengthKind.Auto, 1), new PlanLength(PlanLengthKind.Star, 1) },
+                RowSpacing = 14,
                 Children = new[]
                 {
                     new PlanNode("grid", At)
                     {
-                        Rows = new[] { new PlanLength(PlanLengthKind.Auto, 1), new PlanLength(PlanLengthKind.Star, 1) },
-                        RowSpacing = 12,
+                        Columns = new[] { new PlanLength(PlanLengthKind.Star, 1), new PlanLength(PlanLengthKind.Auto, 1) },
+                        ColumnSpacing = 16,
                         Children = new[]
                         {
-                            Part(Filters, new PlanPlacement { AlignY = PlanAlignY.Center }),
-                            Region(Part(List, new PlanPlacement { Row = 1 }), ScreenRegions.Main),
+                            Part(Title, new PlanPlacement { AlignY = PlanAlignY.Center }),
+                            Part(Filters, new PlanPlacement { Column = 1, AlignY = PlanAlignY.Center }),
                         },
                     },
-                    Part(Spotlight, new PlanPlacement { Column = 1 }),
+                    new PlanNode("grid", At)
+                    {
+                        Placement = new PlanPlacement { Row = 1 },
+                        Columns = new[] { new PlanLength(PlanLengthKind.Pixels, 380), new PlanLength(PlanLengthKind.Star, 1) },
+                        ColumnSpacing = 16,
+                        Children = new[]
+                        {
+                            Region(Part(List), ScreenRegions.Main),
+                            Part(Spotlight, new PlanPlacement { Column = 1 }),
+                        },
+                    },
                 },
             };
             return Plan(Surface, root, ScreenRegions.Main);

@@ -253,7 +253,7 @@ namespace Scarlett.Layout
                             $"A state doesn't change \"{change.Property}\" yet, so the change is ignored. A state changes {List(LayoutCatalog.StateProperties.OrderBy(p => p, StringComparer.Ordinal))}."));
                         continue;
                     }
-                    CheckValue(change.Value, property.Kind, property.Words, change.Path, context);
+                    CheckValue(change.Value, property, change.Path, context);
                 }
             }
             return problems;
@@ -358,7 +358,7 @@ namespace Scarlett.Layout
                     context.Warning(path, $"A \"{node.Type}\" has no property \"{name}\", so it is ignored.{Known(spec, properties)}");
                     continue;
                 }
-                CheckValue(value, property.Kind, property.Words, path, context);
+                CheckValue(value, property, path, context);
             }
             CheckGeneric(node, context);
         }
@@ -479,6 +479,8 @@ namespace Scarlett.Layout
                 context.Error(node.Path + ".focusAnchor", "Only Home's own row supports \"focusAnchor\".");
             if (node.Properties.ContainsKey("showFocusTitle"))
                 context.Error(node.Path + ".showFocusTitle", "Only Home's own row supports \"showFocusTitle\".");
+            if (node.Properties.ContainsKey("quickResumeLabels"))
+                context.Error(node.Path + ".quickResumeLabels", "Only Home's own row supports \"quickResumeLabels\".");
             if (drawable)
             {
                 CheckTemplateFields(node, "tile", tile, items!, context);
@@ -736,6 +738,15 @@ namespace Scarlett.Layout
 
         // ── Values ───────────────────────────────────────────────────────────
 
+        /// <summary>Checks a value against its property: its kind, and the range or the words the property declares.</summary>
+        private static void CheckValue(LayoutValue value, PropertySpec property, string path, Context context)
+        {
+            if (property.Kind != PropertyKind.Integer)
+                CheckValue(value, property.Kind, property.Words, path, context);
+            else if (!value.IsNumber || value.Number < property.Minimum || value.Number > property.Maximum || value.Number != Math.Truncate(value.Number))
+                context.Error(path, $"This must be a whole number from {property.Minimum} to {property.Maximum}.");
+        }
+
         private static void CheckValue(LayoutValue value, PropertyKind kind, IReadOnlyList<string>? words, string path, Context context)
         {
             switch (kind)
@@ -760,10 +771,6 @@ namespace Scarlett.Layout
                     return;
                 case PropertyKind.Scale:
                     if (!value.IsNumber) context.Error(path, "This scale must be a number.");
-                    return;
-                case PropertyKind.Integer:
-                    if (!value.IsNumber || value.Number < 0 || value.Number > 10 || value.Number != Math.Truncate(value.Number))
-                        context.Error(path, "This must be a whole number from 0 to 10.");
                     return;
                 case PropertyKind.Boolean:
                     if (value.Kind != ValueKind.Bool) context.Error(path, $"This must be true or false, not {value.Describe()}.");
@@ -922,6 +929,38 @@ namespace Scarlett.Layout
             foreach (var action in surface.Actions)
                 if (action.Required && (action.RequiredWith == null || action.RequiredWith.Any(parts.Contains))) required.Add(action);
 
+            // Home supplies the media part's standard focus routes at runtime, so layouts needn't repeat them.
+            var automaticRoutes = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            if (surface.Id == "home" && parts.Contains(LayoutCatalog.HomeMedia))
+            {
+                LayoutNode? media = nodes.FirstOrDefault(node => node.Type == "part" && node.Name == LayoutCatalog.HomeMedia);
+                LayoutNode? buttons = nodes.FirstOrDefault(node => node.Type == "part" && node.Name == "home.hero.buttons");
+                string? Items(LayoutNode node) => node.Properties.TryGetValue("items", out var value) && value.IsString ? value.Text : null;
+                bool IsMain(LayoutNode node) => node.Type == "list" && Items(node) == LayoutCatalog.HomeRowFeed
+                    || node.Type == "carousel" && Items(node) is null or LayoutCatalog.HomeRowFeed;
+                bool IsQuickResumeStrip(LayoutNode node) => node.Type == "part" && node.Name == LayoutCatalog.QuickResumeStrip
+                    || node.Type is "list" or "carousel" && Items(node) == "home.quick-resume";
+                LayoutNode? main = nodes.FirstOrDefault(IsMain);
+                void Link(LayoutNode? from, LayoutNode? to)
+                {
+                    if (from?.Id is not string source || to?.Id is not string target) return;
+                    if (!automaticRoutes.TryGetValue(source, out var targets))
+                        automaticRoutes[source] = targets = new HashSet<string>(StringComparer.Ordinal);
+                    targets.Add(target);
+                }
+
+                Link(media, buttons);
+                Link(media, main);
+                foreach (var strip in nodes.Where(IsQuickResumeStrip)) Link(media, strip);
+                // A layout that names a move to the part itself gets no others to it (HomeLayout.WithMediaNavigation).
+                if (!nodes.Any(node => node.Moves.Values.Any(targets => targets.Any(target => target.Id == media?.Id))))
+                {
+                    Link(buttons, media);
+                    Link(main, media);
+                    foreach (var strip in nodes.Where(IsQuickResumeStrip)) Link(strip, media);
+                }
+            }
+
             // A Required action no region carries at all can't be used however the cursor moves. The walk below reports
             // it; where the walk is left to the on-screen check (no start, no moves, or spatial moves), say it here, as
             // the on-screen check only looks at the regions that carry one.
@@ -961,6 +1000,9 @@ namespace Scarlett.Layout
                 foreach (var targets in node.Moves.Values)
                     foreach (var target in targets)
                         if (byId.TryGetValue(target.Id, out var next) && TakesCursor(next, surface) && reached.Add(next)) queue.Enqueue(next);
+                if (node.Id != null && automaticRoutes.TryGetValue(node.Id, out var automatic))
+                    foreach (var target in automatic)
+                        if (byId.TryGetValue(target, out var next) && TakesCursor(next, surface) && reached.Add(next)) queue.Enqueue(next);
             }
 
             var carried = new HashSet<string>(StringComparer.Ordinal);

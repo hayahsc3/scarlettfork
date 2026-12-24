@@ -120,7 +120,7 @@ namespace Scarlett.Surfaces
                         {
                             Tag = choice,
                             Badge = choice.Label,
-                            Artwork = () => ArtworkService.GetUrlAsync(choice.ThumbUrl, "thumb_" + choice.ThumbUrl.GetHashCode().ToString("X8")),
+                            Artwork = () => ArtworkService.GetUrlAsync(choice.ThumbUrl, ArtCacheNames.ForUrl(choice.ThumbUrl)),
                             DecodeWidth = kind == ArtKind.Cover ? 300 : 600,
                             ArtStretch = kind == ArtKind.Landscape || choice.CropToFill ? Stretch.UniformToFill : Stretch.Uniform,
                         };
@@ -132,7 +132,7 @@ namespace Scarlett.Surfaces
                 {
                     DebugLogger.Log($"[Art] picker search failed: {ex.Message}");
                     if (request == searchRequest && _host.IsPanelOpen(p))
-                        grid.SetItems(Array.Empty<CoverItem>(), "Couldn't load artwork. Search again to retry.");
+                        grid.SetItems(Array.Empty<CoverItem>(), L10n.Get("CouldntLoadArtworkSearchAgain"));
                 }
             }
 
@@ -155,7 +155,7 @@ namespace Scarlett.Surfaces
             }
             box.KeyDown += (_, e) =>
             {
-                if (e.Key != Windows.System.VirtualKey.Enter) return;
+                if (e.Key != Windows.System.VirtualKey.Enter || e.KeyStatus.WasKeyDown) return; // not the Enter still held from opening this
                 e.Handled = true;
                 Submit(box.Text);
             };

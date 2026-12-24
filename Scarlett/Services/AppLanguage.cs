@@ -59,6 +59,7 @@ namespace Scarlett.Services
             try
             {
                 ApplicationLanguages.PrimaryLanguageOverride = tag;
+                L10n.Forget();
                 DebugLogger.Log($"[Language] set to {(tag.Length > 0 ? tag : "Windows default")}");
                 return true;
             }

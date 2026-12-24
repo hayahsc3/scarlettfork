@@ -22,7 +22,7 @@ namespace Scarlett.Services.Sleep
     /// without input: controller, device buttons, touch, keyboard or mouse. Separate times on battery and plugged in.
     /// Something asking Windows to keep the screen on (a video, a stream) holds it off, except while a game is running:
     /// many games keep that request for their whole session, and Scarlett can't tell whose request it is, so then
-    /// only input counts. A notice counts down <see cref="Warning"/> before the device sleeps; any input cancels it.
+    /// only input counts. Where there is no download mode, a working download holds it off too. A notice counts down <see cref="Warning"/> before the device sleeps; any input cancels it.
     /// After a wake (or any sleep), the idle time counts again from then.
     /// </summary>
     internal static class IdleSleepRules
@@ -67,6 +67,13 @@ namespace Scarlett.Services.Sleep
         /// </summary>
         public static bool DisplayRequestHolds(bool displayRequired, bool gameRunning, bool scarlettHoldsOne) =>
             displayRequired && !gameRunning && !scarlettHoldsOne;
+
+        /// <summary>
+        /// Whether Scarlett's own downloads hold idle sleep off: only where Scarlett doesn't have the power button
+        /// (<paramref name="ownsButton"/>). With it, download mode looks after them; without it, the sleep would stop them.
+        /// </summary>
+        /// <param name="working">As download mode counts it (SleepModeDecision): not when all are paused or wait for a game.</param>
+        public static bool DownloadsHold(bool ownsButton, bool working) => working && !ownsButton;
 
         /// <summary>
         /// Whether the device slept between two looks: either clock moved on by more than <paramref name="interval"/>

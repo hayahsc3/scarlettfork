@@ -10,8 +10,8 @@ namespace Scarlett.Tests
 {
     public sealed class CommandCenterBoardTests
     {
-        private static readonly GameMenuDevice Ally = new(Power: true, LivingRoom: false, Brightness: true, Rsr: true, Fsr4: true, FrameGen: true,
-            FrameLimit: true, GamePreset: true, DesktopControls: true, CpuBoost: true, FanMode: true, Wifi: true, Bluetooth: true);
+        private static readonly GameMenuDevice Ally = new(Power: true, LivingRoom: false, Rsr: true, Fsr4: true, FrameGen: true,
+            FrameLimit: true, GamePreset: true, DesktopControls: true, CpuBoost: true, FanMode: true, Wifi: true, Bluetooth: true, WindowsPower: true, CpuGpuBalance: true);
 
         private static BoardTile N(string id) => new(id, TileSize.Normal);
         private static BoardTile W(string id) => new(id, TileSize.Wide);
@@ -24,10 +24,10 @@ namespace Scarlett.Tests
         public void TheDefaultBoardHasEachSettingOnceWithPowerWide()
         {
             var board = CommandCenterBoard.Default;
-            Assert.Equal(new[] { "power", "bright", "vol", "ov", "fps", "hz", "rsr", "fsr4", "afmf", "lossless", "wifi", "bt", "desk" }, Ids(board));
+            Assert.Equal(new[] { "power", "stopboost", "winmode", "epp", "ov", "fps", "hz", "rsr", "fsr4", "afmf", "lossless", "wifi", "bt", "desk" }, Ids(board));
             Assert.Equal(board.Count, board.Select(t => t.Id).Distinct().Count());
-            // Power and Lossless Scaling wide, each a row of its own; the rest one column each.
-            Assert.Equal(new[] { "power", "lossless" }, Ids(board.Where(t => t.Wide)));
+            // Power, Stop boosting and Lossless Scaling wide, each a row of its own; the rest one column each.
+            Assert.Equal(new[] { "power", "stopboost", "lossless" }, Ids(board.Where(t => t.Wide)));
             // Every tile on it is one the catalogue has, and none of the tiles only added later.
             Assert.All(board, t => Assert.NotNull(CommandCenterBoard.Find(t.Id)));
             Assert.DoesNotContain("res", Ids(board));
@@ -39,13 +39,13 @@ namespace Scarlett.Tests
         public void TheCatalogueSaysWhichTilesAreSliders()
         {
             var sliders = GameMenuEntries.Tiles.Where(e => e.Value.Slider).Select(e => e.Id);
-            Assert.Equal(new[] { "bright", "vol", "sharp" }, sliders);
+            Assert.Equal(new[] { "sharp", "epp" }, sliders);
             Assert.Equal(TileSize.Wide, CommandCenterBoard.Find("power")!.Size);
             Assert.Equal(TileSize.Wide, CommandCenterBoard.Find("lossless")!.Size);
             Assert.Null(CommandCenterBoard.Find("gone"));
             // The new tiles come after the old ones, a hundred apart, and never show on the full menu's Game tab.
-            Assert.Equal(new[] { 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 2900 }, GameMenuEntries.Tiles.Skip(11).Select(e => e.Order));
-            Assert.Equal(new[] { "power", "bright", "vol", "ov", "rsr", "fsr4", "afmf" }, GameMenuViewModel.TilesFor(Ally, GameMenuViewModel.OverGameContext));
+            Assert.Equal(new[] { 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 2900, 3000, 3100, 3200 }, GameMenuEntries.Tiles.Skip(9).Select(e => e.Order));
+            Assert.Equal(new[] { "power", "ov", "rsr", "fsr4", "afmf" }, GameMenuViewModel.TilesFor(Ally, GameMenuViewModel.OverGameContext));
         }
 
         [Fact]
@@ -54,15 +54,15 @@ namespace Scarlett.Tests
             Assert.Same(CommandCenterBoard.Default, CommandCenterBoard.Load(null));
             Assert.Null(CommandCenterBoard.ToSaved(CommandCenterBoard.Default));
             Assert.Null(CommandCenterBoard.ToSaved(CommandCenterBoard.Default.ToList()));
-            var mine = new[] { N("vol"), W("power") };
+            var mine = new[] { N("hz"), W("power") };
             Assert.Same(mine, CommandCenterBoard.ToSaved(mine));
         }
 
         [Fact]
         public void ASavedBoardDropsUnknownAndRepeatedTilesAndGetsNoNewOnes()
         {
-            var board = CommandCenterBoard.Load(new[] { W("vol"), N("gone"), N("power"), N("vol"), N(""), N("res") });
-            Assert.Equal(new[] { W("vol"), N("power"), N("res") }, board);
+            var board = CommandCenterBoard.Load(new[] { W("hz"), N("gone"), N("power"), N("hz"), N(""), N("res") });
+            Assert.Equal(new[] { W("hz"), N("power"), N("res") }, board);
             // Emptied by the player, it stays empty.
             Assert.Empty(CommandCenterBoard.Load(Array.Empty<BoardTile>()));
         }
@@ -71,10 +71,26 @@ namespace Scarlett.Tests
         public void ABoardSavedWithGameProfilesTileLoadsWithoutIt()
         {
             // Game profile's tile became the Game preset switch above the board: a board saved with it loads, the rest in place.
-            var board = CommandCenterBoard.Load(new[] { W("power"), N("profile"), N("vol"), N("desk") });
-            Assert.Equal(new[] { "power", "vol", "desk" }, Ids(board));
+            var board = CommandCenterBoard.Load(new[] { W("power"), N("profile"), N("hz"), N("desk") });
+            Assert.Equal(new[] { "power", "hz", "desk" }, Ids(board));
             Assert.Null(CommandCenterBoard.Find("profile"));
-            Assert.Equal(new[] { "power", "vol", "desk" }, Ids(CommandCenterBoard.Shown(board, Ally, GameMenuViewModel.QuickContext)));
+            Assert.Equal(new[] { "power", "hz", "desk" }, Ids(CommandCenterBoard.Shown(board, Ally, GameMenuViewModel.QuickContext)));
+        }
+
+        [Fact]
+        public void ABoardSavedWithBrightnessAndVolumeLoadsWithoutThem()
+        {
+            // They became the sliders beside the card: an edited board keeps the rest, in the player's order and sizes.
+            var board = CommandCenterBoard.Load(new[] { N("ov"), W("vol"), N("power"), N("bright"), W("hz"), N("desk") });
+            Assert.Equal(new[] { N("ov"), N("power"), W("hz"), N("desk") }, board);
+            Assert.Null(CommandCenterBoard.Find("bright"));
+            Assert.Null(CommandCenterBoard.Find("vol"));
+            // Nor does the edit panel offer them.
+            Assert.DoesNotContain(PanelTiles(board, Ally, GameMenuViewModel.QuickContext), t => t.Id is "bright" or "vol");
+            // Loading alone changes nothing that is saved: the settings are written at the next edit.
+            var model = Model();
+            model.LoadBoard(board);
+            Assert.Null(model.TakeBoardChange());
         }
 
         [Fact]
@@ -93,47 +109,48 @@ namespace Scarlett.Tests
         [Fact]
         public void TilesHiddenWhereTheCardIsKeepTheirPlace()
         {
-            var board = new[] { N("lossless"), N("vol"), N("desk"), N("ov") };
+            var board = new[] { N("lossless"), N("hz"), N("desk"), N("ov") };
             var beside = Ally with { Lossless = true, LibraryGame = true };
             // Over Home nothing is in front: Lossless Scaling and Desktop controls hide.
             var home = CommandCenterBoard.Shown(board, beside, GameMenuViewModel.OverHomeContext);
-            Assert.Equal(new[] { "vol", "ov" }, Ids(home));
-            Assert.Equal(new[] { "lossless", "vol", "desk", "ov" }, Ids(CommandCenterBoard.Shown(board, beside, GameMenuViewModel.QuickContext)));
-            // Moving Overlay before Volume over Home leaves the hidden tiles where they were.
+            Assert.Equal(new[] { "hz", "ov" }, Ids(home));
+            Assert.Equal(new[] { "lossless", "hz", "desk", "ov" }, Ids(CommandCenterBoard.Shown(board, beside, GameMenuViewModel.QuickContext)));
+            // Moving Overlay before Refresh rate over Home leaves the hidden tiles where they were.
             var moved = CommandCenterBoard.MoveBy(board, home, "ov", -1);
-            Assert.Equal(new[] { "lossless", "ov", "desk", "vol" }, Ids(moved));
+            Assert.Equal(new[] { "lossless", "ov", "desk", "hz" }, Ids(moved));
             // A tile the device lacks hides everywhere, but stays on the board.
             var noPower = Ally with { Power = false };
-            Assert.Equal(new[] { "vol" }, Ids(CommandCenterBoard.Shown(new[] { W("power"), N("vol") }, noPower, GameMenuViewModel.QuickContext)));
+            Assert.Equal(new[] { "hz" }, Ids(CommandCenterBoard.Shown(new[] { W("power"), N("hz") }, noPower, GameMenuViewModel.QuickContext)));
         }
 
         [Fact]
         public void TilesFlowIntoRowsTwoAcross()
         {
-            var cells = CommandCenterBoard.Layout(new[] { W("power"), N("bright"), N("vol"), N("ov"), W("sharp"), N("fps") });
+            var cells = CommandCenterBoard.Layout(new[] { W("power"), N("boost"), N("hz"), N("ov"), W("sharp"), N("fps") });
             Assert.Equal(new[] { (0, 0, 2), (1, 0, 1), (1, 1, 1), (2, 0, 1), (3, 0, 2), (4, 0, 1) }, cells.Select(c => (c.Row, c.Column, c.Span)));
             Assert.Equal(5, CommandCenterBoard.Rows(cells));
             Assert.Equal(0, CommandCenterBoard.Rows(CommandCenterBoard.Layout(Array.Empty<BoardTile>())));
-            // The default board: Power on its own row, then two by two, Lossless Scaling on its own row after AFMF, Wi-Fi
+            // The default board: Power and Stop boosting on rows of their own, then two by two, Lossless Scaling on its own row after AFMF, Wi-Fi
             // and Bluetooth side by side under it, and Desktop controls last, alone since Game profile's tile left the
             // board (Game preset is the switch above it).
             var standard = CommandCenterBoard.Layout(CommandCenterBoard.Default);
-            Assert.Equal(8, CommandCenterBoard.Rows(standard));
-            Assert.Equal(("desk", 7, 0), (standard[^1].Tile.Id, standard[^1].Row, standard[^1].Column));
-            Assert.Equal((5, 0, 2), standard.Where(c => c.Tile.Id == "lossless").Select(c => (c.Row, c.Column, c.Span)).Single());
-            Assert.Equal(new[] { ("wifi", 6, 0), ("bt", 6, 1) }, standard.Where(c => c.Row == 6).Select(c => (c.Tile.Id, c.Row, c.Column)));
+            Assert.Equal(9, CommandCenterBoard.Rows(standard));
+            Assert.Equal(new[] { ("winmode", 0), ("epp", 1) }, standard.Where(c => c.Row == 2).Select(c => (c.Tile.Id, c.Column)));
+            Assert.Equal(("desk", 8, 0), (standard[^1].Tile.Id, standard[^1].Row, standard[^1].Column));
+            Assert.Equal((6, 0, 2), standard.Where(c => c.Tile.Id == "lossless").Select(c => (c.Row, c.Column, c.Span)).Single());
+            Assert.Equal(new[] { ("wifi", 7, 0), ("bt", 7, 1) }, standard.Where(c => c.Row == 7).Select(c => (c.Tile.Id, c.Row, c.Column)));
             Assert.DoesNotContain(standard.SkipLast(1), c => c.Span == 1 && !standard.Any(o => o != c && o.Row == c.Row));
         }
 
         [Fact]
         public void LeftAndRightSwapWithTheNeighbour()
         {
-            var board = new[] { W("power"), N("bright"), N("vol") };
-            Assert.Equal(new[] { "bright", "power", "vol" }, Ids(CommandCenterBoard.MoveBy(board, board, "power", +1)));
-            Assert.Equal(new[] { "power", "vol", "bright" }, Ids(CommandCenterBoard.MoveBy(board, board, "vol", -1)));
+            var board = new[] { W("power"), N("boost"), N("hz") };
+            Assert.Equal(new[] { "boost", "power", "hz" }, Ids(CommandCenterBoard.MoveBy(board, board, "power", +1)));
+            Assert.Equal(new[] { "power", "hz", "boost" }, Ids(CommandCenterBoard.MoveBy(board, board, "hz", -1)));
             // At an end, or not shown: the same board.
             Assert.Same(board, CommandCenterBoard.MoveBy(board, board, "power", -1));
-            Assert.Same(board, CommandCenterBoard.MoveBy(board, board, "vol", +1));
+            Assert.Same(board, CommandCenterBoard.MoveBy(board, board, "hz", +1));
             Assert.Same(board, CommandCenterBoard.MoveBy(board, board, "ov", +1));
             // The size goes with the tile.
             Assert.True(CommandCenterBoard.MoveBy(board, board, "power", +1)[1].Wide);
@@ -143,42 +160,42 @@ namespace Scarlett.Tests
         public void UpAndDownMoveByRow()
         {
             var grid = new[] { N("a"), N("b"), N("c"), N("d") }.Select(t => t with { Id = Real(t.Id) }).ToArray();
-            // bright vol / ov fps: down from bright trades places with ov, below it; nothing else moves.
-            Assert.Equal(new[] { "ov", "vol", "bright", "fps" }, Ids(CommandCenterBoard.MoveByRow(grid, grid, "bright", +1)));
-            Assert.Equal(new[] { "bright", "fps", "ov", "vol" }, Ids(CommandCenterBoard.MoveByRow(grid, grid, "fps", -1)));
+            // boost hz / ov fps: down from boost trades places with ov, below it; nothing else moves.
+            Assert.Equal(new[] { "ov", "hz", "boost", "fps" }, Ids(CommandCenterBoard.MoveByRow(grid, grid, "boost", +1)));
+            Assert.Equal(new[] { "boost", "fps", "ov", "hz" }, Ids(CommandCenterBoard.MoveByRow(grid, grid, "fps", -1)));
             // No row that way: the same board.
-            Assert.Same(grid, CommandCenterBoard.MoveByRow(grid, grid, "bright", -1));
+            Assert.Same(grid, CommandCenterBoard.MoveByRow(grid, grid, "boost", -1));
             Assert.Same(grid, CommandCenterBoard.MoveByRow(grid, grid, "fps", +1));
 
             // A Wide tile trades places with the whole row below or above, which keeps its order.
-            var mixed = new[] { W("power"), N("bright"), N("vol"), N("ov") };
-            Assert.Equal(new[] { "bright", "vol", "power", "ov" }, Ids(CommandCenterBoard.MoveByRow(mixed, mixed, "power", +1)));
-            var low = new[] { N("bright"), N("vol"), W("power") };
-            Assert.Equal(new[] { "power", "bright", "vol" }, Ids(CommandCenterBoard.MoveByRow(low, low, "power", -1)));
+            var mixed = new[] { W("power"), N("boost"), N("hz"), N("ov") };
+            Assert.Equal(new[] { "boost", "hz", "power", "ov" }, Ids(CommandCenterBoard.MoveByRow(mixed, mixed, "power", +1)));
+            var low = new[] { N("boost"), N("hz"), W("power") };
+            Assert.Equal(new[] { "power", "boost", "hz" }, Ids(CommandCenterBoard.MoveByRow(low, low, "power", -1)));
             // A Normal tile over a Wide one: the two rows trade places.
-            var over = new[] { N("bright"), N("vol"), W("power"), N("ov") };
-            Assert.Equal(new[] { "power", "bright", "vol", "ov" }, Ids(CommandCenterBoard.MoveByRow(over, over, "bright", +1)));
-            // Up under a Wide one (vol alone before it): the rows trade places, then lay out again from the top.
-            var lone = new[] { N("vol"), W("power"), N("ov"), N("fps") };
-            Assert.Equal(new[] { "vol", "ov", "fps", "power" }, Ids(CommandCenterBoard.MoveByRow(lone, lone, "fps", -1)));
+            var over = new[] { N("boost"), N("hz"), W("power"), N("ov") };
+            Assert.Equal(new[] { "power", "boost", "hz", "ov" }, Ids(CommandCenterBoard.MoveByRow(over, over, "boost", +1)));
+            // Up under a Wide one (hz alone before it): the rows trade places, then lay out again from the top.
+            var lone = new[] { N("hz"), W("power"), N("ov"), N("fps") };
+            Assert.Equal(new[] { "hz", "ov", "fps", "power" }, Ids(CommandCenterBoard.MoveByRow(lone, lone, "fps", -1)));
             // Down over an empty cell (the last row has only ov): trades places with the nearest tile there.
-            var last = new[] { N("bright"), N("vol"), N("ov") };
-            Assert.Equal(new[] { "bright", "ov", "vol" }, Ids(CommandCenterBoard.MoveByRow(last, last, "vol", +1)));
+            var last = new[] { N("boost"), N("hz"), N("ov") };
+            Assert.Equal(new[] { "boost", "ov", "hz" }, Ids(CommandCenterBoard.MoveByRow(last, last, "hz", +1)));
         }
 
-        private static string Real(string letter) => letter switch { "a" => "bright", "b" => "vol", "c" => "ov", _ => "fps" };
+        private static string Real(string letter) => letter switch { "a" => "boost", "b" => "hz", "c" => "ov", _ => "fps" };
 
         [Fact]
         public void ResizeRemoveAddAndReset()
         {
-            var board = new[] { W("power"), N("vol") };
-            Assert.Equal(new[] { N("power"), N("vol") }, CommandCenterBoard.ToggleSize(board, "power"));
-            Assert.Equal(new[] { W("power"), W("vol") }, CommandCenterBoard.ToggleSize(board, "vol"));
-            Assert.Equal(new[] { N("vol") }, CommandCenterBoard.Remove(board, "power"));
-            Assert.Equal(new[] { W("power"), N("vol"), N("res") }, CommandCenterBoard.Add(board, "res"));
+            var board = new[] { W("power"), N("hz") };
+            Assert.Equal(new[] { N("power"), N("hz") }, CommandCenterBoard.ToggleSize(board, "power"));
+            Assert.Equal(new[] { W("power"), W("hz") }, CommandCenterBoard.ToggleSize(board, "hz"));
+            Assert.Equal(new[] { N("hz") }, CommandCenterBoard.Remove(board, "power"));
+            Assert.Equal(new[] { W("power"), N("hz"), N("res") }, CommandCenterBoard.Add(board, "res"));
             // Added at its catalogue size; never twice; never one the catalogue lacks.
-            Assert.Equal(W("power"), CommandCenterBoard.Add(new[] { N("vol") }, "power")[^1]);
-            Assert.Same(board, CommandCenterBoard.Add(board, "vol"));
+            Assert.Equal(W("power"), CommandCenterBoard.Add(new[] { N("hz") }, "power")[^1]);
+            Assert.Same(board, CommandCenterBoard.Add(board, "hz"));
             Assert.Same(board, CommandCenterBoard.Add(board, "gone"));
             Assert.Same(CommandCenterBoard.Default, CommandCenterBoard.Reset());
         }
@@ -201,9 +218,56 @@ namespace Scarlett.Tests
             // Never on the full menu's Game tab.
             Assert.DoesNotContain(GameMenuViewModel.TilesFor(Ally, GameMenuViewModel.OverGameContext), id => id is "wifi" or "bt" or "plane" or "winset");
             // A board the player saved before the tiles came keeps what it had: they are offered in the edit panel.
-            var saved = CommandCenterBoard.Load(new[] { W("power"), N("vol") });
-            Assert.Equal(new[] { "power", "vol" }, Ids(saved));
+            var saved = CommandCenterBoard.Load(new[] { W("power"), N("hz") });
+            Assert.Equal(new[] { "power", "hz" }, Ids(saved));
             Assert.Contains("Connections: wifi bt plane winset", Groups(CommandCenterBoard.PanelGroups(saved, Ally, GameMenuViewModel.QuickContext)));
+        }
+
+        [Fact]
+        public void WindowsPowerModeAndItsBalanceShowOnTheCardOfAHandheldWhereTheyCanBeRead()
+        {
+            static bool Is(string id) => id is "winmode" or "epp";
+            var both = new[] { "winmode", "epp" };
+            // Beside a game and over Home alike: they are the device's, for the power source in use.
+            foreach (var context in new[] { GameMenuViewModel.QuickContext, GameMenuViewModel.OverHomeContext })
+            {
+                Assert.Equal(both, Ids(CommandCenterBoard.Shown(CommandCenterBoard.Default, Ally, context)).Where(Is));
+                // Windows doesn't give them, or a PC without power control: hidden, their places kept, and not offered to add.
+                foreach (var without in new[] { Ally with { WindowsPower = false, CpuGpuBalance = false }, Ally with { Power = false } })
+                {
+                    Assert.DoesNotContain(Ids(CommandCenterBoard.Shown(CommandCenterBoard.Default, without, context)), Is);
+                    Assert.DoesNotContain(Ids(PanelTiles(new[] { N("ov") }, without, context)), Is);
+                }
+                // No integrated graphics: there is no balance to set, the power mode stays.
+                Assert.Equal(new[] { "winmode" }, Ids(CommandCenterBoard.Shown(CommandCenterBoard.Default, Ally with { CpuGpuBalance = false }, context)).Where(Is));
+            }
+            // The full menu has them on its Performance tab, not among the Game tab's tiles.
+            Assert.DoesNotContain(GameMenuViewModel.TilesFor(Ally, GameMenuViewModel.OverGameContext), Is);
+            // A board the player saved before they came keeps what it had: they are offered in the edit panel, one column each.
+            var saved = CommandCenterBoard.Load(new[] { W("power"), N("ov") });
+            Assert.Equal(new[] { "power", "ov" }, Ids(saved));
+            Assert.Equal(new[] { N("winmode"), N("epp") }, PanelTiles(saved, Ally, GameMenuViewModel.QuickContext).Where(t => Is(t.Id)));
+        }
+
+        [Fact]
+        public void OnStableTheBoardIsAsWithoutWindowsPowerModeAndItsBalance()
+        {
+            static GameMenuDevice On(UpdateChannel channel)
+            {
+                bool offered = Services.Power.WindowsPowerRules.Offered(powerControl: true, channel);
+                return Ally with { StopBoosting = true, WindowsPower = offered, CpuGpuBalance = offered };
+            }
+            var before = new[] { W("power"), W("stopboost"), N("ov"), N("fps"), N("hz"), N("rsr"), N("fsr4"), N("afmf"), N("wifi"), N("bt"), N("desk") };
+            var stable = CommandCenterBoard.Shown(CommandCenterBoard.Default, On(UpdateChannel.Stable), GameMenuViewModel.QuickContext);
+            Assert.Equal(before, stable);
+            Assert.Equal(CommandCenterBoard.Layout(before), CommandCenterBoard.Layout(stable));
+            Assert.Equal(before.Take(2).Concat(new[] { N("winmode"), N("epp") }).Concat(before.Skip(2)),
+                CommandCenterBoard.Shown(CommandCenterBoard.Default, On(UpdateChannel.Experimental), GameMenuViewModel.QuickContext));
+            // A board edited on Experimental: Stable passes over the two and doesn't offer them; they keep their places for later.
+            var saved = CommandCenterBoard.Load(new[] { W("epp"), N("ov"), N("winmode"), N("hz") });
+            Assert.Equal(new[] { "ov", "hz" }, Ids(CommandCenterBoard.Shown(saved, On(UpdateChannel.Stable), GameMenuViewModel.QuickContext)));
+            Assert.DoesNotContain(Ids(PanelTiles(new[] { N("ov") }, On(UpdateChannel.Stable), GameMenuViewModel.QuickContext)), id => id is "winmode" or "epp");
+            Assert.Equal(new[] { "epp", "ov", "winmode", "hz" }, Ids(CommandCenterBoard.Shown(saved, On(UpdateChannel.Experimental), GameMenuViewModel.QuickContext)));
         }
 
         [Fact]
@@ -219,7 +283,7 @@ namespace Scarlett.Tests
             Assert.DoesNotContain("lossless", GameMenuViewModel.TilesFor(withLs, GameMenuViewModel.OverGameContext));
             // Offered by the edit panel where it shows (beside a library game, once installed), Wide as it comes; Y makes
             // it Normal.
-            var mine = new[] { N("vol") };
+            var mine = new[] { N("hz") };
             Assert.Contains(W("lossless"), PanelTiles(mine, withLs, GameMenuViewModel.QuickContext));
             Assert.DoesNotContain("lossless", Ids(PanelTiles(mine, withLs, GameMenuViewModel.OverHomeContext)));
             Assert.DoesNotContain("lossless", Ids(PanelTiles(mine, Ally with { LibraryGame = true }, GameMenuViewModel.QuickContext)));
@@ -239,18 +303,18 @@ namespace Scarlett.Tests
             Assert.Equal(new[] { N("mic"), N("keyboard"), N("record") },
                 PanelTiles(board, all, GameMenuViewModel.QuickContext).Where(t => t.Id is "mic" or "keyboard" or "record"));
 
-            var mine = new[] { N("vol"), N("mic"), N("keyboard"), N("record") };
+            var mine = new[] { N("hz"), N("mic"), N("keyboard"), N("record") };
             // Beside a game or app: all three.
-            Assert.Equal(new[] { "vol", "mic", "keyboard", "record" }, Ids(CommandCenterBoard.Shown(mine, all, GameMenuViewModel.QuickContext)));
+            Assert.Equal(new[] { "hz", "mic", "keyboard", "record" }, Ids(CommandCenterBoard.Shown(mine, all, GameMenuViewModel.QuickContext)));
             // Over Home nothing is in front to type into or to record: only the microphone, which is the device's.
-            Assert.Equal(new[] { "vol", "mic" }, Ids(CommandCenterBoard.Shown(mine, all, GameMenuViewModel.OverHomeContext)));
-            Assert.Equal(new[] { "mic" }, Ids(PanelTiles(new[] { N("vol") }, all, GameMenuViewModel.OverHomeContext)).Where(id => id is "mic" or "keyboard" or "record"));
+            Assert.Equal(new[] { "hz", "mic" }, Ids(CommandCenterBoard.Shown(mine, all, GameMenuViewModel.OverHomeContext)));
+            Assert.Equal(new[] { "mic" }, Ids(PanelTiles(new[] { N("hz") }, all, GameMenuViewModel.OverHomeContext)).Where(id => id is "mic" or "keyboard" or "record"));
             // No recording device: no Microphone tile. Windows' captures turned off: no Record tile. Each keeps its place.
-            Assert.Equal(new[] { "vol", "keyboard", "record" }, Ids(CommandCenterBoard.Shown(mine, all with { Microphone = false }, GameMenuViewModel.QuickContext)));
-            Assert.Equal(new[] { "vol", "mic", "keyboard" }, Ids(CommandCenterBoard.Shown(mine, all with { Capture = false }, GameMenuViewModel.QuickContext)));
-            Assert.Equal(new[] { "vol" }, Ids(CommandCenterBoard.Shown(mine, all with { Microphone = false }, GameMenuViewModel.OverHomeContext)));
+            Assert.Equal(new[] { "hz", "keyboard", "record" }, Ids(CommandCenterBoard.Shown(mine, all with { Microphone = false }, GameMenuViewModel.QuickContext)));
+            Assert.Equal(new[] { "hz", "mic", "keyboard" }, Ids(CommandCenterBoard.Shown(mine, all with { Capture = false }, GameMenuViewModel.QuickContext)));
+            Assert.Equal(new[] { "hz" }, Ids(CommandCenterBoard.Shown(mine, all with { Microphone = false }, GameMenuViewModel.OverHomeContext)));
             // A living-room PC has them like any other.
-            Assert.Equal(new[] { "vol", "mic", "keyboard", "record" },
+            Assert.Equal(new[] { "hz", "mic", "keyboard", "record" },
                 Ids(CommandCenterBoard.Shown(mine, all with { Power = false, LivingRoom = true }, GameMenuViewModel.QuickContext)));
             // Never on the full menu's Game tab.
             Assert.DoesNotContain(GameMenuViewModel.TilesFor(all, GameMenuViewModel.OverGameContext), id => id is "mic" or "keyboard" or "record");
@@ -364,13 +428,13 @@ namespace Scarlett.Tests
                 PanelTiles(board, discord, GameMenuViewModel.QuickContext).Where(t => t.Id.StartsWith("discord", StringComparison.Ordinal)));
             // Not installed: none is offered, and one on the board doesn't show (it keeps its place for when it is).
             Assert.DoesNotContain(Groups(CommandCenterBoard.PanelGroups(board, Ally, GameMenuViewModel.QuickContext)), g => g.StartsWith("Discord", StringComparison.Ordinal));
-            var mine = new[] { N("vol"), N("discord"), N("discordmute"), N("discorddeaf"), N("discordov") };
-            Assert.Equal(new[] { "vol" }, Ids(CommandCenterBoard.Shown(mine, Ally, GameMenuViewModel.QuickContext)));
-            Assert.Equal(new[] { "vol", "discord", "discordmute", "discorddeaf", "discordov" }, Ids(CommandCenterBoard.Shown(mine, discord, GameMenuViewModel.QuickContext)));
+            var mine = new[] { N("hz"), N("discord"), N("discordmute"), N("discorddeaf"), N("discordov") };
+            Assert.Equal(new[] { "hz" }, Ids(CommandCenterBoard.Shown(mine, Ally, GameMenuViewModel.QuickContext)));
+            Assert.Equal(new[] { "hz", "discord", "discordmute", "discorddeaf", "discordov" }, Ids(CommandCenterBoard.Shown(mine, discord, GameMenuViewModel.QuickContext)));
             // Over Home there is no game for the overlay to be drawn over; Discord itself, mute and deafen work there too.
-            Assert.Equal(new[] { "vol", "discord", "discordmute", "discorddeaf" }, Ids(CommandCenterBoard.Shown(mine, discord, GameMenuViewModel.OverHomeContext)));
+            Assert.Equal(new[] { "hz", "discord", "discordmute", "discorddeaf" }, Ids(CommandCenterBoard.Shown(mine, discord, GameMenuViewModel.OverHomeContext)));
             // A living-room PC has them like any other.
-            Assert.Equal(new[] { "vol", "discord", "discordmute", "discorddeaf", "discordov" },
+            Assert.Equal(new[] { "hz", "discord", "discordmute", "discorddeaf", "discordov" },
                 Ids(CommandCenterBoard.Shown(mine, discord with { Power = false, LivingRoom = true }, GameMenuViewModel.QuickContext)));
             // Never on the full menu's Game tab.
             Assert.DoesNotContain(GameMenuViewModel.TilesFor(discord, GameMenuViewModel.OverGameContext), id => id.StartsWith("discord", StringComparison.Ordinal));
@@ -411,12 +475,14 @@ namespace Scarlett.Tests
             var expected = new Dictionary<string, TileCategory>
             {
                 ["power"] = TileCategory.Performance, ["draw"] = TileCategory.Performance, ["boost"] = TileCategory.Performance,
+                ["stopboost"] = TileCategory.Performance,
                 ["fan"] = TileCategory.Performance, ["fps"] = TileCategory.Performance,
-                ["bright"] = TileCategory.Display, ["hz"] = TileCategory.Display, ["res"] = TileCategory.Display,
+                ["winmode"] = TileCategory.Performance, ["epp"] = TileCategory.Performance,
+                ["hz"] = TileCategory.Display, ["res"] = TileCategory.Display,
                 ["rsr"] = TileCategory.Graphics, ["sharp"] = TileCategory.Graphics, ["fsr4"] = TileCategory.Graphics,
                 ["afmf"] = TileCategory.Graphics, ["lossless"] = TileCategory.Graphics,
                 ["ov"] = TileCategory.Overlay, ["ovpos"] = TileCategory.Overlay,
-                ["vol"] = TileCategory.System, ["charge"] = TileCategory.System, ["desk"] = TileCategory.System,
+                ["charge"] = TileCategory.System, ["desk"] = TileCategory.System,
                 ["builtin"] = TileCategory.System, ["mic"] = TileCategory.System, ["keyboard"] = TileCategory.System,
                 ["record"] = TileCategory.System,
                 ["wifi"] = TileCategory.Connections, ["bt"] = TileCategory.Connections, ["plane"] = TileCategory.Connections,
@@ -426,6 +492,22 @@ namespace Scarlett.Tests
             };
             Assert.Equal(expected.Keys.OrderBy(k => k), GameMenuEntries.Tiles.Select(e => e.Id).OrderBy(k => k));
             Assert.All(GameMenuEntries.Tiles, e => Assert.Equal(expected[e.Id], e.Value.Category));
+        }
+
+        [Fact]
+        public void StopBoostingComesUnderPowerWhereLimitsCanBoost()
+        {
+            string[] Shown(GameMenuDevice device, string where) => Ids(CommandCenterBoard.Shown(CommandCenterBoard.Default, device, where));
+            foreach (var where in new[] { GameMenuViewModel.QuickContext, GameMenuViewModel.OverHomeContext })
+            {
+                Assert.Equal(new[] { "power", "stopboost" }, Shown(Ally with { StopBoosting = true }, where).Take(2));
+                Assert.DoesNotContain("stopboost", Shown(Ally, where));
+                Assert.DoesNotContain("stopboost", Shown(Ally with { StopBoosting = true, Power = false }, where)); // Armoury Crate has the device
+            }
+            // The full menu's Game tab keeps its own tiles; a board the player has edited gets no new ones, but can add it.
+            Assert.DoesNotContain("stopboost", GameMenuViewModel.TilesFor(Ally with { StopBoosting = true }, GameMenuViewModel.OverGameContext));
+            Assert.Equal(new[] { "power" }, Ids(CommandCenterBoard.Load(new[] { W("power") })));
+            Assert.Contains(PanelTiles(new[] { W("power") }, Ally with { StopBoosting = true }, GameMenuViewModel.QuickContext), t => t.Id == "stopboost");
         }
 
         [Fact]
@@ -443,11 +525,11 @@ namespace Scarlett.Tests
             }, Groups(CommandCenterBoard.PanelGroups(CommandCenterBoard.Default, Ally, GameMenuViewModel.QuickContext)));
 
             // Nearly empty: every tile the device has here, each at the size it takes when added (Power Wide).
-            var board = new[] { N("vol") };
+            var board = new[] { N("hz") };
             Assert.Equal(new[]
             {
-                "Performance: power fps draw boost fan",
-                "Display: bright hz res",
+                "Performance: power fps draw boost fan winmode epp",
+                "Display: res",
                 "Graphics: rsr fsr4 afmf sharp",
                 "Overlay: ov ovpos",
                 "Connections: wifi bt plane winset",
@@ -462,10 +544,10 @@ namespace Scarlett.Tests
 
             // A living-room PC without Scarlett's power control or radios: none of the driver's, power, device or radio
             // tiles (Windows Settings and the touch keyboard stay), and a heading with nothing under it is left out.
-            var tv = new GameMenuDevice(Power: false, LivingRoom: true, Brightness: true, Rsr: true, Fsr4: true, FrameGen: true);
+            var tv = new GameMenuDevice(Power: false, LivingRoom: true, Rsr: true, Fsr4: true, FrameGen: true);
             Assert.Equal(new[]
             {
-                "Display: hz res",
+                "Display: res",
                 "Overlay: ov ovpos",
                 "Connections: winset",
                 "System: keyboard",
@@ -486,7 +568,7 @@ namespace Scarlett.Tests
             Assert.Equal("res", CommandCenterBoard.NextInPanel(panel, "fan")); // across headings
             Assert.Equal("charge", CommandCenterBoard.NextInPanel(panel, "winset")); // across headings again
             Assert.Equal("charge", CommandCenterBoard.NextInPanel(panel, "keyboard")); // the last: the one before it
-            Assert.Null(CommandCenterBoard.NextInPanel(panel, "vol")); // not in the panel
+            Assert.Null(CommandCenterBoard.NextInPanel(panel, "hz")); // not in the panel
             // The panel's only tile: back to the board.
             var one = new[] { new TileGroup(TileCategory.Display, new[] { N("res") }) };
             Assert.Null(CommandCenterBoard.NextInPanel(one, "res"));
@@ -505,8 +587,8 @@ namespace Scarlett.Tests
             Assert.True(model.EditBoard(b => CommandCenterBoard.Add(b, "res")));
             Assert.Equal("res", model.Board[^1].Id);
             Assert.DoesNotContain("res", Ids(model.BoardPanel(Ally, model.Context).SelectMany(g => g.Tiles)));
-            Assert.True(model.EditBoard(b => CommandCenterBoard.Remove(b, "vol")));
-            Assert.Contains("System: vol charge keyboard", Groups(model.BoardPanel(Ally, model.Context)));
+            Assert.True(model.EditBoard(b => CommandCenterBoard.Remove(b, "hz")));
+            Assert.Contains("Display: hz", Groups(model.BoardPanel(Ally, model.Context)));
             model.StopEditing();
             Assert.Empty(model.BoardPanel(Ally, model.Context));
         }
@@ -518,16 +600,16 @@ namespace Scarlett.Tests
             model.OpenQuick("steam:a", fullMenu: false);
             Assert.False(model.StartEditing()); // the Game tab
             model.Run(GameMenuViewModel.SelectTab, MenuTab.Performance);
-            Assert.False(model.EditBoard(b => CommandCenterBoard.Remove(b, "vol")));
+            Assert.False(model.EditBoard(b => CommandCenterBoard.Remove(b, "hz")));
             Assert.True(model.StartEditing());
             Assert.True(model.Editing);
-            Assert.True(model.Carry("vol"));
+            Assert.True(model.Carry("hz"));
             Assert.False(model.Carry("res")); // not on the board
-            Assert.Equal("vol", model.Carried);
-            Assert.True(model.EditBoard(b => CommandCenterBoard.Remove(b, "vol")));
+            Assert.Equal("hz", model.Carried);
+            Assert.True(model.EditBoard(b => CommandCenterBoard.Remove(b, "hz")));
             Assert.Null(model.Carried); // let go: it is gone
             Assert.False(model.EditBoard(b => b)); // nothing changed
-            Assert.Equal(CommandCenterBoard.Remove(CommandCenterBoard.Default, "vol"), model.Board);
+            Assert.Equal(CommandCenterBoard.Remove(CommandCenterBoard.Default, "hz"), model.Board);
             Assert.Equal(model.Board, model.TakeBoardChange());
             Assert.Null(model.TakeBoardChange());
             // Another tab ends the edit.
@@ -562,11 +644,11 @@ namespace Scarlett.Tests
         public void TheCardsTilesAreTheBoardsThatShow()
         {
             var model = Model();
-            model.LoadBoard(new[] { N("desk"), W("vol"), N("res") });
+            model.LoadBoard(new[] { N("desk"), W("hz"), N("res") });
             var shown = model.PickBoard(Ally, GameMenuViewModel.OverHomeContext);
-            Assert.Equal(new[] { W("vol"), N("res") }, shown);
-            Assert.Equal(new[] { "vol", "res" }, model.Tiles);
-            Assert.Equal(new[] { "desk", "vol", "res" }, Ids(model.PickBoard(Ally, GameMenuViewModel.QuickContext)));
+            Assert.Equal(new[] { W("hz"), N("res") }, shown);
+            Assert.Equal(new[] { "hz", "res" }, model.Tiles);
+            Assert.Equal(new[] { "desk", "hz", "res" }, Ids(model.PickBoard(Ally, GameMenuViewModel.QuickContext)));
         }
     }
 }

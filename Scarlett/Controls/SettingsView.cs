@@ -1,4 +1,5 @@
 using Microsoft.UI;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -54,20 +55,30 @@ namespace Scarlett.Controls
         /// <summary>
         /// A page in the middle column. <paramref name="Choices"/>: the picker row whose choice list this page is.
         /// <paramref name="Id"/>: the category's id, for a category page.
+        /// <paramref name="Make"/>: makes its panel, the first time it is asked for: a category's rows are only drawn once
+        /// the category is shown.
+        /// <paramref name="Row"/>: until then, the label of the row the category's focus is on, where it is remembered.
         /// </summary>
-        private sealed record Page(string Name, PadPanel Panel, string? Detail, bool Wide, PadRow? Choices = null, string? Id = null)
+        private sealed record Page(string Name, Func<PadPanel> Make, string? Detail, bool Wide, PadRow? Choices = null, string? Id = null, string? Row = null)
         {
+            private PadPanel? _panel;
+            public PadPanel Panel => _panel ??= Make();
+            public bool Made => _panel != null;
+            /// <summary>The label of the focused row, without making the panel for it.</summary>
+            public string? FocusedRow => Made ? Panel.List.Current?.Label : Row;
             public double ScrollOffset { get; set; }
         }
 
         private static SolidColorBrush Surface => Palette.SharedPaint(Palette.Surface);
         private static SolidColorBrush Divider => Palette.SharedPaint(Palette.Divider);
         private static SolidColorBrush Dim => Palette.SharedPaint(Palette.LightAt(Theming.Opacity.Half));
-        private readonly PadList _rail = new() { DetailOnlyWhenFocused = true };
+        private readonly PadList _rail = new() { DetailOnlyWhenFocused = true, PointSelects = false };
         /// <summary>The rail entries' (or tiles') summary lines, by category index (null: the category has none).</summary>
         private Func<string>?[] _summaries = Array.Empty<Func<string>?>();
         /// <summary>How the rail is laid out now (see <see cref="FitRail"/>): every summary, or only the selected one's.</summary>
-        private (bool All, double Plain, double WithSummary) _railFit = (false, RailPlainRow, RailPlainRow);
+        private (bool All, double Plain, double WithSummary) _railFit = _lastRailFit ?? (false, RailPlainRow, RailPlainRow);
+        /// <summary>The fit of the last rail shown: what the next one starts with, so it isn't laid out twice as Settings opens again in the same window.</summary>
+        private static (bool All, double Plain, double WithSummary)? _lastRailFit;
         // Rail rows: a label alone is RailPlainRow high, a label with its summary at least RailSummaryRow.
         private static double RailPlainRow => Metrics.Settings.RailPlainRow;
         private static double RailSummaryRow => Metrics.Settings.RailSummaryRow;
@@ -83,8 +94,15 @@ namespace Scarlett.Controls
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(12, 0, 0, 12),
         };
-        /// <summary>The preview pane's text and picture; not hit-testable, like before.</summary>
+        /// <summary>
+        /// The preview pane's text and picture; not hit-testable, like before. The page's name, the row's label, its
+        /// description, its note, the picture (<see cref="ShowPicture"/>) and the value, from the top: the texts are kept and
+        /// written over as the focus moves, hidden where a row has none.
+        /// </summary>
         private readonly StackPanel _preview = new() { Spacing = 12, IsHitTestVisible = false };
+        private readonly TextBlock _previewPage = Text(TypeRamp.Body, dim: true), _previewLabel = Text(TypeRamp.Title),
+            _previewDetail = Text(TypeRamp.Subtitle, dim: true), _previewNote = Text(TypeRamp.Body, dim: true), _previewValue = Text(TypeRamp.Subtitle);
+        private UIElement? _previewPicture;
         /// <summary>The focused row's extra action (Y) as a touch button, under the preview.</summary>
         private readonly Border _extraButton;
         private readonly TextBlock _extraLabel = new() { FontSize = TypeRamp.BodySmall, VerticalAlignment = VerticalAlignment.Center };
@@ -111,6 +129,8 @@ namespace Scarlett.Controls
         private bool _rebuilding;
         /// <summary>Replaced by a view of the other layout: leaves the shared hints alone.</summary>
         private bool _detached;
+        /// <summary>Runs out once the focus has rested on a category in the rail (see <see cref="MakeNeighbour"/>).</summary>
+        private readonly DispatcherQueueTimer _rested;
 
         // ── Head ──
         /// <summary>"Settings", with the device at the right on the hub.</summary>
@@ -222,6 +242,7 @@ namespace Scarlett.Controls
                 e.Handled = true;
                 RunX();
             };
+            foreach (var text in new[] { _previewPage, _previewLabel, _previewDetail, _previewNote, _previewValue }) _preview.Children.Add(text);
             _previewPane = new Border
             {
                 Background = Surface,
@@ -273,6 +294,10 @@ namespace Scarlett.Controls
                     if (_history.Count == 1) SetRailFocus(true);
                 };
             }
+            _rested = DispatcherQueue.CreateTimer();
+            _rested.Interval = TimeSpan.FromMilliseconds(120);
+            _rested.IsRepeating = false;
+            _rested.Tick += (_, _) => MakeNeighbour();
             ShowPage(_categories[first]);
 
             bool inCategory = start?.InCategory == true && Enterable(ActivePage);
@@ -285,7 +310,7 @@ namespace Scarlett.Controls
         {
             var rows = new Dictionary<string, string>();
             foreach (var page in _categories)
-                if (page.Id != null && page.Panel.List.Current is { } row) rows[page.Id] = row.Label;
+                if (page.Id != null && page.FocusedRow is { } row) rows[page.Id] = row;
             bool inCategory = IsHub ? !_hubShown : !_onRail;
             var category = IsHub && _hubShown && _tiles!.Index >= 0 && _tiles.Index < _categories.Length ? _categories[_tiles.Index] : _history[0];
             return new Position(category.Id, inCategory ? _history[0].Panel.List.Current?.Label : null, inCategory, rows);
@@ -312,18 +337,26 @@ namespace Scarlett.Controls
             return categories;
         }
 
-        /// <summary>A category's page, focused on the row it last had (by label) when there is one.</summary>
+        /// <summary>A category's page, focused on the row it last had (by label) when there is one. Its panel is made when it is first shown.</summary>
         private static Page NewPage(Category category, IReadOnlyDictionary<string, string> rows, int fallback = 0)
         {
-            if (category.CustomPage != null)
+            rows.TryGetValue(category.Id, out var label);
+            PadPanel Make()
             {
-                var custom = category.CustomPage();
-                custom.Embed();
-                return new Page(category.Name, custom, null, true, Id: category.Id);
+                if (category.CustomPage != null)
+                {
+                    var custom = category.CustomPage();
+                    custom.Embed();
+                    return custom;
+                }
+                long lap = FrameProbe.Stamp();
+                int focus = label != null ? RowIndex(category, label) : -1;
+                if (focus < 0) focus = fallback;
+                var panel = CategoryPanel(category.Rows, Math.Max(0, focus));
+                FrameProbe.AddWorkSince("settings:rows", lap);
+                return panel;
             }
-            int focus = rows.TryGetValue(category.Id, out var label) ? RowIndex(category, label) : -1;
-            if (focus < 0) focus = fallback;
-            return new Page(category.Name, CategoryPanel(category.Rows, Math.Max(0, focus)), null, false, Id: category.Id);
+            return new Page(category.Name, Make, null, category.CustomPage != null, Id: category.Id, Row: label);
         }
 
         /// <summary>The focus can go into this category page: it has a row to focus, or a body of its own.</summary>
@@ -393,6 +426,7 @@ namespace Scarlett.Controls
             var fit = RailFit(_rail.ActualHeight, _categories.Length);
             if (fit == _railFit || _rail.ActualHeight <= 0) return;
             _railFit = fit;
+            _lastRailFit = fit;
             _rebuilding = true;
             ApplyRailFit(RailRows(_lastBuilt), Math.Max(0, _rail.Index));
             _rebuilding = false;
@@ -426,6 +460,9 @@ namespace Scarlett.Controls
             panel.Embed();
             return panel;
         }
+
+        /// <summary>Page Up, Page Down, Home and End in the page's rows. The categories keep to the arrows: each one passed would be built.</summary>
+        internal bool Jump(int rows) => !_detached && !_hubShown && !_onRail && !_editingValue && ActivePage.List.Jump(rows);
 
         public bool Handle(PadButton button)
         {
@@ -570,17 +607,17 @@ namespace Scarlett.Controls
             _body.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
             _topHead.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             _pageHead.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
-            if (!show)
+            UpdateHead();
+            if (show) UpdateHints();
+            else
             {
-                SetRailFocus(false);
+                PlaceFocus(onRail: false);
                 UpdatePreview();
             }
-            UpdateHead();
-            UpdateHints();
         }
 
         public void Push(PadPanel panel, string name, string? detail = null, bool wide = false) =>
-            Push(new Page(name, panel, detail, wide));
+            Push(new Page(name, () => panel, detail, wide));
 
         private void Push(Page page)
         {
@@ -617,6 +654,8 @@ namespace Scarlett.Controls
         internal void Rebuild()
         {
             if (_detached) return;
+            // Some settings build every page again at each step: not the bar under the pointer that drags it.
+            if (ActivePage.List.AfterDrag(Rebuild)) return;
             var categories = _build().Where(category => category.HasContent).ToArray();
             if (categories.Length == 0) return;
             Adopt(categories);
@@ -625,9 +664,11 @@ namespace Scarlett.Controls
             int oldFocus = old.Panel.List.Index;
             var rows = new Dictionary<string, string>();
             foreach (var page in _categories)
-                if (page.Id != null && page.Panel.List.Current is { } row) rows[page.Id] = row.Label;
+                if (page.Id != null && page.FocusedRow is { } row) rows[page.Id] = row;
             bool showing = _history.Count == 1;
             if (showing) RememberPage();
+            foreach (var page in _categories)
+                if (page.Made) _pages.Children.Remove(page.Panel);
 
             var (index, kept) = _model.Rebuilt(Ids(categories));
             _categories = categories.Select((category, i) =>
@@ -645,7 +686,12 @@ namespace Scarlett.Controls
                 _history.Add(_categories[index]);
                 showing = true;
             }
-            else _history[0] = _categories[index];
+            else
+            {
+                _history[0] = _categories[index];
+                // Under a page of its own: made now, so the category open always is.
+                if (!showing) _ = _history[0].Panel;
+            }
 
             _rebuilding = true;
             if (_tiles != null) SetTiles(index);
@@ -697,7 +743,7 @@ namespace Scarlett.Controls
                 Label = label,
                 Value = () => i == current ? "✓" : "",
                 Preview = row.PreviewOption == null && row.Preview == null ? null
-                    : () => row.PreviewOption?.Invoke(i) ?? row.Preview?.Invoke() ?? Text(label, TypeRamp.Subtitle),
+                    : () => row.PreviewOption?.Invoke(i) ?? row.Preview?.Invoke() ?? Named(label),
                 Invoke = () =>
                 {
                     Back();
@@ -706,7 +752,15 @@ namespace Scarlett.Controls
                 },
             }), current);
             panel.Back = Back;
-            Push(new Page(row.Label, panel, row.PreviewDetail ?? row.Detail, false, row));
+            Push(new Page(row.Label, () => panel, row.PreviewDetail ?? row.Detail, false, row));
+        }
+
+        /// <summary>The preview of an option without one of its own: its name.</summary>
+        private static TextBlock Named(string option)
+        {
+            var text = Text(TypeRamp.Subtitle);
+            text.Text = option;
+            return text;
         }
 
         private void RunExtra()
@@ -738,7 +792,9 @@ namespace Scarlett.Controls
         {
             HidePageEvents(page);
             page.Panel.Visibility = Visibility.Collapsed;
-            _pages.Children.Remove(page.Panel);
+            // A category's rows stay where they are, hidden, so showing them again doesn't lay them all out anew (Rebuild
+            // takes them out). A page inside a category is done with, and one with a body of its own stops its work as it leaves.
+            if (page.Id == null || page.Wide) _pages.Children.Remove(page.Panel);
         }
 
         private void ShowPage(Page page)
@@ -749,6 +805,8 @@ namespace Scarlett.Controls
 
         private void DisplayPage(Page page)
         {
+            long lap = FrameProbe.Stamp();
+            bool made = page.Made;
             page.Panel.Visibility = Visibility.Visible;
             if (!_pages.Children.Contains(page.Panel)) _pages.Children.Add(page.Panel);
             // Subscribed once: a page displayed again (hub rebuild) must not get its handlers twice.
@@ -760,10 +818,31 @@ namespace Scarlett.Controls
             UpdateHead();
             _previewColumn.Width = page.Wide ? new GridLength(0) : new GridLength(0.9, GridUnitType.Star);
             _previewPane.Visibility = page.Wide ? Visibility.Collapsed : Visibility.Visible;
-            SetRailFocus(_onRail);
-            page.Panel.List.RefreshValues();
+            PlaceFocus(_onRail);
+            // The preview and the hints follow the values. A panel made just now has read them already.
+            if (made) page.Panel.List.RefreshValues();
+            else UpdatePreview();
             page.Panel.List.RestoreScroll(page.ScrollOffset);
             if (page.Id != null) NotifyOpened(page.Id);
+            _rested.Stop();
+            _rested.Start();
+            FrameProbe.AddWorkSince("settings:page", lap);
+        }
+
+        /// <summary>
+        /// Between presses on the rail: the rows of the category below, then of the one above, are made ahead, one at a time,
+        /// so stepping to it only has to show them. A page with a body of its own waits until it is shown.
+        /// </summary>
+        private void MakeNeighbour()
+        {
+            if (_detached || !_onRail || !IsLoaded) return;
+            foreach (int i in new[] { CurrentIndex + 1, CurrentIndex - 1 })
+            {
+                if (i < 0 || i >= _categories.Length || _categories[i] is not { Made: false, Wide: false } page) continue;
+                _ = page.Panel;
+                _rested.Start();
+                return;
+            }
         }
 
         /// <summary>Tell a category its page is showing (<see cref="Category.Opened"/>).</summary>
@@ -798,11 +877,17 @@ namespace Scarlett.Controls
 
         private void SetRailFocus(bool value)
         {
-            _onRail = value && _tiles == null;
+            PlaceFocus(value);
+            UpdateHints();
+        }
+
+        /// <summary>The focus on the rail or in the page, for callers that write the hints afterwards.</summary>
+        private void PlaceFocus(bool onRail)
+        {
+            _onRail = onRail && _tiles == null;
             _rail.SetHighlight(_onRail, rail: true);
             ActivePage.List.SetHighlight(!_onRail);
             ActivePage.FocusChanged?.Invoke(!_onRail);
-            UpdateHints();
         }
 
         /// <summary>What A does on the focused row, for the hints.</summary>
@@ -850,18 +935,35 @@ namespace Scarlett.Controls
             RefreshSummary(Array.IndexOf(_categories, _history[0]));
             var page = _history[^1];
             if (page.Wide) return;
+            long lap = FrameProbe.Stamp();
             var row = page.Panel.List.Current;
-            _preview.Children.Clear();
-            _preview.Children.Add(Text(page.Name, TypeRamp.Body, dim: true));
-            if (row != null) _preview.Children.Add(Text(row.Label, TypeRamp.Title));
-
+            Say(_previewPage, page.Name);
+            Say(_previewLabel, row?.Label);
             var detail = row?.PreviewDetail ?? row?.Detail ?? page.Detail;
-            if (!string.IsNullOrWhiteSpace(detail)) _preview.Children.Add(Text(detail, TypeRamp.Subtitle, dim: true));
-            if (row?.Note?.Invoke() is { } note) _preview.Children.Add(Text(note, TypeRamp.Body, dim: true));
+            Say(_previewDetail, string.IsNullOrWhiteSpace(detail) ? null : detail);
+            Say(_previewNote, row?.Note?.Invoke());
 
-            if (row?.Preview != null) _preview.Children.Add(row.Preview());
-            else if (page.Panel.Preview != null) _preview.Children.Add(page.Panel.Preview());
-            else if (page.Choices == null && row?.Value?.Invoke() is { Length: > 0 } value) _preview.Children.Add(Text(value, TypeRamp.Subtitle));
+            // The pictures show the state now, so they are asked for every time.
+            var preview = row?.Preview ?? page.Panel.Preview;
+            ShowPicture(preview?.Invoke());
+            Say(_previewValue, preview == null && page.Choices == null && row?.Value?.Invoke() is { Length: > 0 } value ? value : null);
+            FrameProbe.AddWorkSince("settings:preview", lap);
+        }
+
+        /// <summary>One of the preview's texts, written when it differs; null: hidden.</summary>
+        private static void Say(TextBlock block, string? text)
+        {
+            if (text != null && block.Text != text) block.Text = text;
+            block.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>The preview's picture in place of the one before (null: none), between the note and the value.</summary>
+        private void ShowPicture(UIElement? picture)
+        {
+            if (picture == _previewPicture) return;
+            if (_previewPicture != null) _preview.Children.Remove(_previewPicture);
+            _previewPicture = picture;
+            if (picture != null) _preview.Children.Insert(_preview.Children.IndexOf(_previewValue), picture);
         }
 
         /// <summary>
@@ -1001,13 +1103,12 @@ namespace Scarlett.Controls
             Child = content,
         };
 
-        private static TextBlock Text(string text, double size, bool dim = false, bool dark = false) => new()
+        private static TextBlock Text(double size, bool dim = false) => new()
         {
-            Text = text,
             FontSize = size,
             FontWeight = dim ? TypeRamp.Regular : TypeRamp.SemiBold,
             Opacity = dim ? 0.75 : 1,
-            Foreground = new SolidColorBrush(dark ? Palette.Black : Palette.Text),
+            Foreground = new SolidColorBrush(Palette.Text),
             TextWrapping = TextWrapping.Wrap,
         };
     }

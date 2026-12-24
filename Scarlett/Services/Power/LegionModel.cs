@@ -37,6 +37,18 @@ namespace Scarlett.Services.Power
         internal int LowestWatts => Id == "legion-go-2" ? 5 : MinWatts;
 
         /// <summary>
+        /// The most any limit is ever asked for on this model (steady, slow, fast), whatever the firmware's own table says.
+        /// The Go 2's is its table's, read on one. The other two are Handheld Daemon's (the source named above; the Go S's
+        /// lower ones, for battery), unverified on a device.
+        /// </summary>
+        internal BoostLimits MostBoost => Id switch
+        {
+            "legion-go-2" => new(MaxWatts, 37, 45),
+            "legion-go" => new(MaxWatts, 32, 41),
+            _ => new(MaxWatts, 33, 43),
+        };
+
+        /// <summary>
         /// Whether Scarlett's support for this model is still experimental. The Legion Go 2 is fully supported: its power
         /// levels, limits, fan, charge limit, Scarlett control, device buttons, Enhanced sleep and controller settings
         /// were used on one. The original Legion Go and the Legion Go S haven't been tried on a device.

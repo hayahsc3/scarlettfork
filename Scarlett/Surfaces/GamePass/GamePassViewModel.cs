@@ -99,7 +99,13 @@ namespace Scarlett.Surfaces
             AddFeed(ResultsFeed, () => Query.Length > 0 ? Matches(Query) : null);
 
             AddAction(Open, arg => arg is StoreItem tile && OpenTile(tile));
-            AddAction(OpenAll, _ => { _openShelf(All); return true; });
+            AddAction(OpenAll, _ =>
+            {
+                // Before the catalog is there the grid would say "Nothing here", and stay that way once it came.
+                if (All is not { Games.Count: > 0 } all) return false;
+                _openShelf(all);
+                return true;
+            });
             AddAction(Search, arg =>
             {
                 if (arg is not string query) return false;

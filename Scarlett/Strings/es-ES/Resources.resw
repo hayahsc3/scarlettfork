@@ -167,7 +167,7 @@
   <data name="GameDetails" xml:space="preserve"><value>Detalles del juego</value></data>
   <data name="GameDetailsDescription" xml:space="preserve"><value>Descripción, capturas y tráileres</value></data>
   <data name="GameLogos" xml:space="preserve"><value>Logotipos de juegos</value></data>
-  <data name="GameLogosDescription" xml:space="preserve"><value>Muestra el logotipo del juego como título en Inicio. Desactívalo para mostrar el nombre en texto normal.</value></data>
+  <data name="GameLogosDescription" xml:space="preserve"><value>Muestra el logotipo del juego como título en Inicio y en las páginas de los juegos. Desactívalo para mostrar el nombre en texto normal.</value></data>
   <data name="GameName" xml:space="preserve"><value>Nombre del juego</value></data>
   <data name="GamePass" xml:space="preserve"><value>Game Pass</value></data>
   <data name="GamePassPage" xml:space="preserve"><value>Página de Game Pass</value></data>
@@ -175,16 +175,46 @@
   <data name="GameplayClipsDescription" xml:space="preserve"><value>La tarjeta de un juego suspendido reproduce 3 segundos del punto donde lo dejaste: en Inicio, en el menú en juego, o en ambos. Desactivado detiene la grabación en segundo plano (consume algo de CPU y batería mientras juegas).</value></data>
   <data name="GamesShown" xml:space="preserve"><value>Juegos mostrados</value></data>
   <data name="GamesShownDescription" xml:space="preserve"><value>Elige cuántos juegos recientes aparecen en la fila de Inicio.</value></data>
+  <data name="OpeningGames" xml:space="preserve">
+    <value>Abrir juegos</value>
+    <comment>Settings → Home, section heading</comment>
+  </data>
+  <data name="PressAOnAGame" xml:space="preserve">
+    <value>Al pulsar [A] en un juego</value>
+    <comment>Settings → Home; A is the controller button</comment>
+  </data>
+  <data name="PressAOnAGameDescription" xml:space="preserve">
+    <value>En Inicio y en la Biblioteca, para juegos y apps cerrados. La otra opción está siempre en [≡] Opciones.</value>
+    <comment>Settings → Home; ≡ is the controller's Menu button, Options the panel it opens</comment>
+  </data>
+  <data name="PressAOpensPage" xml:space="preserve">
+    <value>Abrir su página</value>
+    <comment>Settings → Home, choice under When you press A on a game</comment>
+  </data>
+  <data name="PressAStarts" xml:space="preserve">
+    <value>Iniciarlo</value>
+    <comment>Settings → Home, choice under When you press A on a game</comment>
+  </data>
+  <data name="GamePage" xml:space="preserve">
+    <value>Página del juego</value>
+    <comment>≡ Options, opens the game's page in Scarlett</comment>
+  </data>
+  <data name="AppPage" xml:space="preserve">
+    <value>Página de la app</value>
+    <comment>≡ Options, opens the app's page in Scarlett</comment>
+  </data>
   <data name="GamesWithTheirOwnMap" xml:space="preserve"><value>Juegos con mapa propio</value></data>
   <data name="GetTheTool" xml:space="preserve"><value>Obtener la herramienta</value></data>
   <data name="GettingASignInCode" xml:space="preserve"><value>Obteniendo un código de inicio de sesión…</value></data>
   <data name="GoToLibrary" xml:space="preserve"><value>Ir a la biblioteca</value></data>
+  <data name="GogGalaxyNotInstalled" xml:space="preserve"><value>GOG Galaxy no está instalado en este PC.</value></data>
   <data name="Graphics" xml:space="preserve"><value>Gráficos</value></data>
   <data name="HardwareDetected" xml:space="preserve"><value>Hardware detectado</value></data>
   <data name="Hidden" xml:space="preserve"><value>Ocultos</value></data>
   <data name="HoldActionGameBar" xml:space="preserve"><value>Game Bar</value></data>
   <data name="HoldActionKeyboard" xml:space="preserve"><value>Teclado en pantalla</value></data>
   <data name="HoldActionNothing" xml:space="preserve"><value>Nada</value></data>
+  <data name="HoldActionQuickMenu" xml:space="preserve"><value>Quick access</value></data>
   <data name="HoldActionRecord" xml:space="preserve"><value>Grabar lo que ha pasado</value></data>
   <data name="HoldActionScreenshot" xml:space="preserve"><value>Captura de pantalla</value></data>
   <data name="HoldActionTaskManager" xml:space="preserve"><value>Administrador de tareas</value></data>
@@ -269,7 +299,6 @@
   <data name="MostPlayed" xml:space="preserve"><value>Más jugados</value></data>
   <data name="MoveAlongTheRow" xml:space="preserve"><value>Moverse por la fila</value></data>
   <data name="MoveBetweenOptionsPreviewWhereSuspended" xml:space="preserve"><value>Muévete entre las opciones para ver dónde aparecen tus juegos suspendidos en Inicio.</value></data>
-  <data name="MoveUp" xml:space="preserve"><value>Subir</value></data>
   <data name="NavigationSounds" xml:space="preserve"><value>Sonidos de navegación</value></data>
   <data name="NavigationSoundsDescription" xml:space="preserve"><value>Reproduce sonidos al moverte por los menús y seleccionar elementos.</value></data>
   <data name="NewVersionsBringFixesFeaturesCan" xml:space="preserve"><value>Las versiones nuevas traen correcciones y funciones. Puedes cambiarlo más tarde en Ajustes → Actualizaciones y acerca de.</value></data>
@@ -285,7 +314,7 @@
   <data name="NotNow" xml:space="preserve"><value>Ahora no</value></data>
   <data name="NotPlayedYet" xml:space="preserve"><value>Sin jugar todavía</value></data>
   <data name="NotSignedIn" xml:space="preserve"><value>Sin sesión iniciada</value></data>
-  <data name="NothingDownloadingPickGameGamePass" xml:space="preserve"><value>No hay descargas. Elige un juego en Game Pass o en la Tienda y pulsa A para instalarlo aquí.</value></data>
+  <data name="NothingDownloadingPickGameGamePass" xml:space="preserve"><value>No hay descargas. Elige un juego en Game Pass o en la Tienda y pulsa [A] para instalarlo aquí.</value></data>
   <data name="NothingHere" xml:space="preserve"><value>No hay nada aquí.</value></data>
   <data name="NothingHidden" xml:space="preserve"><value>Nada oculto.</value></data>
   <data name="NothingIsControllingPerformance" xml:space="preserve"><value>Nada controla el rendimiento</value></data>
@@ -395,7 +424,7 @@
   <data name="ScarlettSetsTheseExactLimitsWhile" xml:space="preserve"><value>Scarlett fija estos límites exactos mientras el juego se ejecuta (el control de energía de Armoury Crate está desactivado).</value></data>
   <data name="ScarlettSetupIsOpenFinishTheUpdateThere" xml:space="preserve"><value>El instalador de Scarlett está abierto. Termina allí la actualización.</value></data>
   <data name="ScarlettUsesModelShowRightControls" xml:space="preserve"><value>Scarlett usa tu modelo para mostrar los controles correctos y los límites de potencia compatibles.</value></data>
-  <data name="ScarlettUsesXboxSignOnlyShow" xml:space="preserve"><value>Scarlett usa tu inicio de sesión de Xbox solo para mostrar tus amigos de Xbox, a qué juegan y tus logros de Xbox. Microsoft no ha aprobado este inicio de sesión, así que podría dejar de funcionar.</value></data>
+  <data name="ScarlettUsesXboxSignOnlyShow" xml:space="preserve"><value>Scarlett usa tu inicio de sesión de Xbox para mostrar tus amigos de Xbox, a qué juegan, tus mensajes con ellos y tus logros de Xbox, y para enviar los mensajes que escribas. Microsoft no ha aprobado este inicio de sesión, así que podría dejar de funcionar.</value></data>
   <data name="Search" xml:space="preserve"><value>Buscar</value></data>
   <data name="SearchByGameName" xml:space="preserve"><value>Buscar por nombre del juego</value></data>
   <data name="SearchFailedCheckYourConnection" xml:space="preserve"><value>La búsqueda falló. Comprueba tu conexión.</value></data>
@@ -513,13 +542,57 @@
   <data name="TimePlayed" xml:space="preserve"><value>Tiempo jugado</value></data>
   <data name="TimePlayedAndAchievements" xml:space="preserve"><value>Tiempo jugado y logros</value></data>
   <data name="TimePlayedAndAchievementsDescription" xml:space="preserve"><value>Muestra cuánto has jugado y tu progreso de logros bajo el juego seleccionado en Inicio y en las páginas de juego. El tiempo viene de Steam y Epic donde lo registran; Scarlett cronometra el resto. Los logros vienen de Steam y Epic, y de Xbox cuando inicias sesión en Xbox en Ajustes.</value></data>
+  <data name="TimeToBeat" xml:space="preserve">
+    <value>Tiempo para terminarlo</value>
+    <comment>Settings → Home, and a game's Game details: the switch for how long games take</comment>
+  </data>
+  <data name="TimeToBeatDescription" xml:space="preserve">
+    <value>Muestra en la página de un juego cuánto se tarda en terminarlo: la historia principal, con extras y todo. Si también se muestra el tiempo jugado, las barras se llenan con tus horas. Los tiempos son los que los jugadores han dado a IGDB. Scarlett descarga una sola lista, igual para todos, como mucho una vez al día, y busca tus juegos en este dispositivo.</value>
+    <comment>Settings → Home, under Time to beat</comment>
+  </data>
+  <data name="TimeToBeatFromIgdb0" xml:space="preserve">
+    <value>Se muestra en la página de este juego. De IGDB, {0} jugadores.</value>
+    <comment>Game details, under Time to beat; {0} = how many players told IGDB their times, 3 or more</comment>
+  </data>
+  <data name="GamePageTimesHeading" xml:space="preserve">
+    <value>TIEMPO PARA TERMINARLO</value>
+    <comment>game page: the heading over the times to beat (capitals)</comment>
+  </data>
+  <data name="GamePageTimesPlayed0" xml:space="preserve">
+    <value>{0} jugadas</value>
+    <comment>game page: at the right of TIME TO BEAT; {0} = the time played, as in "46 h"</comment>
+  </data>
+  <data name="GamePageTimesStory" xml:space="preserve">
+    <value>Historia principal</value>
+    <comment>game page: under a time: the main story alone</comment>
+  </data>
+  <data name="GamePageTimesExtras" xml:space="preserve">
+    <value>Con extras</value>
+    <comment>game page: under a time: the story and some extras</comment>
+  </data>
+  <data name="GamePageTimesEverything" xml:space="preserve">
+    <value>Todo</value>
+    <comment>game page: under a time: everything there is to do</comment>
+  </data>
+  <data name="GamePageTimesChip0" xml:space="preserve">
+    <value>Unas {0} para terminarlo</value>
+    <comment>game page: a chip by the title in themes without the strip; {0} = a time, as in "115 h"</comment>
+  </data>
+  <data name="TimesFromIgdb" xml:space="preserve">
+    <value>Tiempos para terminarlos, de IGDB</value>
+    <comment>Settings → Updates and about: where the times to beat come from (IGDB is a name)</comment>
+  </data>
+  <data name="TimesFromIgdbDescription" xml:space="preserve">
+    <value>Cuánto se tarda en terminar los juegos, según los jugadores de IGDB, la base de datos de juegos. Abre su sitio web.</value>
+    <comment>Settings → Updates and about, under Times to beat from IGDB</comment>
+  </data>
   <data name="TitleOnHome" xml:space="preserve"><value>Título en Inicio</value></data>
   <data name="Triggers" xml:space="preserve"><value>Gatillos</value></data>
   <data name="TurnArmouryCrateBackOn" xml:space="preserve"><value>Volver a activar Armoury Crate</value></data>
   <data name="TurnArmouryCrateBackOnDescription" xml:space="preserve"><value>Armoury Crate vuelve a controlar el rendimiento. Windows pregunta si Windows PowerShell puede hacer cambios: elige Sí.</value></data>
   <data name="TurnArmouryCrateOffAgain" xml:space="preserve"><value>Volver a desactivar Armoury Crate</value></data>
   <data name="TurnArmouryCrateOffAgainDescription" xml:space="preserve"><value>Recomendado. Conserva tus vatios por juego. Windows pide aprobación de administrador.</value></data>
-  <data name="TurnOptionalPagesHomeDetailsOn" xml:space="preserve"><value>Activa o desactiva las páginas opcionales y los detalles de Inicio. Usa LB y RB para moverte entre las páginas que conserves.</value></data>
+  <data name="TurnOptionalPagesHomeDetailsOn" xml:space="preserve"><value>Activa o desactiva las páginas opcionales y los detalles de Inicio. Usa [LB] y [RB] para moverte entre las páginas que conserves.</value></data>
   <data name="Type" xml:space="preserve"><value>Tipo</value></data>
   <data name="TypeAName" xml:space="preserve"><value>Escribe un nombre</value></data>
   <data name="TypeATitle" xml:space="preserve"><value>Escribe un título</value></data>
@@ -558,6 +631,9 @@
   <data name="Wide" xml:space="preserve"><value>Ancho</value></data>
   <data name="WideAndExpandedTilesOnHome" xml:space="preserve"><value>Mosaicos anchos y expandidos en Inicio</value></data>
   <data name="WindowsCouldnSaveKeyTryAgain" xml:space="preserve"><value>Windows no pudo guardar la clave. Inténtalo de nuevo o selecciona Omitir por ahora.</value></data>
+  <data name="WindowsCouldntSaveTheKey" xml:space="preserve">
+    <value>Windows no pudo guardar la clave. Inténtalo de nuevo.</value>
+  </data>
   <data name="WindowsFullScreenExperienceSetting" xml:space="preserve"><value>Ajuste de la experiencia a pantalla completa de Windows.</value></data>
   <data name="WindowsMayAskAdministratorApprovalChange" xml:space="preserve"><value>Si Windows pregunta si Windows PowerShell puede hacer cambios en tu dispositivo, elige Sí. Puedes cambiarlo más tarde en Ajustes → Rendimiento.</value></data>
   <data name="WindowsOnlyLetsChangeHomeScreen" xml:space="preserve"><value>Windows solo permite cambiar la pantalla de inicio en la edición completa para portátiles del modo Xbox. Cambia a ella con la Xbox Full Screen Experience Tool y vuelve a abrir Scarlett.</value></data>
@@ -570,7 +646,7 @@
   <data name="XboxArtworkUpdatedCount" xml:space="preserve"><value>Imágenes actualizadas de {0} juegos de Xbox</value></data>
   <data name="XboxArtworkUpdatedSingle" xml:space="preserve"><value>Imágenes actualizadas de un juego de Xbox</value></data>
   <data name="XboxFriends" xml:space="preserve"><value>Cuenta de Xbox</value></data>
-  <data name="XboxFriendsDescription" xml:space="preserve"><value>Inicia sesión en Xbox para ver a tus amigos de Xbox en la página de Amigos y tus logros de Xbox. Microsoft no ha aprobado este inicio de sesión y podría dejar de funcionar. Los juegos de Xbox siguen usando la cuenta de la app de Xbox.</value></data>
+  <data name="XboxFriendsDescription" xml:space="preserve"><value>Inicia sesión en Xbox para ver a tus amigos de Xbox en la página de Amigos, enviarles mensajes y ver tus logros de Xbox. Microsoft no ha aprobado este inicio de sesión y podría dejar de funcionar. Los juegos de Xbox siguen usando la cuenta de la app de Xbox.</value></data>
   <data name="XboxModeIsnTTurnedOn" xml:space="preserve"><value>El modo Xbox no está activado</value></data>
   <data name="XboxSignInDidntFinishTryAgain" xml:space="preserve"><value>El inicio de sesión de Xbox no terminó. Inténtalo de nuevo.</value></data>
   <data name="Yes" xml:space="preserve"><value>Sí</value></data>
@@ -584,9 +660,27 @@
   <data name="LaunchOptionsDescription" xml:space="preserve"><value>Añade argumentos de línea de comandos que se usan cuando Scarlett inicia este título. Borra el campo para usar las opciones de inicio predeterminadas.</value></data>
   <data name="LaunchOptionsHint" xml:space="preserve"><value>Escribe los argumentos, con comillas donde haga falta</value></data>
   <data name="LaunchOptionsUnavailable" xml:space="preserve"><value>El launcher actual no puede pasar estas opciones. Bórralas en Opciones del juego para usar su inicio predeterminado.</value></data>
+  <data name="LaunchViaGOG" xml:space="preserve"><value>Iniciar mediante GOG</value></data>
+  <data name="LaunchViaGOGDescription" xml:space="preserve"><value>Inicia los juegos de GOG a través de GOG Galaxy, para que se sincronicen sus partidas en la nube y se busquen antes sus actualizaciones. Si Galaxy no está instalado, los juegos se inician con su propio programa. Las opciones de Opciones del juego no se aplican cuando un juego se inicia a través de Galaxy.</value></data>
+  <data name="LaunchersSection" xml:space="preserve">
+    <value>Lanzadores</value>
+    <comment>LibrarySettingsRows.cs — section over Preload game launchers</comment>
+  </data>
+  <data name="PreloadLaunchers" xml:space="preserve">
+    <value>Precargar lanzadores de juegos</value>
+    <comment>LibrarySettingsRows.cs — setting: starts Steam, Ubisoft Connect and others ahead</comment>
+  </data>
+  <data name="PreloadLaunchersDescription" xml:space="preserve">
+    <value>Los inicia en segundo plano un poco después de Scarlett, para que el primer juego se abra antes. Usa más memoria. Solo con el cargador.</value>
+    <comment>LibrarySettingsRows.cs — under Preload game launchers</comment>
+  </data>
+  <data name="PreloadOpenedWindow" xml:space="preserve">
+    <value>La última vez abrió una ventana. Ábrelo tú una vez y Scarlett volverá a iniciarlo por adelantado.</value>
+    <comment>LibrarySettingsRows.cs — note on a launcher that showed a window when it was started ahead</comment>
+  </data>
   <data name="LegendaryLaunchOptionsFailed" xml:space="preserve"><value>Legendary no pudo iniciar este juego con sus opciones guardadas.</value></data>
   <data name="MinimalUi" xml:space="preserve"><value>Interfaz mínima</value></data>
-  <data name="MinimalUiDescription" xml:space="preserve"><value>Oculta la etiqueta de origen y el encabezado independiente Sigue jugando en Inicio.</value></data>
+  <data name="MinimalUiDescription" xml:space="preserve"><value>Oculta el encabezado independiente Sigue jugando en Inicio y las etiquetas sobre el nombre del juego que indican de dónde es, en Inicio y en las páginas de los juegos.</value></data>
   <data name="ExperimentalDeviceName" xml:space="preserve"><value>{0} (experimental)</value></data>
   <data name="ExperimentalDeviceSupport" xml:space="preserve"><value>Compatibilidad experimental</value></data>
   <data name="ExperimentalLegionDescription" xml:space="preserve"><value>Scarlett puede gestionar la energía y usar los botones Legion L y Legion R en este modelo. Es nuevo y aún no está confirmado en todas las Legion Go, así que Legion Space sigue al mando salvo que elijas el control de Scarlett.</value></data>
@@ -639,6 +733,13 @@
   <data name="HibernateExperimental" xml:space="preserve"><value>Hibernación (experimental)</value></data>
   <data name="HibernateDescription" xml:space="preserve"><value>Permite que tu dispositivo hiberne al pasar a reposo: guarda todo lo que hay en memoria en la unidad y corta toda la energía. Tus juegos suspendidos siguen listos para reanudarse cuando vuelvas, pero arrancar desde la hibernación tardará un poco más.</value></data>
   <data name="HibernateUnavailable" xml:space="preserve"><value>La hibernación está desactivada en Windows en este dispositivo</value></data>
+  <data name="HibernateBlackScreen" xml:space="preserve"><value>Mientras tu dispositivo hiberna, la pantalla está en negro y el botón de encendido no hace nada durante medio minuto como máximo. Espera y púlsalo una vez.</value></data>
+  <data name="HibernatesInMinutes0" xml:space="preserve"><value>Hiberna en unos {0} min</value></data>
+  <data name="HibernateFailedTitle" xml:space="preserve"><value>La hibernación está desactivada</value></data>
+  <data name="HibernateFailedDescription" xml:space="preserve"><value>Tu dispositivo no pudo volver de la hibernación, así que Windows se inició desde cero. Los juegos suspendidos se cerraron.</value></data>
+  <data name="HibernateFailedKeepOff" xml:space="preserve"><value>Dejarla desactivada</value></data>
+  <data name="HibernateFailedTurnOn" xml:space="preserve"><value>Volver a activarla</value></data>
+  <data name="HibernateFailedTurnOnDescription" xml:space="preserve"><value>Puede volver a ocurrir. Guarda tus partidas antes de que el dispositivo entre en reposo.</value></data>
   <data name="HibernateStandard" xml:space="preserve"><value>Hibernación estándar</value></data>
   <data name="HibernateAdaptive" xml:space="preserve"><value>Hibernación adaptativa</value></data>
   <data name="HibernateAdaptiveNow0" xml:space="preserve"><value>Ahora mismo: hiberna tras {0} min de espera con batería</value></data>
@@ -707,10 +808,10 @@
   <data name="TourSystemBodyPlain" xml:space="preserve"><value>View abre el menú de Scarlett desde cualquier sitio: reposo, reinicio y apagado, pantalla, sonido y los Ajustes de Scarlett.</value></data>
   <data name="TourSystemMenuButton" xml:space="preserve"><value>El botón {0} {1} también lo abre, aquí y sobre tus juegos.</value></data>
   <data name="TourCloseSystemTitle" xml:space="preserve"><value>Aquí están la energía, la pantalla y el sonido</value></data>
-  <data name="TourCloseSystemBody" xml:space="preserve"><value>Sistema tiene las opciones de energía y los Ajustes. LB y RB cambian de pestaña; muévete arriba y abajo para mirar y cierra el menú cuando quieras.</value></data>
+  <data name="TourCloseSystemBody" xml:space="preserve"><value>Sistema tiene las opciones de energía y los Ajustes. [LB] y [RB] cambian de pestaña; muévete arriba y abajo para mirar y cierra el menú cuando quieras.</value></data>
   <data name="TourLibraryTitle" xml:space="preserve"><value>Cambia de página con los botones superiores</value></data>
-  <data name="TourLibraryBodyAllPages" xml:space="preserve"><value>LB y RB te mueven entre Inicio, Biblioteca y las demás páginas de la parte superior.</value></data>
-  <data name="TourLibraryBodyHomeAndLibrary" xml:space="preserve"><value>LB y RB te mueven entre Inicio y Biblioteca en la parte superior.</value></data>
+  <data name="TourLibraryBodyAllPages" xml:space="preserve"><value>[LB] y [RB] te mueven entre Inicio, Biblioteca y las demás páginas de la parte superior.</value></data>
+  <data name="TourLibraryBodyHomeAndLibrary" xml:space="preserve"><value>[LB] y [RB] te mueven entre Inicio y Biblioteca en la parte superior.</value></data>
   <data name="TourBackHomeTitle" xml:space="preserve"><value>Toda tu biblioteca</value></data>
   <data name="TourBackHomeBody" xml:space="preserve"><value>Todos los juegos de Steam, Epic, Xbox y Game Pass en un solo sitio, estén instalados o no. La lista de la izquierda los filtra; muévete para mirar.</value></data>
   <data name="TourQuickResumeAutoSuspendBody" xml:space="preserve"><value>Cuando cambias de juego, Scarlett suspende el que estabas jugando y lo guarda {0}. Elígelo para seguir exactamente donde lo dejaste.</value></data>
@@ -849,6 +950,7 @@
   <data name="Suspends0" xml:space="preserve"><value>Se suspende en {0}</value></data>
   <data name="DurationHoursMinutes" xml:space="preserve"><value>{0} h {1:00}</value></data>
   <data name="DurationMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="DurationDays" xml:space="preserve"><value>{0} días</value></data>
   <data name="PlayingFor0" xml:space="preserve"><value>jugando desde hace {0}</value></data>
   <data name="PowerMode" xml:space="preserve"><value>Modo de energía</value></data>
   <data name="GamePreset" xml:space="preserve"><value>Preajuste del juego</value></data>
@@ -868,8 +970,160 @@
   <data name="FrameRateLimit" xml:space="preserve"><value>Límite de FPS</value></data>
   <data name="FanMode" xml:space="preserve"><value>Modo del ventilador</value></data>
   <data name="CpuBoost" xml:space="preserve"><value>Turbo de CPU</value></data>
-  <data name="CpuBoostDescription" xml:space="preserve"><value>Permite que el procesador funcione por encima de su reloj base. Desactivado va más fresco y silencioso, y ahorra batería.</value></data>
+  <data name="CpuBoostDescription" xml:space="preserve"><value>Permite que el procesador funcione por encima de su reloj base. Desactivado va más fresco y silencioso, y ahorra batería. No cambia tus límites de energía.</value></data>
+  <data name="LaunchingSection" xml:space="preserve">
+    <value>Al iniciar juegos</value>
+    <comment>PerformanceSettingsRows.cs — section over what the device does while a game starts</comment>
+  </data>
+  <data name="QuickLaunch" xml:space="preserve">
+    <value>Inicio rápido</value>
+    <comment>PerformanceSettingsRows.cs — setting: more power while a game starts (not Quick Resume)</comment>
+  </data>
+  <data name="QuickLaunchDescription" xml:space="preserve">
+    <value>Más potencia y turbo de CPU mientras se inicia un juego. Tus ajustes vuelven en cuanto está abierto.</value>
+    <comment>PerformanceSettingsRows.cs — under Quick launch</comment>
+  </data>
+  <data name="ChargeLimitNotChanged" xml:space="preserve">
+    <value>El dispositivo no aceptó el cambio del límite de carga.</value>
+    <comment>Toast when the device refused the charge limit (Settings and the in-game menu)</comment>
+  </data>
   <data name="CpuBoostNotChanged" xml:space="preserve"><value>Windows no aceptó el cambio del turbo de CPU.</value></data>
+  <data name="StopBoosting" xml:space="preserve">
+    <value>Sin picos de potencia</value>
+    <comment>The setting that holds every power limit level, without the slow and fast limits above it: Settings → Performance, a Command Center tile, the game preset editor, the update screen. Not CPU boost (CpuBoost), so the two names must stay apart</comment>
+  </data>
+  <data name="StopBoostingDescription0" xml:space="preserve">
+    <value>Un límite de energía son los vatios en los que se estabiliza el chip. Durante un momento puede usar más, según lo que hace {0}: los juegos pueden cargar más rápido, pero gasta más batería y el ventilador puede sonar más. Actívalo para mantener el chip en el límite. El turbo de CPU es un ajuste aparte.</value>
+    <comment>Line under Stop boosting; {0} is the maker's software (Armoury Crate, Legion Space)</comment>
+  </data>
+  <data name="StopBoostingNotChanged" xml:space="preserve">
+    <value>No se pudo cambiar «Sin picos de potencia».</value>
+    <comment>Toast: Stop boosting couldn't be changed</comment>
+  </data>
+  <data name="BoostLimits" xml:space="preserve">
+    <value>Límites de los picos</value>
+    <comment>Settings → Performance: opens the page with each power level's slow and fast limits</comment>
+  </data>
+  <data name="BoostLimitsDescription" xml:space="preserve">
+    <value>Hasta dónde puede superar sus vatios cada nivel de energía, y por cuánto tiempo. Los vatios entre dos niveles tienen límites intermedios.</value>
+    <comment>Line under Boost limits, and the page's own description</comment>
+  </data>
+  <data name="BoostLimitsLike0" xml:space="preserve">
+    <value>Como {0}</value>
+    <comment>Value of Boost limits where they were read on the device itself; {0} is the maker's software (Legion Space)</comment>
+  </data>
+  <data name="BoostLimitsBasedOn0" xml:space="preserve">
+    <value>Según {0}</value>
+    <comment>Value of Boost limits where they are published numbers nobody at Scarlett has checked; {0} is the maker's software (Armoury Crate)</comment>
+  </data>
+  <data name="BoostLimitsUnused" xml:space="preserve">
+    <value>No se usan con «Sin picos de potencia» activado</value>
+    <comment>Quiet line under Boost limits and its rows while Stop boosting is on</comment>
+  </data>
+  <data name="SlowBoost" xml:space="preserve">
+    <value>Pico largo</value>
+    <comment>Boost limits page: the higher power limit that lasts up to about two minutes (sPPT)</comment>
+  </data>
+  <data name="SlowBoostDescription" xml:space="preserve">
+    <value>Lo máximo que puede usar el chip durante un rato, unos dos minutos en una ROG Ally, antes de estabilizarse en los vatios del nivel.</value>
+    <comment>Line under Slow boost</comment>
+  </data>
+  <data name="FastBoost" xml:space="preserve">
+    <value>Pico corto</value>
+    <comment>Boost limits page: the highest power limit, which lasts up to about ten seconds (fPPT)</comment>
+  </data>
+  <data name="FastBoostDescription" xml:space="preserve">
+    <value>Lo máximo que puede usar por un momento, unos diez segundos en una ROG Ally.</value>
+    <comment>Line under Fast boost</comment>
+  </data>
+  <data name="LegionPowerLevelsBoostDescription" xml:space="preserve">
+    <value>Experimental. Lo que usan Silencioso, Rendimiento y Turbo. Lenovo: los vatios de los modos propios de Lenovo Silencioso, Equilibrado y Rendimiento. ASUS: 13, 17 y 25 W, como en la ROG Ally. Un nivel sin cambiar funciona en el modo propio de Lenovo, con sus picos y su color en el botón de encendido. Enchufado, ese modo puede usar más vatios de los que se muestran. Todo lo demás funciona en el modo Personalizado de Lenovo, y el botón se ilumina en morado. Cambia un nivel abajo para elegir sus vatios.</value>
+    <comment>LegionPowerLevels.cs — under the Power levels row (original Legion Go, Go S)</comment>
+  </data>
+  <data name="LegionPowerLevelsSupportedBoostDescription" xml:space="preserve">
+    <value>Lo que usan Silencioso, Rendimiento y Turbo. Lenovo: los vatios de los modos propios de Lenovo Silencioso, Equilibrado y Rendimiento. ASUS: 13, 17 y 25 W, como en la ROG Ally. Un nivel sin cambiar funciona en el modo propio de Lenovo, con sus picos y su color en el botón de encendido. Enchufado, ese modo puede usar más vatios de los que se muestran. Todo lo demás funciona en el modo Personalizado de Lenovo, y el botón se ilumina en morado. Cambia un nivel abajo para elegir sus vatios.</value>
+    <comment>LegionPowerLevels.cs — under the Power levels row (Legion Go 2)</comment>
+  </data>
+  <data name="LegionPowerLevelsBoostPreview" xml:space="preserve">
+    <value>Los vatios en los que se estabiliza el chip con batería. Los niveles de Lenovo funcionan en los modos propios de Lenovo, que los superan un momento y pueden usar más con el dispositivo enchufado. «Sin picos de potencia», en los mismos ajustes, lo desactiva.</value>
+    <comment>FeatureSteps.Legion.cs — what a preset runs as, update screen</comment>
+  </data>
+  <data name="BoostsUpTo0" xml:space="preserve">
+    <value>picos de hasta {0} W</value>
+    <comment>Beside a power limit ("7 W"), small: how high the chip may go for a short while; {0} is watts. Short: it shares a line on the Power tile</comment>
+  </data>
+  <data name="LenovosOwnMode" xml:space="preserve">
+    <value>modo propio de Lenovo</value>
+    <comment>Beside a power limit ("20 W"), small, on a plugged-in Legion Go: the level runs in Lenovo's own mode, and how high that goes isn't known. Short: it shares a line on the Power tile</comment>
+  </data>
+  <data name="NoBoost" xml:space="preserve">
+    <value>sin picos</value>
+    <comment>Beside a power limit, small: the chip stays at it (Stop boosting, Dynamic, Battery life). Short</comment>
+  </data>
+  <data name="UpdateBoostTitle" xml:space="preserve">
+    <value>Los niveles de energía ahora tienen picos</value>
+    <comment>Update screen, title of the page about power levels that boost</comment>
+  </data>
+  <data name="UpdateBoostBody0" xml:space="preserve">
+    <value>Hasta ahora Scarlett mantenía el chip exactamente en su límite. Ahora puede superarlo un momento, según lo que hace {0}, y luego se estabiliza en el límite.</value>
+    <comment>Update screen, under UpdateBoostTitle; {0} is the maker's software (Armoury Crate, Legion Space)</comment>
+  </data>
+  <data name="UpdateBoostFaster" xml:space="preserve">
+    <value>Puede ir más rápido</value>
+    <comment>Update screen, first point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostFasterDescription" xml:space="preserve">
+    <value>Las cargas, los menús y las escenas exigentes repentinas reciben más potencia. En partidas largas se mantiene tu límite.</value>
+    <comment>Update screen, under UpdateBoostFaster</comment>
+  </data>
+  <data name="UpdateBoostCost" xml:space="preserve">
+    <value>Gasta más batería</value>
+    <comment>Update screen, second point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostCostDescription" xml:space="preserve">
+    <value>También puede calentarse más, y el ventilador sonar más, durante uno o dos minutos.</value>
+    <comment>Update screen, under UpdateBoostCost</comment>
+  </data>
+  <data name="UpdateBoostWatts" xml:space="preserve">
+    <value>Más vatios en la superposición</value>
+    <comment>Update screen, third point of the boost page</comment>
+  </data>
+  <data name="UpdateBoostWattsDescription" xml:space="preserve">
+    <value>Un límite de 7 W puede mostrar 20 W por un momento. El mosaico Energía indica hasta dónde puede llegar.</value>
+    <comment>Update screen, under UpdateBoostWatts</comment>
+  </data>
+  <data name="UpdateBoostKeep" xml:space="preserve">
+    <value>Mantener los picos</value>
+    <comment>Update screen, the boost page's button that leaves boosting on</comment>
+  </data>
+  <data name="UpdateBoostPluggedIn" xml:space="preserve">
+    <value>Con el dispositivo enchufado, un nivel sin cambiar funciona en el modo propio de Lenovo, que puede usar más vatios de los suyos durante más tiempo.</value>
+    <comment>Update screen, quiet line on the boost page on a Legion Go</comment>
+  </data>
+  <data name="UpdateBoostHelper" xml:space="preserve">
+    <value>En este dispositivo empieza cuando se actualice el asistente de Scarlett: Ajustes → Rendimiento → Control del rendimiento → Scarlett (una solicitud de administrador).</value>
+    <comment>Update screen, quiet line on the boost page on a Legion Go whose helper is from an older Scarlett</comment>
+  </data>
+  <data name="UpdateBoostLater0" xml:space="preserve">
+    <value>Puedes cambiarlo más tarde en {0}.</value>
+    <comment>Update screen, hint on the boost page; {0} is the path to the setting (Settings → Performance → Stop boosting)</comment>
+  </data>
+  <data name="LimitsDontBoostYet" xml:space="preserve">
+    <value>Los límites de energía aún no tienen picos</value>
+    <comment>Performance settings, above the power levels, and Scarlett's menu, by the Power tile: a row that starts the update of Scarlett's helper on a Legion Go. Short. Boost as in BoostsUpTo0, not CPU boost</comment>
+  </data>
+  <data name="LimitsDontBoostYetAction" xml:space="preserve">
+    <value>Actualizar ahora (una solicitud de administrador)</value>
+    <comment>Scarlett's menu, under LimitsDontBoostYet: what a press does. Short</comment>
+  </data>
+  <data name="LimitsDontBoostYetDescription" xml:space="preserve">
+    <value>El asistente de Scarlett en este dispositivo es de una versión anterior. Actualízalo (una solicitud de administrador) y el chip podrá superar su límite un momento. No es el turbo de CPU.</value>
+    <comment>Description of the LimitsDontBoostYet row, in Performance settings and Scarlett's menu. CPU boost as in CpuBoost</comment>
+  </data>
+  <data name="LimitsBoostNow" xml:space="preserve">
+    <value>Los límites de energía ya tienen picos</value>
+    <comment>Notification after Scarlett's helper was updated</comment>
+  </data>
   <data name="FanModeDescription" xml:space="preserve"><value>Automático sigue el límite de potencia. Silencioso, Equilibrado o Turbo mantienen los ventiladores en ese perfil con cualquier límite.</value></data>
   <data name="FanModeAutomatic" xml:space="preserve"><value>Automático</value></data>
   <data name="FrameRateLimitDescription" xml:space="preserve"><value>Con el preajuste del juego activado, este juego conserva su propio límite. Desactivado, usa el normal. Un límite más bajo ahorra batería y calor. Funciona en juegos en pantalla completa exclusiva. En otros juegos, usa el límite de fotogramas del propio juego.</value></data>
@@ -898,7 +1152,15 @@
   <data name="LosslessShortcutFromSettings" xml:space="preserve"><value>Leído de los ajustes de Lossless Scaling. Scarlett pulsa las mismas teclas; cámbialas en Lossless Scaling.</value></data>
   <data name="LosslessShortcutDefault" xml:space="preserve"><value>El predeterminado de Lossless Scaling. No se pudieron leer sus ajustes, así que Scarlett pulsa este.</value></data>
   <data name="LosslessFrameGeneration" xml:space="preserve"><value>Generación de fotogramas</value></data>
-  <data name="LosslessFrameGenerationDescription" xml:space="preserve"><value>‹ › elige Desactivado, 2×, 3× o 4× y A lo aplica. Lossless Scaling se reinicia para cambiarlo, lo que tarda unos segundos; su propio contador de fotogramas se desactiva.</value></data>
+  <data name="LosslessFrameGenerationDescription" xml:space="preserve"><value>‹ › elige Desactivado, 2×, 3× o 4× y [A] lo aplica. Lossless Scaling se reinicia para cambiarlo, lo que tarda unos segundos; su propio contador de fotogramas se desactiva.</value></data>
+  <data name="LosslessLsfgVersion" xml:space="preserve"><value>Versión de LSFG</value></data>
+  <data name="LosslessLsfgVersionDescription" xml:space="preserve"><value>‹ › elige LSFG 3 o 4 y [A] lo aplica. Si Scarlett tiene activada la generación de fotogramas, Lossless Scaling se reinicia, lo que tarda unos segundos; si no, se usa la próxima vez que la actives aquí.</value></data>
+  <data name="LosslessOpenOnce" xml:space="preserve">
+    <value>Ábrelo una vez primero</value>
+  </data>
+  <data name="LosslessOpenOnceDescription" xml:space="preserve">
+    <value>Lossless Scaling aún no tiene un archivo de ajustes en este dispositivo. Ábrelo una vez y ciérralo; después podrás elegir la generación de fotogramas en Scarlett.</value>
+  </data>
   <data name="LosslessCouldNotClose" xml:space="preserve"><value>No se pudo cerrar</value></data>
   <data name="LosslessSettingsUnchanged" xml:space="preserve"><value>Ajustes sin cambios</value></data>
   <data name="LosslessFrameGenerationSettingsDescription" xml:space="preserve"><value>Se elige por juego en el menú en juego o en Command Center: Scarlett cierra Lossless Scaling, cambia la generación de fotogramas en su archivo de ajustes y lo vuelve a iniciar. También desactiva el contador de fotogramas propio de Lossless Scaling, ya que la superposición de Scarlett muestra la tasa de fotogramas del juego y la que hay en pantalla.</value></data>
@@ -1005,7 +1267,6 @@
   <data name="SetWithCheck" xml:space="preserve"><value>Definido ✓</value></data>
   <data name="CheckingYourFriends" xml:space="preserve"><value>Comprobando tus amigos…</value></data>
   <data name="NoFriendsToShowYet" xml:space="preserve"><value>Aún no hay amigos que mostrar.</value></data>
-  <data name="LinkSteamEpicOrXboxInSettings" xml:space="preserve"><value>Vincula Steam, Epic o Xbox en Ajustes → Cuentas para ver aquí a tus amigos.</value></data>
   <data name="Fps" xml:space="preserve"><value>FPS</value></data>
   <data name="Cpu" xml:space="preserve"><value>CPU</value></data>
   <data name="Gpu" xml:space="preserve"><value>GPU</value></data>
@@ -1016,6 +1277,7 @@
   <data name="BuiltIn" xml:space="preserve"><value>Integrado</value></data>
   <data name="PreviewAuto" xml:space="preserve"><value>Auto</value></data>
   <data name="PreviewGamepad" xml:space="preserve"><value>Mando</value></data>
+  <data name="InGamesDiffersSuffix" xml:space="preserve"><value>  ·  En juegos: {0}</value></data>
   <data name="DefaultSuffixMid" xml:space="preserve"><value>  ·  predeterminado</value></data>
   <data name="AssignThisButtonInYourDeviceControllerSoftware" xml:space="preserve"><value>Asigna este botón en el software de mando de tu dispositivo.</value></data>
   <data name="OnTheBackOfTheGripItCanSend" xml:space="preserve"><value>En la parte trasera del agarre. Puede enviar un botón del mando o una tecla del teclado.</value></data>
@@ -1068,6 +1330,10 @@
   <data name="ArmouryCrateControlsPerformanceAgain" xml:space="preserve"><value>Armoury Crate vuelve a controlar el rendimiento</value></data>
   <data name="ArmouryCrateIsOffAgainScarlettControlsPerformance" xml:space="preserve"><value>Armoury Crate está desactivado de nuevo. Scarlett controla el rendimiento</value></data>
   <data name="NotChangedAdminPromptDeclined" xml:space="preserve"><value>Sin cambios (se rechazó el aviso de administrador o falló)</value></data>
+  <data name="NotChangedBlockedBySecurity" xml:space="preserve">
+    <value>Sin cambios (Windows o tu software de seguridad lo bloqueó)</value>
+    <comment>ControlSwitchFlow.cs: antivirus or a Windows policy stopped the admin step from running, before or after its prompt</comment>
+  </data>
   <data name="EasiestTakesOverTheLaunchersSignIn" xml:space="preserve"><value>Lo más fácil: toma el inicio de sesión del launcher en este dispositivo, sin escribir nada. El launcher cierra la sesión.</value></data>
   <data name="EasiestSignInToTheLauncherFirst" xml:space="preserve"><value>Lo más fácil: inicia primero sesión en Epic Games Launcher en este dispositivo y luego selecciona esto. El launcher cierra la sesión.</value></data>
   <data name="NoEpicGamesLauncherSignInFound" xml:space="preserve"><value>No se encontró ningún inicio de sesión de Epic Games Launcher. Inicia sesión primero en el launcher o usa el sitio web de Epic.</value></data>
@@ -1127,7 +1393,7 @@
   <data name="AppCount" xml:space="preserve"><value>{0} apps</value></data>
   <data name="OneHidden" xml:space="preserve"><value>{0} oculto</value></data>
   <data name="HiddenCount" xml:space="preserve"><value>{0} ocultos</value></data>
-  <data name="ShowInLibraryHint" xml:space="preserve"><value>  ·  ≡ Opciones → Mostrar en la biblioteca</value></data>
+  <data name="ShowInLibraryHint" xml:space="preserve"><value>  ·  [≡] Opciones → Mostrar en la biblioteca</value></data>
   <data name="NoMatchesFor0" xml:space="preserve"><value>Sin coincidencias para “{0}”</value></data>
   <data name="RecommendedForYou" xml:space="preserve"><value>Recomendados para ti</value></data>
   <data name="BecauseYouPlayed0" xml:space="preserve"><value>Porque jugaste a {0}</value></data>
@@ -1155,7 +1421,7 @@
   <data name="Checkout" xml:space="preserve"><value>Pago</value></data>
   <data name="CouldnTCreateAPhoneLink" xml:space="preserve"><value>No se pudo crear un enlace para el teléfono.</value></data>
   <data name="AudioOutput" xml:space="preserve"><value>Salida de audio</value></data>
-  <data name="SwitchBetweenTheTvSpeakersAndHeadphones" xml:space="preserve"><value>Cambia entre la tele, los altavoces y los auriculares.</value></data>
+  <data name="AudioInput" xml:space="preserve"><value>Entrada de audio</value></data>
   <data name="LauncherDisplay" xml:space="preserve"><value>Pantalla del launcher</value></data>
   <data name="ChooseWhichDisplayScarlettOpensOn" xml:space="preserve"><value>Elige en qué pantalla se abre Scarlett.</value></data>
   <data name="PairAControllerOrHeadset" xml:space="preserve"><value>Empareja un mando o unos auriculares.</value></data>
@@ -1170,9 +1436,7 @@
   <data name="WindowsMainDisplay" xml:space="preserve"><value>Pantalla principal de Windows</value></data>
   <data name="Display0" xml:space="preserve"><value>Pantalla {0}</value></data>
   <data name="MainDisplay" xml:space="preserve"><value> · Pantalla principal</value></data>
-  <data name="CurrentOutput" xml:space="preserve"><value>Salida actual</value></data>
   <data name="CouldnTSwitchAudioTrySoundSettings" xml:space="preserve"><value>No se pudo cambiar el audio. Prueba con los ajustes de sonido de Windows.</value></data>
-  <data name="WindowsSoundSettings" xml:space="preserve"><value>Ajustes de sonido de Windows</value></data>
   <data name="WindowsHasNoWiFiAdapter" xml:space="preserve"><value>Windows no tiene adaptador Wi-Fi</value></data>
   <data name="AllowWiFiScanningInLocationSettings" xml:space="preserve"><value>Permite el análisis de Wi-Fi en los ajustes de ubicación</value></data>
   <data name="Signal0Of5" xml:space="preserve"><value>Señal {0}/5</value></data>
@@ -1233,7 +1497,7 @@
   <data name="DownloadingStatus" xml:space="preserve"><value>Descargando · </value></data>
   <data name="BuyFrom" xml:space="preserve"><value>Comprar en</value></data>
   <data name="PlayOrInstallFrom" xml:space="preserve"><value>Jugar o instalar desde</value></data>
-  <data name="0IsOpenAndMayNeedYouPressY" xml:space="preserve"><value>{0} está abierto y puede necesitarte  ·  pulsa Y para mostrarlo</value></data>
+  <data name="0IsOpenAndMayNeedYouPressY" xml:space="preserve"><value>{0} está abierto y puede necesitarte  ·  pulsa [Y] para mostrarlo</value></data>
   <data name="0RelayedByScarlett" xml:space="preserve"><value>{0} · retransmitido por Scarlett</value></data>
   <data name="0NeedsYou" xml:space="preserve"><value>{0} te necesita</value></data>
   <data name="0OpenedAWindow" xml:space="preserve"><value>{0} abrió una ventana</value></data>
@@ -1258,6 +1522,18 @@
   <data name="SearchPCGamePass" xml:space="preserve"><value>Buscar en PC Game Pass</value></data>
   <data name="GamePassPageHeader.Text" xml:space="preserve"><value>PC Game Pass</value></data>
   <data name="Queued" xml:space="preserve"><value>En cola</value></data>
+  <data name="DownloadBadgeWaiting" xml:space="preserve">
+    <value>Esperando</value>
+    <comment>DownloadManager.cs — a download's badge on its tile and in the header: waiting for a game to close. Short</comment>
+  </data>
+  <data name="DownloadBadgeInstalling" xml:space="preserve">
+    <value>Instalando</value>
+    <comment>DownloadManager.cs — a download's badge on its tile and in the header. Short, no ellipsis</comment>
+  </data>
+  <data name="LessThanAMinuteLeft" xml:space="preserve">
+    <value>queda menos de un minuto</value>
+    <comment>DownloadManager.cs — Library → Downloads, after the download's progress and a dot</comment>
+  </data>
   <data name="StartsWhenYourGameCloses" xml:space="preserve"><value>Empieza cuando se cierre tu juego</value></data>
   <data name="StartingEllipsis" xml:space="preserve"><value>Iniciando…</value></data>
   <data name="PerSecond" xml:space="preserve"><value> · {0}/s</value></data>
@@ -1299,6 +1575,10 @@
   <data name="SteamSRecordOfThisGameIsMissing" xml:space="preserve"><value>Falta el registro de Steam de este juego</value></data>
   <data name="SignInToEpicGamesInSettingsFirst" xml:space="preserve"><value>Inicia sesión primero en Epic Games en Ajustes</value></data>
   <data name="UninstallItInTheEpicGamesLauncher" xml:space="preserve"><value>Desinstálalo desde Epic Games Launcher</value></data>
+  <data name="UninstallItFromSteam" xml:space="preserve"><value>Desinstálalo desde Steam</value></data>
+  <data name="SteamDidntCloseNothingUninstalled" xml:space="preserve">
+    <value>Steam no se cerró, así que no se ha desinstalado nada. Cierra Steam e inténtalo de nuevo.</value>
+  </data>
   <data name="TheGameSPackageWasnTFound" xml:space="preserve"><value>No se encontró el paquete del juego</value></data>
   <data name="GOGSUninstallerWasnTFound" xml:space="preserve"><value>No se encontró el desinstalador de GOG</value></data>
   <data name="EpicLibraryCouldNotBeLoaded" xml:space="preserve"><value>No se pudo cargar la biblioteca de Epic.</value></data>
@@ -1353,10 +1633,15 @@
   <data name="OneDownload" xml:space="preserve"><value>{0} descarga</value></data>
   <data name="DownloadCount" xml:space="preserve"><value>{0} descargas</value></data>
   <data name="NoArtworkFoundTryAnotherName" xml:space="preserve"><value>No se encontraron imágenes. Prueba a buscar con otro nombre de juego.</value></data>
+  <data name="CouldntLoadArtworkSearchAgain" xml:space="preserve">
+    <value>No se pudieron cargar las ilustraciones. Vuelve a buscar para reintentarlo.</value>
+    <comment>GameOptionsPanels.Artwork.cs — the picker, when the search failed</comment>
+  </data>
   <data name="Ready" xml:space="preserve"><value>Listo</value></data>
   <data name="UpdateFailed" xml:space="preserve"><value>Falló la actualización</value></data>
   <data name="0CouldnTUpdate1" xml:space="preserve"><value>{0} no se pudo actualizar. {1}</value></data>
   <data name="0ClosedBeforeItFinishedStarting" xml:space="preserve"><value>{0} se cerró antes de terminar de iniciarse</value></data>
+  <data name="NothingStartedFor0" xml:space="preserve"><value>No se inició nada para {0}: prueba a iniciarlo de nuevo</value></data>
   <data name="Updating0" xml:space="preserve"><value>Actualizando {0}…</value></data>
   <data name="Loading0" xml:space="preserve"><value>Cargando {0}…</value></data>
   <data name="WaitingFor0" xml:space="preserve"><value>Esperando a {0}…</value></data>
@@ -1366,8 +1651,8 @@
   <data name="SigningInToEpicGames" xml:space="preserve"><value>Iniciando sesión en Epic Games…</value></data>
   <data name="EpicGamesIsGettingTheGameReady" xml:space="preserve"><value>Epic Games está preparando el juego…</value></data>
   <data name="XboxIsGetting0Ready" xml:space="preserve"><value>Xbox está preparando {0}…</value></data>
-  <data name="XboxIsGettingTheGameReadyPressYToSeeItsScreen" xml:space="preserve"><value>Xbox está preparando el juego  ·  pulsa Y para ver su pantalla</value></data>
-  <data name="0IsWorkingPressYToSeeIt" xml:space="preserve"><value>{0} está trabajando  ·  pulsa Y para verlo</value></data>
+  <data name="XboxIsGettingTheGameReadyPressYToSeeItsScreen" xml:space="preserve"><value>Xbox está preparando el juego  ·  pulsa [Y] para ver su pantalla</value></data>
+  <data name="0IsWorkingPressYToSeeIt" xml:space="preserve"><value>{0} está trabajando  ·  pulsa [Y] para verlo</value></data>
   <data name="WaitingToStart" xml:space="preserve"><value>Esperando para empezar</value></data>
   <data name="QueuedInSteam" xml:space="preserve"><value>En cola en Steam</value></data>
   <data name="DiskSpaceForAWindowsComponent" xml:space="preserve"><value>No hay espacio suficiente en disco para un componente de Windows que necesita ({0})</value></data>
@@ -1460,6 +1745,8 @@
   <data name="TriggersSummary" xml:space="preserve"><value>LT {0} · RT {1}</value></data>
   <data name="StickLighting" xml:space="preserve"><value>Iluminación de los sticks</value></data>
   <data name="StickLightingDescription" xml:space="preserve"><value>Los anillos de luz alrededor de los sticks.</value></data>
+  <data name="XboxButtonLight" xml:space="preserve"><value>Luz del botón Xbox</value></data>
+  <data name="XboxButtonLightDescription" xml:space="preserve"><value>La luz del botón Xbox. Scarlett la vuelve a encender cuando el portátil se inicia o se despierta.</value></data>
   <data name="StickLightingNotSetYet" xml:space="preserve"><value>Se queda como está hasta que cambies algo aquí</value></data>
   <data name="StickLightingNeedsControl0" xml:space="preserve"><value>Definido por {0}. Necesita el control de rendimiento de Scarlett</value></data>
   <data name="StickLightingAppRunning0" xml:space="preserve"><value>Definido por {0}, que se ejecuta junto a Scarlett</value></data>
@@ -1503,6 +1790,8 @@
   <data name="StickColourPurple" xml:space="preserve"><value>Morado</value></data>
   <data name="StickColourPink" xml:space="preserve"><value>Rosa</value></data>
   <data name="StickColourWhite" xml:space="preserve"><value>Blanco</value></data>
+  <data name="StickColourCustom" xml:space="preserve"><value>Personalizado</value></data>
+  <data name="StickColourCustomDescription" xml:space="preserve"><value>Elige un color exacto para las luces de los sticks con los controles deslizantes de cada canal.</value></data>
   <data name="ChangeMap" xml:space="preserve"><value>Cambiar mapa</value></data>
   <data name="Reset0" xml:space="preserve"><value>¿Restablecer {0}?</value></data>
   <data name="ResetThisButton" xml:space="preserve"><value>Restablecer este botón</value></data>
@@ -1564,6 +1853,10 @@
   <data name="GyroUseDefaultDescription" xml:space="preserve"><value>Este juego vuelve a seguir los ajustes de giroscopio predeterminados.</value></data>
   <data name="GyroFollowsDefault" xml:space="preserve"><value>Sigue los ajustes predeterminados.</value></data>
   <data name="GyroOffWhile0HasController" xml:space="preserve"><value>Desactivado mientras {0} tiene el mando.</value></data>
+  <data name="DesktopOffWhile0ExceptGames" xml:space="preserve">
+    <value>Desactivado mientras {0} tiene el mando, salvo en los juegos con Controles de ratón.</value>
+    <comment>Keep the numbered placeholder. Settings → Desktop controls, under the switch; {0} is Armoury Crate; Mouse controls is the choice in a game's Controls page</comment>
+  </data>
   <data name="ChooseByKind" xml:space="preserve"><value>Por tipo</value></data>
   <data name="ControllerButtonDescription" xml:space="preserve"><value>Envía otro botón del mando en su lugar.</value></data>
   <data name="KeyboardKeyOrCombination" xml:space="preserve"><value>Tecla del teclado o combinación</value></data>
@@ -1693,7 +1986,26 @@
   <data name="ApproveAdminPromptFrameCounter" xml:space="preserve"><value>Aprueba el aviso de administrador para configurar el contador de fotogramas…</value></data>
   <data name="FrameCounterOn" xml:space="preserve"><value>El contador de fotogramas está activado.</value></data>
   <data name="FrameCounterSetupDeclined" xml:space="preserve"><value>Contador de fotogramas sin configurar: se rechazó el aviso de administrador.</value></data>
-  <data name="FrameCounterSetupNoAccess" xml:space="preserve"><value>Contador de fotogramas sin configurar: Windows no dio a tu cuenta acceso a los eventos gráficos.</value></data>
+  <data name="FrameCounterSetupStopped" xml:space="preserve">
+    <value>Contador de fotogramas sin configurar: algo en este dispositivo detuvo la configuración, seguramente un programa de seguridad o una restricción de PowerShell. Permítela ahí e inténtalo de nuevo.</value>
+    <comment>ShellPage.OverlaySettings.cs — the approved setup command was stopped before it was done</comment>
+  </data>
+  <data name="FrameCounterSetupRefused" xml:space="preserve">
+    <value>Contador de fotogramas sin configurar: Windows no permitió cambiar sus permisos, ni siquiera con tu aprobación. Puede que un programa de seguridad o una directiva los proteja.</value>
+    <comment>ShellPage.OverlaySettings.cs — the command ran, and Windows refused the change</comment>
+  </data>
+  <data name="FrameCounterSetupStillRefused" xml:space="preserve">
+    <value>La configuración se completó, pero Windows sigue sin dejar que Scarlett lea los fotogramas. Reinicia el dispositivo e inténtalo de nuevo.</value>
+    <comment>ShellPage.OverlaySettings.cs</comment>
+  </data>
+  <data name="FrameCounterSetupBusy" xml:space="preserve">
+    <value>Contador de fotogramas no disponible por ahora: Windows no puede iniciar otra grabación de sus eventos. Cierra otras superposiciones y aplicaciones de supervisión, o reinicia, e inténtalo de nuevo.</value>
+    <comment>ShellPage.OverlaySettings.cs — Windows has no room for one more event trace</comment>
+  </data>
+  <data name="FrameCounterSetupOther" xml:space="preserve">
+    <value>Contador de fotogramas sin configurar. Envíanos los detalles con Informar de un problema en Ajustes → Actualizaciones y acerca de.</value>
+    <comment>ShellPage.OverlaySettings.cs — anything else. Report a problem and Settings → Updates and about are named as they are in Settings</comment>
+  </data>
   <data name="SetUpEnhancedSleep" xml:space="preserve"><value>Configurar el Reposo mejorado</value></data>
   <data name="SetUpEnhancedSleepDescription" xml:space="preserve"><value>En esta ROG Ally, Scarlett solo puede seguir el botón de encendido después de que Windows pida aprobación de administrador una vez. Hasta entonces el botón de encendido funciona como en Windows. La misma aprobación configura el contador de fotogramas.</value></data>
   <data name="PowerButton" xml:space="preserve"><value>Botón de encendido</value></data>
@@ -1757,6 +2069,170 @@
   <data name="DesktopCardClose" xml:space="preserve"><value>Cerrar</value></data>
   <data name="DesktopMap" xml:space="preserve"><value>Mapa de escritorio</value></data>
   <data name="DesktopMapDescription" xml:space="preserve"><value>Se usa en apps que no son juegos: puntero, desplazamiento y teclas.</value></data>
+  <data name="GameControls" xml:space="preserve">
+    <value>Controles</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsDetail" xml:space="preserve">
+    <value>Los suyos o controles de ratón</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsOwn" xml:space="preserve">
+    <value>Los del juego</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="GameControlsOwnDetail" xml:space="preserve">
+    <value>El juego recibe el mando tal cual. Los cambios en su mapa del mando siguen valiendo.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControls" xml:space="preserve">
+    <value>Controles de ratón</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsDetail" xml:space="preserve">
+    <value>El mando funciona como ratón y teclado en este juego. Para juegos pensados para ratón, como los de construir ciudades, y para un navegador añadido a la pestaña Juegos.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsIn0" xml:space="preserve">
+    <value>Controles de ratón en {0}</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsPillOn0" xml:space="preserve">
+    <value>Disposición {0} · mantén Menu para verla</value>
+    <comment>DesktopControlsService.cs — the pill over the game</comment>
+  </data>
+  <data name="MouseControlsPillAntiCheat0" xml:space="preserve">
+    <value>Desactivados: {0} tiene antitrampas</value>
+    <comment>DesktopControlsService.cs — the pill over the game</comment>
+  </data>
+  <data name="MouseControlsAntiCheat" xml:space="preserve">
+    <value>Este juego tiene un sistema antitrampas, que puede tomar por trampa las entradas de ratón y teclado enviadas por un programa.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsActTwice" xml:space="preserve">
+    <value>Steam indica que este juego es compatible con mando, así que un botón puede actuar dos veces: en el juego y como ratón o teclado.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsSteamInput" xml:space="preserve">
+    <value>Si Steam Input está activado para este juego, un botón puede actuar dos veces. Puedes desactivarlo en Steam, en las propiedades del juego, en Mando.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsUnchecked" xml:space="preserve">
+    <value>Scarlett no pudo comprobar si este juego tiene antitrampas. Déjalo desactivado en juegos en línea.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayout" xml:space="preserve">
+    <value>Disposición</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutCityBuilder" xml:space="preserve">
+    <value>Construir ciudades</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutCityBuilderDetail" xml:space="preserve">
+    <value>El stick derecho mueve el puntero y el izquierdo el mapa (W A S D). RT hace clic, LT es el clic derecho, A es Espacio, B es Esc, LB y RB hacen zoom con la rueda y la cruceta tiene del 1 al 4.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutTopDown" xml:space="preserve">
+    <value>Vista cenital</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutTopDownDetail" xml:space="preserve">
+    <value>El stick izquierdo camina (W A S D) y el derecho apunta alrededor del personaje. RT hace clic, LT es el clic derecho, A es Espacio, X es R, Y es F, LB y RB son Q y E. El puntero se queda alrededor del personaje: en los menús usa el panel táctil o la pantalla táctil, o pon el stick derecho en Puntero.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutSameAsDesktop" xml:space="preserve">
+    <value>Igual que en el escritorio</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseLayoutSameAsDesktopDetail" xml:space="preserve">
+    <value>El mapa de escritorio, como en las apps que no son juegos. Para un navegador o reproductor añadido a la pestaña Juegos.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutChangeTo0" xml:space="preserve">
+    <value>¿Cambiar a {0}? Los botones y sticks que cambiaste vuelven a los de la disposición.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutUse" xml:space="preserve">
+    <value>Cambiar</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutChanges" xml:space="preserve">
+    <value>Tus cambios</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseButtons" xml:space="preserve">
+    <value>Botones</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseButtonsDetail" xml:space="preserve">
+    <value>Elige qué hace cada botón en este juego, en la imagen del mando.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseStickAim" xml:space="preserve">
+    <value>Apuntar alrededor del personaje</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseAimReach" xml:space="preserve">
+    <value>Distancia al personaje</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimReachDetail" xml:space="preserve">
+    <value>A qué distancia del personaje queda el puntero. Al 100 % llega al borde más cercano de la pantalla.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterX" xml:space="preserve">
+    <value>Personaje, izquierda o derecha</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterY" xml:space="preserve">
+    <value>Personaje, arriba o abajo</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimCenterDetail" xml:space="preserve">
+    <value>Dónde está el personaje respecto al centro de la pantalla. Cámbialo si la mira se desvía a un lado.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseAimReturns" xml:space="preserve">
+    <value>El puntero vuelve al personaje al soltar</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutReset" xml:space="preserve">
+    <value>Volver a la disposición</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseLayoutResetDetail" xml:space="preserve">
+    <value>Cada botón y stick hace lo que tiene la disposición. Las velocidades y la mira se quedan.</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseFunctionLayout0" xml:space="preserve">
+    <value>{0} (disposición)</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseWheelUp" xml:space="preserve">
+    <value>Rueda arriba</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseWheelDown" xml:space="preserve">
+    <value>Rueda abajo</value>
+    <comment>DesktopMapNames.cs</comment>
+  </data>
+  <data name="MouseControlsGames" xml:space="preserve">
+    <value>Juegos con controles de ratón</value>
+    <comment>ControllerPages.GameControls.cs</comment>
+  </data>
+  <data name="MouseControlsOffer" xml:space="preserve">
+    <value>Steam no indica compatibilidad con mando para este juego  ·  pulsa X para los controles de ratón</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
+  <data name="MouseControlsOfferOn0" xml:space="preserve">
+    <value>Controles de ratón activados: {0}  ·  pulsa X para cambiar</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
+  <data name="MouseControlsOfferOff" xml:space="preserve">
+    <value>Controles de ratón desactivados  ·  pulsa X para activarlos</value>
+    <comment>LaunchSurface.cs — one line on the loading screen</comment>
+  </data>
   <data name="OutsideGames" xml:space="preserve"><value>Fuera de los juegos</value></data>
   <data name="PointerAndSticks" xml:space="preserve"><value>Puntero y sticks</value></data>
   <data name="DesktopSpeedSummary" xml:space="preserve"><value>Puntero {0} %  ·  Desplazamiento {1} %</value></data>
@@ -1764,6 +2240,10 @@
   <data name="DesktopMouse" xml:space="preserve"><value>Ratón</value></data>
   <data name="DesktopKeyboard" xml:space="preserve"><value>Teclado</value></data>
   <data name="DesktopControlsDetail" xml:space="preserve"><value>El mando funciona como ratón y teclado en apps que no son juegos. Se desactiva solo en los juegos (salvo que lo actives para uno en sus opciones), en Scarlett y en apps que toman el mando por sí mismas.</value></data>
+  <data name="DesktopSwitchAutomatically" xml:space="preserve"><value>Activar automáticamente</value></data>
+  <data name="DesktopSwitchAutomaticallyDetail" xml:space="preserve"><value>Los controles de escritorio se activan solos en el escritorio y en las apps que no usan el mando. Si lo desactivas, solo funcionan cuando los activas tú, con Controles de escritorio en el Command Center o con un botón asignado, y siguen activos hasta que los desactivas igual o se cierra Scarlett. Los juegos en los que los activaste los conservan.</value></data>
+  <data name="DesktopPillOnUntilOff" xml:space="preserve"><value>Activados hasta que los desactives · mantén Menu para ver la disposición</value></data>
+  <data name="DesktopCardTurnOff" xml:space="preserve"><value>Desactivar</value></data>
   <data name="DesktopPointerSpeed" xml:space="preserve"><value>Velocidad del puntero</value></data>
   <data name="DesktopScrollSpeed" xml:space="preserve"><value>Velocidad de desplazamiento</value></data>
   <data name="DesktopLeftStick" xml:space="preserve"><value>Stick izquierdo</value></data>
@@ -1832,6 +2312,22 @@
     <value>El botón Xbox es tu botón de menú, así que abre el menú del juego. Elige View + Menu en Botón de menú para que abra Quick access.</value>
     <comment>InGameSettingsRows.cs — a line under QuickAccessReplacesGameBar on a living-room PC whose Menu button is the Xbox button; Menu button and View + Menu are the MenuButton and MenuButtonViewAndMenu strings</comment>
   </data>
+  <data name="XboxModeKeepsGameBarQuickAccess" xml:space="preserve">
+    <value>El modo Xbox de Windows está activado y, en él, el botón Xbox aún puede abrir Game Bar. Sal del modo Xbox aquí abajo para que solo abra Quick access.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a line under QuickAccessReplacesGameBar on a living-room PC while Windows' Xbox mode is on; Leave Xbox mode is the LeaveXboxMode row right under it</comment>
+  </data>
+  <data name="XboxModeKeepsGameBarMenu" xml:space="preserve">
+    <value>El modo Xbox de Windows está activado y, en él, el botón Xbox aún puede abrir Game Bar. Sal del modo Xbox aquí abajo para que solo abra el menú del juego.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a line under MenuButton on a living-room PC whose Menu button is the Xbox button, while Windows' Xbox mode is on; Leave Xbox mode is the LeaveXboxMode row right under it</comment>
+  </data>
+  <data name="LeaveXboxMode" xml:space="preserve">
+    <value>Salir del modo Xbox</value>
+    <comment>InGameSettingsRows.XboxMode.cs — a row that turns Windows' Xbox mode off, with Scarlett left open</comment>
+  </data>
+  <data name="LeaveXboxModeDescription" xml:space="preserve">
+    <value>Vuelve al escritorio de Windows. Windows pregunta antes y Scarlett sigue abierto. En este PC, Scarlett no necesita el modo Xbox.</value>
+    <comment>InGameSettingsRows.XboxMode.cs — under LeaveXboxMode. Windows shows its own question first</comment>
+  </data>
   <data name="QuickAccessSystemButtonStaysWithWindows0" xml:space="preserve"><value>{0}: sigue con Windows y abre Game Bar hasta que se configure el controlador que lo oculta de Windows.</value></data>
   <data name="DeviceButtons" xml:space="preserve"><value>Botones del dispositivo</value></data>
   <data name="DevicePress" xml:space="preserve"><value>Pulsar</value></data>
@@ -1859,6 +2355,26 @@
   <data name="AchievementGameAndDate" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="NoUnlocksYet" xml:space="preserve"><value>Aún no hay desbloqueos</value></data>
   <data name="NoUnlocksYetDescription" xml:space="preserve"><value>Aquí aparecen los logros que desbloquees en juegos de Steam, Epic y Xbox.</value></data>
+  <data name="SignInToXboxForAchievements" xml:space="preserve">
+    <value>Inicia sesión en Xbox en Ajustes para ver los logros de este juego.</value>
+    <comment>GameMenuSurface.QuickAchievementsTab.cs — the Achievements tab for an Xbox game while signed out of Xbox</comment>
+  </data>
+  <data name="AchievementsCouldntLoad" xml:space="preserve">
+    <value>No se pudieron cargar los logros. Comprueba tu conexión e inténtalo de nuevo en un minuto.</value>
+    <comment>GameMenuSurface.QuickAchievementsTab.cs — the Achievements tab when Epic or Xbox couldn't be reached</comment>
+  </data>
+  <data name="NoAchievementsForThisGame" xml:space="preserve">
+    <value>Este juego no tiene logros que mostrar.</value>
+    <comment>GameMenuSurface.QuickAchievementsTab.cs</comment>
+  </data>
+  <data name="OnBatteryLower" xml:space="preserve">
+    <value>con batería</value>
+    <comment>PowerService.SourceName — short suffix after a wattage, e.g. "17 W on battery"</comment>
+  </data>
+  <data name="PluggedInLower" xml:space="preserve">
+    <value>enchufado</value>
+    <comment>PowerService.SourceName — short suffix after a wattage, e.g. "25 W plugged in"</comment>
+  </data>
   <data name="AchievementsNotReady" xml:space="preserve"><value>Los logros aún no están listos. Inténtalo de nuevo en un momento.</value></data>
   <data name="AchievementPopups" xml:space="preserve"><value>Avisos de logros</value></data>
   <data name="AchievementPopupsDescription" xml:space="preserve"><value>Una breve nota sobre el juego cuando desbloqueas un logro. Por defecto, solo donde la tienda no muestra la suya: juegos de Epic iniciados sin el launcher de Epic.</value></data>
@@ -1927,6 +2443,9 @@
   <data name="UseThisProgram" xml:space="preserve"><value>Usar este programa</value></data>
   <data name="OpenUse" xml:space="preserve"><value>Abrir / usar</value></data>
   <data name="Program0NowStartsWith1" xml:space="preserve"><value>{0} ahora se inicia con {1}</value></data>
+  <data name="QuickMenuFullMenu" xml:space="preserve"><value>Menú completo</value></data>
+  <data name="CommandCenter" xml:space="preserve"><value>Command Center</value></data>
+  <data name="QuickAccessNoGame" xml:space="preserve"><value>No es un juego de tu biblioteca</value></data>
   <data name="QuickAccessRecent" xml:space="preserve">
     <value>Recientes</value>
   </data>
@@ -2098,6 +2617,18 @@
   <data name="TouchpadDescription" xml:space="preserve">
     <value>Activa o desactiva el panel táctil del mando. Un mismo ajuste para todos los juegos y aplicaciones.</value>
   </data>
+  <data name="QuickerTrackpad" xml:space="preserve">
+    <value>Panel táctil más rápido (experimental)</value>
+  </data>
+  <data name="QuickerTrackpadDescription" xml:space="preserve">
+    <value>Los gestos rápidos mueven el puntero desde el primer momento. Windows omite el comienzo de cada movimiento, así que un gesto corto puede no hacer nada; Scarlett envía lo que falta, en sus propias pantallas y con los controles de escritorio. Nunca en otros juegos ni mientras se ejecuta un juego con antitrampas.</value>
+  </data>
+  <data name="TrackpadPalmRejection" xml:space="preserve">
+    <value>Rechazo de la palma de Scarlett (experimental)</value>
+  </data>
+  <data name="TrackpadPalmRejectionDescription" xml:space="preserve">
+    <value>El rechazo de la palma de Windows está desactivado mientras los controles de escritorio o los controles de ratón de un juego están activos, y vuelve después. El de Scarlett aún no bloquea nada: solo anota en su registro qué toques habría ignorado y por qué. Nunca en qué punto del panel.</value>
+  </data>
   <data name="LegionTouchpadNote" xml:space="preserve">
     <value>Experimental en este dispositivo. Sigue el protocolo documentado por proyectos de código abierto y aún no se ha probado en una Legion Go.</value>
   </data>
@@ -2123,8 +2654,17 @@
     <value>Experimental en este dispositivo: aún no se ha probado en uno. Si el reposo o el despertar fallan, desactiva Reposo mejorado.</value>
     <comment>SleepSettingsRows.cs, FeatureSteps.cs — under Enhanced sleep on a device where it is experimental (the Legion Go line-up)</comment>
   </data>
+  <data name="EnhancedSleepOtherPcDescription" xml:space="preserve">
+    <value>Reposo en los menús de Scarlett y el reposo por inactividad suspenden primero tus juegos. Cuando es Windows quien pone el dispositivo en reposo, con el botón de encendido, la tapa o su propio temporizador, Scarlett también los suspende si da tiempo. Al despertar, el juego al que jugabas vuelve con la primera pulsación.</value>
+  </data>
+  <data name="EnhancedSleepOtherPcNote" xml:space="preserve">
+    <value>Experimental: aún no se ha probado en este dispositivo. Si el reposo o el despertar fallan, desactiva Reposo mejorado.</value>
+  </data>
+  <data name="SleepWhenIdleOtherPcDescription" xml:space="preserve">
+    <value>Tras este tiempo sin pulsar un botón, tocar la pantalla o pulsar una tecla, el dispositivo pasa a reposo mediante el Reposo mejorado: los juegos se suspenden primero. Un vídeo o cualquier otra cosa que mantenga la pantalla encendida lo retrasa, salvo mientras hay un juego en ejecución. Un aviso te da 30 segundos para mantenerlo despierto. Los temporizadores de pantalla y reposo propios de Windows se dejan como están.</value>
+  </data>
   <data name="ControllerReconnectLegionNote" xml:space="preserve">
-    <value>Experimental en este dispositivo. Aquí solo Solo gamepad vuelve a conectar el mando. Con Mando completo no se apaga ni se enciende nada, así que un juego que estaba congelado durante el reposo puede no responder al mando.</value>
+    <value>Experimental en este dispositivo. Aquí solo la opción «Solo gamepad» vuelve a conectar el mando. Con la opción «Mando completo» no se apaga ni se enciende nada, así que un juego que estaba congelado durante el reposo puede no responder al mando.</value>
     <comment>SleepSettingsRows.cs — under Controller reconnect after sleep on a Legion Go, which has no switch for the whole controller; "Gamepad only" and "Whole controller" are its choices</comment>
   </data>
   <data name="LegionReconnectTitle" xml:space="preserve">
@@ -2302,9 +2842,6 @@
   <data name="PowerLevelsAsus" xml:space="preserve">
     <value>ASUS</value>
   </data>
-  <data name="LegionPowerLevelsDescription" xml:space="preserve">
-    <value>Experimental. Lo que usan Silencioso, Rendimiento y Turbo. Lenovo: los vatios de los modos propios de Lenovo Silencioso, Equilibrado y Rendimiento. ASUS: 13, 17 y 25 W, como en la ROG Ally. Cada nivel se mantiene exactamente en sus vatios, sin picos por encima, en el modo Personalizado de Lenovo con tu modo de ventilador. Cambia un nivel abajo para elegir sus vatios. El botón de encendido se ilumina en morado.</value>
-  </data>
   <data name="AllyPowerLevelsDescription" xml:space="preserve">
     <value>Lo que usan Silencioso, Rendimiento y Turbo: los vatios propios de ASUS para esta ROG Ally, como en Armoury Crate. Cambia un nivel abajo para elegir sus vatios. Cada juego con un nivel lo sigue; los límites manuales no cambian.</value>
     <comment>AllyPowerLevels.cs — line under the Power levels row on a ROG Ally (any model), whose Silent, Performance and Turbo are ASUS's watts for it</comment>
@@ -2317,6 +2854,10 @@
   </data>
   <data name="ResetPowerLevelsDescription" xml:space="preserve">
     <value>Devuelve todos los niveles a los vatios del preajuste</value>
+  </data>
+  <data name="PowerLevelPluggedIn0" xml:space="preserve">
+    <value>Enchufado: {0} W</value>
+    <comment>PerformanceSettingsRows.cs — quiet line under a power level whose watts are higher plugged in than on battery (a ROG Ally's Turbo); {0} is the watts</comment>
   </data>
   <data name="PowerButtonLight" xml:space="preserve">
     <value>Luz del botón de encendido</value>
@@ -2491,6 +3032,10 @@
     <value>Metadatos de LaunchBox actualizados · {0} juegos</value>
     <comment>LibrarySettingsRows.cs — success toast; {0} is the number of indexed games</comment>
   </data>
+  <data name="Metadata" xml:space="preserve">
+    <value>Metadatos</value>
+    <comment>LibrarySettingsRows.cs — Settings → Library section for optional game metadata sources</comment>
+  </data>
   <data name="UpdateLaunchBoxMetadata" xml:space="preserve">
     <value>Actualizar base de datos de LaunchBox</value>
     <comment>LibrarySettingsRows.cs — Settings → Library action to download and index Metadata.zip</comment>
@@ -2573,9 +3118,6 @@
   <data name="LegionPowerLevelsAsusChoice" xml:space="preserve">
     <value>13, 17 y 25 W, como en la ROG Ally.</value>
   </data>
-  <data name="LegionPowerLevelsPreview" xml:space="preserve">
-    <value>Cada nivel se mantiene exactamente en estos vatios, sin picos por encima, en el modo Personalizado de Lenovo con tu modo de ventilador. El botón de encendido se ilumina en morado.</value>
-  </data>
   <data name="LegionPowerLevelsLater" xml:space="preserve">
     <value>Puedes cambiarlo más tarde, y ajustar los vatios de cada nivel, en {0}.</value>
   </data>
@@ -2616,6 +3158,82 @@
   <data name="Plugins" xml:space="preserve">
     <value>Plugins</value>
     <comment>ExtensionsSettingsRows.Plugins.cs — Settings category name, and the title of a plugin's page</comment>
+  </data>
+  <data name="ImportAPlugin" xml:space="preserve">
+    <value>Importar un plugin</value>
+    <comment>Settings → Extensions → Plugins: the import row, and the file browser's title</comment>
+  </data>
+  <data name="ImportAPluginDescription" xml:space="preserve">
+    <value>Desde un archivo .scarlett-plugin. Los plugins llegan desactivados</value>
+    <comment>Settings → Extensions → Plugins: Import a plugin row</comment>
+  </data>
+  <data name="ChooseAPluginFile" xml:space="preserve">
+    <value>Elige un archivo de plugin</value>
+    <comment>The file browser's prompt when importing a plugin</comment>
+  </data>
+  <data name="PluginOn" xml:space="preserve">
+    <value>Activado</value>
+    <comment>A plugin's state: it is turned on</comment>
+  </data>
+  <data name="PluginOff" xml:space="preserve">
+    <value>Desactivado</value>
+    <comment>A plugin's state: it is turned off</comment>
+  </data>
+  <data name="PluginTurnedOffLimits" xml:space="preserve">
+    <value>Desactivado: superó sus límites tres veces</value>
+    <comment>A plugin Scarlett turned off because it ran too long or used too much three times</comment>
+  </data>
+  <data name="PluginOffInSafeMode" xml:space="preserve">
+    <value>Los plugins no se ejecutan en modo seguro</value>
+    <comment>A plugin that is on, while Scarlett runs in safe mode</comment>
+  </data>
+  <data name="PluginWaitingForApproval" xml:space="preserve">
+    <value>Esperando tu aprobación</value>
+    <comment>A plugin that is on, whose new version the player hasn't approved yet</comment>
+  </data>
+  <data name="PluginNotRunning" xml:space="preserve">
+    <value>Activado, pero no se está ejecutando: mira su último error</value>
+    <comment>A plugin that is on but couldn't start</comment>
+  </data>
+  <data name="PluginCantBeRead" xml:space="preserve">
+    <value>No se pueden leer sus archivos. Impórtalo de nuevo</value>
+    <comment>Why a plugin can't be turned on</comment>
+  </data>
+  <data name="PluginTurnOn" xml:space="preserve">
+    <value>Activar</value>
+    <comment>A plugin's page: the row that turns it on</comment>
+  </data>
+  <data name="PluginTurnOnDetail" xml:space="preserve">
+    <value>Muestra qué puede hacer y a qué sitios se conecta, para que lo apruebes</value>
+    <comment>A plugin's page: under Turn on</comment>
+  </data>
+  <data name="PluginTurnOff" xml:space="preserve">
+    <value>Desactivar</value>
+    <comment>A plugin's page: the row that turns it off</comment>
+  </data>
+  <data name="PluginPermissions" xml:space="preserve">
+    <value>Qué puede hacer</value>
+    <comment>A plugin's page and its approval page: heading over its permissions</comment>
+  </data>
+  <data name="PluginNoPermissions" xml:space="preserve">
+    <value>Nada más que sus propios datos guardados, su registro y sus mensajes</value>
+    <comment>A plugin that asks for no permission</comment>
+  </data>
+  <data name="PluginNetwork" xml:space="preserve">
+    <value>Sitios a los que se conecta</value>
+    <comment>A plugin's page and its approval page: heading over the sites in its manifest</comment>
+  </data>
+  <data name="PluginNoNetwork" xml:space="preserve">
+    <value>Sin acceso a la red</value>
+    <comment>A plugin that lists no site</comment>
+  </data>
+  <data name="PluginSiteDetail" xml:space="preserve">
+    <value>Solo por https</value>
+    <comment>Under a site a plugin reaches</comment>
+  </data>
+  <data name="PluginSiteAndBelow" xml:space="preserve">
+    <value>Todos los sitios bajo este nombre, solo por https</value>
+    <comment>Under a site a plugin reaches written as *.example.com</comment>
   </data>
   <data name="ThemeInUse0" xml:space="preserve"><value>Tema: {0}</value></data>
   <data name="Themes" xml:space="preserve"><value>Temas</value></data>
@@ -2808,6 +3426,18 @@
   <data name="SecondaryOwnPressHidden" xml:space="preserve">
     <value>Mientras mantienes el botón trasero, los botones con función secundaria no envían nada al juego. Solo se ejecutan sus funciones secundarias.</value>
   </data>
+  <data name="SecondaryTriggerHidden" xml:space="preserve">
+    <value>Mientras mantienes el botón trasero, Scarlett no deja que este gatillo llegue al juego (experimental). Si pulsas los dos a la vez, puede colarse una pulsación corta.</value>
+    <comment>Services/ControllerMap.cs — a trigger's secondary, while it is kept from the game (Experimental channel)</comment>
+  </data>
+  <data name="SecondaryHideOwnPressTriggersDescription" xml:space="preserve">
+    <value>Mientras mantienes el botón trasero, un botón o gatillo con función secundaria no envía nada al juego, así que solo se ejecuta su función secundaria. View y Menu siguen llegando al juego. Igual en todos los mapas.</value>
+    <comment>Services/ControllerMap.cs — SecondaryHideOwnPress where the triggers are kept back too (Experimental channel)</comment>
+  </data>
+  <data name="MouseWheelSecondaryDetail" xml:space="preserve">
+    <value>Un paso por pulsación. Mantenlo para seguir desplazándote.</value>
+    <comment>ControllerPages.cs — Wheel up and Wheel down as a button's secondary function</comment>
+  </data>
   <data name="ArmouryCrateIsOff" xml:space="preserve">
     <value>Armoury Crate está desactivado</value>
     <comment>ControlSwitchFlow.OfferArmouryCrateHandover</comment>
@@ -2876,6 +3506,503 @@
     <value>{0} se cierran sin guardar. Se pierde todo lo hecho desde tu último guardado.</value>
     <comment>Added to a device restart question when several games run or are frozen; {0} is their names, comma separated</comment>
   </data>
+  <data name="Drivers" xml:space="preserve">
+    <value>Controladores</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the row in Settings → Updates and about, and its page title</comment>
+  </data>
+  <data name="DriversDescription" xml:space="preserve">
+    <value>Controladores de gráficos, chipset, Wi-Fi, Bluetooth y audio del fabricante del portátil, y el resto desde Windows Update</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriversSourcesAsus" xml:space="preserve">
+    <value>Se comprueban una vez al día con la lista de controladores de ASUS y Windows Update. Tú eliges qué instalar; Scarlett nunca reinicia por su cuenta.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under the page title on a ROG Ally</comment>
+  </data>
+  <data name="DriversSourcesLenovo" xml:space="preserve">
+    <value>Se comprueban una vez al día con la lista de controladores de Lenovo y Windows Update. Tú eliges qué instalar; Scarlett nunca reinicia por su cuenta.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under the page title on a Legion Go</comment>
+  </data>
+  <data name="CheckingForDriverUpdates" xml:space="preserve">
+    <value>Buscando…</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverUpdatesCount0" xml:space="preserve">
+    <value>Disponibles: {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a number of driver updates</comment>
+  </data>
+  <data name="CheckForDriverUpdates" xml:space="preserve">
+    <value>Buscar actualizaciones de controladores</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriversLastChecked0" xml:space="preserve">
+    <value>Última comprobación: {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a date and time</comment>
+  </data>
+  <data name="DriverUpdatesSection" xml:space="preserve">
+    <value>Controladores más recientes</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: section heading</comment>
+  </data>
+  <data name="Bios" xml:space="preserve">
+    <value>BIOS</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: section heading</comment>
+  </data>
+  <data name="BiosAvailable0" xml:space="preserve">
+    <value>La BIOS {0} está disponible</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a BIOS version</comment>
+  </data>
+  <data name="BiosLinkOnlyAsus0" xml:space="preserve">
+    <value>Tienes la {0}. Scarlett no instala BIOS: descárgala del sitio de ASUS e instálala con el cargador conectado.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="BiosLinkOnlyLenovo0" xml:space="preserve">
+    <value>Tienes la {0}. Scarlett no instala BIOS: descárgala del sitio de Lenovo e instálala con el cargador conectado.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="OpenWebsite" xml:space="preserve">
+    <value>Abrir el sitio web</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="KeptDrivers" xml:space="preserve">
+    <value>Controladores guardados</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: section heading for drivers saved before an update, which can be put back</comment>
+  </data>
+  <data name="KeptDriverDetail01" xml:space="preserve">
+    <value>{0}, guardado antes de instalar {1}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} and {1} are driver versions</comment>
+  </data>
+  <data name="PutBack" xml:space="preserve">
+    <value>Restaurar</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: reinstall a kept (older) driver</comment>
+  </data>
+  <data name="DriversNote" xml:space="preserve">
+    <value>Las instalaciones continúan mientras usas Scarlett. Antes de cada una, Scarlett crea un punto de restauración y guarda el controlador que reemplaza, para poder restaurarlo desde aquí.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="SourceAsus" xml:space="preserve">
+    <value>ASUS</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: where a driver comes from</comment>
+  </data>
+  <data name="SourceLenovo" xml:space="preserve">
+    <value>Lenovo</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="SourceWindowsUpdate" xml:space="preserve">
+    <value>Windows Update</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RestartNeeded" xml:space="preserve">
+    <value>requiere reiniciar</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverBlockedGameRunning" xml:space="preserve">
+    <value>Cierra antes el juego</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverBlockedQuickResume" xml:space="preserve">
+    <value>Cierra antes los juegos en Quick Resume: instalar un controlador los cerraría</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverBlockedOnBattery" xml:space="preserve">
+    <value>Conecta antes el cargador</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverBlockedBatteryLow0" xml:space="preserve">
+    <value>Carga antes hasta el {0} %</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a percentage</comment>
+  </data>
+  <data name="DriverBlockedDownloading" xml:space="preserve">
+    <value>Espera a que termine la descarga</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverBlockedBusy" xml:space="preserve">
+    <value>Se está instalando un controlador</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="PutBackDriverQuestion01" xml:space="preserve">
+    <value>¿Restaurar {0} {1}? Windows pide aprobación de administrador.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a device name, {1} a driver version</comment>
+  </data>
+  <data name="DriverInstalled0" xml:space="preserve">
+    <value>{0} instalado</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a driver name and version</comment>
+  </data>
+  <data name="RestartToFinishDriver" xml:space="preserve">
+    <value>¿Reiniciar ahora para terminar la actualización del controlador? También puedes reiniciar más tarde.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverDeclined" xml:space="preserve">
+    <value>Controlador no instalado: se rechazó la aprobación de administrador</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverDownloadFailed" xml:space="preserve">
+    <value>No se pudo descargar el controlador, o no coincidía con la lista del fabricante. No se instaló nada.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverNotTrusted" xml:space="preserve">
+    <value>La firma del controlador no es válida, así que no se instaló</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverNoLongerOffered" xml:space="preserve">
+    <value>Windows Update ya no ofrece este controlador</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="KeptDriverMissing" xml:space="preserve">
+    <value>No se encontró el controlador guardado</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverInstallFailed" xml:space="preserve">
+    <value>El controlador no se instaló. Ajustes → Actualizaciones y acerca de → Registro reciente explica por qué.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriversInstalling" xml:space="preserve">
+    <value>Instalando controladores…</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="InstallAll" xml:space="preserve">
+    <value>Instalar todo</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="InstallAllDetail0" xml:space="preserve">
+    <value>{0} controladores, uno tras otro. Windows pide aprobación de administrador una vez.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateWaiting" xml:space="preserve">
+    <value>En espera</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateDownloading0" xml:space="preserve">
+    <value>Descargando {0} %</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateDownloading" xml:space="preserve">
+    <value>Descargando</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateChecking" xml:space="preserve">
+    <value>Comprobando</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateApprove" xml:space="preserve">
+    <value>Aprueba el aviso</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateInstalling" xml:space="preserve">
+    <value>Instalando</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateInstalled" xml:space="preserve">
+    <value>Instalado</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateRestart" xml:space="preserve">
+    <value>Requiere reiniciar</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverStateTryAgain" xml:space="preserve">
+    <value>Reintentar</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RestartToFinishDrivers" xml:space="preserve">
+    <value>Reinicia para terminar las actualizaciones de controladores</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverGraphicsInstalling" xml:space="preserve">
+    <value>Instalando el controlador gráfico. La pantalla puede quedarse en negro un momento.</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="DriverPutBack0" xml:space="preserve">
+    <value>{0} restaurado</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="DriversInstalled0" xml:space="preserve">
+    <value>{0} controladores instalados</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="DriversPartlyInstalled01" xml:space="preserve">
+    <value>{0} de {1} controladores instalados. Ajustes → Actualizaciones y acerca de → Controladores explica por qué no se instalaron los demás.</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="DriversHeldGame0" xml:space="preserve">
+    <value>Pendientes: {0}, porque se inició un juego. Instálalos después desde Ajustes → Actualizaciones y acerca de → Controladores.</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="DriversHeldPower01" xml:space="preserve">
+    <value>Pendientes: {0}. Los controladores solo se instalan con el cargador y al {1} % o más.</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="DriversHeld0" xml:space="preserve">
+    <value>Pendientes: {0}. Instálalos más tarde desde Ajustes → Actualizaciones y acerca de → Controladores.</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="DriversRestartLater" xml:space="preserve">
+    <value>Reinicia para terminar: Ajustes → Actualizaciones y acerca de → Controladores.</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="DriverUpdateAvailable0" xml:space="preserve">
+    <value>Hay un controlador más reciente: {0} · Ajustes → Actualizaciones y acerca de → Controladores</value>
+    <comment>ShellPage.AnnounceDriversAsync: {0} is a driver name</comment>
+  </data>
+  <data name="DriverUpdatesAvailable0" xml:space="preserve">
+    <value>Hay {0} controladores más recientes · Ajustes → Actualizaciones y acerca de → Controladores</value>
+    <comment>ShellPage.AnnounceDriversAsync: {0} is a number</comment>
+  </data>
+  <data name="GraphicsDriver" xml:space="preserve">
+    <value>Controlador gráfico</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the installed graphics driver version, shown when no newer one is offered</comment>
+  </data>
+  <data name="GraphicsMakersNewestMade012" xml:space="preserve">
+    <value>Tienes el controlador más reciente de {0}. Se creó en {1} y se publicó el {2}, así que volver a ejecutar el instalador de {0} no cambia nada.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a month and year, {2} a date</comment>
+  </data>
+  <data name="GraphicsMakersNewest0" xml:space="preserve">
+    <value>Tienes el controlador más reciente de {0}. Volver a ejecutar el instalador de {0} no cambia nada.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="GraphicsNewerThanMakers01" xml:space="preserve">
+    <value>Más reciente que el de la lista de {0}, {1}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a version</comment>
+  </data>
+  <data name="GraphicsMakerLists01" xml:space="preserve">
+    <value>En la lista de {0} está {1}, que no se puede comparar con el tuyo.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo, {1} a version</comment>
+  </data>
+  <data name="GraphicsMakerDidntAnswer0" xml:space="preserve">
+    <value>La lista de controladores de {0} no respondió, así que puede haber uno más reciente. Scarlett lo intentará de nuevo más tarde.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="GraphicsNotListed0" xml:space="preserve">
+    <value>La lista de {0} no tiene ahora ningún controlador gráfico para este portátil.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo</comment>
+  </data>
+  <data name="WindowsUpdateDidntAnswer" xml:space="preserve">
+    <value>Windows Update no respondió.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="AmdOwnDriversNotOffered" xml:space="preserve">
+    <value>No se ofrecen los controladores de la propia AMD: AMD no los admite en portátiles de juego.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="MakerListDidntAnswer0" xml:space="preserve">
+    <value>La lista de {0} no respondió</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is ASUS or Lenovo; the last check follows after a dot</comment>
+  </data>
+  <data name="AmdSoftwareComesWithDriver" xml:space="preserve">
+    <value>La app de AMD. Viene con el controlador gráfico; actualizar solo la app no actualiza el controlador.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under AMD Software's version</comment>
+  </data>
+  <data name="DriverPosted0" xml:space="preserve">
+    <value>publicado el {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the day the maker posted a driver, a date</comment>
+  </data>
+  <data name="DriverMade0" xml:space="preserve">
+    <value>creado el {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the day a driver was made, a date</comment>
+  </data>
+  <data name="DriverFetching" xml:space="preserve">
+    <value>descargando en segundo plano</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverReady" xml:space="preserve">
+    <value>descargado</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="GraphicsInstallWarning" xml:space="preserve">
+    <value>La pantalla puede quedarse en negro un minuto durante la instalación. Si no vuelve, mantén pulsado el botón de encendido hasta que el portátil se apague y luego enciéndelo de nuevo.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under a graphics driver, before it is installed</comment>
+  </data>
+  <data name="DriverNowRunning0" xml:space="preserve">
+    <value>Ahora se usa {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverNowRunningRestart0" xml:space="preserve">
+    <value>Ahora se usa {0}. Reinicia para terminar.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverStillRunningUntilRestart0" xml:space="preserve">
+    <value>Se sigue usando {0} hasta que reinicies</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverAfterRestartMissing0" xml:space="preserve">
+    <value>{0}: Windows no encuentra el dispositivo desde el reinicio. Consulta Ajustes → Actualizaciones y acerca de → Controladores.</value>
+  </data>
+  <data name="DriverMissing" xml:space="preserve">
+    <value>Windows no encuentra este dispositivo desde el reinicio</value>
+  </data>
+  <data name="DriverMissingPutBack0" xml:space="preserve">
+    <value>Windows no encuentra este dispositivo desde el reinicio. Restaura el controlador anterior, {0}.</value>
+  </data>
+  <data name="DriverUnchanged0" xml:space="preserve">
+    <value>El instalador terminó, pero el controlador sigue siendo {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverInstalledWithoutEffect" xml:space="preserve">
+    <value>Ya se instaló antes, pero el controlador no cambió</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverEarlierPutBack" xml:space="preserve">
+    <value>El controlador nuevo no funcionó, así que Scarlett restauró el anterior</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverEarlierPutBackRestart" xml:space="preserve">
+    <value>El controlador nuevo no funcionó, así que Scarlett restauró el anterior. Reinicia para terminar.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverLeftBroken" xml:space="preserve">
+    <value>Windows sigue informando de un problema con este dispositivo. Reinicia y luego usa Restaurar más abajo, si aparece.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverProblem" xml:space="preserve">
+    <value>Windows informa de un problema con este controlador</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="DriverProblemPutBack0" xml:space="preserve">
+    <value>Windows informa de un problema con este controlador. Restaura el anterior, {0}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0} is a version</comment>
+  </data>
+  <data name="DriverAfterRestartRunning01" xml:space="preserve">
+    <value>{0}: ahora se usa {1}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name, {1} a version</comment>
+  </data>
+  <data name="DriverAfterRestartUnchanged01" xml:space="preserve">
+    <value>{0}: el instalador terminó, pero el controlador sigue siendo {1}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name, {1} a version</comment>
+  </data>
+  <data name="DriverAfterRestartProblem0" xml:space="preserve">
+    <value>{0}: Windows informa de un problema con el controlador nuevo. Restaura el anterior en Ajustes → Actualizaciones y acerca de → Controladores.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name</comment>
+  </data>
+  <data name="DriverAfterRestartProblemNoneKept0" xml:space="preserve">
+    <value>{0}: Windows informa de un problema con el controlador nuevo.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: toast; {0} is the driver's name</comment>
+  </data>
+  <data name="RepairGraphicsDriver" xml:space="preserve">
+    <value>Reparar el controlador gráfico</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the Drivers page: the row, and the title of its question</comment>
+  </data>
+  <data name="RepairGraphicsDetail0" xml:space="preserve">
+    <value>Elimina el controlador gráfico y vuelve a instalar el de {0}. Para uno dañado o que funciona mal, no para conseguir uno más reciente.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under it. {0}: Lenovo</comment>
+  </data>
+  <data name="Repair" xml:space="preserve">
+    <value>Reparar</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: its button</comment>
+  </data>
+  <data name="RepairRestartFirst" xml:space="preserve">
+    <value>Reinicia antes: un controlador está pendiente del reinicio</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: why the repair can't start</comment>
+  </data>
+  <data name="RepairWhat" xml:space="preserve">
+    <value>Qué hace</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairWhat012" xml:space="preserve">
+    <value>Descarga y comprueba el controlador {1} de {0} y guarda una copia del tuyo ({2}). Después elimina el controlador gráfico, junto con sus copias antiguas almacenadas, e instala el de {0}. Si eso falla, se restaura tu copia.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: Lenovo, {1}: its version, {2}: the installed version</comment>
+  </data>
+  <data name="RepairScreen" xml:space="preserve">
+    <value>La pantalla puede quedarse en negro</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairScreenDetail" xml:space="preserve">
+    <value>Puede seguir en negro, parpadear o verse borrosa durante varios minutos. Deja el portátil conectado al cargador y no lo apagues. Puede que haya que reiniciar al final: Scarlett pregunta antes.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNoPicture" xml:space="preserve">
+    <value>Si la imagen no vuelve</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairNoPictureDetail" xml:space="preserve">
+    <value>Espera 20 minutos. Después mantén pulsado el botón de encendido hasta que el portátil se apague y enciéndelo de nuevo. Si el controlador sigue sin funcionar, usa Restaurar en Ajustes → Actualizaciones y acerca de → Controladores.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairAmdSoftware" xml:space="preserve">
+    <value>AMD Software</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the question before the repair</comment>
+  </data>
+  <data name="RepairAmdSoftwareDetail" xml:space="preserve">
+    <value>La app se conserva, pero puede cerrarse. Sus ajustes gráficos, como RSR, AFMF, los colores y los ajustes de juegos concretos, pueden volver a los valores predeterminados.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNow" xml:space="preserve">
+    <value>Reparar ahora</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: starts the repair</comment>
+  </data>
+  <data name="RepairNowDetail" xml:space="preserve">
+    <value>A continuación, Windows pide permiso</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: under Repair now</comment>
+  </data>
+  <data name="RepairDone" xml:space="preserve">
+    <value>Controlador gráfico instalado de nuevo</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: the repair worked</comment>
+  </data>
+  <data name="RepairDone0" xml:space="preserve">
+    <value>Controlador gráfico instalado de nuevo. Ahora se usa {0}.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: version</comment>
+  </data>
+  <data name="RepairDoneRestart" xml:space="preserve">
+    <value>Controlador gráfico instalado de nuevo. Reinicia para terminar.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairFinishesAtRestart" xml:space="preserve">
+    <value>El controlador recién instalado está listo, pero Windows no empieza a usarlo hasta que reinicies. Scarlett lo comprueba entonces y ofrece Restaurar si no funciona.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairEarlierPutBack" xml:space="preserve">
+    <value>El controlador recién instalado no funcionó, así que Scarlett restauró el que tenías</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairEarlierPutBackRestart" xml:space="preserve">
+    <value>El controlador recién instalado no funcionó, así que Scarlett restauró el que tenías. Reinicia para terminar.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairMakersIsNewer0" xml:space="preserve">
+    <value>El de {0} es más reciente que el tuyo.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairMakersIsOlder0" xml:space="preserve">
+    <value>El de {0} es más antiguo que el tuyo.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairLeftBroken0" xml:space="preserve">
+    <value>El controlador gráfico no funciona ahora (código de problema de Windows: {0}). Reinicia y luego usa Restaurar en Ajustes → Actualizaciones y acerca de → Controladores.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairLeftBroken" xml:space="preserve">
+    <value>El controlador gráfico no funciona ahora. Reinicia y luego usa Restaurar en Ajustes → Actualizaciones y acerca de → Controladores.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotUnpacked0" xml:space="preserve">
+    <value>No se quitó nada: no se pudo descomprimir y comprobar el paquete de {0}</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: {0}: Lenovo</comment>
+  </data>
+  <data name="RepairNoRoom" xml:space="preserve">
+    <value>No se cambió nada: la unidad de Windows necesita unos 8 GB libres</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNoCopy" xml:space="preserve">
+    <value>No se cambió nada: no se pudo copiar antes el controlador en uso</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairSharedDriver" xml:space="preserve">
+    <value>No se cambió nada: otra tarjeta gráfica usa el mismo controlador</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotRemoved" xml:space="preserve">
+    <value>Windows no eliminó el controlador. Sigue en uso y funciona.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairHeldBack" xml:space="preserve">
+    <value>No se cambió nada: se inició un juego, empezó una descarga o se desconectó el cargador</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="RepairNotStarted" xml:space="preserve">
+    <value>No se cambió nada: no se pudo iniciar la reparación</value>
+    <comment>UpdatesSettingsRows.Drivers.cs</comment>
+  </data>
+  <data name="NoRestorePoint" xml:space="preserve">
+    <value>No hay un punto de restauración nuevo: Windows crea como máximo uno al día, y ninguno si Protección del sistema está desactivada.</value>
+    <comment>UpdatesSettingsRows.Drivers.cs: after a repair</comment>
+  </data>
   <data name="Limit0Device1" xml:space="preserve">
     <value>Límite {0} W · dispositivo {1} W</value>
   </data>
@@ -2916,6 +4043,10 @@
     <value>Ver tus juegos y su tiempo de juego, y qué juego se inicia, termina, se suspende o se reanuda</value>
     <comment>The library.read permission in words</comment>
   </data>
+  <data name="PermissionQuickAccessTab" xml:space="preserve">
+    <value>Añadir pestañas a Quick access</value>
+    <comment>The quickaccess.tab permission in words</comment>
+  </data>
   <data name="PermissionSettingsPage" xml:space="preserve">
     <value>Añadir una página propia a Ajustes</value>
     <comment>The settings.page permission in words</comment>
@@ -2935,6 +4066,126 @@
   <data name="PluginOpenSettings" xml:space="preserve">
     <value>Abrir ajustes</value>
     <comment>Settings → Plugins → a plugin: opens the page the plugin added to Settings</comment>
+  </data>
+  <data name="PluginThisSession" xml:space="preserve">
+    <value>Desde que se inició Scarlett</value>
+    <comment>A plugin's page: heading over its last error and the time it used</comment>
+  </data>
+  <data name="PluginLastError" xml:space="preserve">
+    <value>Último error</value>
+    <comment>A plugin's page</comment>
+  </data>
+  <data name="PluginNoErrors" xml:space="preserve">
+    <value>Ninguno</value>
+    <comment>A plugin's page: no error so far</comment>
+  </data>
+  <data name="PluginTimeUsed" xml:space="preserve">
+    <value>Tiempo usado</value>
+    <comment>A plugin's page: how long its code ran since Scarlett started</comment>
+  </data>
+  <data name="PluginSeconds0" xml:space="preserve">
+    <value>{0} s</value>
+    <comment>A time in seconds; {0} is the number</comment>
+  </data>
+  <data name="PluginApproveTitle0" xml:space="preserve">
+    <value>¿Activar {0}?</value>
+    <comment>The approval page's title; {0} is the plugin's name</comment>
+  </data>
+  <data name="PluginApproveDetail0" xml:space="preserve">
+    <value>{0} se ejecuta en un entorno aislado: no puede acceder a tus archivos, a otras apps ni a tus cuentas. Pide lo que aparece abajo</value>
+    <comment>The approval page's first line; {0} is the plugin's name</comment>
+  </data>
+  <data name="PluginApproveNote" xml:space="preserve">
+    <value>Apruebas esta versión. Una versión nueva volverá a preguntar</value>
+    <comment>Under the approval page's title</comment>
+  </data>
+  <data name="PluginApprove" xml:space="preserve">
+    <value>Aprobar y activar</value>
+    <comment>The approval page's button</comment>
+  </data>
+  <data name="PluginsChangedTryAgain" xml:space="preserve">
+    <value>El plugin cambió mientras tanto. Inténtalo de nuevo</value>
+    <comment>A toast</comment>
+  </data>
+  <data name="PluginNotChanged" xml:space="preserve">
+    <value>No se pudo cambiar el plugin</value>
+    <comment>A toast</comment>
+  </data>
+  <data name="GoBackToPluginVersion0Of1" xml:space="preserve">
+    <value>¿Volver a la versión {0} de {1}? Se ejecuta con la aprobación que diste a esa versión</value>
+    <comment>A question; {0} is a version, {1} the plugin's name</comment>
+  </data>
+  <data name="RemovePlugin0" xml:space="preserve">
+    <value>¿Quitar {0}? Sus datos guardados se borran con él. No se puede deshacer</value>
+    <comment>A question; {0} is the plugin's name</comment>
+  </data>
+  <data name="CheckingThePlugin" xml:space="preserve">
+    <value>Comprobando el plugin…</value>
+    <comment>A toast while a plugin file is checked</comment>
+  </data>
+  <data name="PluginFileUnreadable" xml:space="preserve">
+    <value>No se pudo leer el archivo del plugin</value>
+    <comment>A toast</comment>
+  </data>
+  <data name="PluginNeedsNewerScarlett" xml:space="preserve">
+    <value>Este plugin necesita un Scarlett más reciente</value>
+    <comment>The import page's headline</comment>
+  </data>
+  <data name="PluginCantBeImported" xml:space="preserve">
+    <value>Este plugin no se puede importar</value>
+    <comment>The import page's headline, and a toast</comment>
+  </data>
+  <data name="PluginAlreadyInstalled" xml:space="preserve">
+    <value>Esta versión ya está instalada</value>
+    <comment>The import page's headline, and a toast</comment>
+  </data>
+  <data name="PluginOlderVersion" xml:space="preserve">
+    <value>Una versión más antigua que la instalada</value>
+    <comment>The import page's headline</comment>
+  </data>
+  <data name="PluginOtherVersion" xml:space="preserve">
+    <value>Otra versión de un plugin instalado</value>
+    <comment>The import page's headline</comment>
+  </data>
+  <data name="PluginReadyToInstall" xml:space="preserve">
+    <value>Listo para instalar</value>
+    <comment>The import page's headline</comment>
+  </data>
+  <data name="PluginAsksForMore0" xml:space="preserve">
+    <value>Pide más que la versión instalada: {0}</value>
+    <comment>The import page, for an update; {0} lists what is new</comment>
+  </data>
+  <data name="InstallPlugin" xml:space="preserve">
+    <value>Instalar</value>
+    <comment>The import page's install row</comment>
+  </data>
+  <data name="PluginComesInOff" xml:space="preserve">
+    <value>Llega desactivado</value>
+    <comment>Under the install row</comment>
+  </data>
+  <data name="PluginUpdateNeedsApproval" xml:space="preserve">
+    <value>La versión nueva necesita tu aprobación antes de ejecutarse</value>
+    <comment>Under the install row, for an update of a plugin that is on</comment>
+  </data>
+  <data name="PluginInstalled0" xml:space="preserve">
+    <value>{0} instalado</value>
+    <comment>A toast and a line; {0} is the plugin's name</comment>
+  </data>
+  <data name="PluginNotInstalled" xml:space="preserve">
+    <value>No se pudo instalar el plugin</value>
+    <comment>A toast</comment>
+  </data>
+  <data name="PluginTurnedOff0" xml:space="preserve">
+    <value>{0} se desactivó: superó sus límites tres veces. Vuelve a activarlo en Ajustes → Plugins</value>
+    <comment>A toast; {0} is the plugin's name</comment>
+  </data>
+  <data name="PluginTabLoading" xml:space="preserve">
+    <value>Cargando…</value>
+    <comment>Quick access: a plugin's tab before its first rows come</comment>
+  </data>
+  <data name="PluginTabEmpty" xml:space="preserve">
+    <value>Aún no hay nada aquí</value>
+    <comment>Quick access: a plugin's tab with no rows</comment>
   </data>
   <data name="GameDetailsAndArt" xml:space="preserve">
     <value>Detalles e imágenes de los juegos</value>
@@ -3015,6 +4266,14 @@
   <data name="Show" xml:space="preserve">
     <value>Mostrar</value>
     <comment>Settings → In game → Arrange tabs — X hint on a hidden tab (Hide on a shown one)</comment>
+  </data>
+  <data name="AmdSoftwareStarting0" xml:space="preserve">
+    <value>Iniciando AMD Software en segundo plano para cambiar {0}…</value>
+    <comment>ShellPage.xaml.cs: toast when the graphics driver turned a change down and Scarlett starts AMD Software (no window) to try again; {0} is the setting, such as "frame generation"</comment>
+  </data>
+  <data name="AmdSoftwareChanged0" xml:space="preserve">
+    <value>{0}: cambiado mediante AMD Software.</value>
+    <comment>ShellPage.xaml.cs: toast when the change took on the second try, with AMD Software running; {0} is the setting, such as "frame generation"</comment>
   </data>
   <data name="Microphone" xml:space="preserve">
     <value>Micrófono</value>
@@ -3185,7 +4444,7 @@
     <comment>ExtensionsSettingsRows.Browse.cs — Browse themes when the catalogue lists no theme</comment>
   </data>
   <data name="CatalogueOffline" xml:space="preserve">
-    <value>No se pudo conectar con el catálogo. Pulsa Y para volver a intentarlo</value>
+    <value>No se pudo conectar con el catálogo. Pulsa [Y] para volver a intentarlo</value>
     <comment>ExtensionsSettingsRows.Browse.cs — Browse themes when the catalogue couldn't be reached and nothing is saved; Y is the controller button</comment>
   </data>
   <data name="CatalogueTryAgain" xml:space="preserve">
@@ -3327,6 +4586,9 @@
   <data name="XboxSignInTerms" xml:space="preserve">
     <value>Esta cuenta Microsoft aún no ha aceptado los términos de Xbox. Inicia sesión una vez en xbox.com para aceptarlos y vuelve a intentarlo.</value>
     <comment>XboxSignInText.cs — XSTS XErr 2148916234</comment>
+  </data>
+  <data name="XboxSignInNotSaved" xml:space="preserve">
+    <value>Microsoft aceptó el inicio de sesión, pero Windows no pudo guardarlo. Inténtalo de nuevo.</value>
   </data>
   <data name="XboxSignInRegion" xml:space="preserve">
     <value>Xbox Live no está disponible en el país o región de esta cuenta Microsoft.</value>
@@ -3503,7 +4765,31 @@
     <value>Teclas de Discord</value>
   </data>
   <data name="DiscordKeysDescription" xml:space="preserve">
-    <value>Los mosaicos de silencio, ensordecer y superposición de Discord en el acceso rápido pulsan teclas para los atajos de Discord. Configúralos una vez en Discord: Ajustes → Atajos de teclado, añade Activar/desactivar silencio en {0}, Activar/desactivar ensordecer en {1} y Activar/desactivar superposición en {2}. Para asignar una tecla sin teclado, elige Grabar atajo en Discord, abre el acceso rápido y pulsa el mosaico correspondiente: Scarlett pulsa su tecla para que Discord la grabe. Scarlett no puede ver si estás silenciado o ensordecido. A abre Discord.</value>
+    <value>Los mosaicos de silencio, ensordecer y superposición de Discord en el acceso rápido pulsan teclas para los atajos de Discord. Configúralos una vez en Discord: Ajustes → Atajos de teclado, añade Activar/desactivar silencio en {0}, Activar/desactivar ensordecer en {1} y Activar/desactivar superposición en {2}. Para asignar una tecla sin teclado, elige Grabar atajo en Discord, abre el acceso rápido y pulsa el mosaico correspondiente: Scarlett pulsa su tecla para que Discord la grabe. Scarlett no puede ver si estás silenciado o ensordecido. [A] abre Discord.</value>
+  </data>
+  <data name="DiscordShowsGame" xml:space="preserve">
+    <value>Mostrar a qué juegas en Discord</value>
+  </data>
+  <data name="DiscordShowsGameDescription" xml:space="preserve">
+    <value>Muestra en tu perfil de Discord el juego al que juegas, también cuando Discord no lo reconoce por sí solo, como un juego emulado. Scarlett indica a la aplicación de Discord de este dispositivo el nombre del juego, de dónde viene y cuándo empezó. Tus ajustes de Discord deciden quién lo ve. Para omitir los juegos que Discord ya muestra, Scarlett descarga la lista pública de juegos de Discord, como mucho una vez por semana.</value>
+  </data>
+  <data name="DiscordShowsGameQuestion" xml:space="preserve">
+    <value>¿Mostrar en Discord los juegos a los que juegas?</value>
+  </data>
+  <data name="DiscordShowsGameQuestionBody" xml:space="preserve">
+    <value>Tu perfil de Discord puede mostrar el juego al que juegas, también cuando Discord no lo reconoce por sí solo, como un juego emulado. Scarlett indicaría a la aplicación de Discord de este dispositivo el nombre del juego, de dónde viene y cuándo empezó, y descargaría la lista pública de juegos de Discord para omitir los que ya muestra. Tus ajustes de Discord deciden quién lo ve.</value>
+  </data>
+  <data name="DiscordShowsGameYes" xml:space="preserve">
+    <value>Mostrar mis juegos</value>
+  </data>
+  <data name="DiscordShowsGameNo" xml:space="preserve">
+    <value>No mostrarlos</value>
+  </data>
+  <data name="DiscordShowsGameOn" xml:space="preserve">
+    <value>Tus juegos ya se muestran en Discord. Para dejar de mostrarlos: Ajustes → En juego.</value>
+  </data>
+  <data name="DiscordShowsGameOff" xml:space="preserve">
+    <value>Tus juegos no se muestran en Discord. Para cambiarlo: Ajustes → En juego.</value>
   </data>
   <data name="FrameLimitNeedsAmdDriver" xml:space="preserve">
     <value>No disponible: el límite de FPS de Scarlett es el de AMD Software, y este controlador gráfico no lo tiene. El ajuste de FPS del propio juego sigue funcionando.</value>
@@ -3598,6 +4884,62 @@
   <data name="OverlayBatteryLifeTarget" xml:space="preserve">
     <value>Objetivo de Duración de batería</value>
     <comment>OverlayService.cs: Full overlay, the row naming the way's target (its value is "60 fps" or "3 h 30 left")</comment>
+  </data>
+  <data name="UpdateChannel" xml:space="preserve">
+    <value>Canal de actualizaciones</value>
+    <comment>UpdatesSettingsRows.cs — Settings → Updates and about: which releases Scarlett updates to</comment>
+  </data>
+  <data name="UpdateChannelStable" xml:space="preserve">
+    <value>Estable</value>
+    <comment>UpdatesSettingsRows.cs — Update channel option</comment>
+  </data>
+  <data name="UpdateChannelExperimental" xml:space="preserve">
+    <value>Experimental</value>
+    <comment>UpdatesSettingsRows.cs — Update channel option</comment>
+  </data>
+  <data name="UpdateChannelStableDescription" xml:space="preserve">
+    <value>Estable: las novedades, una vez probadas.</value>
+    <comment>UpdatesSettingsRows.cs — Update channel, one line for the Stable option</comment>
+  </data>
+  <data name="UpdateChannelExperimentalDescription" xml:space="preserve">
+    <value>Experimental: las novedades antes, aunque pueden fallar.</value>
+    <comment>UpdatesSettingsRows.cs — Update channel, one line for the Experimental option</comment>
+  </data>
+  <data name="UpdateChannelKeepsBuild" xml:space="preserve">
+    <value>Al volver a Estable se conserva la versión que tienes hasta que salga una versión estable más reciente.</value>
+    <comment>UpdatesSettingsRows.cs — Update channel: an experimental build can't be replaced by an older stable one (Windows can't install an older version)</comment>
+  </data>
+  <data name="LegionFanModeFullSpeedOnlySupportedDescription" xml:space="preserve">
+    <value>Automático deja el ventilador al firmware de Lenovo; Velocidad máxima mantiene el ventilador al máximo. Las curvas de ventilador aún no se ofrecen en este modelo: no se sabe cómo las lee su firmware.</value>
+    <comment>LegionThermal.cs — Fan mode row detail on a Legion Go 2 (fully supported, so not marked experimental)</comment>
+  </data>
+  <data name="LegionChargeLimitSupportedDescription" xml:space="preserve">
+    <value>80 % activa el cuidado de batería de Lenovo, que deja de cargar al 80 %; 100 % carga por completo.</value>
+    <comment>LegionChargeLimit.cs — Charge limit row detail on a Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="LegionControlSupportedBody" xml:space="preserve">
+    <value>Legion Space sigue al mando de tu Legion Go. Con Scarlett al mando, la energía, el ventilador y el límite de carga se ajustan desde el menú en juego de Scarlett, Command Center y Ajustes.</value>
+    <comment>FeatureSteps.Legion.cs — update screen, Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="LegionPowerLevelsSupportedBody" xml:space="preserve">
+    <value>Qué usan Silencioso, Rendimiento y Turbo en el menú en juego, en Command Center y con LT / RT.</value>
+    <comment>FeatureSteps.Legion.cs — update screen, Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="ControllerReconnectLegionSupportedNote" xml:space="preserve">
+    <value>Aquí solo la opción «Solo gamepad» vuelve a conectar el mando. Con la opción «Mando completo» no se apaga ni se enciende nada, así que un juego que estaba congelado durante el reposo puede no responder al mando.</value>
+    <comment>SleepSettingsRows.cs — under Controller reconnect after sleep on a Legion Go 2 (fully supported); "Gamepad only" and "Whole controller" are its choices</comment>
+  </data>
+  <data name="BackButtonsControllerSupportedNote" xml:space="preserve">
+    <value>Y1, Y2, Y3, M2 y M3 también pueden actuar como un botón del mando. Eso se configura dentro del propio mando y se aplica mientras Scarlett controla el dispositivo.</value>
+    <comment>Controller page — added to the description of the Back buttons list on a Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="LegionGo2Description" xml:space="preserve">
+    <value>El control de Scarlett está listo en la Legion Go 2: gestiona la energía, el ventilador y el límite de carga, y usa los botones Legion L, Legion R y los traseros. Legion Space sigue al mando salvo que elijas el control de Scarlett.</value>
+    <comment>OnboardingPage.xaml.cs — setup, the recognized handheld is a Legion Go 2 (fully supported)</comment>
+  </data>
+  <data name="LegionGo2Detail" xml:space="preserve">
+    <value>OLED · Mandos desmontables</value>
+    <comment>DeviceProfile.cs — setup's device list, the line under Lenovo Legion Go 2</comment>
   </data>
   <data name="GamePresetRowDetail0" xml:space="preserve">
     <value>Energía, FPS, pantalla y gráficos de {0}</value>
@@ -3772,7 +5114,7 @@
     <comment>PerformanceSettingsRows.Presets.cs: side pane of a game whose preset is off; {0} = game name</comment>
   </data>
   <data name="GamePresetsPaneHint" xml:space="preserve">
-    <value>A abre el preajuste. X lo activa o desactiva; al desactivarlo se guardan sus ajustes.</value>
+    <value>[A] abre el preajuste. [X] lo activa o desactiva; al desactivarlo se guardan sus ajustes.</value>
     <comment>PerformanceSettingsRows.Presets.cs: side pane, what A and X do on a game's row</comment>
   </data>
   <data name="GamePagePerformanceHeading" xml:space="preserve">
@@ -4220,5 +5562,819 @@
   <data name="ReduceMotionDescription" xml:space="preserve">
     <value>Desactiva las animaciones de Scarlett: el resaltado y la fila de Inicio se mueven al instante en vez de deslizarse, y el texto que no cabe en la fila seleccionada pasa a varias líneas en vez de desplazarse. Es un ajuste propio de Scarlett; los Efectos de animación de Windows no lo cambian.</value>
     <comment>AppearanceSettingsRows.cs — under Reduce motion. Animation effects is the switch in Windows Settings → Accessibility → Visual effects</comment>
+  </data>
+  <data name="Chat" xml:space="preserve">
+    <value>Chatear</value>
+  </data>
+  <data name="ChatBack" xml:space="preserve">
+    <value>Volver a los amigos</value>
+  </data>
+  <data name="ChatNotHere" xml:space="preserve">
+    <value>Scarlett aún no puede mostrar los mensajes de {0}.</value>
+  </data>
+  <data name="ChatNoRecent" xml:space="preserve">
+    <value>No hay mensajes recientes.</value>
+  </data>
+  <data name="ChatMessage0" xml:space="preserve">
+    <value>Mensaje para {0}</value>
+  </data>
+  <data name="ChatNewMessage" xml:space="preserve">
+    <value>Mensaje nuevo</value>
+  </data>
+  <data name="ChatQuickWantToPlay" xml:space="preserve">
+    <value>¿Jugamos?</value>
+  </data>
+  <data name="ChatQuickFiveMinutes" xml:space="preserve">
+    <value>Dame 5 minutos</value>
+  </data>
+  <data name="ChatQuickGG" xml:space="preserve">
+    <value>GG</value>
+  </data>
+  <data name="ChatQuickOnMyWay" xml:space="preserve">
+    <value>Voy para allá</value>
+  </data>
+  <data name="ChatType" xml:space="preserve">
+    <value>Escribir</value>
+  </data>
+  <data name="ChatSend" xml:space="preserve">
+    <value>Enviar</value>
+  </data>
+  <data name="ChatScroll" xml:space="preserve">
+    <value>Desplazar</value>
+  </data>
+  <data name="ChatLoading" xml:space="preserve">
+    <value>Cargando mensajes…</value>
+  </data>
+  <data name="ChatCouldntLoad" xml:space="preserve">
+    <value>No se pudieron cargar los mensajes. Comprueba la conexión.</value>
+  </data>
+  <data name="ChatEmpty" xml:space="preserve">
+    <value>Aún no hay mensajes con {0}.</value>
+  </data>
+  <data name="ChatLoadingOlder" xml:space="preserve">
+    <value>Cargando mensajes anteriores…</value>
+  </data>
+  <data name="ChatOlderAbove" xml:space="preserve">
+    <value>Pulsa arriba para ver mensajes anteriores</value>
+  </data>
+  <data name="ChatUnsupported" xml:space="preserve">
+    <value>Algo que Scarlett aún no puede mostrar</value>
+  </data>
+  <data name="ChatSending" xml:space="preserve">
+    <value>Enviando…</value>
+  </data>
+  <data name="ChatUnconfirmed" xml:space="preserve">
+    <value>Aún sin confirmar</value>
+  </data>
+  <data name="ChatUnlisted0" xml:space="preserve">
+    <value>Sin confirmar: {0} lo aceptó, pero no lo muestra. Compruébalo en {0} antes de volver a enviarlo.</value>
+  </data>
+  <data name="ChatNotConfirmedTo0" xml:space="preserve">
+    <value>Tu mensaje para {0} no está confirmado</value>
+  </data>
+  <data name="ChatNotSentTo0" xml:space="preserve">
+    <value>Tu mensaje para {0} no se envió</value>
+  </data>
+  <data name="ChatCouldntSend" xml:space="preserve">
+    <value>No enviado</value>
+  </data>
+  <data name="ChatPicture" xml:space="preserve">
+    <value>Imagen</value>
+  </data>
+  <data name="ChatSticker" xml:space="preserve">
+    <value>Sticker</value>
+  </data>
+  <data name="ChatClip" xml:space="preserve">
+    <value>Clip o captura</value>
+  </data>
+  <data name="ChatVoice" xml:space="preserve">
+    <value>Mensaje de voz</value>
+  </data>
+  <data name="ChatGame" xml:space="preserve">
+    <value>Juego o invitación</value>
+  </data>
+  <data name="ChatSeeIn0" xml:space="preserve">
+    <value>Ábrelo en la app de {0}</value>
+  </data>
+  <data name="ChatTyping0" xml:space="preserve">
+    <value>{0} está escribiendo…</value>
+  </data>
+  <data name="ChatNotAllowed0" xml:space="preserve">
+    <value>No enviado: {0} no lo permitió. Puede deberse a la privacidad.</value>
+  </data>
+  <data name="ChatTooFast" xml:space="preserve">
+    <value>No enviado: demasiados mensajes seguidos. Espera un poco.</value>
+  </data>
+  <data name="ChatStoppedRefused0" xml:space="preserve">
+    <value>{0} no ha dejado a Scarlett acceder a tu chat</value>
+  </data>
+  <data name="ChatStoppedTooMuch0" xml:space="preserve">
+    <value>{0} dice que recibe demasiadas solicitudes</value>
+  </data>
+  <data name="ChatStoppedSignIn0" xml:space="preserve">
+    <value>{0} ya no acepta tu inicio de sesión</value>
+  </data>
+  <data name="ChatStoppedElsewhere0" xml:space="preserve">
+    <value>Tu chat de {0} está abierto en otro sitio</value>
+  </data>
+  <data name="ChatStoppedNoAnswer0" xml:space="preserve">
+    <value>No se puede conectar con {0}</value>
+  </data>
+  <data name="ChatStoppedOften0" xml:space="preserve">
+    <value>Scarlett se ha conectado a {0} muchas veces. Inténtalo de nuevo dentro de una hora</value>
+  </data>
+  <data name="ChatStoppedBody" xml:space="preserve">
+    <value>Scarlett se ha detenido y no volverá a intentarlo por su cuenta.</value>
+  </data>
+  <data name="SteamChatExperimental" xml:space="preserve">
+    <value>Chat de Steam (experimental)</value>
+  </data>
+  <data name="SteamChatDescription" xml:space="preserve">
+    <value>Lee y responde a tus amigos de Steam en la página Amigos. No es oficial y las condiciones de Steam no lo permiten.</value>
+  </data>
+  <data name="SteamChatNeedsAccount" xml:space="preserve">
+    <value>Vincula primero tu cuenta de Steam</value>
+  </data>
+  <data name="SteamChatTitle" xml:space="preserve">
+    <value>Chatear con amigos de Steam en Scarlett</value>
+  </data>
+  <data name="SteamChatRisk" xml:space="preserve">
+    <value>No es oficial y las condiciones de Steam no lo permiten</value>
+  </data>
+  <data name="SteamChatRiskBody" xml:space="preserve">
+    <value>Steam podría limitar una cuenta que lo use. No conocemos ningún caso. Puede dejar de funcionar en cualquier momento.</value>
+  </data>
+  <data name="SteamChatOnline" xml:space="preserve">
+    <value>Tus amigos te ven en línea en Steam mientras la página Amigos está abierta</value>
+  </data>
+  <data name="SteamChatOnlineBody" xml:space="preserve">
+    <value>También si habías elegido Invisible. Puedes desactivarlo abajo; es posible que entonces no lleguen los mensajes.</value>
+  </data>
+  <data name="SteamChatOnlineOffer" xml:space="preserve">
+    <value>También si habías elegido Invisible. Puedes cambiarlo en Ajustes → Cuentas.</value>
+  </data>
+  <data name="SteamChatSignIn" xml:space="preserve">
+    <value>Usa el inicio de sesión de Steam que ya tienes</value>
+  </data>
+  <data name="SteamChatSignInBody" xml:space="preserve">
+    <value>Scarlett no guarda contraseñas ni claves nuevas, ni mensajes: solo cuándo abriste cada conversación por última vez.</value>
+  </data>
+  <data name="ChatWhileOpen" xml:space="preserve">
+    <value>Conectado solo mientras la página Amigos está abierta</value>
+  </data>
+  <data name="ChatWhileOpenBody" xml:space="preserve">
+    <value>Nunca mientras juegas. Puedes volver a desactivarlo aquí.</value>
+  </data>
+  <data name="SteamChatShowOnline" xml:space="preserve">
+    <value>Mostrarme en línea en Steam</value>
+  </data>
+  <data name="EpicChatExperimental" xml:space="preserve">
+    <value>Chat de Epic (experimental)</value>
+  </data>
+  <data name="EpicChatDescription" xml:space="preserve">
+    <value>Lee y responde a tus amigos de Epic en la página Amigos. No es oficial ni está aprobado por Epic.</value>
+  </data>
+  <data name="EpicChatNeedsAccount" xml:space="preserve">
+    <value>Inicia sesión primero en Epic Games</value>
+  </data>
+  <data name="EpicChatTitle" xml:space="preserve">
+    <value>Chatear con amigos de Epic en Scarlett</value>
+  </data>
+  <data name="EpicChatRisk" xml:space="preserve">
+    <value>No es oficial ni está aprobado por Epic</value>
+  </data>
+  <data name="EpicChatRiskBody" xml:space="preserve">
+    <value>Epic podría limitar una cuenta que lo use. No conocemos ningún caso. Puede dejar de funcionar en cualquier momento.</value>
+  </data>
+  <data name="EpicChatKey" xml:space="preserve">
+    <value>Tu primer mensaje añade una clave a tu cuenta de Epic</value>
+  </data>
+  <data name="EpicChatKeyBody" xml:space="preserve">
+    <value>Epic la necesita para aceptar mensajes. No se puede quitar: caduca sola a los 60 días. Mientras sigas escribiendo, se añade una nueva cada 30 días más o menos. Leer no añade nada.</value>
+  </data>
+  <data name="EpicChatStored" xml:space="preserve">
+    <value>La clave se guarda en el almacén seguro de Windows</value>
+  </data>
+  <data name="EpicChatStoredBody" xml:space="preserve">
+    <value>Al desactivar esto se borra de ahí y nadie puede usarla. Scarlett no guarda mensajes, solo cuándo abriste cada conversación por última vez.</value>
+  </data>
+  <data name="EpicChatOpenBody" xml:space="preserve">
+    <value>Nunca mientras juegas. Aquí no se aplica el filtro de palabras de Epic. Puedes volver a desactivarlo aquí.</value>
+  </data>
+  <data name="EpicChatOpenOffer" xml:space="preserve">
+    <value>El filtro de palabras de Epic no se aplica aquí. Puedes desactivar el chat en Ajustes → Cuentas.</value>
+  </data>
+  <data name="ChatStoppedRefusedBody0" xml:space="preserve">
+    <value>Scarlett no volverá a intentarlo por su cuenta. Prueba más tarde o chatea en la aplicación de {0}.</value>
+  </data>
+  <data name="ChatStoppedSignInBody0" xml:space="preserve">
+    <value>Vuelve a iniciar sesión en {0} en Ajustes → Cuentas y prueba de nuevo.</value>
+  </data>
+  <data name="ChatStoppedOffBody0" xml:space="preserve">
+    <value>Tú o tus padres podéis cambiarlo en tu cuenta de {0}. Después, prueba de nuevo.</value>
+  </data>
+  <data name="EpicChatKeyNotDeleted" xml:space="preserve">
+    <value>El chat de Epic está desactivado, pero Windows no pudo borrar su clave. Actívalo y desactívalo para volver a intentarlo.</value>
+  </data>
+  <data name="ChatStoppedOff0" xml:space="preserve">
+    <value>El chat de texto está desactivado en tus ajustes de {0}</value>
+  </data>
+  <data name="XboxChat" xml:space="preserve">
+    <value>Chat de Xbox</value>
+  </data>
+  <data name="XboxChatDescription" xml:space="preserve">
+    <value>Lee y responde a tus amigos de Xbox en la página Amigos. No es oficial ni está aprobado por Microsoft.</value>
+  </data>
+  <data name="XboxChatNeedsAccount" xml:space="preserve">
+    <value>Primero inicia sesión en Xbox</value>
+  </data>
+  <data name="XboxChatIsOff" xml:space="preserve">
+    <value>El chat de Xbox está desactivado. Puedes activarlo en Ajustes → Cuentas.</value>
+  </data>
+  <data name="ChatToast" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="NewMessages" xml:space="preserve">
+    <value>Mensajes nuevos</value>
+  </data>
+  <data name="StatusUnknown" xml:space="preserve">
+    <value>Estado desconocido</value>
+  </data>
+  <data name="FriendsPlayingCount" xml:space="preserve">
+    <value>{0} jugando</value>
+  </data>
+  <data name="FriendsOnlineCount" xml:space="preserve">
+    <value>{0} en línea</value>
+  </data>
+  <data name="FriendsSignInAgain" xml:space="preserve">
+    <value>Vuelve a iniciar sesión en {0}</value>
+  </data>
+  <data name="FriendsSignInEnded" xml:space="preserve">
+    <value>La sesión ha terminado</value>
+  </data>
+  <data name="FriendsSignInAgainBody" xml:space="preserve">
+    <value>{0} ha cerrado la sesión y no se pueden mostrar tus amigos de allí. Vuelve a iniciar sesión en Ajustes → Cuentas.</value>
+  </data>
+  <data name="FriendsNotRead" xml:space="preserve">
+    <value>No se pudieron cargar los amigos de {0}</value>
+  </data>
+  <data name="FriendsNotReadBody" xml:space="preserve">
+    <value>Scarlett seguirá intentándolo. Si no se soluciona, comprueba la conexión a Internet o cierra sesión y vuelve a iniciarla en Ajustes → Cuentas.</value>
+  </data>
+  <data name="FriendsSignInChip" xml:space="preserve">
+    <value>{0}: iniciar sesión</value>
+  </data>
+  <data name="FriendsSignInToBody" xml:space="preserve">
+    <value>No has iniciado sesión en {0} en Scarlett, así que no se pueden mostrar tus amigos de allí. Inicia sesión en Ajustes → Cuentas.</value>
+  </data>
+  <data name="FriendsTryingAgain" xml:space="preserve">
+    <value>Se reintentará automáticamente</value>
+  </data>
+  <data name="FriendsNoneOn" xml:space="preserve">
+    <value>No tienes amigos en {0}</value>
+  </data>
+  <data name="FriendsMore" xml:space="preserve">
+    <value>Encontrar más amigos</value>
+  </data>
+  <data name="FriendsNotSignedIn" xml:space="preserve">
+    <value>Sin iniciar sesión: {0}</value>
+  </data>
+  <data name="FriendsMoreBody" xml:space="preserve">
+    <value>Inicia sesión en Ajustes → Cuentas para ver también a tus amigos de: {0}.</value>
+  </data>
+  <data name="FriendsOpenAccounts" xml:space="preserve">
+    <value>Abrir Cuentas</value>
+  </data>
+  <data name="FriendsSignInTitle" xml:space="preserve">
+    <value>Ve a tus amigos aquí</value>
+  </data>
+  <data name="FriendsSignInBody" xml:space="preserve">
+    <value>Inicia sesión en Steam, Epic o Xbox en Ajustes → Cuentas para ver quién está en línea y a qué juega.</value>
+  </data>
+  <data name="FriendsNoneBody" xml:space="preserve">
+    <value>Aquí aparecerán los amigos que añadas en Steam, Epic o Xbox.</value>
+  </data>
+  <data name="FriendsUnreachableTitle" xml:space="preserve">
+    <value>No se pudo cargar tu lista de amigos</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Reintentar</value>
+  </data>
+  <data name="MessagePopups" xml:space="preserve">
+    <value>Avisos de mensajes</value>
+  </data>
+  <data name="MessagePopupsDescription" xml:space="preserve">
+    <value>Un aviso en Scarlett cuando un amigo te envía un mensaje. Nunca sobre un juego: Scarlett no busca mensajes mientras juegas.</value>
+  </data>
+  <data name="MessagePopupsOutsideGames" xml:space="preserve">
+    <value>Fuera de los juegos</value>
+  </data>
+  <data name="RestWhilePlaying" xml:space="preserve">
+    <value>Reposo durante el juego (experimental)</value>
+    <comment>InGameSettingsRows.Rest.cs: Settings → In game: a switch, off by default. After 30 s in a game Scarlett frees memory it isn't using; marked as experimental like GyroAimingExperimental</comment>
+  </data>
+  <data name="RestWhilePlayingDescription" xml:space="preserve">
+    <value>Cuando un juego lleva 30 segundos en pantalla, Scarlett suelta las imágenes de Inicio, de las páginas de juegos y de Amigos y devuelve la memoria que no usa, para que el juego tenga más. Todo lo demás sigue funcionando. Las portadas de Inicio vuelven a aparecer con un fundido al regresar.</value>
+    <comment>InGameSettingsRows.Rest.cs: under Rest while playing</comment>
+  </data>
+  <data name="WhenScarlettIsOpen" xml:space="preserve">
+    <value>Cuando Scarlett está abierto</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="WhenScarlettIsOpenDescription" xml:space="preserve">
+    <value>Congela este juego, pulsa Esc o déjalo en marcha mientras el menú o Scarlett está en primer plano</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettNormal" xml:space="preserve">
+    <value>Uso normal</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettNormalDetail0" xml:space="preserve">
+    <value>Sigue Ajustes → En juego → {0}</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. {0} = the setting's name, Pause in the menu and in Scarlett</comment>
+  </data>
+  <data name="BehindScarlettFreeze" xml:space="preserve">
+    <value>Congelar</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettFreezeDetail" xml:space="preserve">
+    <value>Detiene el juego donde está mientras el menú o Scarlett está en primer plano, aunque ese ajuste esté desactivado</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettFreezeBlocked0" xml:space="preserve">
+    <value>{0}. Hace lo mismo que Uso normal.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. {0} = why, a sentence without its full stop (It uses anti-cheat, which can…)</comment>
+  </data>
+  <data name="BehindScarlettEsc" xml:space="preserve">
+    <value>Pulsar Esc</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open. Esc is the keyboard key</comment>
+  </data>
+  <data name="BehindScarlettEscDetail" xml:space="preserve">
+    <value>Pulsa Esc al abrir el menú y otra vez al reanudar. El juego sigue en marcha detrás de Scarlett.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRun" xml:space="preserve">
+    <value>Mantener en marcha</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRunDetail" xml:space="preserve">
+    <value>Nunca pausa el juego ni lo suspende al iniciar otro. Para juegos en línea y streaming. Gasta más batería detrás de Scarlett.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="BehindScarlettRunStreamingDetail" xml:space="preserve">
+    <value>Nunca pausa el streaming ni lo suspende al iniciar un juego. Es lo predeterminado para esta aplicación. Si sigue respondiendo al mando, busca en la aplicación un ajuste del mando en segundo plano.</value>
+    <comment>GameOptionsPanels.Game.cs — game's ≡ Options → When Scarlett is open</comment>
+  </data>
+  <data name="SignInExpired" xml:space="preserve">
+    <value>Sesión caducada</value>
+    <comment>AccountsSettingsRows.cs — a store account's state, in place of Linked</comment>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>Volver a iniciar sesión</value>
+    <comment>AccountsSettingsRows.cs — the action (Y) on an account whose sign-in has expired</comment>
+  </data>
+  <data name="SteamSignInExpiredDetail" xml:space="preserve">
+    <value>Se sigue mostrando la última biblioteca de Steam conocida. Vuelve a iniciar sesión para actualizarla.</value>
+    <comment>AccountsSettingsRows.cs — under Steam account while its sign-in has expired</comment>
+  </data>
+  <data name="SteamSignInExpiredNotice" xml:space="preserve">
+    <value>Tu sesión de Steam ha caducado. Vuelve a iniciar sesión en Ajustes → Cuentas.</value>
+    <comment>SignInPanels.Steam.cs — a notice once after start; Settings → Accounts as those pages are named</comment>
+  </data>
+  <data name="SteamStartsWhen" xml:space="preserve">
+    <value>Empieza al cerrar {0}</value>
+    <comment>SteamWait.cs — a Steam download that waits for a running game; {0} is the game</comment>
+  </data>
+  <data name="SteamStartsWhenUnknown" xml:space="preserve">
+    <value>Empieza al cerrar tu juego</value>
+    <comment>SteamWait.cs — as SteamStartsWhen, the game's name not known</comment>
+  </data>
+  <data name="SteamStartsWhenSuspended" xml:space="preserve">
+    <value>Empieza al cerrar {0} (está suspendido)</value>
+    <comment>SteamWait.cs — as SteamStartsWhen, for a game suspended by Quick Resume</comment>
+  </data>
+  <data name="SteamHolds" xml:space="preserve">
+    <value>Steam lo retiene hasta que se cierre {0}</value>
+    <comment>SteamWait.cs — Steam has the download but doesn't download while a game runs; {0} is the game</comment>
+  </data>
+  <data name="SteamHoldsUnknown" xml:space="preserve">
+    <value>Steam lo retiene hasta que se cierre tu juego</value>
+    <comment>SteamWait.cs — as SteamHolds, the game's name not known</comment>
+  </data>
+  <data name="SteamSignInExpiredShort" xml:space="preserve">
+    <value>Sesión de Steam caducada</value>
+    <comment>SteamWait.cs — before SteamStartsWhen: signing in again would start the download now</comment>
+  </data>
+  <data name="SteamNotSignedInShort" xml:space="preserve">
+    <value>Sin sesión en Steam</value>
+    <comment>SteamWait.cs — before SteamStartsWhen: signing in to Steam in Scarlett would start the download now</comment>
+  </data>
+  <data name="0NeedsAnUpdateBeforeItStarts" xml:space="preserve">
+    <value>{0} necesita una actualización para poder iniciarse</value>
+    <comment>LaunchSurface.cs — asked after Play; {0} = the game. The button is UpdateNow</comment>
+  </data>
+  <data name="0IsStillUpdating" xml:space="preserve">
+    <value>{0} todavía se está actualizando. Míralo en Biblioteca → Descargas.</value>
+    <comment>LaunchSurface.cs — Play pressed while the game's update is downloading; {0} = the game</comment>
+  </data>
+  <data name="EpicSignInKept0FromStarting" xml:space="preserve">
+    <value>No se pudo iniciar sesión en Epic, así que {0} no se inició. Comprueba la conexión o vuelve a iniciar sesión en Ajustes → Cuentas.</value>
+    <comment>LaunchSurface.cs — {0} = the game</comment>
+  </data>
+  <data name="EpicCouldntStart0" xml:space="preserve">
+    <value>El descargador de Epic no pudo iniciar {0}. Inténtalo de nuevo o reinicia Scarlett.</value>
+    <comment>LaunchSurface.cs — Epic's downloader didn't start the game, for a reason Scarlett doesn't know; {0} = the game</comment>
+  </data>
+  <data name="DownloadFirst" xml:space="preserve">
+    <value>Descargar primero</value>
+    <comment>Downloads page: button on a waiting download (and Y on the controller). It starts before the other waiting ones, once the running download is through; the running one isn't interrupted. Not 'Download now'.</comment>
+  </data>
+  <data name="DownloadIsNext" xml:space="preserve">
+    <value>Siguiente</value>
+    <comment>Downloads page: mark on the waiting download that starts after the running one. Short.</comment>
+  </data>
+  <data name="UpdateGame" xml:space="preserve">
+    <value>Actualizar</value>
+    <comment>Button and label — a game's update: install it</comment>
+  </data>
+  <data name="ContinueUpdate" xml:space="preserve">
+    <value>Terminar la actualización</value>
+    <comment>Button — an update that was cut off half-way</comment>
+  </data>
+  <data name="StopUpdate" xml:space="preserve">
+    <value>Detener la actualización</value>
+    <comment>Button — stop an update that is downloading</comment>
+  </data>
+  <data name="CloseAndUpdate" xml:space="preserve">
+    <value>Cerrar y actualizar</value>
+    <comment>Button — the game is open: close it, then update it</comment>
+  </data>
+  <data name="SkipUpdate" xml:space="preserve">
+    <value>Omitir</value>
+    <comment>Button — let this version of a game's update pass</comment>
+  </data>
+  <data name="UpdateAll" xml:space="preserve">
+    <value>Actualizar todo</value>
+    <comment>Button above the list of updates</comment>
+  </data>
+  <data name="CheckNow" xml:space="preserve">
+    <value>Buscar ahora</value>
+    <comment>Button above the list of updates</comment>
+  </data>
+  <data name="LastCheck0" xml:space="preserve">
+    <value>Última comprobación: {0}</value>
+    <comment>Beside Check now; {0} = "3 hours ago"</comment>
+  </data>
+  <data name="OneUpdate" xml:space="preserve">
+    <value>1 actualización</value>
+    <comment>Library → Updates, the count</comment>
+  </data>
+  <data name="0Updates" xml:space="preserve">
+    <value>{0} actualizaciones</value>
+    <comment>Library → Updates, the count; {0} is 2 or more</comment>
+  </data>
+  <data name="NoGameUpdates" xml:space="preserve">
+    <value>Tus tiendas no informan de actualizaciones ahora mismo. Steam puede tardar unos días en detectar una.</value>
+    <comment>Library → Updates, when the list is empty. Never say that everything is up to date: Steam tells late</comment>
+  </data>
+  <data name="EpicUpdatesNotChecked" xml:space="preserve">
+    <value>No se pudo consultar a Epic. Comprueba la conexión o vuelve a iniciar sesión en Ajustes → Cuentas.</value>
+    <comment>Library → Updates</comment>
+  </data>
+  <data name="UpdatesInOtherLaunchers" xml:space="preserve">
+    <value>Los juegos de GOG, Ubisoft, EA y Battle.net, y los de Epic instalados con su propio launcher, los actualizan sus launchers y no aparecen aquí.</value>
+    <comment>Library → Updates, a note under the list</comment>
+  </data>
+  <data name="UpdatesNotCheckedDuringAGame" xml:space="preserve">
+    <value>Cierra o suspende tu juego primero y luego busca actualizaciones.</value>
+    <comment>Check now pressed while a game runs</comment>
+  </data>
+  <data name="0ToDownload" xml:space="preserve">
+    <value>{0} por descargar</value>
+    <comment>{0} = a size ("2.3 GB")</comment>
+  </data>
+  <data name="UpdateSizeNotKnown" xml:space="preserve">
+    <value>Tamaño aún desconocido</value>
+    <comment>An update whose size the store hasn't told</comment>
+  </data>
+  <data name="NeedsAnUpdateToStart0" xml:space="preserve">
+    <value>Necesita una actualización para iniciarse · {0}</value>
+    <comment>Game page, the status line; {0} = the size to download or why it waits</comment>
+  </data>
+  <data name="0IsUpdatingIt" xml:space="preserve">
+    <value>{0} lo está actualizando</value>
+    <comment>{0} = Steam or Windows, which installs the update by itself</comment>
+  </data>
+  <data name="SuspendedCloseToUpdate" xml:space="preserve">
+    <value>Suspendido. Ciérralo para actualizarlo.</value>
+    <comment>The game is suspended in Quick Resume</comment>
+  </data>
+  <data name="OpenCloseToUpdate" xml:space="preserve">
+    <value>En ejecución. Ciérralo para actualizarlo.</value>
+    <comment>The game is running</comment>
+  </data>
+  <data name="UpdateWasCutOff" xml:space="preserve">
+    <value>La última actualización no terminó. Termínala para jugar.</value>
+    <comment>The game's last update was cut off half-way</comment>
+  </data>
+  <data name="TheUpdateOf0WasCutOff" xml:space="preserve">
+    <value>La última actualización de {0} no terminó, así que aún no puede iniciarse. ¿Terminarla ahora?</value>
+    <comment>Asked after Play; {0} = the game. The button is ContinueUpdate</comment>
+  </data>
+  <data name="Close0AndUpdateIt" xml:space="preserve">
+    <value>¿Cerrar {0} y actualizarlo? Se cierra al instante: se pierde lo que no hayas guardado.</value>
+    <comment>Asked before updating a game that is open or suspended; {0} = the game. The button is CloseAndUpdate</comment>
+  </data>
+  <data name="UpdatingFrom0YouCanLeaveThisPage" xml:space="preserve">
+    <value>Actualizando desde {0}. Puedes salir de esta página.</value>
+    <comment>Game page, while it updates; {0} = the store</comment>
+  </data>
+  <data name="UpdateSkipped" xml:space="preserve">
+    <value>Omitida hasta que salga la próxima versión.</value>
+    <comment>A notification</comment>
+  </data>
+  <data name="UpdateSkipped0MayInstallIt" xml:space="preserve">
+    <value>Omitida hasta la próxima versión. {0} aún puede instalarla por su cuenta.</value>
+    <comment>A notification; {0} = Steam or Windows</comment>
+  </data>
+  <data name="StopUpdating0" xml:space="preserve">
+    <value>¿Detener la actualización de {0}?</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="StopUpdating0EpicGame" xml:space="preserve">
+    <value>¿Detener la actualización de {0}? No podrás jugar hasta que termine.</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="StopUpdating0SteamGame" xml:space="preserve">
+    <value>¿Detener la actualización de {0}? Steam puede continuarla por su cuenta.</value>
+    <comment>Asked before an update is stopped; {0} = the game</comment>
+  </data>
+  <data name="0IsUpdatedAndReady" xml:space="preserve">
+    <value>{0} está actualizado y listo para jugar</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="0CouldntBeUpdated" xml:space="preserve">
+    <value>No se pudo actualizar {0}. Míralo en Biblioteca → Descargas.</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="OneGameWasUpdated" xml:space="preserve">
+    <value>Se actualizó 1 juego.</value>
+    <comment>A notification after Update all</comment>
+  </data>
+  <data name="0GamesWereUpdated" xml:space="preserve">
+    <value>Se actualizaron {0} juegos.</value>
+    <comment>A notification after Update all; {0} is 2 or more</comment>
+  </data>
+  <data name="OneUpdateFailed" xml:space="preserve">
+    <value>1 no se pudo actualizar.</value>
+    <comment>A notification after Update all, may follow OneGameWasUpdated or 0GamesWereUpdated</comment>
+  </data>
+  <data name="0UpdatesFailed" xml:space="preserve">
+    <value>{0} no se pudieron actualizar.</value>
+    <comment>A notification after Update all, may follow OneGameWasUpdated or 0GamesWereUpdated; {0} is 2 or more</comment>
+  </data>
+  <data name="SteamDidntBeginTheUpdate" xml:space="preserve">
+    <value>Steam no inició la actualización. Abre Steam para ver el motivo.</value>
+    <comment>Why an update failed</comment>
+  </data>
+  <data name="PlayWithoutUpdate" xml:space="preserve">
+    <value>Jugar sin actualizar</value>
+    <comment>≡ Options of an Epic game</comment>
+  </data>
+  <data name="PlayWithoutUpdateDetail" xml:space="preserve">
+    <value>Inicia la versión que tienes. El juego en línea puede no funcionar.</value>
+    <comment>≡ Options of an Epic game</comment>
+  </data>
+  <data name="SkipThisUpdate" xml:space="preserve">
+    <value>Omitir esta actualización</value>
+    <comment>≡ Options of a game with an update</comment>
+  </data>
+  <data name="SkipThisUpdateDetail" xml:space="preserve">
+    <value>Fuera de la lista hasta que salga la próxima versión</value>
+    <comment>≡ Options of a game with an update</comment>
+  </data>
+  <data name="Updating0Started" xml:space="preserve">
+    <value>Actualizando {0}. Míralo en Biblioteca → Descargas.</value>
+    <comment>A notification; {0} = the game</comment>
+  </data>
+  <data name="UpdateGamesAutomatically" xml:space="preserve">
+    <value>Actualizar juegos automáticamente</value>
+    <comment>Settings → Library, a switch</comment>
+  </data>
+  <data name="UpdateGamesAutomaticallyDescription" xml:space="preserve">
+    <value>Juegos de Steam y Epic, solo con el cargador y mientras no juegas. El botón de encendido deja que terminen con la pantalla apagada.</value>
+    <comment>Settings → Library, under the switch</comment>
+  </data>
+  <data name="AutomaticUpdates" xml:space="preserve">
+    <value>Actualizaciones automáticas</value>
+    <comment>≡ Options of a game</comment>
+  </data>
+  <data name="AutomaticUpdatesGameDescription" xml:space="preserve">
+    <value>Si Scarlett actualiza este juego mientras cargas</value>
+    <comment>≡ Options of a game</comment>
+  </data>
+  <data name="AutoUpdateAlways" xml:space="preserve">
+    <value>Siempre</value>
+    <comment>A game's automatic updates, a choice</comment>
+  </data>
+  <data name="AutoUpdateNever" xml:space="preserve">
+    <value>Nunca</value>
+    <comment>A game's automatic updates, a choice</comment>
+  </data>
+  <data name="AutoUpdateNormalOn" xml:space="preserve">
+    <value>Como en Ajustes → Biblioteca: activado</value>
+    <comment>A game's automatic updates, under Use normal</comment>
+  </data>
+  <data name="AutoUpdateNormalOff" xml:space="preserve">
+    <value>Como en Ajustes → Biblioteca: desactivado</value>
+    <comment>A game's automatic updates, under Use normal</comment>
+  </data>
+  <data name="AutoUpdateAlwaysDetail" xml:space="preserve">
+    <value>Con el cargador, mientras no juegas. También si está desactivado en Ajustes.</value>
+    <comment>A game's automatic updates, under Always</comment>
+  </data>
+  <data name="AutoUpdateNeverDetail" xml:space="preserve">
+    <value>Solo cuando pulsas Actualizar</value>
+    <comment>A game's automatic updates, under Never</comment>
+  </data>
+  <data name="AutoUpdateNeverSteamDetail" xml:space="preserve">
+    <value>Solo cuando pulsas Actualizar. Steam aún puede hacerlo por su cuenta.</value>
+    <comment>A game's automatic updates, under Never, for a Steam game</comment>
+  </data>
+  <data name="WindowsHasntBegunTheUpdate" xml:space="preserve">
+    <value>Windows aún no ha empezado la actualización. Puede que lo haga por su cuenta.</value>
+    <comment>Why an update of an Xbox game failed</comment>
+  </data>
+  <data name="AutoUpdateNormalOnSteam" xml:space="preserve">
+    <value>Como en Ajustes → Biblioteca: activado. No si Steam solo lo actualiza al iniciarlo.</value>
+    <comment>Options, Automatic updates of a Steam game: the choice that follows the setting, which is on. 'Launch' as in Steam's own per-game choice to update only when the game is launched.</comment>
+  </data>
+  <data name="TheUpdateOf0IsPaused" xml:space="preserve">
+    <value>La actualización de {0} está en pausa y tiene que terminar antes de que puedas jugar.</value>
+    <comment>Asked when Play is pressed while the game's update is paused half-way. {0} is a game. Other sentences follow, the last is ContinueNowQuestion.</comment>
+  </data>
+  <data name="0LeftToDownload" xml:space="preserve">
+    <value>Quedan {0} por descargar.</value>
+    <comment>Part of the question about a paused update. {0} is a size, such as 1.2 GB.</comment>
+  </data>
+  <data name="TheConnectionIsPaidByUse" xml:space="preserve">
+    <value>Esta conexión puede cobrar por los datos.</value>
+    <comment>Part of the question about a paused update: Windows says the connection is metered.</comment>
+  </data>
+  <data name="ContinueNowQuestion" xml:space="preserve">
+    <value>¿Continuar ahora?</value>
+    <comment>Last sentence of the question about a paused update.</comment>
+  </data>
+  <data name="ContinueNow" xml:space="preserve">
+    <value>Continuar ahora</value>
+    <comment>Button: continues the game's paused update.</comment>
+  </data>
+  <data name="UpdatePaused" xml:space="preserve">
+    <value>Actualización en pausa</value>
+    <comment>Title of the question about a paused update.</comment>
+  </data>
+  <data name="UpdatePausedResumeToPlay" xml:space="preserve">
+    <value>La actualización está en pausa. Reanúdala y podrás jugar cuando termine.</value>
+    <comment>Under the game's title on its page while its update is paused half-way. The Resume button is below.</comment>
+  </data>
+  <data name="ButtonControl" xml:space="preserve">
+    <value>Control de los botones</value>
+    <comment>ControllerPages.Owner.cs — the entry under the controller picture and its page: whether Scarlett or Armoury Crate controls the controller's buttons</comment>
+  </data>
+  <data name="WhoControlsTheButtons" xml:space="preserve">
+    <value>Quién controla los botones</value>
+    <comment>ControllerPages.Owner.cs — heading over the choice between Scarlett and Armoury Crate</comment>
+  </data>
+  <data name="ScarlettControlsButtonsDescription" xml:space="preserve">
+    <value>Se aplican los mapas del mando, los botones traseros, los gatillos y la vibración de Scarlett, también mientras Armoury Crate tiene el control del rendimiento.</value>
+    <comment>ControllerPages.Owner.cs — under the choice Scarlett (the default)</comment>
+  </data>
+  <data name="ArmouryCrateControlsButtonsDescription" xml:space="preserve">
+    <value>Mientras Armoury Crate tiene el control del rendimiento, Scarlett le deja los botones, los botones traseros, los gatillos, las zonas muertas de los sticks y la vibración. Los mapas del mando de Scarlett, los mapas por juego, las teclas de los botones traseros y las funciones secundarias no hacen nada entonces. Se conservan para cuando vuelvas a Scarlett.</value>
+    <comment>ControllerPages.Owner.cs — under the choice Armoury Crate</comment>
+  </data>
+  <data name="ArmouryCrateButtonsNotBack" xml:space="preserve">
+    <value>Si los botones no están como los configuraste en Armoury Crate, inicia un juego o cambia el modo de control en su Command Center. Si no sirve, reinicia el dispositivo.</value>
+    <comment>ControllerPages.Owner.cs — under Armoury Crate while it is chosen. Control mode is the name Armoury Crate uses in its own Command Center</comment>
+  </data>
+  <data name="ButtonsNeedArmouryCrateInControl" xml:space="preserve">
+    <value>Armoury Crate no tiene el control del rendimiento, así que los botones son de Scarlett. Para elegir Armoury Crate aquí, cédeselo antes en Ajustes → Rendimiento.</value>
+    <comment>ControllerPages.Owner.cs — why Armoury Crate can't be chosen while it doesn't have performance control</comment>
+  </data>
+  <data name="ButtonsHeldByApp0" xml:space="preserve">
+    <value>{0} tiene los botones mientras controla este dispositivo.</value>
+    <comment>ControllerPages.Owner.cs — {0} is G-Helper or Handheld Companion</comment>
+  </data>
+  <data name="ArmouryCrateHasTheButtons" xml:space="preserve">
+    <value>Armoury Crate controla los botones</value>
+    <comment>ControllerMapEditor.cs — above the controller picture while Armoury Crate controls the buttons</comment>
+  </data>
+  <data name="SetInArmouryCrate" xml:space="preserve">
+    <value>Se define en Armoury Crate</value>
+    <comment>Controller panel, in-game menu — in place of a button's function or a trigger's setting while Armoury Crate controls the buttons</comment>
+  </data>
+  <data name="ButtonsSetInArmouryCrate" xml:space="preserve">
+    <value>Armoury Crate controla los botones, así que los ajustes de Scarlett para ellos no hacen nada. Cámbialo en Ajustes → Mando → Control de los botones.</value>
+    <comment>ControllerMap.cs, in-game menu — why a button, trigger, dead zone or vibration can't be changed while Armoury Crate controls the buttons. Button control is ButtonControl</comment>
+  </data>
+  <data name="SetupButtonsTitle" xml:space="preserve">
+    <value>¿Quién debe controlar los botones?</value>
+    <comment>OnboardingPage.xaml.cs — first-run setup on an Ally where Armoury Crate keeps performance control: the choice is Scarlett or Armoury Crate</comment>
+  </data>
+  <data name="SetupButtonsBody" xml:space="preserve">
+    <value>Armoury Crate conserva el control del rendimiento. Puedes cambiarlo más tarde en Ajustes → Mando → Control de los botones.</value>
+    <comment>OnboardingPage.xaml.cs — under SetupButtonsTitle. Button control is ButtonControl</comment>
+  </data>
+  <data name="SetupButtonsScarlettDescription" xml:space="preserve">
+    <value>Los mapas del mando de Scarlett, para todos los juegos y por juego, con tus propias funciones en los botones traseros.</value>
+    <comment>OnboardingPage.xaml.cs — under the choice Scarlett (preselected), one line</comment>
+  </data>
+  <data name="SetupButtonsArmouryCrateDescription" xml:space="preserve">
+    <value>Se queda tu configuración de Armoury Crate, con sus atajos de los botones traseros. Los mapas del mando de Scarlett no hacen nada.</value>
+    <comment>OnboardingPage.xaml.cs — under the choice Armoury Crate, one line. Paddle shortcuts: what a button does while a back paddle is held</comment>
+  </data>
+  <data name="ButtonsArmouryCrateOff" xml:space="preserve">
+    <value>Armoury Crate está apagado, así que los botones son de Scarlett. Para encenderlo, elige Scarlett en Ajustes → Rendimiento → Control del rendimiento y luego otra vez Armoury Crate.</value>
+    <comment>ControllerPages.Owner.cs — why Armoury Crate can't be chosen while its services are switched off. The path is Settings, Performance, PerformanceControl</comment>
+  </data>
+  <data name="WindowsPower" xml:space="preserve">
+    <value>Energía de Windows</value>
+    <comment>PerformanceSettingsRows.cs: heading over Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerOnBattery" xml:space="preserve">
+    <value>Energía de Windows · con batería</value>
+    <comment>GameMenuSurface.cs: the card with Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerPluggedIn" xml:space="preserve">
+    <value>Energía de Windows · enchufado</value>
+    <comment>GameMenuSurface.cs: the card with Windows' own power mode and EPP</comment>
+  </data>
+  <data name="WindowsPowerMode" xml:space="preserve">
+    <value>Modo de energía de Windows</value>
+    <comment>GameMenuSurface.cs: Power mode in Windows Settings, not Scarlett's own</comment>
+  </data>
+  <data name="WindowsPowerModeOnBattery" xml:space="preserve">
+    <value>Modo de energía de Windows con batería</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="WindowsPowerModePluggedIn" xml:space="preserve">
+    <value>Modo de energía de Windows enchufado</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="WindowsPowerModeDescription" xml:space="preserve">
+    <value>El modo de energía de la Configuración de Windows: con qué facilidad Windows acelera el procesador. El límite de energía no cambia.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs</comment>
+  </data>
+  <data name="WindowsPowerModeNotInPlan" xml:space="preserve">
+    <value>El plan de energía de Windows en uso no usa modos de energía.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs: under a power mode that can't be chosen now</comment>
+  </data>
+  <data name="WindowsPowerEnergySaver" xml:space="preserve">
+    <value>El ahorro de energía está activado, así que Windows usa «Mejor eficiencia energética». Desactívalo para elegir aquí.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs: under the power mode and the CPU / GPU balance meanwhile. Energy saver and Best power efficiency as Windows Settings names them</comment>
+  </data>
+  <data name="EnergySaver" xml:space="preserve">
+    <value>Ahorro de energía</value>
+    <comment>GameMenuSurface.CommandCenter.cs: in the power mode's place while Windows' Energy saver is on, as Windows names it</comment>
+  </data>
+  <data name="WindowsPowerModeEfficiency" xml:space="preserve">
+    <value>Mejor eficiencia energética</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModeEfficiencyShort" xml:space="preserve">
+    <value>Eficiencia</value>
+    <comment>WindowsPowerRules.cs: Best power efficiency where there is little room</comment>
+  </data>
+  <data name="WindowsPowerModeBalanced" xml:space="preserve">
+    <value>Equilibrado</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModePerformance" xml:space="preserve">
+    <value>Mejor rendimiento</value>
+    <comment>WindowsPowerRules.cs: as Windows Settings names it</comment>
+  </data>
+  <data name="WindowsPowerModePerformanceShort" xml:space="preserve">
+    <value>Rendimiento</value>
+    <comment>WindowsPowerRules.cs: Best performance where there is little room</comment>
+  </data>
+  <data name="CpuGpuBalance" xml:space="preserve">
+    <value>Balance CPU / GPU</value>
+    <comment>GameMenuSurface.cs: the processor's energy performance preference (EPP), said as what it does on a handheld, where processor and graphics share the power limit</comment>
+  </data>
+  <data name="CpuGpuBalanceOnBattery" xml:space="preserve">
+    <value>Balance CPU / GPU con batería</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="CpuGpuBalancePluggedIn" xml:space="preserve">
+    <value>Balance CPU / GPU enchufado</value>
+    <comment>PerformanceSettingsRows.cs</comment>
+  </data>
+  <data name="CpuGpuBalanceDescription" xml:space="preserve">
+    <value>A cuál da prioridad Windows; la primera cifra es la del procesador. Más CPU acelera antes el procesador. Más GPU lo frena, lo que deja más energía para los gráficos y ahorra batería. Es una preferencia, no un reparto exacto. Cada modo de energía de Windows guarda su propio balance. También se conoce como EPP.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.cs</comment>
+  </data>
+  <data name="WindowsPowerNotChanged" xml:space="preserve">
+    <value>Windows no aceptó el cambio.</value>
+    <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
 </root>

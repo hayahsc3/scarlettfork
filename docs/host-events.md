@@ -51,10 +51,11 @@ Who follows `setting.changed`, in the order they subscribed, all before the row'
 
 1. The shell applies the settings (navigation sounds, the header's clock and status). Every setting.
 2. Home draws its own part again: the hero and the row for `HideHomeGameLogos`, the hero for `MinimalHomeUi`,
-   `HidePlayStats` and `QuickResumeFrameHero`, Quick Resume's cards for `HomeQuickResume` and `QuickResumeClipsWhere`,
+   `HidePlayStats` and `QuickResumeFrameHero`, the main button for `StartGamesWithA`, Quick Resume's cards for `HomeQuickResume` and `QuickResumeClipsWhere`,
    the hero's line for `DefaultWattsBattery` and `DefaultWattsPlugged` (Settings → Performance's power defaults).
 3. The Library builds again for `HidePlayStats`. It is made before Home, so it runs before it; the two don't touch
-   each other's views.
+   each other's views. An open game page follows `HideHomeGameLogos` (its art is looked up again) and `MinimalHomeUi`;
+   it is made before Home too.
 4. The shell again: the tabs for `HideGamePass`, `HideStore` and `HideFriends`; every screen laid out again for
    `HomeTileStyle`, `RecentCount`, `AchievementPopups`, `HomeQuickResume`, `HideEmulatedCartridges` and
    `SteamGridDbApiKey` (which first forgets the art that wasn't found); the name for `ProfileName`; the update dot for

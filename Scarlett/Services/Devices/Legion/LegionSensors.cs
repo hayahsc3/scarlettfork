@@ -15,11 +15,12 @@ namespace Scarlett.Services.Devices
     /// </summary>
     internal sealed class LegionSensors : ISensorReadings
     {
-        private static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
+        private const long EveryMs = 2000;
 
         private readonly LegionModel _model;
         private int? _apu, _fan;
-        private DateTime _readAt = DateTime.MinValue;
+        /// <summary>When the last read started (Environment.TickCount64, so setting the clock back doesn't stop the readings).</summary>
+        private long _readAt = long.MinValue / 2;
         private int _reading;
 
         internal LegionSensors(LegionModel model) => _model = model;
@@ -31,8 +32,8 @@ namespace Scarlett.Services.Devices
         private void Refresh()
         {
             if (!LegionLink.Ready || LegionLink.Kind == LegionLinkKind.Preview) { _apu = _fan = null; return; }
-            if (DateTime.UtcNow - _readAt < Every || Interlocked.Exchange(ref _reading, 1) != 0) return;
-            _readAt = DateTime.UtcNow;
+            if (Environment.TickCount64 - _readAt < EveryMs || Interlocked.Exchange(ref _reading, 1) != 0) return;
+            _readAt = Environment.TickCount64;
             LegionLink.Queue(() =>
             {
                 try

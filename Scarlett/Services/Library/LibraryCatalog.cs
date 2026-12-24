@@ -113,6 +113,41 @@ namespace Scarlett.Services.Library
             return entries.Values.ToList();
         }
 
+        /// <summary>
+        /// A game was started: played now, in the library's own copy as well as the one it was started from. They can be two
+        /// objects: every scan makes new ones, and a scan that found nothing new doesn't have the screens built again, so a
+        /// page goes on holding the game from before it. Home and Recently played order by the library's copy.
+        /// </summary>
+        public static void MarkPlayed(Game launched, IEnumerable<Game> library, long at)
+        {
+            launched.LastPlayed = at;
+            foreach (var game in library)
+                if (game.Key == launched.Key) game.LastPlayed = at;
+        }
+
+        /// <summary>
+        /// Whether a Steam title goes under Apps: as Steam's app cache says, or as it was listed before when the cache
+        /// can't say (Steam is writing the file, or doesn't have the app in it yet). Without that, software moved to the
+        /// games whenever the file couldn't be read.
+        /// </summary>
+        public static bool IsApp(bool? software, string key, IEnumerable<Game> before) =>
+            software ?? before.Any(g => g.Key == key && g.IsApp);
+
+        /// <summary>
+        /// Whether a scan found what the library already has, so nothing is saved or shown again. What the screens show
+        /// and how a title starts count, also whether it is an app and where it is installed.
+        /// </summary>
+        public static bool SameScan(IReadOnlyCollection<Game> before, IReadOnlyCollection<Game> found)
+        {
+            return before.Count == found.Count && Lines(before).SequenceEqual(Lines(found));
+
+            static IEnumerable<string> Lines(IEnumerable<Game> games) => games
+                .Select(g => string.Join('|', g.Key, g.Name, g.StoreName, g.IsApp, g.LastPlayed, g.StoreId, g.InstallDir,
+                    g.LaunchKind, g.LaunchTarget, g.LaunchArgs, g.WorkingDir,
+                    g.LocalCover, g.LocalLandscape, g.LocalHero, g.LocalLogo))
+                .OrderBy(line => line, StringComparer.Ordinal);
+        }
+
         public static LibraryEntry? FindByTitle(IEnumerable<LibraryEntry> entries, string title)
         {
             var key = TitleKey(title);

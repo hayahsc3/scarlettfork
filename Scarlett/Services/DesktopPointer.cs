@@ -36,6 +36,8 @@ namespace Scarlett.Services
         public const double NotchesPerSecond = 12;
         /// <summary>Windows' wheel units in one notch (WHEEL_DELTA).</summary>
         public const int Notch = 120;
+        /// <summary>A held wheel button: one notch at once, then after this many seconds one every <see cref="WheelInterval"/>.</summary>
+        public const double WheelDelay = 0.3, WheelInterval = 0.09;
 
         /// <summary>A step longer than this (the thread was asleep while nothing moved) counts as this long, so the first step after a wait doesn't jump.</summary>
         public const double MaxStep = 0.05;

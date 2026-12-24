@@ -116,5 +116,129 @@ namespace Scarlett.Tests
             PadFace.Set(false); // it left with nothing ever touched: the other kind's faces
             Assert.False(PadFace.PlayStation);
         }
+
+        /// <summary>A key at <paramref name="at"/>, looked at when it is due.</summary>
+        private static void Key(long at)
+        {
+            PadFace.KeyUsed(at);
+            Assert.False(PadFace.Settle(at + PadFace.SettleMs - 1));
+            Assert.True(PadFace.Settle(at + PadFace.SettleMs));
+        }
+
+        [Fact]
+        public void AKeyBringsTheKeysAndAPadItsButtons()
+        {
+            PadFace.Reset();
+            PadFace.Used(true, 1000);
+            Key(5000);
+            Assert.Equal(ButtonFaces.Keyboard, PadFace.Faces);
+            Assert.False(PadFace.PlayStation);
+            PadFace.Used(true, 9000);
+            Assert.Equal(ButtonFaces.PlayStation, PadFace.Faces);
+            Key(12000);
+            PadFace.Used(false, 13000);
+            Assert.Equal(ButtonFaces.Xbox, PadFace.Faces);
+        }
+
+        [Theory]
+        [InlineData("A", "Enter")]
+        [InlineData("B", "Esc")]
+        [InlineData("X", "X")]
+        [InlineData("LB", "Q")]
+        [InlineData("RT", "PgDn")]
+        [InlineData("≡", "M")]
+        [InlineData("⧉", "V")]
+        [InlineData("LB / RB", "Q / E")]
+        [InlineData("← / B", "← / Esc")]
+        [InlineData("↑↓", "↑↓")]
+        public void WithTheKeyboardTheButtonsAreItsKeys(string button, string key)
+        {
+            PadFace.Reset();
+            Key(5000);
+            Assert.Equal(key, PadFace.RemapText(button));
+        }
+
+        [Fact]
+        public void SentencesNameTheButtonOrTheKey()
+        {
+            const string text = "Press [Y] in [LB] and [RB], not [this]";
+            PadFace.Reset();
+            Assert.Equal("Press Y in LB and RB, not [this]", PadFace.InWords(text));
+            PadFace.Used(true, 1000);
+            Assert.Equal("Press Y in LB and RB, not [this]", PadFace.InWords(text)); // as they always were
+            Key(5000);
+            Assert.Equal("Press Y in Q and E, not [this]", PadFace.InWords(text));
+        }
+
+        [Theory]
+        [InlineData(4700)] // the controller just before the key
+        [InlineData(5000)]
+        [InlineData(5050)] // the key arrives before the reading that shows the button behind it
+        public void AKeySentForAControllersButtonChangesNothing(long pad)
+        {
+            PadFace.Reset();
+            int changes = 0;
+            void Watch() => changes++;
+            PadFace.Changed += Watch;
+            try
+            {
+                if (pad <= 5000) PadFace.Used(false, pad);
+                PadFace.KeyUsed(5000);
+                if (pad > 5000) PadFace.Used(false, pad);
+                Assert.True(PadFace.Settle(5000 + PadFace.SettleMs));
+                Assert.Equal(ButtonFaces.Xbox, PadFace.Faces);
+                Assert.Equal(0, changes);
+            }
+            finally
+            {
+                PadFace.Changed -= Watch;
+            }
+        }
+
+        [Fact]
+        public void TheMouseBringsTheKeysOnlyWhereItCounts()
+        {
+            PadFace.Reset();
+            PadFace.MouseUsed(5000, counts: false); // a handheld's trackpad
+            Assert.True(PadFace.Settle(5100));
+            Assert.False(PadFace.Keyboard);
+            PadFace.MouseUsed(6000, counts: true);
+            Assert.True(PadFace.Settle(6100));
+            Assert.True(PadFace.Keyboard);
+        }
+
+        [Fact]
+        public void APressInAStrokeOfTheMouseChangesNothing()
+        {
+            PadFace.Reset();
+            PadFace.MouseUsed(5000, counts: true);
+            PadFace.Settle(5100);
+            PadFace.MouseUsed(8000, counts: true);
+            PadFace.Used(false, 8000 + PointerRules.StrokeMs - 1);
+            Assert.True(PadFace.Keyboard);
+            PadFace.Used(false, 8000 + PointerRules.StrokeMs);
+            Assert.False(PadFace.Keyboard);
+        }
+
+        [Fact]
+        public void AHandheldsOwnButtonBringsBackThePadsFaces()
+        {
+            PadFace.Reset();
+            PadFace.Used(true, 1000);
+            Key(5000);
+            PadFace.Used(null, 9000); // Command Center: no pad's button
+            Assert.Equal(ButtonFaces.PlayStation, PadFace.Faces);
+        }
+
+        [Fact]
+        public void APadConnectingLeavesTheKeys()
+        {
+            PadFace.Reset();
+            Key(5000);
+            PadFace.Set(true);
+            Assert.True(PadFace.Keyboard);
+            PadFace.Used(null, 9000);
+            Assert.True(PadFace.PlayStation);
+        }
     }
 }

@@ -107,11 +107,11 @@ namespace Scarlett.Layout
                         ColumnSpacing = 18,
                         Children = new[]
                         {
-                            new PlanNode("stack", At)
+                            new PlanNode("grid", At)
                             {
-                                Orientation = PlanOrientation.Horizontal,
-                                Spacing = 12,
-                                Children = new[] { Part(Title, new PlanPlacement { AlignY = PlanAlignY.Center }), Part(Count) },
+                                Columns = new[] { new PlanLength(PlanLengthKind.Auto, 1), Star(1) },
+                                ColumnSpacing = 12,
+                                Children = new[] { Part(Title, new PlanPlacement { AlignY = PlanAlignY.Center }), Part(Count, new PlanPlacement { Column = 1 }) },
                             },
                             Part(AllGames, new PlanPlacement { Column = 1, AlignY = PlanAlignY.Center }),
                             Region(Supplied(Search, new PlanPlacement { Column = 2, Width = 360 }),

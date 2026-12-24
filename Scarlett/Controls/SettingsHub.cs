@@ -78,6 +78,7 @@ namespace Scarlett.Controls
                     Focus(index, sound: false);
                     TileInvoked?.Invoke(index);
                 };
+                MouseChoice.On(tile.Card, _ => Focus(index, sound: false));
                 _tiles.Add(tile);
                 Children.Add(tile.Card);
             }

@@ -1,4 +1,5 @@
 using Scarlett.Models;
+using Scarlett.Services.MouseControls;
 
 namespace Scarlett.Services
 {
@@ -33,6 +34,8 @@ namespace Scarlett.Services
             DesktopMap.LeftClick => L10n.Get("DesktopMouseLeftClick"),
             DesktopMap.RightClick => L10n.Get("DesktopMouseRightClick"),
             DesktopMap.MiddleClick => L10n.Get("DesktopMouseMiddleClick"),
+            MouseLayouts.WheelUp => L10n.Get("MouseWheelUp"),
+            MouseLayouts.WheelDown => L10n.Get("MouseWheelDown"),
             _ => L10n.Get("DesktopMouseSlowPointer"),
         };
 
@@ -41,7 +44,17 @@ namespace Scarlett.Services
             DesktopMap.StickPointer => L10n.Get("DesktopStickPointer"),
             DesktopMap.StickScroll => L10n.Get("DesktopStickScroll"),
             DesktopMap.StickArrows => L10n.Get("DesktopStickArrows"),
+            MouseLayouts.StickWasd => "W A S D",
+            MouseLayouts.StickAimMode => L10n.Get("MouseStickAim"),
             _ => L10n.Get("Nothing"),
         };
+
+        /// <summary>"City builder", "Top-down", "Same as desktop".</summary>
+        public static string Layout(string id) => L10n.Get(id switch
+        {
+            MouseLayouts.CityBuilder => "MouseLayoutCityBuilder",
+            MouseLayouts.TopDown => "MouseLayoutTopDown",
+            _ => "MouseLayoutSameAsDesktop",
+        });
     }
 }

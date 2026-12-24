@@ -101,6 +101,13 @@ namespace Scarlett.Tests
         public void NoRequestNothingHeld() =>
             Assert.False(R.DisplayRequestHolds(displayRequired: false, gameRunning: false, scarlettHoldsOne: false));
 
+        [Theory]
+        [InlineData(false, true, true)]
+        [InlineData(false, false, false)] // nothing to download, or all of it paused
+        [InlineData(true, true, false)]   // an Ally or a Legion Go: download mode looks after it
+        public void AWorkingDownloadKeepsItAwakeWhereThereIsNoDownloadMode(bool ownsButton, bool working, bool holds) =>
+            Assert.Equal(holds, R.DownloadsHold(ownsButton, working));
+
         // ── Wakes ──
 
         [Fact]

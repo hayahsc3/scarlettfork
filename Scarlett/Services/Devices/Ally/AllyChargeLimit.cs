@@ -12,7 +12,7 @@ namespace Scarlett.Services.Devices
         internal static readonly int[] Percentages = { 60, 80, 100 };
 
         public int[] Choices => Percentages;
-        public bool Set(int percent) => AsusAcpi.Set(ChargeLimitSetting, percent);
+        public bool Set(int percent, System.Action<bool> answered) => AsusAcpi.Set(ChargeLimitSetting, percent);
         public string? UnsupportedReasonKey => null;
     }
 }

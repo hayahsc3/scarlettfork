@@ -46,46 +46,18 @@ namespace Scarlett.Services
             return opened;
         }
 
-        public enum Outcome
-        {
-            /// <summary>Steam Input took the controller for the app.</summary>
-            Took,
-            /// <summary>The controller settled in Steam, but Steam Input took it for another app (<see cref="Result.App"/>).</summary>
-            OtherApp,
-            /// <summary>The controller settled in Steam with no activation at all.</summary>
-            Settled,
-            /// <summary>Steam was still opening and losing the controller when the time ran out.</summary>
-            Unsettled,
-        }
-
-        public readonly record struct Result(Outcome Outcome, string? App = null);
-
         /// <summary>
         /// From the mark on, wait for Steam Input to take the controller for <paramref name="appId"/>, or for the controller
-        /// to settle in Steam without that: open, with no further close, for <paramref name="quiet"/>. A reconnect doesn't
-        /// show in Steam as one connect: the Ally's controller opened, failed and reopened a few times over about 6 s
-        /// (2026-12-08), so silence soon after it says nothing. Gives up after <paramref name="limit"/>. Moves the mark.
+        /// to settle in Steam without that (<see cref="SteamActivation"/>). Gives up after <paramref name="limit"/>. Moves
+        /// the mark.
         /// </summary>
-        public async Task<Result> WaitForActivationAsync(string appId, TimeSpan quiet, TimeSpan limit)
+        public async Task<SteamActivation.Result> WaitForActivationAsync(string appId, TimeSpan quiet, TimeSpan limit)
         {
             var sw = Stopwatch.StartNew();
-            string? other = null;
-            bool open = false;
-            var changed = TimeSpan.Zero;
+            var activation = new SteamActivation(appId, quiet, limit);
             while (true)
             {
-                foreach (var line in ReadNew().Split('\n'))
-                {
-                    if (SteamInputLogLines.ActivationApp(line) is { } app)
-                    {
-                        if (app == appId) return new(Outcome.Took, appId);
-                        other = app;
-                    }
-                    else if (SteamInputLogLines.IsOpened(line)) { open = true; changed = sw.Elapsed; }
-                    else if (SteamInputLogLines.IsClosed(line)) { open = false; changed = sw.Elapsed; }
-                }
-                if (open && sw.Elapsed - changed >= quiet) return other != null ? new(Outcome.OtherApp, other) : new(Outcome.Settled);
-                if (sw.Elapsed >= limit) return other != null ? new(Outcome.OtherApp, other) : new(Outcome.Unsettled);
+                if (activation.Read(ReadNew(), sw.Elapsed) is { } result) return result;
                 await Task.Delay(200);
             }
         }

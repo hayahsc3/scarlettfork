@@ -41,7 +41,8 @@ namespace Scarlett.Surfaces
             Close = "home.close", Suspend = "home.suspend", OpenLibrary = "home.library", QuickResumeSelect = "home.quick-resume.select",
             QuickResumePrevious = "home.quick-resume.previous", QuickResumeNext = "home.quick-resume.next",
             QuickResumeOpen = "home.quick-resume.open", QuickResumeClose = "home.quick-resume.close",
-            QuickResumeSuspend = "home.quick-resume.suspend";
+            QuickResumeSuspend = "home.quick-resume.suspend", MediaPrevious = "home.media.previous",
+            MediaNext = "home.media.next", MediaOpen = "home.media.open";
 
         /// <summary>The Full library tile's focus ID (the games' are their keys).</summary>
         public const string LibraryTileId = "home:library";
@@ -53,6 +54,7 @@ namespace Scarlett.Surfaces
         private readonly ContributionRegistry _shelves;
         private readonly Action<Game> _play, _close, _suspend;
         private readonly Action _openLibrary;
+        private readonly Func<bool> _mediaPrevious, _mediaNext, _mediaOpen;
 
         private List<Game> _games = new();
         private IReadOnlyList<Game> _quickResumeCards = Array.Empty<Game>();
@@ -71,7 +73,8 @@ namespace Scarlett.Surfaces
         /// <param name="suspend">Suspends a running game into Quick Resume; does nothing for a game that isn't running or is already suspended.</param>
         /// <param name="openLibrary">Shows the Library.</param>
         public HomeViewModel(Func<IReadOnlyList<Game>> quickResume, Func<IEnumerable<Game>> recent, Func<int> recentCount,
-            Func<QuickResumePlacement> placement, ContributionRegistry shelves, Action<Game> play, Action<Game> close, Action<Game> suspend, Action openLibrary)
+            Func<QuickResumePlacement> placement, ContributionRegistry shelves, Action<Game> play, Action<Game> close, Action<Game> suspend, Action openLibrary,
+            Func<bool>? mediaPrevious = null, Func<bool>? mediaNext = null, Func<bool>? mediaOpen = null)
         {
             _quickResume = quickResume;
             _recent = recent;
@@ -82,6 +85,9 @@ namespace Scarlett.Surfaces
             _close = close;
             _suspend = suspend;
             _openLibrary = openLibrary;
+            _mediaPrevious = mediaPrevious ?? (() => false);
+            _mediaNext = mediaNext ?? (() => false);
+            _mediaOpen = mediaOpen ?? (() => false);
             _shownPlacement = placement();
 
             AddFeed(GamesFeed, () => Games);
@@ -165,6 +171,9 @@ namespace Scarlett.Surfaces
                 CloseGame(QuickResumeIndex < _quickResumeCards.Count ? _quickResumeCards[QuickResumeIndex] : null));
             AddAction(QuickResumeSuspend, _ =>
                 SuspendGame(QuickResumeIndex < _quickResumeCards.Count ? _quickResumeCards[QuickResumeIndex] : null));
+            AddAction(MediaPrevious, _ => _mediaPrevious());
+            AddAction(MediaNext, _ => _mediaNext());
+            AddAction(MediaOpen, _ => _mediaOpen());
         }
 
         /// <summary>The row's games, without the Full library tile that ends it.</summary>

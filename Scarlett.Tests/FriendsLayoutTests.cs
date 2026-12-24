@@ -55,30 +55,34 @@ namespace Scarlett.Tests
         {
             var root = DefaultFriends().Root;
 
-            // FriendsView itself (its margins stay in the XAML): a 430-pixel column and the rest, 28 apart.
+            // FriendsView itself (its margins stay in the XAML): the title's row, then the list and the panel, 14 apart.
             Assert.Equal("grid", root.Type);
             Assert.Equal(PlanPlacement.None, root.Placement);
             Assert.Null(root.Padding);
             Assert.Null(root.When);
-            Assert.Equal(new[] { new PlanLength(PlanLengthKind.Pixels, 430), new PlanLength(PlanLengthKind.Star, 1) }, root.Columns);
-            Assert.Null(root.Rows);
-            Assert.Equal(28.0, root.ColumnSpacing);
-            Assert.Null(root.RowSpacing);
+            Assert.Equal(new[] { new PlanLength(PlanLengthKind.Auto, 1), new PlanLength(PlanLengthKind.Star, 1) }, root.Rows);
+            Assert.Null(root.Columns);
+            Assert.Equal(14.0, root.RowSpacing);
+            Assert.Null(root.ColumnSpacing);
             Assert.Equal(2, root.Children.Count);
 
-            // The first column: the chips in a row as tall as they need, centred down it, 12 over the list.
-            var left = Child(root, 0, "grid");
-            Assert.Equal(PlanPlacement.None, left.Placement);
-            Assert.Equal(new[] { new PlanLength(PlanLengthKind.Auto, 1), new PlanLength(PlanLengthKind.Star, 1) }, left.Rows);
-            Assert.Null(left.Columns);
-            Assert.Equal(12.0, left.RowSpacing);
-            Assert.Null(left.ColumnSpacing);
-            Assert.Equal(2, left.Children.Count);
-            Assert.Equal(new PlanPlacement { AlignY = PlanAlignY.Center }, Child(left, 0, "part", FriendsLayout.Filters).Placement);
-            Assert.Equal(new PlanPlacement { Row = 1 }, Child(left, 1, "part", FriendsLayout.List).Placement);
+            // The title with its counts, and the chips at the right end, both centred down the row.
+            var top = Child(root, 0, "grid");
+            Assert.Equal(PlanPlacement.None, top.Placement);
+            Assert.Equal(new[] { new PlanLength(PlanLengthKind.Star, 1), new PlanLength(PlanLengthKind.Auto, 1) }, top.Columns);
+            Assert.Equal(16.0, top.ColumnSpacing);
+            Assert.Equal(2, top.Children.Count);
+            Assert.Equal(new PlanPlacement { AlignY = PlanAlignY.Center }, Child(top, 0, "part", FriendsLayout.Title).Placement);
+            Assert.Equal(new PlanPlacement { Column = 1, AlignY = PlanAlignY.Center }, Child(top, 1, "part", FriendsLayout.Filters).Placement);
 
-            // The panel in the second column.
-            Assert.Equal(new PlanPlacement { Column = 1 }, Child(root, 1, "part", FriendsLayout.Spotlight).Placement);
+            // The list, 380 wide, and the panel beside it, 16 apart.
+            var under = Child(root, 1, "grid");
+            Assert.Equal(new PlanPlacement { Row = 1 }, under.Placement);
+            Assert.Equal(new[] { new PlanLength(PlanLengthKind.Pixels, 380), new PlanLength(PlanLengthKind.Star, 1) }, under.Columns);
+            Assert.Equal(16.0, under.ColumnSpacing);
+            Assert.Equal(2, under.Children.Count);
+            Assert.Equal(PlanPlacement.None, Child(under, 0, "part", FriendsLayout.List).Placement);
+            Assert.Equal(new PlanPlacement { Column = 1 }, Child(under, 1, "part", FriendsLayout.Spotlight).Placement);
 
             // Nothing else sets a stack's values, a padding or a "when".
             Assert.All(root.DescendantsAndSelf(), n => Assert.True(n.Orientation == null && n.Spacing == null && n.When == null && n.Padding == null));
@@ -96,7 +100,7 @@ namespace Scarlett.Tests
             Assert.Empty(region.Moves);
             Assert.Equal(new[]
                 {
-                    "friends.filter.next", "friends.filter.previous", "friends.play", "friends.profile", "friends.select", "friends.select.next",
+                    "friends.chat", "friends.filter.next", "friends.filter.previous", "friends.play", "friends.profile", "friends.select", "friends.select.next",
                     "friends.select.previous",
                 },
                 Sorted(region.Carries));
@@ -194,6 +198,29 @@ namespace Scarlett.Tests
             Assert.Contains(problems, p => p.Path == at + ".focus.start");
         }
 
+        [Fact]
+        public void ALayoutMadeBeforeTheTitleStillWorks()
+        {
+            // As a theme's friends.json was written before the page had a title and messages: no title, no friends.chat.
+            var at = "$.variants.default";
+            LayoutPlan Plan(params PlanNode[] more) => new("layouts/friends.json", "friends", "default", new PlanNode("grid", at)
+            {
+                Children = new[]
+                {
+                    new PlanNode("part", at + ".children[0]") { Name = FriendsLayout.Filters },
+                    new PlanNode("part", at + ".children[1]") { Name = FriendsLayout.List, Id = ScreenRegions.Main, TakesCursor = true },
+                    new PlanNode("part", at + ".children[2]") { Name = FriendsLayout.Spotlight },
+                }.Concat(more).ToArray(),
+            }) { FocusStart = ScreenRegions.Main };
+            var problems = new List<LayoutProblem>();
+            FriendsLayout.Check(Plan(), problems);
+            Assert.Empty(problems.Select(p => p.ToString()));
+
+            // Placed twice it can't be: it is one element.
+            FriendsLayout.Check(Plan(new PlanNode("part", at + ".children[3]") { Name = FriendsLayout.Title }, new PlanNode("part", at + ".children[4]") { Name = FriendsLayout.Title }), problems);
+            Assert.True(Assert.Single(problems).IsError);
+        }
+
         // ── The moves ────────────────────────────────────────────────────────
 
         private static string Go(FocusManager focus, FocusSpot from, PadButton button) =>
@@ -250,8 +277,9 @@ namespace Scarlett.Tests
         public void TheFriendsPartsAreTheOnesItsLayoutPlaces()
         {
             var friends = LayoutCatalog.Surfaces["friends"];
-            Assert.Equal(new[] { "friends.filters", "friends.list", "friends.spotlight" }, Sorted(friends.Parts.Keys));
-            Assert.Equal(Sorted(FriendsLayout.Parts), Sorted(friends.Parts.Keys));
+            Assert.Equal(new[] { "friends.filters", "friends.list", "friends.spotlight", "friends.title" }, Sorted(friends.Parts.Keys));
+            // The title came later (2026-12), so a layout made before it, without it, stays good.
+            Assert.Equal(Sorted(FriendsLayout.Parts.Append(FriendsLayout.Title)), Sorted(friends.Parts.Keys));
             Assert.All(friends.Parts.Values, p => Assert.False(p.Later));
             // Only the list takes the cursor, and every action it carries is one of the tab's.
             Assert.Equal(new[] { "friends.list" }, Sorted(friends.Parts.Values.Where(p => p.TakesCursor).Select(p => p.Name)));

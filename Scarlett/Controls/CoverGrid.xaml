@@ -8,11 +8,11 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="CoverTemplate" x:DataType="local:CoverItem">
-            <Grid Tapped="{x:Bind OnTapped}" Background="Transparent">
+            <Grid Tapped="{x:Bind OnTapped}" DoubleTapped="{x:Bind OnDoubleTapped}" Background="Transparent">
                 <Grid Margin="6" CornerRadius="{x:Bind t:Shape.CornerMedium}" Background="{x:Bind Surface, Mode=OneWay}" Opacity="{x:Bind Opacity}">
                     <FontIcon Glyph="{x:Bind Icon}" FontSize="{x:Bind t:TypeRamp.Headline}" Visibility="{x:Bind IconVisibility}" Margin="0,0,0,24"/>
                     <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" FontSize="{x:Bind t:TypeRamp.BodySmall}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" Visibility="{x:Bind TitleVisibility, Mode=OneWay}"
-                               Margin="10" VerticalAlignment="Bottom" HorizontalAlignment="{x:Bind TitleAlignment}" Foreground="{x:Bind t:Palette.SharedPaint(t:Palette.TextStrong)}"/>
+                               Margin="{x:Bind TitleMargin}" VerticalAlignment="Bottom" HorizontalAlignment="{x:Bind TitleAlignment}" Foreground="{x:Bind t:Palette.SharedPaint(t:Palette.TextStrong)}"/>
                     <Image Source="{x:Bind Art, Mode=OneWay}" Stretch="{x:Bind ArtStretch}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <!-- Store icons (which stores you have this game on): a slot for each store there is, in place of a list,
                          so a tile made again for another game only changes what its slots show. The slots in use are the
@@ -35,12 +35,17 @@
                             HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
                         <TextBlock Text="{x:Bind Badge, Mode=OneWay}" FontSize="{x:Bind t:TypeRamp.Caption}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" TextTrimming="CharacterEllipsis"/>
                     </Border>
+                    <!-- The game has an update -->
+                    <Border Visibility="{x:Bind UpdateVisibility, Mode=OneWay}" Background="{x:Bind t:Palette.SharedPaint(t:Palette.Accent)}" CornerRadius="{x:Bind t:Shape.PillCorner(26)}"
+                            Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" IsHitTestVisible="False">
+                        <FontIcon Glyph="&#xE896;" FontSize="{x:Bind t:TypeRamp.Label}" Foreground="{x:Bind t:Palette.SharedPaint(t:Palette.TextOnAccent)}"/>
+                    </Border>
                 </Grid>
             </Grid>
         </DataTemplate>
         <!-- An icon tile (CoverTileShape.Icon): the icon alone, or its glyph until there is one, with the name under it -->
         <DataTemplate x:Key="IconTemplate" x:DataType="local:CoverItem">
-            <Grid Tapped="{x:Bind OnTapped}" Background="Transparent">
+            <Grid Tapped="{x:Bind OnTapped}" DoubleTapped="{x:Bind OnDoubleTapped}" Background="Transparent">
                 <StackPanel Margin="{x:Bind Inset}" Spacing="{x:Bind t:Shape.RadiusMedium}" VerticalAlignment="Center" Opacity="{x:Bind Opacity}">
                     <Grid Width="{x:Bind IconSize}" Height="{x:Bind IconSize}" HorizontalAlignment="Center">
                         <FontIcon Glyph="{x:Bind Icon}" FontSize="{x:Bind t:TypeRamp.Headline}" Visibility="{x:Bind IconMarkVisibility, Mode=OneWay}"
@@ -55,7 +60,7 @@
         <!-- A captioned tile (CoverTileShape.Captioned): one card, its art on top (the plain surface until it is there) and
              under it the name, a quiet line and a short mark at the right -->
         <DataTemplate x:Key="CaptionedTemplate" x:DataType="local:CoverItem">
-            <Grid Tapped="{x:Bind OnTapped}" Background="Transparent">
+            <Grid Tapped="{x:Bind OnTapped}" DoubleTapped="{x:Bind OnDoubleTapped}" Background="Transparent">
                 <Grid Margin="{x:Bind Inset}" CornerRadius="{x:Bind t:Shape.CornerMedium}" Background="{x:Bind Surface, Mode=OneWay}" Opacity="{x:Bind Opacity}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>

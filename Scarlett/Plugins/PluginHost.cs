@@ -272,7 +272,8 @@ namespace Scarlett.Plugins
         /// <summary>
         /// Installs a checked archive away from the UI thread. A running plugin being updated stops first: a new version
         /// needs approving before it runs. The version kept before this one keeps its approval, so going back to it by
-        /// importing it again starts it at once when the plugin is on (Start does nothing for one that can't run).
+        /// importing it again starts it at once when the plugin is on (Start does nothing for one that can't run). When the
+        /// update fails the version from before is still the plugin's, and runs again.
         /// </summary>
         public async Task<StoreResult> InstallAsync(PluginImportPlan plan)
         {
@@ -280,7 +281,7 @@ namespace Scarlett.Plugins
             if (id != null) Stop(id);
             var result = await Task.Run(() => Store.Install(plan));
             Changed?.Invoke();
-            if (result == StoreResult.Done && id != null) Start(id);
+            if (id != null) Start(id);
             return result;
         }
 

@@ -46,6 +46,24 @@ namespace Scarlett.Tests
         public void Token_errors_without_a_description(string body, string? expected) =>
             Assert.Equal(expected, XboxSignInAnswers.OAuthError(body));
 
+        [Theory]
+        [InlineData("authorization_declined", "Declined")]
+        [InlineData("expired_token", "Expired")]
+        [InlineData("invalid_grant", "Refused")]
+        [InlineData(null, "Refused")]
+        public void The_page_says_why_microsoft_ended_the_sign_in(string? error, string expected) =>
+            Assert.Equal(expected, XboxSignInAnswers.EndProblem(error).ToString());
+
+        [Theory]
+        [InlineData(503, null, false, true)]                     // Microsoft is busy
+        [InlineData(500, "server_error", true, true)]
+        [InlineData(200, null, false, true)]                     // a hotel's sign-in page
+        [InlineData(400, "authorization_pending", true, false)]
+        [InlineData(400, "expired_token", true, false)]
+        [InlineData(400, null, true, false)]
+        public void Only_an_answer_of_microsofts_ends_the_wait_for_the_code(int status, string? error, bool isJson, bool nothing) =>
+            Assert.Equal(nothing, XboxSignInAnswers.SaysNothing(status, error, isJson));
+
         [Fact]
         public void Logged_answers_are_one_short_line()
         {

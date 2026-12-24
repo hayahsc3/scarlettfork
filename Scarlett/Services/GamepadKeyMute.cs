@@ -61,6 +61,16 @@ namespace Scarlett.Services
             }
         }
 
+        /// <summary>For the log: whether Windows' controller keys pass, or are held back while a window is in front.</summary>
+        internal static string State
+        {
+            get
+            {
+                var window = Volatile.Read(ref _window);
+                return window == IntPtr.Zero ? "pass" : $"held back over window 0x{window:X}";
+            }
+        }
+
         private static void Run(ManualResetEventSlim ready)
         {
             _threadId = GetCurrentThreadId();

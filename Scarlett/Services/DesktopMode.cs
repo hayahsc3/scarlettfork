@@ -115,6 +115,33 @@ namespace Scarlett.Services
             finally { _switching = false; }
         }
 
+        /// <summary>
+        /// "Leave Xbox mode" in Settings on a living-room PC, where Scarlett is a normal app: Windows is asked to leave it
+        /// (it asks the user, off the UI thread since the call can wait for the answer) and Scarlett stays up, in front on
+        /// the desktop. If the user stays, a toast says so. A second press while Windows is asking does nothing. UI thread.
+        /// </summary>
+        public static async Task LeaveXboxModeAndStayUpAsync()
+        {
+            if (_host is not { } host || _switching || _active) return;
+            _switching = true;
+            try
+            {
+                DebugLogger.Log("[DesktopMode] leave Xbox mode, Scarlett staying up: asking Windows");
+                bool confirmed = await Task.Run(() => XboxMode.Leave());
+                bool off = confirmed ? await WaitForXboxModeAsync(on: false) : !XboxMode.IsOn;
+                if (!off)
+                {
+                    DebugLogger.Log($"[DesktopMode] leave Xbox mode: it stays on (Windows answered {(confirmed ? "yes, but Xbox mode didn't go off in time" : "no: the user stayed")})");
+                    host.Say(L10n.Get("DesktopModeStayed"));
+                    return;
+                }
+                _xboxModeOn = false;
+                DebugLogger.Log("[DesktopMode] left Xbox mode, Scarlett stays up");
+                App.ForceForeground(); // the desktop comes up over it as Windows switches
+            }
+            finally { _switching = false; }
+        }
+
         private static void EnterBackground(string why)
         {
             _active = true;

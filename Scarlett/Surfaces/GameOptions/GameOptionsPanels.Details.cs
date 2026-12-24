@@ -41,6 +41,27 @@ namespace Scarlett.Surfaces
                 Value = () => GameMetadataService.Choices.Description(keys) != null ? L10n.Get("On") : "",
                 Invoke = () => EditOwnDescription(g),
             });
+            // Only for a game that has times (or whose were turned off): a wrong match is put right by the look-up above, or
+            // turned off here.
+            var times = GameTimesService.Available && !SettingsStore.Data.HideTimeToBeat ? _gamePage.TimesOf(g) : null;
+            if (times != null)
+            {
+                // The page shows one game whatever store it is played from, so the switch is all its copies'.
+                var copies = _gamePage.CopiesOf(g);
+                rows.Add(new PadRow
+                {
+                    Label = L10n.Get("TimeToBeat"),
+                    Detail = L10n.Format("TimeToBeatFromIgdb0", times.Players),
+                    Glyph = "\uE916",
+                    IsOn = () => !GameMetadataService.Choices.TimesOff(copies),
+                    Adjust = _ =>
+                    {
+                        bool off = !GameMetadataService.Choices.TimesOff(copies);
+                        foreach (var copy in copies) GameMetadataService.Choices.SetTimesOff(copy, off);
+                        _gamePage.Refresh();
+                    },
+                });
+            }
             rows.Add(new PadRow
             {
                 Label = L10n.Get("ResetDetailsToAutomatic"),
@@ -48,6 +69,7 @@ namespace Scarlett.Surfaces
                 Invoke = () =>
                 {
                     GameMetadataService.Choices.Clear(g.Key);
+                    foreach (var copy in _gamePage.CopiesOf(g)) GameMetadataService.Choices.SetTimesOff(copy, false);
                     _gamePage.ReloadDetails(g);
                     _host.CloseAllPanels();
                     _host.ShowToast(L10n.Get("DetailsReset"));

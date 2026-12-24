@@ -27,5 +27,13 @@ namespace Scarlett.Services
 
         /// <summary>The button is Scarlett's: Windows' Game Bar shortcut on it is off.</summary>
         internal static bool TakesButton(LivingRoomXboxRole role) => role != LivingRoomXboxRole.Windows;
+
+        /// <summary>
+        /// Settings says that Windows can open Game Bar on the button although it is Scarlett's, and offers to leave Xbox
+        /// mode: in Xbox mode Windows opened Game Bar with its own shortcut on the button turned off (seen on an Xbox
+        /// Ally X's built-in controller; not measured with a separate one). A living-room PC doesn't need Xbox mode.
+        /// </summary>
+        internal static bool XboxModeKeepsGameBar(bool livingRoom, LivingRoomXboxRole role, bool xboxModeOn) =>
+            livingRoom && xboxModeOn && TakesButton(role);
     }
 }

@@ -66,6 +66,9 @@ namespace Scarlett.Controls
         private int _flow;
         private readonly SleepAnimation _animation;
 
+        /// <summary>When, after it was shown, the whole screen is black (with room for its first frame): the solid black window goes behind it then.</summary>
+        public TimeSpan SolidAfter => TimeSpan.FromMilliseconds(_animation.SolidMs() + 120);
+
         public SleepScreen() : this(SleepAnimations.FromId(SettingsStore.Data.SleepAnimation)) { }
 
         public SleepScreen(SleepAnimation animation)
@@ -75,6 +78,9 @@ namespace Scarlett.Controls
             Children.Add(_veil);
             Children.Add(_content);
         }
+
+        /// <summary>Set before <see cref="ShowGoingToSleep"/>: the device hibernates this many minutes into the sleep. Null: not soon, or never.</summary>
+        public int? HibernatesInMinutes { get; set; }
 
         /// <summary>Play "Going to sleep". The screen should turn off <see cref="SleepTime"/> later.</summary>
         /// <param name="downloadsPaused">Downloads were paused for the sleep (download mode skipped with a second press, or not used): say so.</param>
@@ -125,7 +131,7 @@ namespace Scarlett.Controls
             // The countdown line empties as the ten seconds run out.
             motion.Add(remaining, "ScaleX", 1, 0, (int)DownloadIntroTime.TotalMilliseconds, (int)DownloadScreenTime.TotalMilliseconds);
             // Until then a second press sleeps right away: point at the button.
-            if (!hintIsOut) _content.Children.Add(BuildPowerButtonHint(motion, DetailsAt, until, out _));
+            if (!hintIsOut && HasButtonHint) _content.Children.Add(BuildPowerButtonHint(motion, DetailsAt, until, out _));
             Run(motion.Story);
 
             UpdateDownloads(jobs, DownloadScreenTime);
@@ -290,7 +296,13 @@ namespace Scarlett.Controls
         /// (so the hint sits in the corner), a little further in on the ROG Ally and Ally X. The layout below is made for
         /// the right edge, and mirrored for a button on the left (<see cref="PowerButtonOnLeft"/>).
         /// </summary>
-        private static double PowerButtonInset => Handheld.Current.PowerButton?.HintInset ?? 0.058;
+        private static double PowerButtonInset => Handheld.Current.PowerButton?.HintInset ?? 0.5;
+
+        /// <summary>
+        /// Where the power button is isn't known on this PC, and it stays with Windows: no hint is drawn, and what starts at
+        /// the button starts in the middle of the top edge.
+        /// </summary>
+        private static bool HasButtonHint => Handheld.Current.PowerButton != null;
 
         /// <summary>The power button is on the top edge at the left (the Legion Go 2): <see cref="UnderPowerButton"/> mirrors.</summary>
         private static bool PowerButtonOnLeft => Handheld.Current.PowerButton?.HintEdgeSide == HintSide.Left;
@@ -530,7 +542,7 @@ namespace Scarlett.Controls
             Reset();
             var motion = new Motion();
             if (covered) _veil.Opacity = 1;
-            else if (!CoversTheGame) motion.Add(_veil, "Opacity", 0, 1, 0, 240);
+            else if (!CoversTheGame) motion.Add(_veil, "Opacity", 0, 1, 0, _animation.SolidMs());
             _covered = true;
             return motion;
         }

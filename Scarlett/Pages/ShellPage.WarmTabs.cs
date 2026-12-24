@@ -25,6 +25,7 @@ namespace Scarlett.Pages
         // Two steps a tab, in the tabs' order: lay its view out, then build what it shows.
         private int _warmStep;
         private long _lastInput = Environment.TickCount64;
+        private long _lastUse; // as _lastInput, less what went to a menu over a game (IShellHost.UsedSince)
         // Tabs whose content changed while they were hidden (IShellHost.WarmSoon), built again one at a time.
         private readonly List<IWarmSurface> _warmAgain = new();
         private long _warmedAgain;
@@ -44,13 +45,22 @@ namespace Scarlett.Pages
 
         private void StartWarmingTabs()
         {
-            AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _lastInput = Environment.TickCount64), handledEventsToo: true);
+            AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => NoteInput()), handledEventsToo: true);
             _warmTimer = DispatcherQueue.CreateTimer();
             _warmTimer.Interval = WarmTick;
             _warmTimer.Tick += (_, _) => WarmNextTab();
             _warmTimer.Start();
             Lifetime.Defer(_warmTimer.Stop, "the tab warm-up");
         }
+
+        private void NoteInput()
+        {
+            _lastInput = Environment.TickCount64;
+            if (!GameMenuOverGame && !QuickMenuOpen) _lastUse = _lastInput;
+        }
+
+        /// <summary>Scarlett is in front, and nobody has pressed or touched anything for this long.</summary>
+        internal bool LeftAlone(TimeSpan quiet) => LauncherIsActive && Environment.TickCount64 - _lastInput >= quiet.TotalMilliseconds;
 
         void IShellHost.WarmSoon(IWarmSurface surface)
         {

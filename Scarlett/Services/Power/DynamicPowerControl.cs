@@ -20,9 +20,9 @@ namespace Scarlett.Services.Power
     /// whether the way runs, holds or is off. While it runs (the game in front), a timer of its own takes a sample
     /// twice a second, one at a time, on a pool thread (the game's frame rate over its last second, the shared metrics,
     /// the battery's energy); each is handled back on the UI thread, which decides the next limit and asks PowerService
-    /// to apply it at once when it moved. The rule is asked only once the last move is in force and a full second of
-    /// frames lies after it (PowerService.DynamicLimitStands), so its moves follow one another as fast as the device
-    /// takes them: about 1.3 s apart where a write takes milliseconds, a helper's confirmed write longer.
+    /// to apply it at once when it moved. The rule is asked only once the last move is in force, and judges it only once
+    /// a full second of frames lies after it (PowerService.DynamicLimitStands); before that it may only go up, for a
+    /// rate that falls.
     ///
     /// Dynamic targets a frame rate, it does not cap it: the rule lowers the limit on frames above the target and
     /// raises it on frames below, and the player's own frame rate limit is never written here. Where that limit (or
@@ -50,10 +50,16 @@ namespace Scarlett.Services.Power
         // UI thread only. The way's own state between ticks is WayRun's (testable); here are the readings around it.
         private static readonly WayRun Run = new();
         private static readonly WayGuard Guard = new();
+        // Where the way starts for a game that was frozen, and the saved limit of the profile at work, which goes with it.
+        private static readonly ResumeStart Resume = new();
+        private static int _profileWatts;
+        // Said once a resume: a low reading was put down to the game waking up.
+        private static bool _wakingSaid;
         // The state last written to the log, so each change is one line and a tick that changes nothing writes none.
         private static (string Profile, PowerWay Way, PowerWayState State, WayReason Why)? _noted;
         private static readonly RestOfDevice Rest = new();
         private static readonly WriteRate Moves = new();
+        private static readonly MinuteNote Minute = new();
         private static Game? _game;
         private static PowerSource _source;
         // The timer behind the samples: made at the first run, running only while a way runs.
@@ -92,7 +98,7 @@ namespace Scarlett.Services.Power
         /// goes forward (the rule's waits are counted on it); the draw pair has its own time, as the shared metrics are
         /// up to 0.8 s old.
         /// </summary>
-        private readonly record struct Reading(DateTime At, double Seconds, bool Frames, double? Fps, double? Gpu,
+        private readonly record struct Reading(DateTime At, double Seconds, bool Frames, double? Fps, double? Quick, double? Gpu,
             DateTime DrawAt, double? Apu, double? Draw, double? EnergyWh);
 
         // ── The profile's choices ──────────────────────────────────────
@@ -103,10 +109,9 @@ namespace Scarlett.Services.Power
 
         private static string? SavedId(Game? game, PowerSource source)
         {
-            bool battery = source == PowerSource.Battery;
-            if (Preset(game) is { } p) return battery ? p.WayBattery : p.WayPlugged;
+            var preset = Preset(game);
             var d = SettingsStore.Data;
-            return battery ? d.DefaultPowerWayBattery : d.DefaultPowerWayPlugged;
+            return GamePresetRules.Way(preset, source == PowerSource.Plugged, d.DefaultPowerWayBattery, d.DefaultPowerWayPlugged);
         }
 
         /// <summary>The saved way of a profile, resolved (an end time that passed makes Battery life Dynamic). Any thread.</summary>
@@ -171,10 +176,9 @@ namespace Scarlett.Services.Power
         /// <summary>Dynamic's frame rate target for a profile: the one saved, inside what makes sense now (DynamicTarget). Any thread.</summary>
         internal static int FpsTarget(Game? game, PowerSource source)
         {
-            bool battery = source == PowerSource.Battery;
-            int saved = Preset(game) is { } p
-                ? (battery ? p.DynamicFpsBattery : p.DynamicFpsPlugged)
-                : (battery ? SettingsStore.Data.DefaultDynamicFpsBattery : SettingsStore.Data.DefaultDynamicFpsPlugged);
+            var preset = Preset(game);
+            var d = SettingsStore.Data;
+            int saved = GamePresetRules.DynamicFps(preset, source == PowerSource.Plugged, d.DefaultDynamicFpsBattery, d.DefaultDynamicFpsPlugged);
             return DynamicTarget.Effective(saved, FrameLimitNow(game), RefreshHz());
         }
 
@@ -280,6 +284,16 @@ namespace Scarlett.Services.Power
             _noted = null;
         }
 
+        /// <summary>
+        /// Quick Resume or sleep unfroze a game (QuickResume, before it is the running game again): the way starts from
+        /// what held for it and gives it time to wake up. Any thread.
+        /// </summary>
+        internal static void GameResumed(string key)
+        {
+            var at = DateTime.UtcNow;
+            PowerService.OnUi(() => Resume.Resumed(key, at));
+        }
+
         private static void LogFault(string what) =>
             DebugLogger.Log($"[Power] dynamic / battery life: {PowerWays.Say(PowerWayState.Off, WayReason.Fault)}: {what}");
 
@@ -326,9 +340,21 @@ namespace Scarlett.Services.Power
                 return null;
             }
 
-            // Another game or power source starts over from the profile's limit; another way keeps the limit; a short
-            // hold keeps what the rule learned (WayRun.Step).
-            int chosen = Run.Step(profile, way, state, frames, profileWatts, PowerService.MinWatts, PowerService.MaxWatts, DateTime.UtcNow);
+            // Another game or power source starts over from the profile's limit, a resumed game from the last one that held
+            // its target (ResumeStart); another way keeps the limit; a short hold keeps what the rule learned (WayRun.Step).
+            int start = profileWatts;
+            _profileWatts = profileWatts;
+            if (game != null && (!Run.Active || Run.Profile != profile))
+            {
+                int target = FpsTarget(game, source);
+                (start, bool resumed) = Resume.Begin(game.Key, profile, target, profileWatts, DateTime.UtcNow);
+                _wakingSaid = false;
+                if (resumed && frames)
+                    DebugLogger.Log($"[Power] {PowerWays.Id(way)}: {game.Name} was resumed: " + (start != profileWatts
+                        ? $"starting at {start} W, the last limit that held {target} fps"
+                        : "starting at its own limit"));
+            }
+            int chosen = Run.Step(profile, way, state, frames, start, PowerService.MinWatts, PowerService.MaxWatts, DateTime.UtcNow);
             // The chip was not at the limit asked for: whatever the rule was judging, and what it learned from the last
             // readings, may be about another limit. It starts over when the limit is in force again.
             if (why == WayReason.LimitNotApplied)
@@ -433,6 +459,7 @@ namespace Scarlett.Services.Power
             Reach.Clear();
             Trace.Drop();
             Moves.Reset();
+            Minute.Reset();
         }
 
         /// <summary>The way's state and the reason for it, to the log: one line per change, none per tick.</summary>
@@ -473,14 +500,14 @@ namespace Scarlett.Services.Power
                     // of frames that began under the old limit.
                     var at = DateTime.UtcNow;
                     double seconds = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-                    double? fps = pids != null ? FpsService.RateOf(pids, front) : null;
+                    var fps = pids != null ? FpsService.RateOf(pids, front) : null;
                     var m = CommandCenterBridge.Metrics.Latest();
                     // The pair as that reading took it, with its time (the same reading can come back for two samples).
                     var draw = CommandCenterBridge.Metrics.LastDraw;
                     double? energy = battery ? EnergyCached() : null;
                     RefreshHz();
                     if (driverLimit) DriverLimit();
-                    var reading = new Reading(at, seconds, frames, fps, (double?)m["gpu"],
+                    var reading = new Reading(at, seconds, frames, fps?.Rate, fps?.Quick, (double?)m["gpu"],
                         draw?.At ?? at, draw?.Apu, draw?.Device, energy);
                     PowerService.OnUi(() => OnSample(generation, reading));
                 }
@@ -549,15 +576,25 @@ namespace Scarlett.Services.Power
                 // Battery life with neither frame times nor a ceiling yet (no battery reading): the limit stays where it is.
                 next = batteryLife && Run.Ceiling <= 0 ? Run.Chosen : Math.Clamp(ceiling, floor, Math.Max(floor, max));
             }
-            else if (PowerService.DynamicLimitStands(Run.Chosen, r.At) && r.At - Run.RunSince >= AfterHold)
+            else if (PowerService.DynamicLimitInForce(Run.Chosen) && r.At - Run.RunSince >= AfterHold)
+            {
                 // The player's frame rate limit in force (Scarlett's, else the driver's as last read): at the target it may
-                // be what holds the rate, which the rule can't see from the readings.
-                next = Run.Rule.Next(r.Seconds, Run.Chosen, target, new DynamicSample(r.Fps, r.Gpu), floor, ceiling, FrameLimitNow(_game));
+                // be what holds the rate, which the rule can't see from the readings. Until the limit has stood for a full
+                // second of frames the rule is told so, and only goes up for a rate that falls.
+                next = Run.Rule.Next(r.Seconds, Run.Chosen, target, new DynamicSample(r.Fps, r.Gpu, r.Quick), floor, ceiling,
+                    FrameLimitNow(_game), PowerService.DynamicLimitStands(Run.Chosen, r.At), Resume.Waking(r.At, Run.RunSince));
+                if (_game is { } played && r.Fps is double rate)
+                    Resume.Sample(played.Key, profile, target, _profileWatts, Run.Chosen, rate < DynamicPower.LowestInBand(target), Run.Rule.Met, r.At);
+                if (Run.Rule.HeldBack && !_wakingSaid)
+                {
+                    _wakingSaid = true;
+                    DebugLogger.Log($"[Power] {PowerWays.Id(Run.Way)}: {target} fps target, {r.Fps:0.0} fps, GPU {r.Gpu:0} %: the game is still waking up, not raised");
+                }
+            }
             else
             {
-                // The limit last chosen is not in force yet (a helper's write on its way), or has not stood for a full
-                // second of frames, or the game has only just come back to the front: the frame rate read is not that
-                // limit's in play, so the rule is not asked. One decision per settled write; the ceiling still counts at once.
+                // The limit last chosen is not in force yet (a helper's write on its way), or the game has only just come
+                // back to the front: the rule is not asked. One write at a time; the ceiling still counts at once.
                 next = Math.Clamp(Run.Chosen, floor, Math.Max(floor, ceiling));
             }
             // What the frame rate does in the four seconds after each limit change, one line per change: how fast this
@@ -586,6 +623,7 @@ namespace Scarlett.Services.Power
             {
                 string fpsPart = frames
                     ? $"{target} fps target, {(r.Fps is double f ? $"{f:0.0} fps" : "the game is not presenting")}, GPU {(r.Gpu is double g ? $"{g:0} %" : "?")}"
+                        + (moved && Run.Rule.Why.Length > 0 ? $", {Run.Rule.Why}" : "")
                         + (Run.Rule.Reachable is int gives ? $", more watts don't raise it past {gives} fps" : "")
                     : "";
                 DebugLogger.Log(batteryLife
@@ -601,9 +639,12 @@ namespace Scarlett.Services.Power
                     : $"[Power] dynamic: \"can't reach\" is off: a ten-second average reaches {target} fps, or the target or the profile changed");
             }
             // A limit that follows the game moves in bursts; one that moves all the time, minute after minute, hunts.
+            if (frames) Minute.Add(r.Fps, target, Run.Chosen);
             if (Moves.Sample(r.Seconds, moved) is { } minute)
             {
-                if (minute.Moves > 0) DebugLogger.Log($"[Power] {PowerWays.Id(Run.Way)}: {minute.Moves} limit changes in the last minute");
+                bool worth = minute.Moves > 0 || Minute.Under;
+                string like = Minute.Take();
+                if (worth) DebugLogger.Log($"[Power] {PowerWays.Id(Run.Way)}: {minute.Moves} limit changes in the last minute{(like.Length > 0 ? ", " + like : "")}");
                 if (minute.Hunting)
                 {
                     Run.Rule.Widen();

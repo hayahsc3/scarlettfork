@@ -71,6 +71,11 @@ jobs:
           "EXPERIMENTAL=$($experimental.ToString().ToLower())" >> $env:GITHUB_ENV
           "NOTES_SECTION=$section" >> $env:GITHUB_ENV
 
+      # Before anything is signed: a release that fails its own tests isn't built. Fails too when no tests are found.
+      - name: Run unit tests
+        if: env.HAS_SIGNING == 'true'
+        run: dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release -- RunConfiguration.TreatNoTestsAsError=true
+
       - name: Import the signing certificate
         if: env.HAS_SIGNING == 'true'
         shell: pwsh

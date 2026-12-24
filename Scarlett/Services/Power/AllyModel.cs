@@ -5,15 +5,17 @@ using System.Text.RegularExpressions;
 
 namespace Scarlett.Services.Power
 {
+    /// <summary>The watts Armoury Crate's three modes settle at; Turbo is higher plugged in on most models.</summary>
+    public readonly record struct AllyModes(int Silent, int Performance, int Turbo, int TurboPlugged);
+
     /// <summary>
     /// The ROG Ally models Scarlett's power control is made for. Power limits are only ever written on one
     /// of these: other ASUS machines (ROG laptops, desktops) expose the same firmware interface but have very
-    /// different safe ranges. Each model has Silent / Performance / Turbo watts (Armoury Crate's modes, on battery), the
-    /// preset of its power levels (Devices.AllyPowerLevels): the Ally X's 13 / 17 / 25 W unless ASUS's own figures for
-    /// the model are known to differ (the original Ally's). The Xbox Ally's published figures disagree, so it has the
-    /// Ally X's, Turbo held at its 20 W maximum.
+    /// different safe ranges. Each model has the watts of Armoury Crate's modes, the preset of its power levels
+    /// (Devices.AllyPowerLevels): ask <see cref="LevelsOn"/>, as Turbo's differ on battery and plugged in.
     /// </summary>
-    public sealed record AllyModel(string Name, string BoardPrefix, int MaxWatts, int SilentWatts = 13, int PerformanceWatts = 17, int TurboWatts = 25)
+    /// <param name="Modes">Armoury Crate's modes as published for this model (sources: <see cref="MakerLimits"/>).</param>
+    public sealed record AllyModel(string Name, string BoardPrefix, int MaxWatts, AllyModes Modes)
     {
         /// <summary>Matches any X20 revision (RC74XA, RC74XB…), like the other models' codes.</summary>
         internal const string XboxAllyX20Board = "RC74X";
@@ -28,17 +30,24 @@ namespace Scarlett.Services.Power
 
         internal static IReadOnlyList<AllyModel> Models { get; } = new AllyModel[]
         {
-            new("ROG Xbox Ally X20", XboxAllyX20Board, 35),
-            new("ROG Xbox Ally X", "RC73X", 35),
-            new("ROG Xbox Ally", "RC73Y", 20),
-            new("ROG Ally X", "RC72L", 35),
+            new("ROG Xbox Ally X20", XboxAllyX20Board, 35, new(13, 17, 25, TurboPlugged: 35)),
+            new("ROG Xbox Ally X", "RC73X", 35, new(13, 17, 25, TurboPlugged: 35)),
+            // 6 / 15 / 20 W, as two reviews give Armoury Crate's modes (Notebookcheck's of this model and Tom's Hardware's);
+            // not read by Scarlett's maintainer. Its Silent is below the other Allys' lowest limit. Whether the firmware
+            // takes 6 W through this interface is unverified: a refusal falls back to 7 W (AllyPower.WriteLimits).
+            new("ROG Xbox Ally", "RC73Y", 20, new(6, 15, 20, TurboPlugged: 20)),
+            new("ROG Ally X", "RC72L", 35, new(13, 17, 25, TurboPlugged: 30)),
             // The original Ally, Z1 and Z1 Extreme alike (both RC71L): 10 / 15 / 25 W (30 W in Turbo plugged in), ASUS's
             // own figures. Earlier versions gave it the Ally X's 13 / 17 / 25 W, like every other model.
-            new("ROG Ally", "RC71L", 30, SilentWatts: 10, PerformanceWatts: 15, TurboWatts: 25),
+            new("ROG Ally", "RC71L", 30, new(10, 15, 25, TurboPlugged: 30)),
         };
 
         /// <summary>ASUS's own modes and the watts each stands for on this model, on battery: what Armoury Crate's plans cap at.</summary>
-        internal (string Name, int Watts)[] Presets => new[] { ("Silent", SilentWatts), ("Performance", PerformanceWatts), ("Turbo", TurboWatts) };
+        internal (string Name, int Watts)[] Presets => new[] { ("Silent", Modes.Silent), ("Performance", Modes.Performance), ("Turbo", Modes.Turbo) };
+
+        /// <summary>The three power levels' watts on a power source, lowest first.</summary>
+        internal int[] LevelsOn(PowerSource source) =>
+            new[] { Modes.Silent, Modes.Performance, source == PowerSource.Plugged ? Modes.TurboPlugged : Modes.Turbo };
 
         /// <summary>
         /// The original Ally and the Ally X have no Xbox button (the Xbox Allys do), so nothing on them opens Game Bar
@@ -56,6 +65,9 @@ namespace Scarlett.Services.Power
         /// <summary>The lowest manual limit on this model.</summary>
         public int MinWatts => IsZ2Extreme ? Z2ExtremeMinWatts : StandardMinWatts;
 
+        /// <summary>The same, down to the lowest power level should that be lower (the Xbox Ally's 6 W): the lowest a player can set here.</summary>
+        internal int LowestWatts => Math.Min(MinWatts, Modes.Silent);
+
         private static readonly Lazy<(AllyModel? Known, AllyModel? Unrecognized)> Detected = new(Detect);
 
         /// <summary>Development only (see DevPreview): detect an Ally with this board code instead of the PC Scarlett runs on.</summary>
@@ -70,12 +82,22 @@ namespace Scarlett.Services.Power
         /// </summary>
         public static AllyModel? Unrecognized => Detected.Value.Unrecognized;
 
+        /// <summary>The limits Armoury Crate uses here, or null where they aren't known.</summary>
+        internal BoostTable? MakersLimits(PowerSource source) => MakerLimits.Ally(BoardPrefix, source);
+
+        /// <summary>One limit without boost, as it is written: inside this model's range.</summary>
         /// <param name="floor">Lowest limit written: null for this model's <see cref="MinWatts"/>, lower only for download mode's dark override.</param>
-        internal (int Sustained, int SlowBoost, int FastBoost) PowerLimits(int watts, int? floor = null)
+        internal BoostLimits PowerLimits(int watts, int? floor = null) => PowerLimits(BoostLimits.Level(watts), floor);
+
+        /// <summary>
+        /// The three limits as they are written, whatever was asked for: the steady one inside this model's range, a boost
+        /// never past the most Armoury Crate allows here (<see cref="MakerLimits"/>, on either power source), and none at all
+        /// on a model whose limits aren't known.
+        /// </summary>
+        internal BoostLimits PowerLimits(BoostLimits limits, int? floor = null)
         {
-            // Boost limits match the sustained one, so the setting is what the handheld draws (on every model, the X20 too).
-            int sustained = Math.Clamp(watts, Math.Min(floor ?? MinWatts, MinWatts), MaxWatts);
-            return (sustained, sustained, sustained);
+            int steady = Math.Clamp(limits.Steady, Math.Min(floor ?? MinWatts, MinWatts), MaxWatts);
+            return limits.Fitted(steady, MakerLimits.Ally(BoardPrefix, PowerSource.Plugged)?.Highest ?? BoostLimits.Level(steady));
         }
 
         /// <param name="maker">SystemManufacturer.</param>
@@ -94,7 +116,8 @@ namespace Scarlett.Services.Power
         {
             if ((!IsAsus(maker) && !IsAsus(boardMaker)) || Match(maker, boardMaker, product, board) != null) return null;
             string? code = AllyCode(board) ?? AllyCode(product);
-            return code == null ? null : new($"ROG Ally ({code})", code, UnrecognizedMaxWatts);
+            // The Ally X's levels, held to the safe maximum.
+            return code == null ? null : new($"ROG Ally ({code})", code, UnrecognizedMaxWatts, new(13, 17, 25, TurboPlugged: 25));
         }
 
         // Every Ally so far has an RC7x code ("RC71L", "RC74XA"…), in the board name and the product name.

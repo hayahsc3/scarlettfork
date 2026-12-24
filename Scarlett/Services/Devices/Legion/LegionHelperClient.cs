@@ -29,8 +29,8 @@ namespace Scarlett.Services.Devices
         private StreamWriter? _writer;
         private int _generation;
         private int _nextId;
-        /// <summary>No new attempt to start or reach the helper before this, after one failed.</summary>
-        private DateTime _retryAfter = DateTime.MinValue;
+        /// <summary>No new attempt to start or reach the helper before this (Environment.TickCount64, so setting the clock back doesn't hold it up), after one failed.</summary>
+        private long _retryAfter = long.MinValue;
 
         internal LegionHelperClient(string pipeName, string task)
         {
@@ -97,18 +97,18 @@ namespace Scarlett.Services.Devices
             lock (_connectGate)
             {
                 if (_pipe?.IsConnected == true) return true;
-                if (DateTime.UtcNow < _retryAfter) return false;
+                if (Environment.TickCount64 < _retryAfter) return false;
                 if (TryConnect(150)) return true;
                 if (!StartTask())
                 {
-                    _retryAfter = DateTime.UtcNow.AddSeconds(10);
+                    _retryAfter = Environment.TickCount64 + 10_000;
                     return false;
                 }
-                var deadline = DateTime.UtcNow.AddSeconds(8);
-                while (DateTime.UtcNow < deadline)
+                long deadline = Environment.TickCount64 + 8_000;
+                while (Environment.TickCount64 < deadline)
                     if (TryConnect(500)) return true;
                 DebugLogger.Log("[Lenovo] helper: started, but its pipe didn't open within 8 s");
-                _retryAfter = DateTime.UtcNow.AddSeconds(10);
+                _retryAfter = Environment.TickCount64 + 10_000;
                 return false;
             }
         }
@@ -147,7 +147,7 @@ namespace Scarlett.Services.Devices
             if (!OwnedByAdministrators(pipe))
             {
                 pipe.Dispose();
-                _retryAfter = DateTime.UtcNow.AddSeconds(30);
+                _retryAfter = Environment.TickCount64 + 30_000;
                 return false;
             }
             var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 1024, leaveOpen: true);

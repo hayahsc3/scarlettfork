@@ -52,13 +52,16 @@ namespace Scarlett.Services.Devices
         internal string? KeepPattern => KeepInterfaces.Length == 0 ? null
             : $@"&MI_({string.Join("|", KeepInterfaces.Select(mi => mi.ToString("X2")))})(\\|$)";
 
+        /// <summary>Ids aren't words: with Turkish settings "mi" and "MI" would else be different (they are to -match).</summary>
+        private const RegexOptions AnyCase = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
         /// <summary>A HID instance id is the gamepad's XInput collection on this controller.</summary>
-        internal bool IsGamepadCollection(string instanceId) => Regex.IsMatch(instanceId, HidPattern, RegexOptions.IgnoreCase);
+        internal bool IsGamepadCollection(string instanceId) => Regex.IsMatch(instanceId, HidPattern, AnyCase);
 
         /// <summary>A USB instance id is an interface of this controller that may be switched (not one kept on).</summary>
         internal bool IsSwitchableInterface(string instanceId) =>
-            Regex.IsMatch(instanceId, UsbPattern, RegexOptions.IgnoreCase)
-            && (KeepPattern is not string keep || !Regex.IsMatch(instanceId, keep, RegexOptions.IgnoreCase));
+            Regex.IsMatch(instanceId, UsbPattern, AnyCase)
+            && (KeepPattern is not string keep || !Regex.IsMatch(instanceId, keep, AnyCase));
 
         /// <summary>
         /// The device the setup script picks, from the collection's parents nearest first (DEVPKEY_Device_Parent, one
@@ -70,7 +73,7 @@ namespace Scarlett.Services.Devices
         {
             foreach (var parent in parents.Take(ParentHops))
             {
-                if (!Regex.IsMatch(parent, UsbPattern, RegexOptions.IgnoreCase)) continue;
+                if (!Regex.IsMatch(parent, UsbPattern, AnyCase)) continue;
                 return IsSwitchableInterface(parent) ? parent : null;
             }
             return null;

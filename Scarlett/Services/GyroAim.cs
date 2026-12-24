@@ -1,6 +1,7 @@
 using Scarlett.Models;
 using Scarlett.Services.Power;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Scarlett.Services
@@ -122,13 +123,24 @@ namespace Scarlett.Services
         /// and two of them would move the view twice). An app that doesn't take the controller (G-Helper in Gamepad or
         /// Skip mode) doesn't count. Under no control app at all (a handheld without one), Scarlett may use it.
         /// </summary>
-        public static string? ControllerHolder(ControlStatus status, int? gHelperControllerMode)
+        public static string? ControllerHolder(ControlStatus status, int? gHelperControllerMode) =>
+            Holders(status, gHelperControllerMode).Select(app => app.Name).FirstOrDefault();
+
+        /// <summary>
+        /// The app that keeps Mouse controls off in a game the player chose them for: as <see cref="ControllerHolder"/>,
+        /// but Armoury Crate gives way there: it leaves the controller a controller in a game, and the player said for
+        /// this one game who has it. In its Desktop mode Armoury Crate makes the controller a mouse of its own; how the two
+        /// get on then isn't known yet (it needs a try on an Ally). Any other app keeps it, running beside Armoury Crate or alone.
+        /// </summary>
+        public static string? ChosenGameHolder(ControlStatus status, int? gHelperControllerMode) =>
+            Holders(status, gHelperControllerMode).Where(app => app.Id != ControlSoftware.ArmouryCrate).Select(app => app.Name).FirstOrDefault();
+
+        /// <summary>Every running app that has the controller, the one in control first.</summary>
+        private static IEnumerable<ControlAppState> Holders(ControlStatus status, int? gHelperControllerMode)
         {
-            if (ControlSoftware.ThirdPartyHasButtons(status)) return status.Owner.Name;
-            if (!status.Scarlett && status.Owner.Running && Takes(status.Owner)) return status.Owner.Name;
+            if (ControlSoftware.ThirdPartyHasButtons(status) || (!status.Scarlett && status.Owner.Running && Takes(status.Owner))) yield return status.Owner;
             foreach (var app in status.AlsoRunning)
-                if (Takes(app)) return app.Name;
-            return null;
+                if (Takes(app)) yield return app;
 
             bool Takes(ControlAppState app) => (ControlSoftware.Claims(app, gHelperControllerMode) & ControlResource.Controller) != 0;
         }

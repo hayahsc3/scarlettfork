@@ -150,6 +150,7 @@
           <tr><td><code>tileScale</code></td><td><code>1</code>, clamped to <code>0.5</code>–<code>1.5</code></td></tr>
           <tr><td><code>focusScale</code></td><td><code>1</code>, clamped to <code>0.5</code>–<code>1.5</code></td></tr>
           <tr><td><code>tileAlign</code></td><td><code>bottom</code> or <code>top</code> (default <code>bottom</code>)</td></tr>
+          <tr><td><code>quickResumeLabels</code></td><td><code>top</code>, <code>bottom</code> or <code>hidden</code> (default <code>top</code>): where "Quick Resume" and "Jump back in" go. <code>bottom</code> also lines the tiles up at the top</td></tr>
         </tbody>
       </table></div>
       <p><code>spacing</code> and <code>menu</code> aren't available on the row. In place of the row you can draw the games yourself with a <code>list</code> whose <code>items</code> is <code>home.games</code>; give it <code>"selected": "home.selected"</code> so the hero follows its pick.</p>
@@ -357,22 +358,23 @@
       <p>Worked example: Scarlett Default's <a href="https://github.com/Eltarras/scarlett/blob/main/Scarlett/Themes/scarlett.default/layouts/store.json">store.json</a>.</p>
 
       <h2 id="friends">Friends</h2>
-      <p>The Friends tab: the service chips, the list of friends in sections, and the panel beside it with the picked friend's game. ID <code>friends</code>, usual file <code>layouts/friends.json</code>.</p>
+      <p>The Friends tab: its title, the service chips, the list of friends in sections, and the panel beside it with the picked friend's game and the messages with them. ID <code>friends</code>, usual file <code>layouts/friends.json</code>.</p>
       <h4>Parts</h4>
       <div class="scroll"><table class="keys">
         <thead><tr><th>Part</th><th>What it shows</th><th>Takes the cursor; its own buttons run</th><th>Placing it</th></tr></thead>
         <tbody>
+          <tr><td><code>friends.title</code></td><td>The page's name, with how many friends are playing and online</td><td>no</td><td>once, or left out</td></tr>
           <tr><td><code>friends.filters</code></td><td><kbd>LT</kbd>, a chip per service, <kbd>RT</kbd></td><td>no</td><td>exactly once</td></tr>
-          <tr><td><code>friends.list</code></td><td>The list, with its sections, rows and scrolling</td><td>yes: <code>friends.select.previous</code>, <code>.next</code>, <code>friends.select</code>, <code>friends.play</code>, <code>friends.profile</code>, <code>friends.filter.previous</code>, <code>.next</code></td><td>exactly once</td></tr>
-          <tr><td><code>friends.spotlight</code></td><td>The picked friend's game and who they are, or a message while nobody is picked</td><td>no</td><td>exactly once</td></tr>
+          <tr><td><code>friends.list</code></td><td>The list, with its sections, rows and scrolling</td><td>yes: <code>friends.select.previous</code>, <code>.next</code>, <code>friends.select</code>, <code>friends.play</code>, <code>friends.chat</code>, <code>friends.profile</code>, <code>friends.filter.previous</code>, <code>.next</code></td><td>exactly once</td></tr>
+          <tr><td><code>friends.spotlight</code></td><td>The picked friend under a banner of their game, and the messages with them. Make it at least about 400 pixels wide</td><td>no</td><td>exactly once</td></tr>
         </tbody>
       </table></div>
-      <p>In the list, Up and Down step the friends, <kbd>A</kbd> opens the game, <kbd>Y</kbd> the profile, <kbd>LT</kbd> and <kbd>RT</kbd> the filter.</p>
+      <p>In the list, Up and Down step the friends, <kbd>A</kbd> opens the game, <kbd>X</kbd> the messages (in the panel, which then has the controller until <kbd>B</kbd>), <kbd>Y</kbd> the profile, <kbd>LT</kbd> and <kbd>RT</kbd> the filter. While there is nobody to list, Scarlett shows what to do about it over the whole screen, in place of the parts.</p>
       <h4>Feeds</h4>
       <div class="scroll"><table class="keys">
         <thead><tr><th>Feed</th><th>Shape</th><th>What it gives</th></tr></thead>
         <tbody>
-          <tr><td><code>friends.people</code></td><td>list of friends</td><td>Everyone in the list, in order: playing, online, then offline</td></tr>
+          <tr><td><code>friends.people</code></td><td>list of friends</td><td>Everyone in the list, in order: new messages, playing, online, offline, then those whose service doesn't say</td></tr>
           <tr><td><code>friends.playing</code>, <code>friends.online</code>, <code>friends.offline</code></td><td>list of friends</td><td>The three groups</td></tr>
           <tr><td><code>friends.selected</code></td><td>one friend, or none</td><td>The friend picked</td></tr>
           <tr><td><code>friends.selected.place</code></td><td>place</td><td>The friend picked, as a place in <code>friends.people</code></td></tr>
@@ -387,6 +389,7 @@
           <tr><td><code>friends.select.previous</code>, <code>friends.select.next</code></td><td></td><td>Move through the list</td><td>yes</td></tr>
           <tr><td><code>friends.select</code></td><td>a place</td><td>Pick a friend</td><td>no</td></tr>
           <tr><td><code>friends.play</code></td><td></td><td>Open the game the friend picked plays, or played last</td><td>yes</td></tr>
+          <tr><td><code>friends.chat</code></td><td></td><td>Open the messages with the friend picked</td><td>no</td></tr>
           <tr><td><code>friends.profile</code></td><td></td><td>Open the friend's profile</td><td>no</td></tr>
           <tr><td><code>friends.filter.previous</code>, <code>friends.filter.next</code></td><td></td><td>Step the filter</td><td>no</td></tr>
           <tr><td><code>friends.filter.set</code></td><td>a service, or none</td><td>Set the filter</td><td>no</td></tr>
@@ -397,7 +400,7 @@
       <p>Any feed above, for example <code>{ "feed": "friends.selected" }</code> to show something only while a friend is picked.</p>
       <h4>Region ids and own needs</h4>
       <ul>
-        <li>Every part placed exactly once.</li>
+        <li>Every part placed exactly once; <code>friends.title</code> may be left out.</li>
         <li><code>friends.list</code> with the id <code>main</code>.</li>
         <li><code>"focus": { "start": "main" }</code>.</li>
       </ul>
@@ -417,7 +420,7 @@
           <tr><td><code>gamepage.launch</code></td><td>Where the loading screen goes. The loading screen is a screen of its own, <a href="#launch"><code>launch</code></a></td><td>no</td><td></td></tr>
           <tr><td><code>gamepage.performance</code></td><td>The Performance strip: the game's preset as small tiles. Optional: leave it out and the page has no strip</td><td>yes: <code>gamepage.activate</code>, <code>.previous</code>, <code>.next</code>, <code>.up</code>, <code>.down</code></td><td><code>performance</code></td></tr>
           <tr><td><code>gamepage.media</code></td><td>The screenshots and trailers</td><td>yes: <code>gamepage.previous</code>, <code>.next</code>, <code>.up</code>, <code>.down</code>, <code>.media.select</code>, <code>.media.previous</code>, <code>.media.next</code></td><td><code>media</code></td></tr>
-          <tr><td><code>gamepage.description</code></td><td>The description</td><td>yes: <code>gamepage.up</code>, <code>gamepage.down</code></td><td><code>about</code></td></tr>
+          <tr><td><code>gamepage.description</code></td><td>The About heading with the developer, year and genres beside it, and the description</td><td>yes: <code>gamepage.up</code>, <code>gamepage.down</code></td><td><code>about</code></td></tr>
         </tbody>
       </table></div>
       <p>Every part is placed exactly once, but <code>gamepage.performance</code>, which you may leave out; and so is the page's own <code>hints</code>, the button hints, which takes no properties here.</p>

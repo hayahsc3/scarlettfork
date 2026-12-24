@@ -34,6 +34,28 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void TheToggleActsOnTheAppInFrontWhileTheyAreOffInSettings()
+        {
+            var off = new DesktopControlsSettings { Enabled = false };
+            var chrome = Edge with { ProgramPath = @"C:\Program Files\Google\Chrome\Application\chrome.exe" };
+            DesktopTarget? After(DesktopFacts facts, DesktopTarget? last) => DesktopControls.ToggleTarget(Decide(facts, off), facts, last);
+
+            // Off since the start, and an app seen before they were switched off: either way what is in front now.
+            var target = After(chrome, null);
+            Assert.Equal("chrome.exe", target?.App);
+            Assert.Equal("chrome.exe", After(chrome, After(Edge, null))?.App);
+            // The toggle then turns them on for it.
+            Assert.False(DesktopControls.OnFor(off, target!.Value.App, target.Value.CountsAsGame));
+
+            // Scarlett or Game Bar in front: the one before. A game that can't be kept: nothing.
+            Assert.Equal(target, After(Edge with { ScarlettInFront = true }, target));
+            Assert.Equal(target, After(Edge with { ProgramPath = @"C:\Apps\GameBar.exe" }, target));
+            Assert.Null(After(Edge with { KnownGame = "Hades" }, target));
+            var game = After(Edge with { KnownGame = "Hades", KnownGameKey = "steam:1145360" }, target);
+            Assert.Equal(("steam:1145360", "Hades"), (game?.GameKey, game?.GameName));
+        }
+
+        [Fact]
         public void SleepSetupAndAnotherAppWithTheControllerTurnItOff()
         {
             Assert.Equal("sleep", Decide(Edge with { Sleeping = true }).Reason);
@@ -103,6 +125,76 @@ namespace Scarlett.Tests
             Assert.False(DesktopControls.OnInGame(settings, "manual:chrome"));
         }
 
+        private static readonly DesktopFacts Mouse = Edge with
+        {
+            KnownGame = "Cities: Skylines", KnownGameKey = "steam:255710", MouseControlsOffered = true, MouseControls = true,
+        };
+
+        [Fact]
+        public void AGameKeepsItsMouseControlsWithDesktopControlsOffInSettings()
+        {
+            var settings = new DesktopControlsSettings { Enabled = false };
+            Assert.True(Decide(Mouse, settings).On);
+            // Start opened over it keeps the pointer; without the game behind it, it is off as before.
+            Assert.True(Decide(Start with { OnBehind = true, MouseControlsOffered = true }, settings).PointerOnly);
+            Assert.False(Decide(Start with { MouseControlsOffered = true }, settings).On);
+            // Everything else stays off, another game included.
+            Assert.False(Decide(Edge with { MouseControlsOffered = true }, settings).On);
+            Assert.False(Decide(Mouse with { MouseControls = false }, settings).On);
+            // On Stable the switch counts for games turned on in it, and for Start over them.
+            settings.OnGames.Add("steam:255710");
+            Assert.Equal("turned off in Settings", Decide(Mouse with { MouseControlsOffered = false, MouseControls = false }, settings).Reason);
+            Assert.False(Decide(Start with { OnBehind = true }, settings).On);
+        }
+
+        [Fact]
+        public void ArmouryCrateGivesWayOnlyInAGameTheyWereChosenFor()
+        {
+            var settings = new DesktopControlsSettings();
+            // As it is on an Ally with Armoury Crate in control and nothing else running.
+            var game = Mouse with { ControllerHolder = "Armoury Crate" };
+            Assert.True(Decide(game, settings).On);
+            // Another game, an app, Start over the game and Task View: Armoury Crate keeps it.
+            Assert.False(Decide(game with { MouseControls = false }, settings).On);
+            Assert.Equal("Armoury Crate has the controller", Decide(Edge with { ControllerHolder = "Armoury Crate" }, settings).Reason);
+            Assert.False(Decide(Start with { OnBehind = true, MouseControlsOffered = true, ControllerHolder = "Armoury Crate" }, settings).On);
+            Assert.False(Decide(XboxTaskView with { ControllerHolder = "Armoury Crate" }, settings).TaskView);
+            // Its own rules still hold: anti-cheat, the menu, sleep.
+            Assert.False(Decide(game with { KnownGameRefused = "it has anti-cheat" }, settings).On);
+            Assert.False(Decide(game with { MenuOpen = true }, settings).On);
+            Assert.False(Decide(game with { Sleeping = true }, settings).On);
+            // Any other app keeps it there too, beside Armoury Crate or alone.
+            var held = Decide(game with { ChosenGameHolder = "Handheld Companion" }, settings);
+            Assert.Equal("Handheld Companion has the controller", held.Reason);
+            Assert.True(held.CanToggle);
+            // On Stable, a game turned on with the old switch: Armoury Crate keeps the controller, as before.
+            settings.OnGames.Add("steam:255710");
+            var stable = game with { MouseControlsOffered = false, MouseControls = false };
+            Assert.Equal("Armoury Crate has the controller", Decide(stable, settings).Reason);
+            Assert.True(Decide(stable with { ControllerHolder = null }, settings).On);
+        }
+
+        [Fact]
+        public void AGameThatMayNotHaveThemStaysOff()
+        {
+            var refused = Decide(Mouse with { KnownGame = "Dota 2", KnownGameKey = "steam:570", KnownGameRefused = "Dota 2 has anti-cheat" });
+            Assert.False(refused.On);
+            Assert.Equal("Dota 2 has anti-cheat", refused.Reason);
+            Assert.Equal("steam:570", refused.GameKey);
+        }
+
+        [Fact]
+        public void AGameWaitsForItsLoadingScreenToGo()
+        {
+            Assert.True(Decide(Mouse).On);
+            var loading = Decide(Mouse with { LoadingScreen = true });
+            Assert.False(loading.On);
+            Assert.Equal("the loading screen is up", loading.Reason);
+            Assert.Equal("steam:255710", loading.GameKey);
+            // Only the game waits: an app in front meanwhile keeps its pointer.
+            Assert.True(Decide(Edge with { LoadingScreen = true }).On);
+        }
+
         [Fact]
         public void NothingReadableTheLockScreenAndGameBarAreOff()
         {
@@ -163,16 +255,38 @@ namespace Scarlett.Tests
         };
 
         [Fact]
-        public void XboxModeTaskViewKeepsFullDesktopControls()
+        public void XboxModeTaskViewIsAControllerScreen()
         {
-            // Full screen, but not a game: Windows doesn't drive this Task View with the controller, desktop controls do.
+            // Desktop controls are off over it; Scarlett presses its keys instead, and the toggle has nothing to act on.
             var d = Decide(XboxTaskView);
-            Assert.True(d.On);
+            Assert.False(d.On);
+            Assert.True(d.TaskView);
             Assert.False(d.PointerOnly);
-            Assert.Equal("Task View in Xbox mode", d.Reason);
-            Assert.Equal("shellhost.exe", d.App);
-            Assert.False(d.CountsAsGame);
-            Assert.True(d.CanToggle);
+            Assert.False(d.CanToggle);
+            Assert.Null(d.App);
+        }
+
+        [Fact]
+        public void XboxModeTaskViewDoesNotFollowTheDesktopControlsSettings()
+        {
+            var s = new DesktopControlsSettings { Enabled = false, SwitchAutomatically = false };
+            s.OffApps.Add("shellhost.exe");
+            Assert.True(DesktopControls.Decide(s, XboxTaskView).TaskView);
+        }
+
+        [Fact]
+        public void XboxModeTaskViewStepsAsideForEverythingThatHasTheController()
+        {
+            foreach (var facts in new[]
+            {
+                XboxTaskView with { Sleeping = true }, XboxTaskView with { OnboardingDone = false }, XboxTaskView with { MenuOpen = true },
+                XboxTaskView with { ControllerHolder = "Armoury Crate" }, XboxTaskView with { GameBarOnScreen = true },
+                XboxTaskView with { ScarlettInFront = true },
+            })
+            {
+                Assert.False(Decide(facts).TaskView);
+                Assert.False(Decide(facts).On);
+            }
         }
 
         [Fact]
@@ -180,32 +294,78 @@ namespace Scarlett.Tests
         {
             // The class alone, in another full-screen program, is still taken for a game.
             var other = Decide(XboxTaskView with { ProgramPath = @"C:\Games\Some\game.exe" });
-            Assert.False(other.On);
+            Assert.False(other.TaskView);
             Assert.Equal("game.exe is full screen, probably a game", other.Reason);
-            // Another full-screen ShellHost window is not Task View.
-            Assert.Equal("shellhost.exe is full screen, probably a game", Decide(XboxTaskView with { WindowClass = "SomethingElse" }).Reason);
+            Assert.False(Decide(XboxTaskView with { WindowClass = "SomethingElse" }).TaskView);
             // The desktop's Task View keeps its own rule.
-            Assert.Equal("Task View", Decide(XboxTaskView with { ProgramPath = @"C:\Windows\explorer.exe", WindowClass = "XamlExplorerHostIslandWindow" }).Reason);
+            var desktop = Decide(XboxTaskView with { ProgramPath = @"C:\Windows\explorer.exe", WindowClass = "XamlExplorerHostIslandWindow" });
+            Assert.Equal("Task View", desktop.Reason);
+            Assert.False(desktop.TaskView);
         }
 
         [Fact]
-        public void TheSameShellHostFrameShowingAnotherScreenKeepsWindowsNavigation()
+        public void ShellHostsOtherScreensAreLeftToWindows()
         {
-            // Quick settings and ShellHost's other Xbox mode screens come in the same frame: Windows drives them with the
-            // controller, so desktop controls stay off as before (the touch keyboard over them too).
-            var quickSettings = Decide(XboxTaskView with { OpenedTaskView = false });
-            Assert.False(quickSettings.On);
-            Assert.Equal("shellhost.exe is full screen, probably a game", quickSettings.Reason);
-        }
-
-        [Fact]
-        public void XboxModeTaskViewFollowsTheOffList()
-        {
+            // Quick settings and ShellHost's other Xbox mode screens come in the same frame, and it need not cover the
+            // screen to the pixel. An app list entry can't be meant for one of them.
             var s = new DesktopControlsSettings();
-            s.OffApps.Add("shellhost.exe");
-            var d = DesktopControls.Decide(s, XboxTaskView);
-            Assert.False(d.On);
-            Assert.Equal("turned off in shellhost.exe", d.Reason);
+            s.OnApps.Add("shellhost.exe");
+            foreach (var facts in new[]
+            {
+                XboxTaskView with { OpenedTaskView = false }, XboxTaskView with { OpenedTaskView = false, FullScreen = false },
+                XboxTaskView with { WindowClass = "SomethingElse", FullScreen = false },
+            })
+            {
+                var d = DesktopControls.Decide(s, facts with { OnBehind = true });
+                Assert.False(d.On);
+                Assert.False(d.TaskView);
+                Assert.False(d.CanToggle);
+                Assert.Equal("one of Windows' own screens", d.Reason);
+            }
+        }
+
+        [Fact]
+        public void OlderSwitchersAreOffToo()
+        {
+            foreach (var cls in new[] { "MultitaskingViewFrame", "TaskSwitcherWnd" })
+                Assert.Equal("Task View", Decide(Edge with { ProgramPath = @"C:\Windows\explorer.exe", WindowClass = cls }).Reason);
+        }
+
+        [Fact]
+        public void TaskViewKeysAreMoveOpenLeaveAndClose()
+        {
+            var s = DesktopControls.TaskViewSettings();
+            var keys = new System.Collections.Generic.Dictionary<GamepadInputId, int>
+            {
+                [GamepadInputId.A] = 0x0D, [GamepadInputId.B] = 0x1B, [GamepadInputId.X] = 0x2E,
+                [GamepadInputId.DPadUp] = 0x26, [GamepadInputId.DPadDown] = 0x28, [GamepadInputId.DPadLeft] = 0x25, [GamepadInputId.DPadRight] = 0x27,
+            };
+            foreach (var id in DesktopMap.Buttons)
+                Assert.Equal(keys.TryGetValue(id, out int key) ? key : 0, DesktopMap.Get(s, id).Key);
+            // Nothing moves the pointer, scrolls or clicks.
+            Assert.DoesNotContain(DesktopMap.Buttons, id => DesktopMap.KindOf(DesktopMap.Get(s, id)) is DesktopFunctionKind.Mouse or DesktopFunctionKind.Action);
+            Assert.Equal(DesktopMap.StickArrows, DesktopMap.StickMode(s, left: true));
+            Assert.Equal(DesktopMap.StickNothing, DesktopMap.StickMode(s, left: false));
+            Assert.Equal(0, DesktopMap.AimStrength(s));
+        }
+
+        [Fact]
+        public void InTaskViewOnlyMovingRepeats()
+        {
+            for (int key = 0x25; key <= 0x28; key++) Assert.True(DesktopControls.RepeatsInTaskView(key));
+            foreach (int key in new[] { 0x0D, 0x1B, 0x2E }) Assert.False(DesktopControls.RepeatsInTaskView(key));
+        }
+
+        [Fact]
+        public void XClosesNothingOnceTaskViewIsGoing()
+        {
+            Assert.True(DesktopControls.LeavesTaskView(0x0D));
+            Assert.True(DesktopControls.LeavesTaskView(0x1B));
+            Assert.False(DesktopControls.LeavesTaskView(0x2E));
+            Assert.True(DesktopControls.AllowedInTaskView(0x2E, double.NaN));
+            Assert.False(DesktopControls.AllowedInTaskView(0x2E, 0.2));
+            Assert.True(DesktopControls.AllowedInTaskView(0x2E, DesktopControls.TaskViewLeavingSeconds));
+            Assert.True(DesktopControls.AllowedInTaskView(0x25, 0.2));
         }
 
         [Fact]
@@ -230,37 +390,63 @@ namespace Scarlett.Tests
             WindowClass = "Windows.UI.Core.CoreWindow",
         };
 
-        [Fact]
-        public void WindowsOwnSurfacesKeepOnlyThePointer()
+        private static readonly DesktopFacts[] Surfaces =
         {
-            foreach (var path in new[]
+            Start,
+            Start with { ProgramPath = @"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe" },
+            Start with { ProgramPath = @"C:\Windows\SystemApps\ShellExperienceHost_cw5n1h2txyewy\ShellExperienceHost.exe" },
+            // Quick settings on the desktop.
+            Start with { ProgramPath = @"C:\Windows\System32\ShellHost.exe", WindowClass = "ControlCenterWindow" },
+        };
+
+        [Fact]
+        public void DesktopControlsNeverSwitchOnForWindowsOwnSurfaces()
+        {
+            foreach (var surface in Surfaces)
             {
-                Start.ProgramPath!,
-                @"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe",
-                @"C:\Windows\SystemApps\ShellExperienceHost_cw5n1h2txyewy\ShellExperienceHost.exe",
-            })
-            {
-                var d = Decide(Start with { ProgramPath = path });
-                Assert.True(d.On);
-                Assert.True(d.PointerOnly);
-                Assert.False(d.CountsAsGame);
-                Assert.True(d.CanToggle);
+                var d = Decide(surface);
+                Assert.False(d.On);
+                Assert.False(d.CanToggle);
             }
         }
 
         [Fact]
-        public void QuickSettingsKeepsFullDesktopControls()
+        public void WindowsOwnSurfacesKeepThePointerOfTheDesktopBehindThem()
         {
-            var d = Decide(Start with { ProgramPath = @"C:\Windows\System32\ShellHost.exe", WindowClass = "ControlCenterWindow" });
-            Assert.True(d.On);
-            Assert.False(d.PointerOnly);
+            foreach (var surface in Surfaces)
+            {
+                var d = Decide(surface with { OnBehind = true });
+                Assert.True(d.On);
+                Assert.True(d.PointerOnly);
+                Assert.False(d.CountsAsGame);
+                Assert.False(d.CanToggle);
+            }
+        }
+
+        [Fact]
+        public void WhatIsBehindASurfaceIsTheWindowBeforeIt()
+        {
+            bool Next(bool before, DesktopFacts facts, bool running = true) => DesktopControls.OnBehindNext(before, facts, Decide(facts), running);
+            Assert.True(Next(false, Edge));
+            // In front for an instant only, before they switched on (the taskbar while Start opens from Scarlett).
+            Assert.False(Next(false, Edge with { ProgramPath = @"C:\Windows\explorer.exe", WindowClass = "Shell_TrayWnd" }, running: false));
+            Assert.False(Next(true, Edge with { KnownGame = "Hades" }));
+            Assert.False(Next(true, Edge with { ScarlettInFront = true }));
+            Assert.False(Next(true, XboxTaskView));
+            foreach (bool before in new[] { true, false })
+            {
+                Assert.Equal(before, Next(before, Start with { OnBehind = before }));
+                Assert.Equal(before, Next(before, new DesktopFacts()));
+                Assert.Equal(before, Next(before, Edge with { GameBarOnScreen = true }));
+                Assert.Equal(before, Next(before, Edge with { MenuOpen = true }));
+            }
         }
 
         [Fact]
         public void PointerOnlyNeedsTheirWindowClass()
         {
             // Another window of the same programs is not one of the surfaces.
-            Assert.False(Decide(Start with { WindowClass = "SomethingElse" }).PointerOnly);
+            Assert.False(Decide(Start with { WindowClass = "SomethingElse", OnBehind = true }).PointerOnly);
         }
 
         [Fact]
@@ -268,12 +454,134 @@ namespace Scarlett.Tests
         {
             var off = new DesktopControlsSettings();
             off.OffApps.Add("startmenuexperiencehost.exe");
-            Assert.False(Decide(Start, off).On);
+            Assert.False(Decide(Start with { OnBehind = true }, off).On);
             var on = new DesktopControlsSettings();
             on.OnApps.Add("startmenuexperiencehost.exe");
             var d = Decide(Start, on);
             Assert.True(d.On);
             Assert.False(d.PointerOnly);
+        }
+
+        // Automatic switching off: only the toggle turns them on.
+
+        private static DesktopControlsSettings ByHandOnly => new() { SwitchAutomatically = false };
+
+        [Fact]
+        public void SwitchingAutomaticallyIsTheDefaultAlsoForSavedSettingsWithoutIt()
+        {
+            Assert.True(new DesktopControlsSettings().SwitchAutomatically);
+            var saved = System.Text.Json.JsonSerializer.Deserialize<DesktopControlsSettings>("{\"Enabled\":false}")!;
+            Assert.True(saved.SwitchAutomatically);
+            Assert.False(saved.Enabled);
+            Assert.False(ByHandOnly.Copy().SwitchAutomatically);
+        }
+
+        [Fact]
+        public void WithoutAutomaticSwitchingAnAppNeedsTheToggle()
+        {
+            Assert.False(Decide(Edge, ByHandOnly).On);
+            Assert.True(Decide(Edge, ByHandOnly).CanToggle);
+            Assert.True(Decide(Edge with { TurnedOnByHand = true }, ByHandOnly).On);
+            // The on list says where they run once on, not that they switch on.
+            var s = ByHandOnly;
+            s.OnApps.Add("indie.exe");
+            var indie = Edge with { ProgramPath = @"D:\Games\Indie\indie.exe", FullScreen = true };
+            Assert.False(Decide(indie, s).On);
+            Assert.True(Decide(indie with { TurnedOnByHand = true }, s).On);
+        }
+
+        [Fact]
+        public void TurnedOnByHandTheRulesStillKeepThemOutOfGamesAndControllerApps()
+        {
+            foreach (var facts in new[]
+            {
+                Edge with { KnownGame = "Hades", KnownGameKey = "steam:1" }, Edge with { ScarlettInFront = true },
+                Edge with { WindowClass = "ApplicationFrameWindow" }, Edge with { ProgramPath = @"D:\x\indie.exe", FullScreen = true },
+                Edge with { ProgramPath = @"C:\Windows\explorer.exe", WindowClass = "XamlExplorerHostIslandWindow" }, XboxTaskView, Start,
+            })
+                Assert.False(Decide(facts with { TurnedOnByHand = true }, ByHandOnly).On);
+        }
+
+        [Fact]
+        public void AGameTurnedOnKeepsThemWithoutAutomaticSwitching()
+        {
+            var s = ByHandOnly;
+            s.OnGames.Add("steam:1");
+            Assert.True(Decide(Edge with { KnownGame = "Browser", KnownGameKey = "steam:1" }, s).On);
+            // Start opened over it keeps the pointer.
+            Assert.True(Decide(Start with { OnBehind = true }, s).PointerOnly);
+            Assert.False(Decide(Start, s).On);
+        }
+
+        [Fact]
+        public void ByHandTheToggleIsOneSwitchForEveryApp()
+        {
+            var on = DesktopControls.Toggle(ByHandOnly, "msedge.exe", null, countsAsGame: false, byHand: false)!.Value;
+            Assert.True(on.On && on.ByHand);
+            Assert.Empty(on.Settings.OnApps);
+            Assert.True(DesktopControls.OnFor(on.Settings, "notepad.exe", countsAsGame: false, byHand: true));
+            // Off from any app, one the rules keep them off in too, and no app goes on the off list.
+            var off = DesktopControls.Toggle(on.Settings, "systemsettings.exe", null, countsAsGame: true, byHand: true)!.Value;
+            Assert.False(off.On || off.ByHand);
+            Assert.Empty(off.Settings.OffApps);
+            Assert.False(DesktopControls.OnFor(off.Settings, "msedge.exe", countsAsGame: false, byHand: false));
+            // With nothing known in front as well.
+            Assert.True(DesktopControls.Toggle(ByHandOnly, null, null, countsAsGame: false, byHand: false)!.Value.ByHand);
+        }
+
+        [Fact]
+        public void ByHandTheyRunInTheAppTheyWereTurnedOnInAndTheListsStay()
+        {
+            var s = ByHandOnly;
+            s.OffApps.Add("msedge.exe");
+            var on = DesktopControls.Toggle(s, "msedge.exe", null, countsAsGame: false, byHand: false)!.Value;
+            Assert.Equal(new[] { "msedge.exe" }, on.Settings.OffApps);
+            Assert.True(Decide(Edge with { TurnedOnByHand = true, TurnedOnIn = "msedge.exe" }, on.Settings).On);
+            Assert.False(Decide(Edge with { TurnedOnByHand = true, TurnedOnIn = "notepad.exe" }, on.Settings).On);
+            // An app the rules keep off: on there for now, and nothing of it is saved.
+            var settingsApp = Edge with { ProgramPath = @"C:\Windows\ImmersiveControlPanel\SystemSettings.exe", WindowClass = "ApplicationFrameWindow" };
+            Assert.True(Decide(settingsApp with { TurnedOnByHand = true, TurnedOnIn = "systemsettings.exe" }, ByHandOnly).On);
+            Assert.False(Decide(settingsApp with { TurnedOnIn = "systemsettings.exe" }, ByHandOnly).On);
+            var off = DesktopControls.Toggle(on.Settings, "systemsettings.exe", null, countsAsGame: true, byHand: true)!.Value;
+            Assert.Empty(off.Settings.OnApps);
+            Assert.Empty(DesktopControls.Toggle(ByHandOnly, "indie.exe", null, countsAsGame: true, byHand: false)!.Value.Settings.OnApps);
+        }
+
+        [Fact]
+        public void TheToggleSwitchesThemOnInSettingsToo()
+        {
+            foreach (bool automatic in new[] { true, false })
+            {
+                var s = new DesktopControlsSettings { Enabled = false, SwitchAutomatically = automatic };
+                var r = DesktopControls.Toggle(s, "msedge.exe", null, countsAsGame: false, byHand: false)!.Value;
+                Assert.True(r.On && r.Settings.Enabled);
+                Assert.Equal(!automatic, r.ByHand);
+                Assert.False(s.Enabled); // the settings in use aren't changed in place
+            }
+        }
+
+        [Fact]
+        public void SwitchingAutomaticallyTheToggleKeepsTheAppListsAsBefore()
+        {
+            var s = new DesktopControlsSettings();
+            var off = DesktopControls.Toggle(s, "msedge.exe", null, countsAsGame: false, byHand: false)!.Value;
+            Assert.False(off.On || off.ByHand);
+            Assert.Contains("msedge.exe", off.Settings.OffApps);
+            Assert.True(DesktopControls.Toggle(off.Settings, "msedge.exe", null, countsAsGame: false, byHand: false)!.Value.On);
+            Assert.Null(DesktopControls.Toggle(s, null, null, countsAsGame: false, byHand: false));
+        }
+
+        [Fact]
+        public void AGameIsToggledByItsKeyAndLeavesTheByHandSwitchAlone()
+        {
+            var on = DesktopControls.Toggle(ByHandOnly, "msedge.exe", "steam:1", countsAsGame: true, byHand: false)!.Value;
+            Assert.True(on.On);
+            Assert.False(on.ByHand);
+            Assert.Contains("steam:1", on.Settings.OnGames);
+            var off = DesktopControls.Toggle(on.Settings, "msedge.exe", "steam:1", countsAsGame: true, byHand: true)!.Value;
+            Assert.False(off.On);
+            Assert.True(off.ByHand);
+            Assert.Empty(off.Settings.OnGames);
         }
 
         [Fact]

@@ -14,8 +14,8 @@ using System.Threading.Tasks;
 namespace Scarlett.Surfaces
 {
     /// <summary>
-    /// Settings → Sleep, a category of its own in both layouts: Enhanced sleep and the rows under it, only where Scarlett
-    /// can take over the power button (the handheld's IPowerButton, used as a handheld), then how the controller comes
+    /// Settings → Sleep, a category of its own in both layouts: Enhanced sleep and the rows under it, where it is offered
+    /// (SleepGate.CanRun), the ones about the power button only where Scarlett can take it over, then how the controller comes
     /// back after sleep, where the handheld has a gamepad to switch.
     /// </summary>
     internal sealed class SleepSettingsRows : SettingsRowsBase
@@ -59,10 +59,13 @@ namespace Scarlett.Surfaces
             catch (Exception ex) { DebugLogger.Log("[Sleep] couldn't read the screen-off set-up again: " + ex.Message); }
         }
 
-        /// <summary>The Sleep rows, only where Scarlett can take over the power button (PowerButtonService.CanRun) (sleep).</summary>
+        /// <summary>
+        /// The Sleep rows (sleep): all of them where Scarlett can take over the power button, fewer on any other PC where
+        /// Enhanced sleep is offered (SleepGate.CanRun), none elsewhere.
+        /// </summary>
         private PadRow[] SleepRows()
         {
-            if (!PowerButtonService.CanRun) return Array.Empty<PadRow>();
+            if (!PowerButtonService.CanOwnButton) return SleepGate.CanRun ? OtherPcSleepRows() : Array.Empty<PadRow>();
             var d = SettingsStore.Data;
             PadRow[] rows =
             [
@@ -112,12 +115,40 @@ namespace Scarlett.Surfaces
                     ExtraLabel = SleepPreviewSwitchLabel, ExtraAction = SwitchSleepPreview },
             ];
             return rows;
+        }
 
-            static int IndexOf(SleepAnimation animation)
-            {
-                for (int i = 0; i < SleepAnimations.All.Count; i++) if (SleepAnimations.All[i] == animation) return i;
-                return 0;
-            }
+        /// <summary>
+        /// Enhanced sleep on a PC whose power button stays with Windows (experimental): the switch, Sleep when idle and the
+        /// animation. Download mode and Hibernate aren't offered there (<see cref="SleepAbilities"/>).
+        /// </summary>
+        private PadRow[] OtherPcSleepRows()
+        {
+            var d = SettingsStore.Data;
+            PadRow[] onBattery = SleepGate.HasBattery ? [IdleSleepRow(battery: true)] : [];
+            return
+            [
+                new() { Label = L10n.Get("EnhancedSleep"), Glyph = "\uE708",
+                    Detail = L10n.Get("EnhancedSleepOtherPcDescription"),
+                    Note = () => L10n.Get("EnhancedSleepOtherPcNote"),
+                    IsOn = () => d.EnhancedSleep,
+                    Adjust = _ => { d.EnhancedSleep = !d.EnhancedSleep; SettingsStore.Save(); EnhancedSleepSwitched(); },
+                    Preview = () => SleepScreen.Preview(SleepAnimations.FromId(d.SleepAnimation)) },
+                .. onBattery,
+                IdleSleepRow(battery: false),
+                new() { Label = L10n.Get("SleepAnimation"), Glyph = "\uE708", Indent = true,
+                    Note = () => d.EnhancedSleep ? null : L10n.Format("UsedWhen0IsOn", L10n.Get("EnhancedSleep")),
+                    Options = SleepAnimations.All.Select(animation => L10n.Get(animation.NameKey())).ToArray(),
+                    Selected = () => IndexOf(SleepAnimations.FromId(d.SleepAnimation)),
+                    Choose = i => { d.SleepAnimation = SleepAnimations.All[i].Id(); SettingsStore.Save(); },
+                    Preview = () => SleepScreen.Preview(SleepAnimations.FromId(d.SleepAnimation)),
+                    PreviewOption = i => SleepScreen.Preview(SleepAnimations.All[i]) },
+            ];
+        }
+
+        private static int IndexOf(SleepAnimation animation)
+        {
+            for (int i = 0; i < SleepAnimations.All.Count; i++) if (SleepAnimations.All[i] == animation) return i;
+            return 0;
         }
 
         /// <summary>
@@ -130,7 +161,7 @@ namespace Scarlett.Surfaces
             return new()
             {
                 Label = L10n.Get(battery ? "SleepWhenIdleOnBattery" : "SleepWhenIdlePluggedIn"), Glyph = battery ? "\uE859" : "\uE83E", Indent = true,
-                Detail = L10n.Get("SleepWhenIdleDescription"),
+                Detail = L10n.Get(PowerButtonService.CanOwnButton ? "SleepWhenIdleDescription" : "SleepWhenIdleOtherPcDescription"),
                 Blocked = () => d.EnhancedSleep ? null : L10n.Format("UsedWhen0IsOn", L10n.Get("EnhancedSleep")),
                 Note = () => IdleSleepWindowsNote(battery, IdleSleepRules.MinutesFor(battery ? d.IdleSleepBattery : d.IdleSleepPlugged, battery)),
                 Options = IdleSleepRules.Choices.Select(IdleSleepChoiceLabel).ToArray(),
@@ -506,7 +537,8 @@ namespace Scarlett.Surfaces
         /// </summary>
         internal static UIElement HibernateInfo(string mode) => new TextBlock
         {
-            Text = L10n.Get(HibernateWhatKey(mode)), FontSize = TypeRamp.Subtitle, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Palette.Text),
+            Text = L10n.Get(HibernateWhatKey(mode)) + (mode == HibernatePlanner.Off ? "" : "\n\n" + L10n.Get("HibernateBlackScreen")),
+            FontSize = TypeRamp.Subtitle, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Palette.Text),
         };
 
         private static string HibernateWhatKey(string mode) => mode switch
@@ -528,6 +560,7 @@ namespace Scarlett.Surfaces
                 text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = L10n.Get(HibernateWhatKey(mode)) });
                 panel.Children.Add(text);
             }
+            panel.Children.Add(new TextBlock { Text = L10n.Get("HibernateBlackScreen"), FontSize = TypeRamp.BodyLarge, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Palette.Text) });
             return panel;
         }
 

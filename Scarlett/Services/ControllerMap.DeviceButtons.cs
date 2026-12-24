@@ -43,6 +43,7 @@ namespace Scarlett.Services
             _editing = game;
             _editingInGames = inGames;
             _desktop = false;
+            _mouseGame = null;
             Changed?.Invoke();
         }
 
@@ -55,11 +56,11 @@ namespace Scarlett.Services
 
         /// <summary>
         /// Why the gamepad buttons' primaries and secondary functions can't be changed in the map being edited (a
-        /// resource key), or null when they can: in the In games map they follow the Global map (or a game's own), and in
+        /// resource key), or null when they can: Armoury Crate has the buttons (<see cref="LeftToMaker"/>); in the In games map they follow the Global map (or a game's own), and in
         /// apps every button is itself, and the back paddles and the secondary functions do what the Global map says.
         /// </summary>
         public static string? PadLockedReasonKey =>
-            EditingInGames ? "PadFixedInGamesMap" : _editing is { IsApp: true } ? "PadFixedInApps" : null;
+            LeftToMaker ? "ButtonsSetInArmouryCrate" : EditingInGames ? "PadFixedInGamesMap" : _editing is { IsApp: true } ? "PadFixedInApps" : null;
 
         /// <summary>
         /// The gamepad buttons are themselves in the map being edited, whatever the Global map says (an app's map). In
@@ -178,7 +179,8 @@ namespace Scarlett.Services
 
         /// <summary>A secondary while no paddle is set to Secondary function: kept, does nothing; show greyed with this reason.</summary>
         public static string? DeviceSlotInactiveReasonKey(DeviceSlot slot) =>
-            slot == DeviceSlot.Secondary && ChipRemapping && !SecondaryLayerActive ? "SecondaryInactive" : null;
+            slot != DeviceSlot.Secondary || !ChipRemapping || SecondaryLayerActive ? null
+                : LeftToMaker ? "ButtonsSetInArmouryCrate" : "SecondaryInactive";
 
         /// <summary>
         /// A slot of a button in the map being edited: press, hold and secondary alike. A game's or app's map without its

@@ -64,8 +64,9 @@ namespace Scarlett.Services
 
         /// <summary>
         /// The exact programs a title runs as: the program it starts (a shortcut followed to its target) and the one
-        /// Scarlett saw it run as (<see cref="Game.RunsAs"/>). A store game's launch target counts too, and a game a
-        /// launcher installed outside its store's folder is known by what it really runs as once Scarlett has seen it.
+        /// Scarlett saw it run as (<see cref="Game.RunsAs"/>). A store game's launch target counts too, unless it is a
+        /// store's tool (<see cref="StartedByStoreTool"/>), and a game a launcher installed outside its store's folder is
+        /// known by what it really runs as once Scarlett has seen it.
         /// </summary>
         public static IReadOnlyList<string> Programs(Game game, Func<string, string?>? resolveShortcut = null)
         {
@@ -74,12 +75,23 @@ namespace Scarlett.Services
             {
                 var target = game.LaunchTarget;
                 if (IsShortcut(target)) target = resolveShortcut?.Invoke(target) ?? "";
-                if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) programs.Add(target);
+                if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !StartedByStoreTool(game, target)) programs.Add(target);
             }
             if (!string.IsNullOrEmpty(game.RunsAs) && !programs.Contains(game.RunsAs, StringComparer.OrdinalIgnoreCase))
                 programs.Add(game.RunsAs);
             return programs;
         }
+
+        /// <summary>
+        /// Whether the program that starts a store game is a tool all of that store's games share, not the game: it is
+        /// outside the game's own folder. Epic games installed through Scarlett are started by Legendary, which also
+        /// downloads and updates them. Taken for the game, any Epic download made every one of those games look running,
+        /// and download mode froze the download itself.
+        /// </summary>
+        private static bool StartedByStoreTool(Game game, string target) =>
+            game.Source is GameSource.Steam or GameSource.Xbox or GameSource.Epic or GameSource.Gog
+            && !string.IsNullOrEmpty(game.InstallDir)
+            && !target.StartsWith(game.InstallDir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Whether a process (its program path and package family) belongs to the title: its package family, its

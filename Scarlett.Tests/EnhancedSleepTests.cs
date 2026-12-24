@@ -285,14 +285,25 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void DoNothingIsNeverRecordedAsAnOriginal()
+        public void DoNothingLeftByARemovedScarlettGoesBackToSleep()
         {
             var (store, marker, plans) = Setup();
-            store.Values[Silent] = (0, 1);
+            store.Values[Silent] = (0, 0);
             plans.Take();
-            Assert.Equal(new ButtonAction(null, 1), marker.Saved![Silent]);
+            Assert.Equal(new ButtonAction(null, null), marker.Saved![Silent]);
             plans.Restore("test");
             Assert.Equal((1u, 1u), store.Values[Silent]);
+        }
+
+        [Fact]
+        public void DoNothingOnOnePowerSourceIsThePlayersOwn()
+        {
+            // Scarlett always writes both, so this can't be left over from it.
+            var (store, _, plans) = Setup();
+            store.Values[Silent] = (0, 1);
+            plans.Take();
+            plans.Restore("test");
+            Assert.Equal((0u, 1u), store.Values[Silent]);
         }
 
         [Fact]
@@ -483,6 +494,15 @@ namespace Scarlett.Tests
             Assert.Equal(cancels, SleepModeDecision.PadCancelsDownloadMode(Enum.Parse<SleepFlowState>(state), isB));
 
         [Fact]
+        public void TheControllerIsReadWhereverBCancelsAndNowhereElse()
+        {
+            // Over a game nothing reads the controller unless this asks for it: B on the download screen did nothing there.
+            foreach (var state in Enum.GetValues<SleepFlowState>())
+                Assert.Equal(SleepModeDecision.PadCancelsDownloadMode(state, isB: true), SleepModeDecision.ReadsController(state));
+            Assert.False(SleepModeDecision.ReadsController(SleepFlowState.DownloadDark));
+        }
+
+        [Fact]
         public void TheGameInFrontWaitsForInputAfterTheSleep()
         {
             // Slept at 1000: the game this flow froze comes back with input after that.
@@ -503,6 +523,26 @@ namespace Scarlett.Tests
             // A game this flow froze in front is the one to bring back.
             Assert.Equal<(string, long)?>(("now", 2000L), SleepModeDecision.ResumeAfterFlow("now", 2000, "earlier", 1000));
         }
+
+        [Theory]
+        [InlineData(0, 10, 10, 10)]  // the game has the focus
+        [InlineData(0, 10, 30, 10)]  // Game Bar or Start has it, the game shows under it
+        [InlineData(0, 0, 30, 30)]   // nothing under Game Bar: as it was
+        [InlineData(0, 0, 0, 0)]     // no window at all
+        [InlineData(10, 20, 20, 10)] // the in-game menu was open: its game, though Scarlett's window is in front
+        public void TheWindowInFrontAtSleepIsTheOneThePlayerSees(int underMenu, int shown, int foreground, int front) =>
+            Assert.Equal(new IntPtr(front), SleepModeDecision.FrontWindow(new IntPtr(underMenu), new IntPtr(shown), new IntPtr(foreground)));
+
+        [Theory]
+        [InlineData("Idle", true, true, true)]     // slept again by Windows itself, the controller still off: only the record can tell
+        [InlineData("Idle", true, false, false)]   // the controller is on: its first press brings the game back
+        [InlineData("Idle", false, true, false)]
+        [InlineData("Idle", false, false, false)]
+        [InlineData("Asleep", true, true, false)]  // the flow looks at its end
+        [InlineData("Waking", true, true, false)]
+        [InlineData("DownloadDark", true, true, false)]
+        public void AWakeOutsideAFlowIsLookedAtOnlyWhileAGameWaitsWithTheControllerOff(string state, bool waiting, bool controllerOff, bool look) =>
+            Assert.Equal(look, SleepModeDecision.LookWhoWoke(Enum.Parse<SleepFlowState>(state), waiting, controllerOff));
     }
 
     public sealed class LivenessWatchTests

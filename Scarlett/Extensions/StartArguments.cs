@@ -69,6 +69,17 @@ namespace Scarlett.Extensions
         }
 
         /// <summary>
+        /// The tab a <c>windows.gaming:</c> link asks for, "home" or "library": Game Bar's Home and Library buttons, which
+        /// open the home app through it. Null for any other link.
+        /// </summary>
+        public static string? GameBarTab(Uri link)
+        {
+            if (!link.Scheme.Equals("windows.gaming", StringComparison.OrdinalIgnoreCase)) return null;
+            string page = link.AbsolutePath.Trim('/').ToLowerInvariant();
+            return page is "home" or "library" ? page : null;
+        }
+
+        /// <summary>
         /// A path Windows handed over that names a theme or a plugin package: its extension is <see cref="ThemeFileType"/>
         /// or <see cref="PluginFileType"/>. Settings tells them apart by the same extensions.
         /// </summary>

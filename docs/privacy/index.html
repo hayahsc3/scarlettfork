@@ -34,7 +34,7 @@
     <h1>What Scarlett <em>sends, and keeps.</em></h1>
     <p class="lede">Scarlett is a game launcher that runs on your device. It has no Scarlett account, no analytics, no telemetry and no automatic crash reporting. It talks straight from your device to the services you use, such as Steam or Xbox, and to GitHub for updates. It sends something to Scarlett's team only when you send a problem report yourself. This page says what goes where, and when.</p>
     <!-- Set this to the day the page is merged. -->
-    <p class="for">Effective 17 December 2026</p>
+    <p class="for">Effective 24 December 2026</p>
 
     <h2 id="short">The short version</h2>
     <ul>
@@ -81,12 +81,12 @@
     <ul>
       <li>On a supported ASUS ROG Ally or Lenovo Legion Go, Scarlett asks <strong>ASUS</strong> or <strong>Lenovo</strong> for the device's driver list about once a day, and when you open the Drivers page. The request carries your device's model code (ASUS) or machine type (Lenovo). No serial number is read or sent. Your BIOS version and installed drivers are compared on your device.</li>
       <li>The same check asks <strong>Windows Update</strong> for drivers. Windows does this exchange with Microsoft itself.</li>
-      <li>A driver is downloaded only when you choose to install it, only from ASUS's or Lenovo's own download servers, and only if its fingerprint and signer match.</li>
+      <li>A newer driver is downloaded when you choose to install it, or ahead of time while the device is on the charger, on a connection that isn't metered and with no game running. Installing always waits for you. Downloads come only from ASUS's or Lenovo's own download servers, and are used only if their fingerprint and signer match.</li>
     </ul>
 
     <h3 id="themes">Themes and plugins</h3>
     <ul>
-      <li>The <strong>theme catalogue</strong> is a set of files on GitHub Pages (<code>eltarras.github.io</code>). Scarlett downloads the list when you browse themes and, if you have installed themes other than the built-in ones, about every 6 hours to look for updates and withdrawn themes. Nothing about you or your installed themes is sent: the comparison happens on your device.</li>
+      <li>The <strong>theme catalogue</strong> is a set of files on GitHub Pages (<code>eltarras.github.io</code>). Scarlett downloads the list when you browse themes and, if you have installed themes other than the built-in ones, about every 6 hours to look for updates and withdrawn themes. Nothing about you or your installed themes is sent: the comparison happens on your device. Scarlett also asks the same site for one more file, a list of how long games take, when it starts and when you open a game's page: at most once a day, or every 6 hours while there is no such file, and not on a metered connection. Everyone asks for the same file, so the request says nothing about you or your games.</li>
       <li><strong>Plugins</strong> run only after you approve them, and can reach only the websites listed on the approval page. A plugin cannot see your sign-ins, tokens, keys, file paths or account IDs. With your permission it can read your library's game names and details. What a plugin sends to its own websites is up to its maker.</li>
     </ul>
 
@@ -96,7 +96,8 @@
     <h3 id="xbox">Xbox</h3>
     <p>You sign in on Microsoft's own page, on your phone or another device, with a code Scarlett shows. Scarlett uses its own app registration with Microsoft; it is not an Xbox integration approved by Microsoft. It asks for permission to sign in to Xbox services and to stay signed in.</p>
     <ul>
-      <li><strong>Read:</strong> your gamertag and Xbox user ID, your friends list with their online status and current game, and your achievements. Scarlett writes nothing to Xbox.</li>
+      <li><strong>Read:</strong> your gamertag and Xbox user ID, your friends list with their online status and current game, your achievements and, unless you turn Xbox chat off, your messages with friends.</li>
+      <li><strong>Messages:</strong> while Scarlett is in front, it asks Xbox for new messages about every 30 seconds. On the Friends page it keeps a live connection to Xbox's chat instead. Neither happens behind a game. A message you send goes to Xbox, only when you press send, and that is all Scarlett writes there. It doesn't mark messages as read on Xbox. To stop all of this, turn off <strong>Settings → Accounts → Xbox chat</strong>; your friends stay in the list.</li>
       <li><strong>Sent to:</strong> Microsoft's sign-in service and Xbox services only.</li>
       <li><strong>Kept:</strong> the sign-in token and your Xbox user ID in the Windows Credential Locker, which Windows keeps encrypted for your Windows account and for Scarlett. Short-lived tokens stay in memory.</li>
       <li><strong>Sign out</strong> in Settings removes the token and your Xbox user ID. Achievements and game names already saved stay in Scarlett's own files.</li>
@@ -106,6 +107,8 @@
     <p>Scarlett links Epic through <a href="https://github.com/legendary-gl/legendary">Legendary</a>, an open-source Epic tool. Scarlett downloads it from GitHub when you first link Epic and checks it against a fixed fingerprint. You sign in on Epic's own page inside Scarlett, by pasting a code from Epic's site, or by reusing the Epic launcher's sign-in on this device.</p>
     <ul>
       <li><strong>Read:</strong> the games you own, your friends' names and when they were last online, your play time and your achievements.</li>
+      <li><strong>Game updates:</strong> Scarlett asks Epic, through Legendary, which of your installed games have a newer version: at most once a day while the device is on the charger, or when you choose <strong>Check now</strong>. For Steam games it reads what Steam has noted on your device, and for Xbox and Microsoft Store games it asks Windows.</li>
+      <li><strong>Messages</strong> (Experimental channel only, off until you turn on Epic chat): Scarlett checks whether your Epic settings allow text chat, reads your messages with friends, and connects to Epic's chat while the Friends page is open. The first message you send registers a signing key with your Epic account, which Epic needs and which runs out after 60 days. The private half stays in the Windows Credential Locker and is deleted when you turn Epic chat off.</li>
       <li><strong>Sent to:</strong> Epic only.</li>
       <li><strong>Kept:</strong> Legendary keeps the sign-in in its own file, <code>user.json</code> in <code>%USERPROFILE%\.config\legendary</code>.</li>
       <li><strong>To sign out</strong>, delete that file. Scarlett has no Epic sign-out button yet.</li>
@@ -115,6 +118,7 @@
     <p>You sign in on Steam's own page inside Scarlett. Steam tells Scarlett your Steam ID, which Scarlett saves in its settings file. Steam's sign-in cookies stay in Scarlett's built-in browser on your device.</p>
     <ul>
       <li><strong>Read:</strong> the games you own, your friends list with their status, current game and recently played games, and your achievements. When you install or remove a Steam game from Scarlett, it asks Steam to do that on your PC.</li>
+      <li><strong>Messages</strong> (Experimental channel only, off until you turn on Steam chat): while the Friends page is open, Scarlett connects to Steam's chat with your Steam sign-in, to read your messages with friends and send the ones you write. Friends see you online on Steam meanwhile, unless you turn that off.</li>
       <li><strong>Sent to:</strong> Steam only.</li>
       <li>Scarlett also reads your play time, achievements and signed-in accounts from Steam's files on your device.</li>
       <li>Scarlett has no button yet to unlink Steam or clear its cookies.</li>
@@ -132,14 +136,22 @@
     <p>Your SteamGridDB and IsThereAnyDeal keys are kept in the Windows Credential Locker and sent only to that service.</p>
 
     <h2 id="discord">Discord</h2>
-    <p>Scarlett's Discord tiles (Experimental channel only) find the Discord app on your device, open it, and press the keys you have bound in Discord for mute, deafen and the overlay. Nothing is sent to Discord, and Scarlett does not read Discord's files, which is where your Discord sign-in is kept. The link to the Scarlett Discord server opens only when you choose it. A <a href="#reports">problem report</a> you send is posted to a private channel on the Scarlett Discord server by Scarlett's upload service, not by your Discord account.</p>
-    <div class="note soon"><strong>Planned</strong><p>Showing the game you play on your Discord profile, and voice controls, would talk to the Discord app on your device through its local connection, not through any Scarlett server. This page will say exactly what they send before either is released.</p></div>
+    <p>Scarlett's Discord tiles (Experimental channel only) find the Discord app on your device, open it, and press the keys you have bound in Discord for mute, deafen and the overlay. The tiles send nothing to Discord, and Scarlett does not read Discord's files, which is where your Discord sign-in is kept. The link to the Scarlett Discord server opens only when you choose it. A <a href="#reports">problem report</a> you send is posted to a private channel on the Scarlett Discord server by Scarlett's upload service, not by your Discord account.</p>
+    <p><strong>Show what you play on Discord</strong> (Experimental channel only) is off until you turn it on. Scarlett asks you once, after you have played a game with Discord installed; anything but a yes leaves it off, and you can change it in Settings → In game. Until you say yes, Scarlett does not connect to Discord for this and downloads nothing for it.</p>
+    <ul>
+      <li><strong>Sent:</strong> while a game you play is one Discord does not recognise by itself, Scarlett gives the Discord app on your device the game's name, where it comes from (such as Steam, or the console an emulated game is for), when it started, its process number on your device, and the picture and name of Scarlett. It uses the Discord app's local connection, not a Scarlett server. The Discord app passes it on to Discord, which shows it on your profile to the people your Discord settings allow.</li>
+      <li><strong>Read:</strong> nothing about you. You do not sign in to Discord in Scarlett for this. The Discord app answers any program that connects to it with your Discord name and account ID; Scarlett does not use, save or log them.</li>
+      <li><strong>Downloaded:</strong> Discord's public list of the games it recognises, at most once a week, so that Scarlett leaves those to Discord. The request carries no account, game or device ID. The list is kept on your device.</li>
+      <li><strong>It stops</strong> when the game closes or is suspended, when you turn it off, and when Scarlett closes.</li>
+    </ul>
+    <div class="note soon"><strong>Planned</strong><p>Voice controls would talk to the Discord app on your device through its local connection, not through any Scarlett server. This page will say exactly what they send before they are released.</p></div>
 
     <h2 id="local">What stays on your device</h2>
     <p>Scarlett keeps its files in its own app data folder in your Windows account.</p>
     <ul>
       <li><strong>Settings</strong>, in a plain file: your choices, the update channel, the Steam ID you linked, the Steam account picked for each game and, once you have sent a problem report, the report's random install key and the times of today's reports.</li>
       <li><strong>Sign-ins and keys</strong>, in the Windows Credential Locker, as described above.</li>
+      <li><strong>Messages</strong> are kept in memory only while Scarlett runs, never in a file or the log. A small file holds when you last opened each conversation, to know what is unread.</li>
       <li><strong>Your library</strong>, games you added, play time, last played, achievements, your friends' recent games, artwork and store details you picked, and downloaded pictures and lists.</li>
       <li><strong>Logs</strong> of what Scarlett did, for fixing problems. They can include game names, your device model and driver versions, Steam account IDs and error messages. Scarlett is written to keep passwords and tokens out of them. The main log is cut back once it passes about 1 MB. Logs leave your device only if you use <strong>Copy recent log</strong> and share the text yourself, for example in a bug report, or send the end of the log with <strong>Report a problem</strong>.</li>
     </ul>

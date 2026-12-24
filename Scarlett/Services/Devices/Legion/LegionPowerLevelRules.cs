@@ -8,9 +8,9 @@ namespace Scarlett.Services.Devices
     /// <summary>
     /// The power levels on a Legion Go: Silent, Performance and Turbo (the in-game menu's ids) take the sustained limit
     /// the firmware gives Lenovo's own Quiet, Balanced and Performance modes by default, or the ROG Ally's 13 / 17 / 25 W
-    /// (the ASUS preset). Each level can be set apart from its preset. Every level runs in Lenovo's Custom mode with its
-    /// watts as all three limits (LegionPower): Lenovo's own modes let the APU boost well past their sustained limit
-    /// (Quiet: 7 W sustained, 15 W slow and 20 W fast boost on a Go 2), so "7 W" there wasn't 7 W.
+    /// (the ASUS preset). Each level can be set apart from its preset. A level left at Lenovo's watts runs in Lenovo's own
+    /// mode where its boost is known (<see cref="LegionBoost"/>: Quiet boosts from 7 W to 15 and 20 W on a Go 2); any
+    /// other, and every one with Stop boosting on, in Lenovo's Custom mode.
     /// </summary>
     internal static class LegionPowerLevelRules
     {

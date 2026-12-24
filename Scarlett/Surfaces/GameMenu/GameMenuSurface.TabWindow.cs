@@ -13,7 +13,7 @@ namespace Scarlett.Surfaces
         /// Quick access's tab strip when there are more tabs than <see cref="Shown"/>: the icons (with the dot under them)
         /// move behind a window that shows that many at a time, and follow the current tab as LB and RB move past an edge.
         /// A chevron in the dimmed accent on each side says more tabs are that way; a tap on it moves one tab that way.
-        /// Kept as the icon row's Tag, so a card kept for the next opening (HomeCard) brings its window with it.
+        /// Kept as the icon row's Tag, so a card kept for the next opening (CardFrame) brings its window with it.
         /// </summary>
         private sealed class TabWindow
         {
@@ -76,6 +76,14 @@ namespace Scarlett.Surfaces
                 };
                 chevron.Tapped += (_, e) => { e.Handled = true; move(); };
                 return chevron;
+            }
+
+            /// <summary>As a new window starts, for a kept card's next opening: on no tab yet, its chevrons hidden (Show sets both).</summary>
+            public void Reset()
+            {
+                _first = -1;
+                AtOnce(_before, () => _before.Opacity = 0);
+                AtOnce(_after, () => _after.Opacity = 0);
             }
 
             /// <summary>

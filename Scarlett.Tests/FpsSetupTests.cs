@@ -37,7 +37,7 @@ namespace Scarlett.Tests
             // An account already in the group is left as it is; the end is decided by reading the group again.
             int check = script.IndexOf("if (-not (Test-Member))", StringComparison.Ordinal);
             int add = script.IndexOf("Add-LocalGroupMember", StringComparison.Ordinal);
-            int verify = script.IndexOf("$memberOk = [bool](Test-Member)", StringComparison.Ordinal);
+            int verify = script.IndexOf("$memberNow = Test-Member", StringComparison.Ordinal);
             int done = script.IndexOf($"if ($memberOk -and $grantOk) {{ exit {FpsSetup.MemberExit} }}", StringComparison.Ordinal);
             int fail = script.IndexOf($"exit {FpsSetup.NotMemberExit}", StringComparison.Ordinal);
             Assert.True(check > 0 && check < add && add < verify && verify < done && done < fail, $"check {check}, add {add}, verify {verify}, done {done}, fail {fail}");
@@ -119,16 +119,16 @@ namespace Scarlett.Tests
         {
             string trace = FpsSetup.TraceFragment(Player);
             Assert.Contains(@"$ftKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\WMI\Security'", trace);
-            Assert.Contains($"$ftPlayer = '{Player}'", trace);
+            Assert.Contains($"$ftPlayer = [byte[]]@({FpsSetup.SidBytes(Player)})", trace);
             Assert.Contains("'5c2f6d0e-8a41-4f7b-b9d3-6e1a27c4f0a9' = 1185", trace); // 0x4A1
             Assert.Contains("'ca11c036-0102-4a2d-a6ad-f03cfed5d3c9' = 128", trace); // DXGI
             Assert.Contains("'783aca0a-790e-4d7f-8451-aa850511c6b9' = 128", trace); // D3D9
             Assert.Contains("'802ec45a-1e99-4b83-9920-87c98277ba9d' = 128", trace); // DxgKrnl
             Assert.Equal(0x4A1, FrameEvents.SessionRights);
             Assert.Equal(0x80, FrameEvents.ProviderRights);
-            Assert.Contains("[System.Security.AccessControl.AceQualifier]::AccessAllowed, $ftRights, $ftSid", trace);
             Assert.Contains("$traceOk = $ftAllowed -eq $ftRules.Count", trace);
-            // Built with .NET's own types: nothing compiled, nothing downloaded.
+            // Nothing compiled, nothing downloaded, and none of .NET's classes, which constrained language mode refuses.
+            Assert.DoesNotMatch(@"\[(System|Microsoft)\.|::|New-Object", trace);
             Assert.DoesNotContain("Add-Type", trace);
             Assert.DoesNotContain("Invoke-WebRequest", trace);
             // The player only, by identifier: never the group, never whoever runs the script.
@@ -141,7 +141,7 @@ namespace Scarlett.Tests
         {
             string trace = FpsSetup.TraceFragment(Player);
             Assert.Contains("$ftDefault = '0811c1af-7a07-4a06-82ed-869455cdf713'", trace);
-            Assert.Contains("$ftDef = $ftItem.GetValue($ftDefault)", trace);
+            Assert.Contains("$ftBase = Get-ScarlettFrameRule $ftDefault", trace);
             Assert.DoesNotMatch(@"-Name \$ftDefault", trace);
             // Writes go to the rule being changed: the new bytes, or the old ones put back.
             Assert.Equal(2, Regex.Matches(trace, @"Set-ItemProperty -LiteralPath \$ftKey -Name \$ftName").Count);
@@ -152,12 +152,12 @@ namespace Scarlett.Tests
         public void TheTraceRuleIsBuiltAndCheckedBeforeItIsWrittenAndReadAgainAfter()
         {
             string trace = FpsSetup.TraceFragment(Player);
-            int binary = Index(trace, "if ($ftItem.GetValueKind($ftName) -ne [Microsoft.Win32.RegistryValueKind]::Binary) { throw");
-            int already = Index(trace, "if ($null -eq $ftOld -or -not (Test-ScarlettFrameRule $ftBase $ftRights)) {");
-            int build = Index(trace, "$ftSd.GetBinaryForm($ftNew, 0)");
-            int check = Index(trace, "if ($ftNew.Length -lt 20 -or -not (Test-ScarlettFrameRule $ftNew $ftRights)) { throw");
-            int write = Index(trace, "Set-ItemProperty -LiteralPath $ftKey -Name $ftName -Value $ftNew -Type Binary");
-            int verify = Index(trace, "$ftNow = [byte[]](Get-Item -LiteralPath $ftKey).GetValue($ftName)");
+            int binary = Index(trace, "$ftOld = Get-ScarlettFrameRule $ftName");
+            int already = Index(trace, "if ($null -eq $ftOld -or -not $ftAllows) {");
+            int build = Index(trace, "$ftNew = Add-ScarlettFrameEntry $ftBase $ftRights");
+            int check = Index(trace, "if (-not (Read-ScarlettFrameRule $ftNew $ftRights).Allows) { throw");
+            int write = Index(trace, "Set-ItemProperty -LiteralPath $ftKey -Name $ftName -Value ([byte[]]$ftNew) -Type Binary");
+            int verify = Index(trace, "$ftNow = Get-ScarlettFrameRule $ftName");
             int putBack = Index(trace, "if ($ftWrote) {");
             Assert.True(binary < already && already < build && build < check && check < write && write < verify && verify < putBack,
                 $"binary {binary}, already {already}, build {build}, check {check}, write {write}, verify {verify}, put back {putBack}");
@@ -183,7 +183,7 @@ namespace Scarlett.Tests
             foreach (bool grant in new[] { true, false })
             {
                 string setup = PowerButtonAccess.SetupScript(Player, grant);
-                int member = Index(setup, "$memberOk = [bool](Test-Member)");
+                int member = Index(setup, "$memberNow = Test-Member");
                 int trace = Index(setup, "$traceOk = $false");
                 int done = Index(setup, $"if ($memberOk -and $grantOk) {{ exit {FpsSetup.MemberExit} }}");
                 Assert.True(member < trace && trace < done, $"member {member}, trace {trace}, done {done}");
@@ -199,10 +199,9 @@ namespace Scarlett.Tests
         public void OnlyAnIdentifierGoesIntoTheTraceRules(string notASid) =>
             Assert.Throws<ArgumentException>(() => FpsSetup.TraceFragment(notASid));
 
-        [Fact]
+        [FactOnWindows]
         public void PowerShellAcceptsTheScript()
         {
-            if (!OperatingSystem.IsWindows()) return;
             Assert.Equal("", LegionScriptsTests.ParseErrors(PowerButtonAccess.SetupScript(Player, grant: false)));
             Assert.Equal("", LegionScriptsTests.ParseErrors(FpsSetup.TraceFragment(Player)));
         }

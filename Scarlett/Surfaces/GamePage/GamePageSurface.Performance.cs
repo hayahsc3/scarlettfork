@@ -59,6 +59,8 @@ namespace Scarlett.Surfaces
         private void BuildPerformanceStrip(LayoutPlan layout)
         {
             _placesPerformance = GamePageLayout.PlacesPerformance(layout);
+            _places = GamePageFit.PlacesOf(layout);
+            (_titleMargin, _buttonsMargin, _downloadMargin) = (GpTitleBlock.Margin, GpActions.Margin, GpDownload.Margin);
             GamePerformanceTile<Border> Tile(string id, string glyph, string name, bool way = false)
             {
                 var view = NewPerformanceTile(glyph, name);
@@ -86,7 +88,7 @@ namespace Scarlett.Surfaces
                 CharacterSpacing = TypeRamp.OverlineSpacing, Foreground = new SolidColorBrush(Palette.TextTertiary), VerticalAlignment = VerticalAlignment.Center,
             });
             _performanceTag = new TextBlock { FontSize = TypeRamp.Caption, FontWeight = TypeRamp.Bold, CharacterSpacing = TypeRamp.OverlineSpacing, VerticalAlignment = VerticalAlignment.Center };
-            _performanceTagPill = new Border { Height = 20, Padding = new Thickness(8, 0, 8, 0), CornerRadius = Shape.PillCorner(20), Child = _performanceTag, VerticalAlignment = VerticalAlignment.Center };
+            _performanceTagPill = new Border { Height = Metrics.GamePage.StripHeadingHeight, Padding = new Thickness(8, 0, 8, 0), CornerRadius = Shape.PillCorner(Metrics.GamePage.StripHeadingHeight), Child = _performanceTag, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(_performanceTagPill, 1);
             heading.Children.Add(_performanceTagPill);
             _performanceLine = new TextBlock
@@ -116,7 +118,6 @@ namespace Scarlett.Surfaces
         private void HidePerformance()
         {
             GpPerformance.Visibility = Visibility.Collapsed;
-            FitShortPage();
             _model.ShowPerformance(Array.Empty<(string, Action)>());
             _performanceFrom = null;
             _performanceInView = null;
@@ -131,7 +132,11 @@ namespace Scarlett.Surfaces
                 Text = name, FontSize = TypeRamp.Label, FontWeight = TypeRamp.SemiBold, Foreground = new SolidColorBrush(Palette.TextSecondary),
                 TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center,
             };
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { icon, title } };
+            // A grid, not a stack: the name ends in "…" on a narrow tile rather than being cut off mid-letter.
+            var head = new Grid { ColumnSpacing = 6, Children = { icon, title } };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            Grid.SetColumn(title, 1);
             var value = new TextBlock { FontSize = TypeRamp.Subtitle, FontWeight = TypeRamp.Bold, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
             var sub = new TextBlock { FontSize = TypeRamp.Caption, Foreground = new SolidColorBrush(Palette.TextTertiary), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
             var frame = new Border
@@ -171,8 +176,9 @@ namespace Scarlett.Surfaces
         {
             _performance = PerformanceState();
             var tiles = GamePerformanceStrip.Tiles(_registry, ShellContributions.GamePagePerformanceTiles, _performance);
+            _stripWanted = tiles.Count > 0;
+            if (!FitPage()) tiles = Array.Empty<(string, Action)>(); // too short a page for it: ≡ Options has the preset
             GpPerformance.Visibility = tiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            FitShortPage();
             _model.ShowPerformance(tiles);
             if (tiles.Count == 0)
             {
@@ -321,30 +327,61 @@ namespace Scarlett.Surfaces
                 view.Frame.Width = Math.Max(0, id == GamePerformanceStrip.Preset && makesOne ? each * (1 + wide) : each);
         }
 
-        /// <summary>The description's height as the page markup gives it, before a short page took some.</summary>
-        private double? _descriptionHeight;
-        /// <summary>The media thumbnails' share of their size: smaller on a short page while the strip shows.</summary>
+        /// <summary>Where the layout puts the page's parts (null: a theme's own arrangement), and their margins as it gave them.</summary>
+        private GamePageFit.Places? _places;
+        private Thickness _titleMargin, _buttonsMargin, _downloadMargin;
+        /// <summary>The strip has tiles for the page as it is, whether or not a short page has room for it.</summary>
+        private bool _stripWanted;
+        /// <summary>The media thumbnails' share of their size: smaller on a short page.</summary>
         private double _thumbScale = 1;
 
         /// <summary>
-        /// On a short page (the Ally's 720) the strip and the description with the media would reach the buttons: while
-        /// the strip shows there, the description is shorter (it scrolls) and the thumbnails smaller. Elsewhere, as before.
+        /// Fits the page's parts to its height (GamePageFit): on a short page (the Ally's 720, or less with a larger
+        /// Interface size) the title and the buttons move up and the logo, the description and the media get smaller, so
+        /// the strip and what is under it stay clear of the buttons. False: there is no room for the strip.
         /// </summary>
-        private void FitShortPage()
+        private bool FitPage()
         {
-            _descriptionHeight ??= GpDescFrame.Height;
             double page = GamePageOverlay.ActualHeight;
-            bool tight = GpPerformance.Visibility == Visibility.Visible && page > 0 && page < Metrics.GamePage.ShortPageHeight;
-            GpDescFrame.Height = tight ? Metrics.GamePage.ShortDescriptionHeight : _descriptionHeight.Value;
-            double scale = tight ? Metrics.GamePage.ShortMediaScale : 1;
-            if (scale == _thumbScale) return;
-            _thumbScale = scale;
+            // The loading screen keeps the title where the page had it.
+            if (page <= 0 || _host.Launching) return true;
+            double strip = _stripWanted ? Metrics.GamePage.StripHeadingHeight + GpPerformance.Spacing + Metrics.GamePage.StripTileHeight : 0;
+            var fit = GamePageFit.For(_places, page, strip, downloading: CurrentJob != null);
+            if (_places is { } places)
+            {
+                static Thickness At(Thickness margin, double top) => new(margin.Left, top, margin.Right, margin.Bottom);
+                GpTitleBlock.Margin = At(_titleMargin, fit.TitleTop);
+                GpActions.Margin = At(_buttonsMargin, fit.ButtonsTop);
+                GpDownload.Margin = At(_downloadMargin, fit.DownloadTop);
+                GpLogo.MaxHeight = fit.LogoHeight;
+                // With the buttons nearer, a name in place of the logo keeps its two lines within the logo's height.
+                bool closer = fit.ButtonsTop < places.Buttons;
+                double line = fit.LogoHeight / 2;
+                GpTitle.FontSize = closer ? Math.Min(TypeRamp.HeroLarge, Math.Floor(line * TypeRamp.Hero / 52)) : TypeRamp.HeroLarge;
+                GpTitle.LineHeight = closer ? line : 0;
+                GpTitle.LineStackingStrategy = closer ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
+            }
+            GpDescFrame.Height = fit.DescriptionHeight;
+            if (fit.MediaScale == _thumbScale) return fit.StripFits;
+            _thumbScale = fit.MediaScale;
             foreach (var frame in _mediaFrames)
                 if (frame.Child is FrameworkElement inner)
                 {
-                    inner.Width = ThumbWidth * scale;
-                    inner.Height = ThumbHeight * scale;
+                    inner.Width = ThumbWidth * _thumbScale;
+                    inner.Height = ThumbHeight * _thumbScale;
                 }
+            return fit.StripFits;
+        }
+
+        /// <summary>The page's height changed (the Interface size, another display): fitted again, the strip coming or going with the room.</summary>
+        private void FollowPageHeight()
+        {
+            bool shows = FitPage() && _stripWanted;
+            if (!_model.IsOpen || _host.Launching || shows == (GpPerformance.Visibility == Visibility.Visible)) return;
+            RefreshPerformance();
+            // The cursor may have been on the strip that went: the ring and the hints follow it back to the buttons.
+            RebuildHints();
+            UpdatePageFocus();
         }
 
         /// <summary>

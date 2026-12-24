@@ -5,7 +5,6 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -129,31 +128,9 @@ namespace Scarlett.Services
         {
             _cleanUp = Task.Run(() =>
             {
-                try { DeleteInstallers(Windows.Storage.ApplicationData.Current.TemporaryFolder.Path); }
+                try { UpdateInstallers.DeleteOld(Windows.Storage.ApplicationData.Current.TemporaryFolder.Path); }
                 catch (Exception ex) { DebugLogger.Log($"[Update] cleanup failed: {ex.Message}"); }
             });
-        }
-
-        /// <summary>Deletes every ScarlettSetup-*.exe in the folder that isn't in use; returns how many went.</summary>
-        internal static int DeleteInstallers(string folder)
-        {
-            if (!Directory.Exists(folder)) return 0;
-            int deleted = 0;
-            long bytes = 0;
-            foreach (var file in Directory.EnumerateFiles(folder, "ScarlettSetup-*.exe"))
-            {
-                try
-                {
-                    long size = new FileInfo(file).Length;
-                    File.Delete(file);
-                    deleted++;
-                    bytes += size;
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
-            if (deleted > 0) DebugLogger.Log($"[Update] deleted {deleted} old setup file(s), {bytes / (1024 * 1024)} MB");
-            return deleted;
         }
 
         internal static async Task InstallAsync(Release release)
@@ -162,46 +139,13 @@ namespace Scarlett.Services
             string path = Path.Combine(Windows.Storage.ApplicationData.Current.TemporaryFolder.Path,
                 Path.GetFileName(release.InstallerUrl.LocalPath));
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
-            try
+            await RunVerifiedAsync(Http, release, path, () =>
             {
-                using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
-                    await DownloadAsync(Http, release, file, timeout.Token);
-
-                // Keep the verified file open for reading until Windows starts setup.
-                using var installer = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-                await VerifyAsync(release, installer, timeout.Token);
                 using var process = Process.Start(new ProcessStartInfo(path, "--update") { UseShellExecute = true })
                     ?? throw new InvalidOperationException(L10n.Get("WindowsDidNotStartScarlettSetup"));
                 // Setup ends Scarlett itself as it installs, without Scarlett's own close: that is no unclean exit (SafeStart).
                 SafeStart.EndRun("Scarlett Setup is updating it");
-            }
-            catch
-            {
-                try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                throw;
-            }
-        }
-
-        internal static async Task DownloadAsync(HttpClient client, Release release, Stream file, CancellationToken token)
-        {
-            using var response = await client.GetAsync(release.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            using var download = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            var buffer = new byte[81920];
-            long total = 0;
-            int count;
-            while ((count = await download.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
-            {
-                total += count;
-                if (total > release.Size) throw new InvalidDataException(L10n.Get("ScarlettSetupIsLargerThanExpected"));
-                await file.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
-            }
-        }
-
-        internal static async Task VerifyAsync(Release release, Stream file, CancellationToken token)
-        {
-            if (file.Length != release.Size || !(await SHA256.HashDataAsync(file, token)).AsSpan().SequenceEqual(release.Sha256))
-                throw new InvalidDataException(L10n.Get("SetupDownloadCouldNotBeVerified"));
+            }, L10n.Get, timeout.Token);
         }
 
         private static HttpClient CreateClient()

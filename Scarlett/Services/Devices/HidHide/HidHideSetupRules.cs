@@ -366,11 +366,14 @@ namespace Scarlett.Services.Devices
         /// <summary>
         /// Whether a removal has anything of Scarlett's to take out: its set-up is in effect or pending, or its record is
         /// a set-up whose entries (or modes it turned on) are still in HidHide's settings, whatever the state says (after
-        /// a failed repair, or something switching inverse mode off).
+        /// a failed repair, or something switching inverse mode off). Never while HidHide is installed
+        /// (<paramref name="installed"/>) and its tool doesn't answer: the plan would be empty, and the run would take the
+        /// record away with Scarlett's entries still in HidHide's settings.
         /// </summary>
-        public static bool Removable(SystemButtonSetupState state, HidHideState? hidHide, HidHideRecord? record) =>
-            state is SystemButtonSetupState.SetUp or SystemButtonSetupState.SetUpPendingRestart
-            || (record?.Change == HidHideChange.SetUp && RemovePlan(hidHide, record).Calls.Count > 0);
+        public static bool Removable(SystemButtonSetupState state, bool installed, HidHideState? hidHide, HidHideRecord? record) =>
+            !(installed && hidHide == null)
+            && (state is SystemButtonSetupState.SetUp or SystemButtonSetupState.SetUpPendingRestart
+            || (record?.Change == HidHideChange.SetUp && RemovePlan(hidHide, record).Calls.Count > 0));
 
         /// <summary>What a set-up's run says: the Win32 error of a start that failed (null when it started), and the script's exit code.</summary>
         public static SystemButtonSetupResult SetUpResult(int? startError, int? exitCode)
