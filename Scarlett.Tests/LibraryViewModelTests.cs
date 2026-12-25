@@ -259,11 +259,12 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        // Scarlett's own YouTube app leads the list, and a search that doesn't match its name leaves it out.
         public void AppsAreListedByNameThenAdd()
         {
             var h = Library();
             h.Show(LibraryViewModel.Apps);
-            Assert.Equal(new[] { "Browser", "Discord", "add:app" }, h.Tiles());
+            Assert.Equal(new[] { "app:youtube", "Browser", "Discord", "add:app" }, h.Tiles());
             h.Model.Run(LibraryViewModel.Search, "disc");
             Assert.Equal(new[] { "Discord" }, h.Tiles());
         }

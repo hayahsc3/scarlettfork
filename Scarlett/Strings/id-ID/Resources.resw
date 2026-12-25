@@ -12113,4 +12113,34 @@
     <value>Windows tidak menerima perubahan itu.</value>
     <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Halaman aplikasi</value>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>Terkunci</value>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>Terbuka</value>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Kemajuan</value>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>Cara mendapatkannya</value>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Cari panduan di YouTube</value>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Cari panduan di YouTube di browser</value>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>panduan pencapaian</value>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>panduan pencapaian tersembunyi</value>
+  </data>
 </root>

@@ -6385,4 +6385,34 @@
     <value>Windows no aceptó el cambio.</value>
     <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Página de apps</value>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>Bloqueado</value>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>Desbloqueado</value>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Progreso</value>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>Cómo conseguirlo</value>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Busca una guía en YouTube</value>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Busca una guía en YouTube en el navegador</value>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>guía de logro</value>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>guía de logros secretos</value>
+  </data>
 </root>

@@ -12469,4 +12469,34 @@ Menu · M    View · V</value>
     <value>Windows non ha applicato la modifica.</value>
     <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Pagina delle app</value>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>Bloccato</value>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>Sbloccato</value>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Progresso</value>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>Come ottenerlo</value>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Cerca una guida su YouTube</value>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Cerca una guida su YouTube nel browser</value>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>guida obiettivo</value>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>guida obiettivi nascosti</value>
+  </data>
 </root>

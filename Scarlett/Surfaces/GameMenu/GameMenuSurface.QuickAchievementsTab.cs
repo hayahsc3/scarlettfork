@@ -140,7 +140,7 @@ namespace Scarlett.Surfaces
                 {
                     var el = AchievementRow(a, isUnlocked, large, out var rowName);
                     list.Children.Add(el);
-                    AddItem(el, _menuItems.Count, 0).Fit(rowName).Idle = Paint(MenuTileEdge);
+                    AddItem(el, _menuItems.Count, 0, DetailOf(a)).Fit(rowName).Idle = Paint(MenuTileEdge);
                 }
                 return list;
             }
@@ -154,9 +154,16 @@ namespace Scarlett.Surfaces
                 Grid.SetRow(el, i / columns);
                 Grid.SetColumn(el, i % columns);
                 grid.Children.Add(el);
-                AddItem(el, i / columns, i % columns).Fit(rowName).Idle = Paint(MenuTileEdge);
+                AddItem(el, i / columns, i % columns, DetailOf(items[i])).Fit(rowName).Idle = Paint(MenuTileEdge);
             }
             return new StackPanel { Spacing = QuickTileGap, Children = { heading, grid } };
+        }
+
+        /// <summary>A press on an achievement: its detail panel over the menu, the search for how to get it in the browser.</summary>
+        private Action? DetailOf(Achievement a)
+        {
+            var game = _menuGame;
+            return game == null ? null : () => AchievementDetail.Open(_host, game, a, inApp: false);
         }
 
         /// <summary>An achievement's row: its icon, name, description and date or progress. <paramref name="title"/>: the name,

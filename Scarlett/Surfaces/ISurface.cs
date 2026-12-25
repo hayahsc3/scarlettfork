@@ -102,6 +102,9 @@ namespace Scarlett.Surfaces
 
         void OpenUri(string uri);
 
+        /// <summary>Opens the YouTube app over the shell, on its home page or, with <paramref name="search"/>, on that search.</summary>
+        void OpenYouTube(string? search = null);
+
         /// <summary>A Store game's page, with every store's offer (an overlay over the screen).</summary>
         void OpenStoreProduct(StoreGame game);
 

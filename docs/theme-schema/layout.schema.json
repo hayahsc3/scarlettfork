@@ -1339,6 +1339,7 @@
                   "enum": [
                     "home",
                     "library",
+                    "apps",
                     "game-pass",
                     "store",
                     "friends"

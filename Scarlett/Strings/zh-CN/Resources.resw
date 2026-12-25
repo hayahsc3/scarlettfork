@@ -12411,4 +12411,34 @@ X / Y · X / Y
     <value>Windows 未接受此更改。</value>
     <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>应用页面</value>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>未解锁</value>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>已解锁</value>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>进度</value>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>如何获得</value>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>在 YouTube 上搜索攻略</value>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>在浏览器中的 YouTube 上搜索攻略</value>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>成就攻略</value>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>隐藏成就攻略</value>
+  </data>
 </root>

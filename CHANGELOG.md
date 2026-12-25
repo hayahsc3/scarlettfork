@@ -5,6 +5,13 @@ release tags are `v<version>` (for example `v0.1.0`), which the in-app update ch
 
 ## Unreleased
 
+* **Apps tab with YouTube.** A new tab after Library (LB / RB reach it) with the same icon grid as the Library's Apps page,
+  and YouTube first: YouTube's TV site in Scarlett, driven with the controller, signed in once and kept. View closes it.
+  YouTube is the first tile of the Library's Apps page too. The tab can be hidden in Settings → Home.
+* **Achievements open a detail panel.** A on an achievement (Options → Achievements, the in-game menu's Achievements tab)
+  shows its picture, description, when it was unlocked and a progress bar where the store has progress. A locked one has
+  "How to get it", which searches YouTube for a guide.
+
 - **Experimental: the Xbox button's set-up no longer refuses when no other app uses HidHide.** On the ROG Xbox Allys,
   **Settings → In game → Use the Xbox button for Scarlett** said another app already uses HidHide on devices where none
   did. HidHide's own tool, which Scarlett reads the settings with, adds itself to HidHide's program list each time it

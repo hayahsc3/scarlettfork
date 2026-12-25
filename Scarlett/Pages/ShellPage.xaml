@@ -322,6 +322,9 @@
                 <!-- ── Friends (built in FriendsSurface, arranged from layouts/friends.json) ── -->
                 <Grid x:Name="FriendsView"/>
 
+                <!-- ── Apps (built in AppsSurface): the apps Scarlett runs itself ── -->
+                <Grid x:Name="AppsView"/>
+
                 <!-- Over the tabs' views, under everything else: takes the touches while one tab fades into another. -->
                 <Grid x:Name="TabShield" Background="Transparent" IsHitTestVisible="False"/>
             </Grid>
@@ -535,6 +538,9 @@
             <!-- Footer hints -->
             <StackPanel x:Name="GpHints" Orientation="Horizontal" Spacing="20"/>
         </Grid>
+
+        <!-- The YouTube app (Surfaces/Apps/YouTubeSurface.cs): the TV site in a web view, over everything but the panels. -->
+        <Grid x:Name="YouTubeViewer" Background="{x:Bind t:Palette.Paint(t:Palette.Black)}" Opacity="0" IsHitTestVisible="False"/>
 
         <!-- Full-screen screenshot / trailer viewer (Surfaces/GamePage/MediaViewerSurface.cs). Where its stage and its hints
              go is Scarlett Default's layouts/media-viewer.json (Layout/MediaViewerLayout.cs). -->

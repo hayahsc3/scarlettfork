@@ -83,6 +83,7 @@ namespace Scarlett.Models
         public bool HideGamePass { get; set; }
         public bool HideStore { get; set; }
         public bool HideFriends { get; set; }
+        public bool HideApps { get; set; }
         /// <summary>Hide time played and achievements on Home and game pages.</summary>
         public bool HidePlayStats { get; set; }
         /// <summary>Hide how long games take on game pages, and don't download the times (GameTimesService).</summary>

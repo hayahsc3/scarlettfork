@@ -79,6 +79,7 @@ namespace Scarlett.Pages
             GamePassView.Margin = new Thickness(32, top, 32, bottom);
             StoreView.Margin = new Thickness(32, top, 32, bottom);
             FriendsView.Margin = new Thickness(48, top + 4, 48, bottom);
+            AppsView.Margin = new Thickness(48, top + 4, 48, bottom);
         }
 
         /// <summary>

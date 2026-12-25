@@ -87,6 +87,8 @@ namespace Scarlett.Surfaces
                         .OrderBy(g => NameOrder.Key(g.Name), NameOrder.Comparer).ToList();
                     var tiles = shown.Select(g => new LibraryTile(g)).ToList();
                     if (query.Search.Length == 0) tiles.Add(new LibraryTile(LibraryViewModel.AddAppTag));
+                    // Scarlett's own app first, unless a search left it out by its name.
+                    if (LibraryCatalog.MatchesSearch(text("YouTubeApp"), query.Search)) tiles.Insert(0, new LibraryTile(LibraryViewModel.YouTubeTag));
                     return new LibraryListing(tiles, shown.Count);
                 }),
                 Counted(LibraryViewModel.Apps, () => apps().Count()), Shape: LibraryTileShape.Icon), order: 400);

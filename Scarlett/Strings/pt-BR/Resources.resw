@@ -12219,4 +12219,44 @@ Menu · M    Exibir · V</value>
     <value>O Windows não aceitou a mudança.</value>
     <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Página de apps</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>Bloqueada</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Progresso</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>Como conseguir</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Procura um guia no YouTube</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Procura um guia no YouTube, no navegador</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>conquista guia</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>conquistas secretas guia</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>Desbloqueada</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
 </root>

@@ -12486,4 +12486,44 @@
     <value>Armoury Crate is switched off, so Scarlett has the buttons. To switch it on, choose Scarlett under Settings → Performance → Performance control, then Armoury Crate again.</value>
     <comment>ControllerPages.Owner.cs — why Armoury Crate can't be chosen while its services are switched off. The path is Settings, Performance, PerformanceControl</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>Apps page</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>Locked</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>Progress</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>How to get it</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>Search YouTube for a guide</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>Search YouTube for a guide in the browser</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>achievement guide</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>hidden achievements guide</value>
+    <comment>Apps, achievements detail, sound gain</comment>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>Unlocked</value>
+    <comment>AchievementDetail.cs</comment>
+  </data>
 </root>

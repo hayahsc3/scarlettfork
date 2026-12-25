@@ -154,6 +154,7 @@ namespace Scarlett.Pages
                 case nameof(ScarlettSettingsData.HideGamePass):
                 case nameof(ScarlettSettingsData.HideStore):
                 case nameof(ScarlettSettingsData.HideFriends):
+                case nameof(ScarlettSettingsData.HideApps):
                     ApplyVisibleTabs();
                     break;
                 // What Home and the Library list, or how: laid out again.

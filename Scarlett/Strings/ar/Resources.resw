@@ -12395,4 +12395,34 @@ X / Y · X / Y
     <value>لم يطبّق Windows التغيير.</value>
     <comment>PerformanceSettingsRows.cs, GameMenuSurface.CommandCenter.cs</comment>
   </data>
+  <data name="AppsPage" xml:space="preserve">
+    <value>صفحة التطبيقات</value>
+  </data>
+  <data name="YouTubeApp" xml:space="preserve">
+    <value>YouTube</value>
+  </data>
+  <data name="AchievementStatusLocked" xml:space="preserve">
+    <value>مقفل</value>
+  </data>
+  <data name="AchievementStatusUnlocked" xml:space="preserve">
+    <value>مفتوح</value>
+  </data>
+  <data name="AchievementProgressLabel" xml:space="preserve">
+    <value>التقدم</value>
+  </data>
+  <data name="HowToGetIt" xml:space="preserve">
+    <value>كيفية الحصول عليه</value>
+  </data>
+  <data name="HowToGetItInApp" xml:space="preserve">
+    <value>ابحث عن دليل في YouTube</value>
+  </data>
+  <data name="HowToGetItInBrowser" xml:space="preserve">
+    <value>ابحث عن دليل في YouTube في المتصفح</value>
+  </data>
+  <data name="AchievementGuideWords" xml:space="preserve">
+    <value>دليل الإنجاز</value>
+  </data>
+  <data name="HiddenAchievementsGuideWords" xml:space="preserve">
+    <value>دليل الإنجازات المخفية</value>
+  </data>
 </root>
