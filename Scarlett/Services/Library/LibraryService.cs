@@ -279,6 +279,9 @@ namespace Scarlett.Services.Library
                     return null;
                 }
 #endif
+                // The cloud save comes down first, and goes up again once the game has closed.
+                bool savesRead = await Downloads.EpicSaves.BeforeLaunchAsync(game);
+                Downloads.EpicSaves.WatchForExit(game, upload: savesRead);
                 // Legendary handles Epic's online sign-in for the game without opening the Epic launcher.
                 if (options != null)
                 {

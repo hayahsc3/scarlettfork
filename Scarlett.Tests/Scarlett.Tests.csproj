@@ -228,6 +228,7 @@
     <Compile Include="../Scarlett/Services/FrameLimiter/SmartAppControl.cs" Link="FrameLimiter/SmartAppControl.cs" />
     <Compile Include="../Scarlett/Services/Downloads/LegendaryInstallCheck.cs" Link="Downloads/LegendaryInstallCheck.cs" />
     <Compile Include="../Scarlett/Services/Downloads/LegendaryLaunchCheck.cs" Link="Downloads/LegendaryLaunchCheck.cs" />
+    <Compile Include="../Scarlett/Services/Downloads/EpicSaveRules.cs" Link="Downloads/EpicSaveRules.cs" />
     <Compile Include="../Scarlett/Services/Updates/GameUpdate.cs" Link="Updates/GameUpdate.cs" />
     <Compile Include="../Scarlett/Services/Updates/SteamUpdate.cs" Link="Updates/SteamUpdate.cs" />
     <Compile Include="../Scarlett/Services/Updates/EpicUpdateCheck.cs" Link="Updates/EpicUpdateCheck.cs" />
