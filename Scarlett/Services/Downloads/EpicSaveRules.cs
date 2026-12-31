@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -27,9 +28,20 @@ namespace Scarlett.Services.Downloads
             catch (JsonException) { return null; }
         }
 
-        /// <summary>The copies to delete: all but the newest <see cref="Copies"/>. Their names are times, so they sort.</summary>
-        public static IEnumerable<string> Outdated(IEnumerable<string> copies) =>
-            copies.OrderByDescending(Path.GetFileName, StringComparer.Ordinal).Skip(Copies);
+        /// <summary>How a copy's folder is named: the time it was made.</summary>
+        public const string CopyName = "yyyyMMdd-HHmmss-fff";
+
+        /// <summary>A name from the Epic manifest that can be one folder and one argument: no path, no option.</summary>
+        public static bool IsAppName(string app) =>
+            app.Length > 0 && app[0] is not ('-' or '.') && app.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
+
+        /// <summary>
+        /// The copies to delete: all but the newest <see cref="Copies"/>. Only folders named as <see cref="CopyName"/> says
+        /// are counted or given back, so nothing else that is there is ever deleted.
+        /// </summary>
+        public static IEnumerable<string> Outdated(IEnumerable<string> folders) =>
+            folders.Where(f => DateTime.TryParseExact(Path.GetFileName(f), CopyName, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                .OrderByDescending(Path.GetFileName, StringComparer.Ordinal).Skip(Copies);
 
         /// <summary>True when <paramref name="program"/> is a file inside <paramref name="folder"/>.</summary>
         public static bool IsInside(string program, string folder)

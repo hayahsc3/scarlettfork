@@ -92,8 +92,7 @@ namespace Scarlett.Services.Downloads
         {
             // AppName comes from the Epic manifest: a single argument, never an option of Legendary's.
             var app = game.SourceId;
-            if (app.Length == 0 || app[0] == '-' || !System.Linq.Enumerable.All(app, c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
-                return false;
+            if (!EpicSaveRules.IsAppName(app)) return false;
             var (code, output) = await Legendary.RunAsync($"-y sync-saves {app} {direction} --accept-path", ct);
             DebugLogger.Log($"[EpicSaves] {game.Name}: sync-saves {direction} exit {code}{(code == 0 ? "" : ": " + output.Trim())}");
             return code == 0;
@@ -104,15 +103,16 @@ namespace Scarlett.Services.Downloads
         {
             try
             {
+                if (!EpicSaveRules.IsAppName(app)) return false;
                 if (!Directory.Exists(folder)) return true;
-                var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+                var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = System.IO.FileAttributes.ReparsePoint };
                 var files = new DirectoryInfo(folder).GetFiles("*", options);
                 if (files.Length == 0) return true;
                 long size = 0;
                 foreach (var file in files) size += file.Length;
                 if (size > CopyLimit) { DebugLogger.Log($"[EpicSaves] {app}: save folder too large to copy"); return false; }
                 var game = Path.Combine(BackupRoot, app);
-                var copy = Path.Combine(game, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture));
+                var copy = Path.Combine(game, DateTime.Now.ToString(EpicSaveRules.CopyName, CultureInfo.InvariantCulture));
                 foreach (var file in files)
                 {
                     var target = Path.Combine(copy, Path.GetRelativePath(folder, file.FullName));
